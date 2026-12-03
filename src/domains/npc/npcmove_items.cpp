@@ -7,6 +7,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -327,14 +328,17 @@ void npc::pick_up_item()
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, wanted_item_pos );
     if( u_see ) {
         if( picked_up.size() == 1 ) {
-            add_msg( _( "%1$s picks up a %2$s." ), get_name(), picked_up.front().tname() );
+            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s." ), get_name(),
+                                      picked_up.front().tname() );
         } else if( picked_up.size() == 2 ) {
-            add_msg( _( "%1$s picks up a %2$s and a %3$s." ), get_name(), picked_up.front().tname(),
-                     picked_up.back().tname() );
+            ccb::sim::messages::push( here.world(),  _( "%1$s picks up a %2$s and a %3$s." ), get_name(),
+                                      picked_up.front().tname(),
+                                      picked_up.back().tname() );
         } else if( picked_up.size() > 2 ) {
-            add_msg( _( "%s picks up several items." ), get_name() );
+            ccb::sim::messages::push( here.world(),  _( "%s picks up several items." ), get_name() );
         } else {
-            add_msg( _( "%s looks around nervously, as if searching for something." ), get_name() );
+            ccb::sim::messages::push( here.world(),
+                                      _( "%s looks around nervously, as if searching for something." ), get_name() );
         }
     }
 

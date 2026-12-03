@@ -252,7 +252,7 @@ void install_services_core( sol::state &lua, sol::table &services,
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "services are only available after world_ready" );
         }
-        ::add_msg( message );
+        ccb::sim::messages::push( owner->world_runtime, message );
     } );
     services.set_function( "diagnostic", [weak]( const std::string & message ) {
         const std::shared_ptr<runtime> owner = weak.lock();

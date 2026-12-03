@@ -328,8 +328,9 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( action == act::none ) {
-        add_msg( m_info, _( "The %s is locked.  You could pry it open with the right tool…" ),
-                 target_name );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "The %s is locked.  You could pry it open with the right tool…" ),
+                                  target_name );
         return;
     } else if( action == act::pry ) {
         //~ %1$s: terrain/furniture name, %2$s: prying tool name
@@ -389,8 +390,9 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
     } );
 
     if( picklocks.empty() ) {
-        add_msg( m_info, _( "The %s is locked.  If only you had something to pick its lock with…" ),
-                 target_name );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "The %s is locked.  If only you had something to pick its lock with…" ),
+                                  target_name );
         return;
     }
 
@@ -536,7 +538,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
 
             sounds::sound( examp, 80, sounds::sound_t::combat, _( "an ominous grinding noise…" ), true,
                            "misc", "stones_grinding" );
-            add_msg( _( "The pedestal sinks into the ground…" ) );
+            ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_rock_floor );
             ( *( you.world() != nullptr &&
                  you.world()->timed_events() != nullptr ? you.world()->timed_events() :
@@ -544,7 +546,8 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
                          calendar::now( you.world() ) + rng( 30_seconds, 60_seconds ) );
         } else {
             none( you, examp );
-            add_msg( _( "You decided to leave the petrified eye on the pedestal…" ) );
+            ccb::sim::messages::push( you.world(),
+                                      _( "You decided to leave the petrified eye on the pedestal…" ) );
             return;
         }
     }
@@ -558,7 +561,7 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     map_stack items = here.i_at( examp );
     if( !items.empty() && items.only_item().typeId() == itype_petrified_eye ) {
-        add_msg( _( "The pedestal sinks into the ground…" ) );
+        ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
         here.ter_set( examp, ter_t_dirt );
         here.i_clear( examp );
         ( *( you.world() != nullptr &&
@@ -570,7 +573,7 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         if( ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::pedestal_temple", prompt_msg ) ) {
             you.use_amount( itype_petrified_eye, 1 );
-            add_msg( _( "The pedestal sinks into the ground…" ) );
+            ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_dirt );
             ( *( you.world() != nullptr &&
                  you.world()->timed_events() != nullptr ? you.world()->timed_events() :
@@ -578,11 +581,13 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
                          calendar::now( you.world() ) + 10_seconds );
             return;
         }
-        add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
-                    "large semi-spherical indentation at the top." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This pedestal is engraved in eye-shaped diagrams, and has a "
+                                     "large semi-spherical indentation at the top." ) );
     } else {
-        add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
-                    "large semi-spherical indentation at the top." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This pedestal is engraved in eye-shaped diagrams, and has a "
+                                     "large semi-spherical indentation at the top." ) );
     }
 }
 
@@ -686,7 +691,7 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
             }
         }
     }
-    add_msg( m_warning, _( "You hear the rumble of rock shifting." ) );
+    ccb::sim::messages::push( you.world(),  m_warning, _( "You hear the rumble of rock shifting." ) );
     ( *( you.world() != nullptr &&
          you.world()->timed_events() != nullptr ? you.world()->timed_events() :
          g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_SPAWN,

@@ -67,14 +67,15 @@ std::size_t message_limit(
 
 sol::table recent_messages(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *const world,
     const sol::optional<std::int64_t> &requested )
 {
     const std::size_t limit = message_limit( requested );
-    const std::size_t total = Messages::size();
+    const std::size_t total = ccb::sim::messages::size( world );
     const std::vector<std::pair<std::string, std::string>> entries =
                 limit == 0 ?
                 std::vector<std::pair<std::string, std::string>>() :
-                Messages::recent_messages( limit );
+                ccb::sim::messages::recent( world, limit );
 
     sol::state_view state( lua );
     sol::table items = state.create_table(
@@ -133,6 +134,7 @@ game_message_type message_type_from_name( const std::string_view name )
 }
 
 void add_script_message(
+    ccb::sim::WorldRuntime *const world,
     const std::string &message,
     const sol::optional<std::string> &requested_type )
 {
@@ -142,7 +144,7 @@ void add_script_message(
     }
     const game_message_type type = message_type_from_name(
                                        requested_type.value_or( "neutral" ) );
-    ::add_msg( game_message_params( type ), message );
+    ccb::sim::messages::push( world, game_message_params( type ), message );
 }
 
 sol::table constants_snapshot( sol::this_state lua )
@@ -335,28 +337,29 @@ void install_world_info_api(
     sol::table &services,
     std::function<void()> require_read,
     std::function<void()> require_actions,
-    std::function<bool()> has_active_callback )
+    std::function<bool()> has_active_callback,
+    std::function<ccb::sim::WorldRuntime *()> resolve_world )
 {
     sol::state_view state( services.lua_state() );
 
     sol::table messages = state.create_table();
     messages.set_function(
         "recent",
-        [require_read](
+        [require_read, resolve_world](
             sol::this_state lua,
     const sol::optional<std::int64_t> &limit ) {
         require_read();
-        return recent_messages( lua, limit );
+        return recent_messages( lua, resolve_world ? resolve_world() : nullptr, limit );
     } );
     messages.set_function(
         "add",
-        [require_actions, has_active_callback](
+        [require_actions, has_active_callback, resolve_world](
             const std::string & message,
     const sol::optional<std::string> &type ) {
         require_actions();
         require_active_callback(
             has_active_callback, "services.messages.add" );
-        add_script_message( message, type );
+        add_script_message( resolve_world ? resolve_world() : nullptr, message, type );
     } );
     services["messages"] = std::move( messages );
 

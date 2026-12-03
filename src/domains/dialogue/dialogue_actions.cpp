@@ -245,7 +245,7 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
         } else {
             if( is_local_avatar ) {
                 //~ %1$s is a translated item name
-                notify_or_popup_dialogue( "npctalk::transfer_items",
+                notify_or_popup_dialogue( d.world(), "npctalk::transfer_items",
                                           string_format( _( "You don't have a %1$s!" ),
                                                   item::nname( current_item_name ) ) );
             }
@@ -254,12 +254,12 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
         if( is_local_avatar ) {
             if( current_count == 1 ) {
                 //~ %1%s is the NPC name, %2$s is an item
-                notify_or_popup_dialogue( "npctalk::transfer_items",
+                notify_or_popup_dialogue( d.world(), "npctalk::transfer_items",
                                           string_format( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
                                                   item::nname( current_item_name ) ) );
             } else {
                 //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                notify_or_popup_dialogue( "npctalk::transfer_items",
+                notify_or_popup_dialogue( d.world(), "npctalk::transfer_items",
                                           string_format( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
                                                   current_count, item::nname( current_item_name, current_count ) ) );
             }
@@ -359,7 +359,7 @@ talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var messa
             std::string text = message.evaluate( d ).translated();
             expand_dialogue_variable_tags( text, d );
             if( actor == &( actor->world() != nullptr ? *actor->world() : g->runtime() ).player() ) {
-                popup_dialogue_message( text, PF_NONE );
+                popup_dialogue_message( actor->world(), text, PF_NONE );
             }
             actor->add_msg_if_player( severity, text );
         }

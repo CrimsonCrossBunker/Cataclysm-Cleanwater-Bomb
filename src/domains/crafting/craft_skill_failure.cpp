@@ -145,7 +145,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
             if( batch_size > 1 && one_in( 300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( m_info, _( "%s assists with crafting…" ), helper->get_name() );
+                    ccb::sim::messages::push( char_self.world(),  m_info, _( "%s assists with crafting…" ),
+                                              helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 }
@@ -153,7 +154,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
             if( batch_size == 1 && one_in( 300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( m_info, _( "%s could assist you with a batch…" ), helper->get_name() );
+                    ccb::sim::messages::push( char_self.world(),  m_info, _( "%s could assist you with a batch…" ),
+                                              helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s could assist %2s with a batch…" ),
                                             helper->get_name(), char_self.get_name() );
@@ -165,7 +167,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
             if( one_in( 300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( m_info, _( "%s watches you craft…" ), helper->get_name() );
+                    ccb::sim::messages::push( char_self.world(),  m_info, _( "%s watches you craft…" ),
+                                              helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s watches %2s crafts…" ), helper->get_name(),
                                             char_self.get_name() );

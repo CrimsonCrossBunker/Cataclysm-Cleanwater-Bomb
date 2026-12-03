@@ -306,8 +306,8 @@ void process_mp_events()
                             server->post_reject( event.admission,
                                                  "Could not restore player identity; host must check the saved character" );
                         }
-                        add_msg( m_bad,
-                                 _( "Multiplayer join rejected: identity, saved character, or legacy association failed.  No saved character was replaced." ) );
+                        ccb::sim::messages::push( mp_session().world(), m_bad,
+                                                  _( "Multiplayer join rejected: identity, saved character, or legacy association failed.  No saved character was replaced." ) );
                     }
                 }
                 break;

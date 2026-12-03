@@ -357,7 +357,8 @@ void apply_rackable_vehicle_merge( vehicle &veh_self, map *here, vehicle *carry_
     ccb::domains::vehicles::topology::remove_fake_parts( veh_self, *here, /* cleanup = */ true );
     veh_self.refresh();
     //~ %1$s is the vehicle being loaded onto the bicycle rack
-    add_msg( _( "You load the %1$s on the rack." ), carry_veh->name );
+    ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),
+                              _( "You load the %1$s on the rack." ), carry_veh->name );
     here->destroy_vehicle( carry_veh );
     here->dirty_vehicle_list.insert( &veh_self );
     here->set_transparency_cache_dirty( veh_self.sm_pos.z() );
@@ -401,7 +402,8 @@ bool ccb::domains::vehicles::topology::merge_rackable_vehicle( vehicle &veh_self
         apply_rackable_vehicle_merge( veh_self, here, carry_veh, carry_data, relative_dir );
     } else {
         //~ %1$s is the vehicle being loaded onto the bicycle rack
-        add_msg( m_bad, _( "You can't get the %1$s on the rack." ), carry_veh->name );
+        ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),  m_bad,
+                                  _( "You can't get the %1$s on the rack." ), carry_veh->name );
     }
     return found_all_parts;
 }
@@ -521,7 +523,8 @@ bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_s
             return true;
         }
     } else {
-        add_msg( m_bad, _( "Can't merge into %s, the resulting grid would be too big." ), veh_target.name );
+        ccb::sim::messages::push( ( here != nullptr ? here->world() : veh_self.world() ),  m_bad,
+                                  _( "Can't merge into %s, the resulting grid would be too big." ), veh_target.name );
     }
     return false;
 }
@@ -640,7 +643,7 @@ bool ccb::domains::vehicles::topology::remove_carried_vehicle( vehicle &veh_self
             // This part didn't get a carry_names because those are assigned when the carried vehicle is loaded.
             // We can't be sure to which vehicle it really belongs to, so it will be detached from the vehicle.
             // We can at least inform the player that there's something wrong.
-            add_msg( m_warning,
+            ccb::sim::messages::push( here.world(),  m_warning,
                      _( "A part of the vehicle ('%s') has no containing vehicle's name.  It will be detached from the %s vehicle." ),
                      pt.name(),  new_vehicle->name );
 
@@ -661,7 +664,8 @@ bool ccb::domains::vehicles::topology::remove_carried_vehicle( vehicle &veh_self
     }
     if( ccb::domains::vehicles::topology::split_vehicles( veh_self,  here, { carried_parts }, { new_vehicle }, { new_mounts } ) ) {
         //~ %s is the vehicle being loaded onto the bicycle rack
-        add_msg( _( "The %s is being unloaded from the bike rack." ), new_vehicle->name );
+        ccb::sim::messages::push( here.world(),  _( "The %s is being unloaded from the bike rack." ),
+                                  new_vehicle->name );
         bool tracked_parts = false; // if any of the unracked vehicle parts carry a tracked_flag
         for( vehicle_part &part : new_vehicle->parts ) {
             tracked_parts |= part.has_flag( vp_flag::tracked_flag );
@@ -699,7 +703,8 @@ bool ccb::domains::vehicles::topology::remove_carried_vehicle( vehicle &veh_self
             veh_self.parts[rack_part].set_flag( vp_flag::tracked_flag );
         }
         //~ %s is the vehicle being loaded onto the bicycle rack
-        add_msg( m_bad, _( "You can't unload the %s from the bike rack." ), new_vehicle->name );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "You can't unload the %s from the bike rack." ),
+                                  new_vehicle->name );
         return false;
     }
 }

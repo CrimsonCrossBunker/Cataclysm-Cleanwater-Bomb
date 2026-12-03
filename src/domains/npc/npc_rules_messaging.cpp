@@ -7,6 +7,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
+#include "messages.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -40,7 +41,8 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
     }
     // Hallucinations don't make noise when they speak
     if( is_hallucination() ) {
-        add_msg( _( "%1$s saying \"%2$s\"" ), get_name(), formatted_line );
+        ccb::sim::messages::push( player_character.world(),  _( "%1$s saying \"%2$s\"" ), get_name(),
+                                  formatted_line );
         return;
     }
 
@@ -114,7 +116,7 @@ void npc::add_msg_if_player( const game_message_params &params, const std::strin
 
 void npc::add_msg_if_npc( const std::string &msg ) const
 {
-    add_msg( replace_with_npc_name( msg ) );
+    ccb::sim::messages::push( world(),  replace_with_npc_name( msg ) );
 }
 
 void npc::add_msg_player_or_npc( const std::string &player_msg,
@@ -125,7 +127,7 @@ void npc::add_msg_player_or_npc( const std::string &player_msg,
 
 void npc::add_msg_if_npc( const game_message_params &params, const std::string &msg ) const
 {
-    add_msg( params, replace_with_npc_name( msg ) );
+    ccb::sim::messages::push( world(),  params, replace_with_npc_name( msg ) );
 }
 
 void npc::add_msg_player_or_npc( const game_message_params &params,
@@ -139,7 +141,7 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
     viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
                           *world()->player_view() : *g->runtime().player_view();
     if( player_view.sees( here, *this ) ) {
-        Messages::add_observer_msg( params, replace_with_npc_name( npc_msg ), owner );
+        ccb::sim::messages::observer( world(), params, replace_with_npc_name( npc_msg ), owner );
     }
     if( g && !g->multiplayer_session().remote_players.empty() && !npc_msg.empty() ) {
         ccb::sim::MessageSpec spec;

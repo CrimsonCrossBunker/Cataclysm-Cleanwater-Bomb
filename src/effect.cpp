@@ -492,18 +492,18 @@ game_message_type effect_type::lose_game_message_type( int intensity ) const
             return m_neutral;
     }
 }
-void effect_type::add_apply_msg( int intensity ) const
+void effect_type::add_apply_msg( int intensity, const ccb::sim::WorldRuntime *const world ) const
 {
     if( intensity == 0 ) {
         return;
     }
     if( intensity - 1 < static_cast<int>( apply_msgs.size() ) ) {
-        add_msg( apply_msgs[intensity - 1].second,
-                 apply_msgs[intensity - 1].first.translated() );
+        ccb::sim::messages::push( world, apply_msgs[intensity - 1].second,
+                                  apply_msgs[intensity - 1].first.translated() );
     } else if( !apply_msgs.empty() && !apply_msgs[0].first.empty() ) {
         // if the apply message is empty we shouldn't show the message
-        add_msg( apply_msgs[0].second,
-                 apply_msgs[0].first.translated() );
+        ccb::sim::messages::push( world, apply_msgs[0].second,
+                                  apply_msgs[0].first.translated() );
     }
 }
 std::string effect_type::get_apply_memorial_log( const memorial_gender gender ) const
@@ -837,14 +837,15 @@ static bool effect_is_blocked( const efftype_id &e, const effects_map &eff_map )
 }
 
 void effect::decay( std::vector<efftype_id> &rem_ids, std::vector<bodypart_id> &rem_bps,
-                    const time_point &time, const bool player, const effects_map &eff_map )
+                    const time_point &time, const bool player, const effects_map &eff_map,
+                    const ccb::sim::WorldRuntime *const world )
 {
     // Decay intensity if supposed to do so, removing effects at zero intensity
     if( intensity > 0 && eff_type->int_decay_tick != 0 &&
         to_turn<int>( time ) % eff_type->int_decay_tick == 0 &&
         get_max_duration() > get_duration() ) {
         if( eff_type->int_decay_step <= 0 || !effect_is_blocked( eff_type->id, eff_map ) ) {
-            set_intensity( intensity + eff_type->int_decay_step, player );
+            set_intensity( intensity + eff_type->int_decay_step, player, world );
         }
         if( intensity <= 0 ) {
             rem_ids.push_back( get_id() );
@@ -1007,7 +1008,7 @@ int effect::get_effective_intensity() const
     }
 }
 
-int effect::set_intensity( int val, bool alert )
+int effect::set_intensity( int val, bool alert, const ccb::sim::WorldRuntime *const world )
 {
     clamp_intensity();
 
@@ -1020,10 +1021,10 @@ int effect::set_intensity( int val, bool alert )
     // Filter out intensity falling to zero (the effect will be removed later)
     if( alert && val < intensity &&  val != 0 &&
         val - 1 < static_cast<int>( eff_type->decay_msgs.size() ) ) {
-        add_msg( eff_type->decay_msgs[ val - 1 ].second,
-                 eff_type->decay_msgs[ val - 1 ].first.translated() );
+        ccb::sim::messages::push( world, eff_type->decay_msgs[ val - 1 ].second,
+                                  eff_type->decay_msgs[ val - 1 ].first.translated() );
     } else if( alert && val != 0 ) {
-        eff_type->add_apply_msg( val );
+        eff_type->add_apply_msg( val, world );
     }
 
     if( val == 0 && !eff_type->int_decay_remove ) {
@@ -1046,16 +1047,16 @@ int effect::clamp_intensity()
     return intensity;
 }
 
-int effect::mod_intensity( int mod, bool alert )
+int effect::mod_intensity( int mod, bool alert, const ccb::sim::WorldRuntime *const world )
 {
-    return set_intensity( intensity + mod, alert );
+    return set_intensity( intensity + mod, alert, world );
 }
 
-int effect::apply_int_dur_factor( bool alert )
+int effect::apply_int_dur_factor( bool alert, const ccb::sim::WorldRuntime *const world )
 {
     if( eff_type->int_dur_factor != 0_turns ) {
         const int new_intensity = std::ceil( duration / eff_type->int_dur_factor );
-        set_intensity( std::max( 1, new_intensity ), alert );
+        set_intensity( std::max( 1, new_intensity ), alert, world );
     }
     return intensity;
 }

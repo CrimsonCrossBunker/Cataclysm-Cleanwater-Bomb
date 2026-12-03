@@ -147,8 +147,8 @@ bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mou
 
     if( new_destination ) {
         const std::optional<std::vector<tripoint_bub_ms>> try_route =
-        safe_route_to( sim_world().u, mouse_target, 0, []( const std::string & msg ) {
-            add_msg( msg );
+        safe_route_to( sim_world().u, mouse_target, 0, [this]( const std::string & msg ) {
+            ccb::sim::messages::push( &runtime(),  msg );
         } );
         if( try_route.has_value() ) {
             destination_preview = *try_route;
@@ -170,7 +170,8 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
     map &here = runtime().current_map();
     for( const action_id action : actions ) {
         if( !can_interact_at( action, here, target ) ) {
-            add_msg( m_info, _( "That action is no longer available at the selected tile." ) );
+            ccb::sim::messages::push( here.world(),  m_info,
+                                      _( "That action is no longer available at the selected tile." ) );
             return false;
         }
     }
@@ -180,7 +181,8 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
         return action == ACTION_MOVE_UP || action == ACTION_MOVE_DOWN;
     } );
     if( needs_current_tile && target != sim_world().u.pos_bub() ) {
-        add_msg( m_info, _( "Vertical movement can only be queued for your current tile." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "Vertical movement can only be queued for your current tile." ) );
         return false;
     }
 
@@ -192,17 +194,18 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
     }
 
     const std::optional<std::vector<tripoint_bub_ms>> route = safe_route_to( sim_world().u, target, 1,
-    []( const std::string & msg ) {
-        add_msg( msg );
+    [&here]( const std::string & msg ) {
+        ccb::sim::messages::push( here.world(),  msg );
     } );
     if( !route ) {
         return false;
     }
 
     ccb::domains::character::set_destination( sim_world().u,  *route, queued_action );
-    add_msg( m_info, n_gettext( "Queued %d action at the selected tile.",
-                                "Queued %d actions at the selected tile.", actions.size() ),
-             static_cast<int>( actions.size() ) );
+    ccb::sim::messages::push( here.world(),  m_info,
+                              n_gettext( "Queued %d action at the selected tile.",
+                                         "Queued %d actions at the selected tile.", actions.size() ),
+                              static_cast<int>( actions.size() ) );
     return true;
 }
 
@@ -304,7 +307,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
                 }
             }
             if( !snapped ) {
-                add_msg( _( "Nothing relevant near the selected tile." ) );
+                ccb::sim::messages::push( here.world(),  _( "Nothing relevant near the selected tile." ) );
                 return false;
             }
             mouse_target = *snapped;
@@ -333,12 +336,12 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
     const bool is_self = square_dist( mouse_target.xy(), sim_world().u.pos_bub().xy() ) <= 0;
     if( const monster *const mon = runtime().creatures()->creature_at<monster>( mouse_target ) ) {
         if( !sim_world().u.sees( here, *mon ) ) {
-            add_msg( _( "Nothing relevant here." ) );
+            ccb::sim::messages::push( here.world(),  _( "Nothing relevant here." ) );
             return false;
         }
 
         if( !sim_world().u.get_wielded_item() || !sim_world().u.get_wielded_item()->is_gun() ) {
-            add_msg( m_info, _( "You are not wielding a ranged weapon." ) );
+            ccb::sim::messages::push( here.world(),  m_info, _( "You are not wielding a ranged weapon." ) );
             return false;
         }
 
@@ -354,7 +357,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
     } else if( is_adjacent ) {
         act = ACTION_EXAMINE;
     } else {
-        add_msg( _( "Nothing relevant here." ) );
+        ccb::sim::messages::push( here.world(),  _( "Nothing relevant here." ) );
         return false;
     }
 

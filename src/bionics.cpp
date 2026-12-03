@@ -127,10 +127,11 @@ int prompt_bio_remote_choice()
 
 namespace
 {
-void notify_bionic_req_popup( const char *source, const std::string &msg )
+void notify_bionic_req_popup( const ccb::sim::WorldRuntime *const world, const char *source,
+                              const std::string &msg )
 {
     if( ccb::sim::prompts::notify_gameplay_popup( source, msg ) ) {
-        add_msg( m_info, "%s", msg );
+        ccb::sim::messages::push( world, m_info, "%s", msg );
     }
 }
 } // namespace
@@ -149,7 +150,7 @@ bool ccb::domains::character::has_enough_anesth( const Character &char_self,  co
         std::string buffer = _( "You don't have enough anesthetic to perform the installation." );
         buffer += "\n";
         buffer += req_anesth.list_missing();
-        notify_bionic_req_popup( "bionics::has_enough_anesth", buffer );
+        notify_bionic_req_popup( char_self.world(), "bionics::has_enough_anesth", buffer );
         return false;
     }
     return true;
@@ -166,7 +167,7 @@ bool ccb::domains::character::has_installation_requirement( const Character &cha
         std::string buffer = _( "You don't have the required components to perform the installation." );
         buffer += "\n";
         buffer += bid->installation_requirement->list_missing();
-        notify_bionic_req_popup( "bionics::has_installation_requirement", buffer );
+        notify_bionic_req_popup( char_self.world(), "bionics::has_installation_requirement", buffer );
         return false;
     }
 

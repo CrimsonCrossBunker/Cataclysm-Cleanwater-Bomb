@@ -539,11 +539,11 @@ void notify_client_host_died()
 void mp_after_quicksave()
 {
     if( is_host_mode() && is_hosting() ) {
-        add_msg( m_good,
-                 _( "The shared world and guest characters have been saved." ) );
+        ccb::sim::messages::push( mp_session().world(), m_good,
+                                  _( "The shared world and guest characters have been saved." ) );
     } else if( is_client_mode() ) {
-        add_msg( m_info,
-                 _( "Asking the host to save the shared world and your character…" ) );
+        ccb::sim::messages::push( mp_session().world(), m_info,
+                                  _( "Asking the host to save the shared world and your character…" ) );
         client_send( R"({"type":"action","action":"save_request"})" );
     }
 }

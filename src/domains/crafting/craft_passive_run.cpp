@@ -206,6 +206,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         return;
     }
     const recipe_step &step = rec.steps()[step_idx];
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     // Recipe-edit migration: stale passive state on what is now an active step
     // would otherwise advance/finalize the wrong step.  Clear and bail.
     if( step.attention != step_attention::unattended ) {
@@ -223,7 +224,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
         ccb::domains::items::set_passive_start_counter( craft,  0 );
         ccb::domains::items::set_passive_end_counter( craft,  0 );
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
+        rt->item_wakeups()->rebuild_for_item( loc );
         return;
     }
 
@@ -241,7 +242,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     // has been checked this tick; otherwise a lost provider completes the step.
     const acquire_outcome ready_reservation = reserve_step_resources( craft, loc, now );
     if( ready_reservation != acquire_outcome::ok ) {
-        craft_note_reservation_pause( craft, ready_reservation );
+        craft_note_reservation_pause( rt, craft, ready_reservation );
         craft_enter_env_pause( craft, now, loc );
         return;
     }
@@ -494,7 +495,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     ccb::domains::items::set_passive_start_counter( craft,  start_counter );
     ccb::domains::items::set_passive_end_counter( craft,  end_counter );
     if( reservation_result != acquire_outcome::ok ) {
-        craft_note_reservation_pause( craft, reservation_result );
+        craft_note_reservation_pause( crafter.world(), craft, reservation_result );
         craft_enter_env_pause( craft, now, loc );
         g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;

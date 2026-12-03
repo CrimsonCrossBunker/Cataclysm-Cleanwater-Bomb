@@ -835,7 +835,8 @@ void inventory::rust_iron_items()
                 ccb::domains::maps::liquid_from( here,  player_character.pos_bub() ).typeId() == itype_salt_water ) {
                 // rusting never completely destroys an item, so no need to handle return value
                 ccb::domains::items::inc_damage( elem_stack_iter );
-                add_msg( m_bad, _( "Your %s is damaged by rust." ), elem_stack_iter.tname() );
+                ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your %s is damaged by rust." ),
+                                          elem_stack_iter.tname() );
             }
         }
     }

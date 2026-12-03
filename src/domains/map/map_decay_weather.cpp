@@ -5,6 +5,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_tree_birch( "t_tree_birch" );
@@ -106,9 +107,11 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
                                     *map_self.world()->player_view() : *g->runtime().player_view();
         if( player_view.sees( map_self,  pnt ) ) {
             if( item.is_seed() ) {
-                add_msg( m_warning, _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
+                ccb::sim::messages::push( map_self.world(),  m_warning,
+                                          _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
             } else {
-                add_msg( m_warning, _( "Something has crawled out of the %s!" ), item.tname() );
+                ccb::sim::messages::push( map_self.world(),  m_warning, _( "Something has crawled out of the %s!" ),
+                                          item.tname() );
             }
         }
     }

@@ -250,7 +250,7 @@ void spell_effect::pain_split( const spell &sp, Creature &caster, const tripoint
         return;
     }
     sp.make_sound( caster.pos_bub(), caster );
-    add_msg( m_info, _( "Your injuries even out." ) );
+    ccb::sim::messages::push( caster.world(),  m_info, _( "Your injuries even out." ) );
     int num_limbs = 0; // number of limbs effected (broken don't count)
     int total_hp = 0; // total hp among limbs
 

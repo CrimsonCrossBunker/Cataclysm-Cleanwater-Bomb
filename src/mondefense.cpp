@@ -104,8 +104,9 @@ void mdefense::zapback( monster &m, Creature *const source,
         const game_message_type msg_type = ( g != nullptr &&
                                              source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
                                            m_bad : m_info;
-        add_msg( msg_type, _( "Striking the %1$s shocks %2$s!" ),
-                 m.name(), source->disp_name() );
+        ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  msg_type,
+                                  _( "Striking the %1$s shocks %2$s!" ),
+                                  m.name(), source->disp_name() );
     }
 
     const damage_instance shock {
@@ -172,7 +173,8 @@ void mdefense::acidsplash( monster &m, Creature *const source,
     const viewer &player_view = ( m.world() != nullptr &&
                                   m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
     if( player_view.sees( here, m.pos_bub( here ) ) ) {
-        add_msg( m_warning, _( "Acid sprays out of %s as it is hit!" ), m.disp_name() );
+        ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_warning,
+                                  _( "Acid sprays out of %s as it is hit!" ), m.disp_name() );
     }
 }
 

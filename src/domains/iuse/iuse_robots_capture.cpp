@@ -502,7 +502,8 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             }
             p->mod_moves( -to_moves<int>( 1_seconds ) );
         } else {
-            add_msg( _( "The %s can't capture nothing" ), it->tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                      _( "The %s can't capture nothing" ), it->tname() );
             return std::nullopt;
         }
     }

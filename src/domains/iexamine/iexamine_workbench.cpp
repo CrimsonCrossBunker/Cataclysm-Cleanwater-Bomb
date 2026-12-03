@@ -318,11 +318,11 @@ bool can_craft_at_workbench( Character &you )
         return false;
     }
     if( you.has_effect( effect_incorporeal ) ) {
-        add_msg( m_info, _( "You lack the substance to affect anything." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You lack the substance to affect anything." ) );
         return false;
     }
     if( you.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
-        add_msg( m_info, _( "You don't have proper hands to do that." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You don't have proper hands to do that." ) );
         return false;
     }
     return true;

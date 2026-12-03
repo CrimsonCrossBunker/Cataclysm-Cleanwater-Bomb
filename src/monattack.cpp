@@ -8,6 +8,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
 #include "memorial_logger.h"
+#include "messages.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -51,17 +52,18 @@ bool mattack::fungus_fortify( monster *z )
         player_character.has_trait( trait_MARLOSS_BLUE ) &&
         !player_character.crossed_threshold() && !mycus ) {
         // You have the other two.  Is it really necessary for us to fight?
-        add_msg( m_info, _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
-                 z->name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
+                                  z->name() );
         if( rl_dist( z->pos_bub(), player_character.pos_bub() ) < 3 ) {
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "mattack::fungus_fortify",
                     _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
-                add_msg( m_warning,
+                ccb::sim::messages::push( player_character.world(),  m_warning,
                          _( "The %s works several tendrils into your arms, legs, torso, and even neck…" ),
                          z->name() );
                 player_character.hurtall( 1, z );
-                add_msg( m_warning,
+                ccb::sim::messages::push( player_character.world(),  m_warning,
                          _( "You see a clear golden liquid pump through the tendrils--and then lose consciousness." ) );
                 player_character.unset_mutation( trait_MARLOSS );
                 player_character.unset_mutation( trait_MARLOSS_BLUE );
@@ -72,9 +74,9 @@ bool mattack::fungus_fortify( monster *z )
                      z->world()->memorial() != nullptr ? z->world()->memorial() : g->runtime().memorial() ) ).add(
                          pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
                          pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
-                add_msg( m_good,
+                ccb::sim::messages::push( player_character.world(),  m_good,
                          _( "You wake up in a Marloss bush.  Almost *cradled* in it, actually, as though it grew there for you." ) );
-                add_msg( m_good,
+                ccb::sim::messages::push( player_character.world(),  m_good,
                          //~ Beginning to hear the Mycus while conscious: this is it speaking
                          _( "assistance, on an arduous quest.  unity.  together we have reached the door.  now to pass through…" ) );
                 return true;
@@ -98,7 +100,8 @@ bool mattack::fungus_fortify( monster *z )
         }
     }
     if( push_player ) {
-        add_msg( m_bad, _( "You're shoved away as a fungal hedgerow grows!" ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "You're shoved away as a fungal hedgerow grows!" ) );
         g->fling_creature( &player_character, coord_to_angle( z->pos_bub(), player_character.pos_bub() ),
                            rng( 10,
                                 50 ) );
@@ -121,20 +124,23 @@ bool mattack::fungus_fortify( monster *z )
         if( hit_pos == target->pos_bub() && !target->uncanny_dodge() ) {
             const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant();
             //~ %s is bodypart name in accusative.
-            add_msg( m_bad, _( "A fungal tendril bursts forth from the earth and pierces your %s!" ),
-                     body_part_name_accusative( hit ) );
+            ccb::sim::messages::push( player_character.world(),  m_bad,
+                                      _( "A fungal tendril bursts forth from the earth and pierces your %s!" ),
+                                      body_part_name_accusative( hit ) );
             player_character.deal_damage( z,  hit, damage_instance( damage_cut, rng( 5, 11 ) ) );
             player_character.check_dead_state( &here );
             // Probably doesn't have spores available *just* yet.  Let's be nice.
         } else if( monster *const tendril = g->place_critter_at( mon_fungal_tendril, hit_pos ) ) {
-            add_msg( m_bad, _( "A fungal tendril bursts forth from the earth!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_bad,
+                                      _( "A fungal tendril bursts forth from the earth!" ) );
             tendril->make_ally( *z );
         }
         return true;
     }
 
-    add_msg( m_warning, _( "The %s takes aim, and spears at you with a massive tendril!" ),
-             z->name() );
+    ccb::sim::messages::push( player_character.world(),  m_warning,
+                              _( "The %s takes aim, and spears at you with a massive tendril!" ),
+                              z->name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
@@ -154,14 +160,17 @@ bool mattack::fungus_fortify( monster *z )
     // no way to pump spores into a bionic limb
     if( !hit->has_flag( json_flag_BIONIC_LIMB ) && dam > 0 ) {
         //~ 1$s is monster name, 2$s bodypart in accusative
-        add_msg( m_bad, _( "The %1$s sinks its point into your %2$s!" ), z->name(),
-                 body_part_name_accusative( hit ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "The %1$s sinks its point into your %2$s!" ), z->name(),
+                                  body_part_name_accusative( hit ) );
         player_character.add_effect( effect_fungus, 40_minutes, true );
-        add_msg( m_warning, _( "You feel millions of live spores pumping into you…" ) );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "You feel millions of live spores pumping into you…" ) );
     } else {
         //~ 1$s is monster name, 2$s bodypart in accusative
-        add_msg( _( "The %1$s strikes your %2$s, but your armor protects you." ), z->name(),
-                 body_part_name_accusative( hit ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "The %1$s strikes your %2$s, but your armor protects you." ), z->name(),
+                                  body_part_name_accusative( hit ) );
     }
 
     target->on_hit( &here, z, hit,  z->type->melee_skill );
@@ -217,7 +226,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
             if( is_uncanny ) {
                 ccb::domains::character::mod_power_level( *( foe ), -bio_uncanny_dodge->power_trigger );
             }
-            add_msg( m_good,
+            ccb::sim::messages::push( here.world(),  m_good,
                      _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
             foe->i_add( handcuffs );
         } else {
@@ -227,7 +236,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
                 wielded->set_flag( flag_NO_UNWIELD );
             }
             foe->mod_moves( -to_moves<int>( 3_seconds ) );
-            add_msg( m_bad, _( "The robot puts handcuffs on you." ) );
+            ccb::sim::messages::push( here.world(),  m_bad, _( "The robot puts handcuffs on you." ) );
         }
 
         sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
@@ -246,19 +255,20 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
     bool bad_trick = false;
     if( choice == ur_trick ) {
         if( !one_in( foe->get_int() - 10 ) ) {
-            add_msg( m_good,
+            ccb::sim::messages::push( here.world(),  m_good,
                      _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
             z->mod_moves( -to_moves<int>( 3_seconds ) );
             z->anger = -rng( 0, 50 );
             return;
         }
-        add_msg( m_bad, _( "Your awkward movements do not fool the robot." ) );
+        ccb::sim::messages::push( here.world(),  m_bad,
+                                  _( "Your awkward movements do not fool the robot." ) );
         foe->mod_moves( -to_moves<int>( 1_seconds ) );
         bad_trick = true;
     }
 
     if( choice == ur_resist || bad_trick ) {
-        add_msg( m_bad, _( "The robot sprays tear gas!" ) );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "The robot sprays tear gas!" ) );
         z->mod_moves( -to_moves<int>( 2_seconds ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 2 ) ) {
             if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {

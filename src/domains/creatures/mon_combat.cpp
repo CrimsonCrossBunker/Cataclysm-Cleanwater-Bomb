@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "options.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -107,7 +108,7 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
     const viewer &player_view = ( world() != nullptr &&
                                   world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
     if( blocked && player_view.sees( target_map( *this ), *this ) ) {
-        add_msg( m_info, _( "%s blocks the attack!" ), disp_name() );
+        ccb::sim::messages::push( world(),  m_info, _( "%s blocks the attack!" ), disp_name() );
     }
 
     return blocked;
@@ -211,8 +212,9 @@ bool monster::melee_attack( Creature &target, float accuracy )
         if( g != nullptr &&
             &target == &( target.world() != nullptr ? target.world() : &g->runtime() )->u() &&
             u_see_my_spot && !target.in_sleep_state() ) {
-            add_msg( _( "%s stumbles and falls as it attacks you." ),
-                     u_see_me ? disp_name() : _( "something" ) );
+            ccb::sim::messages::push( player_character.world(),
+                                      _( "%s stumbles and falls as it attacks you." ),
+                                      u_see_me ? disp_name() : _( "something" ) );
         }
     }
     target.on_monster_melee_outcome( *this, player_character, u_see_me, u_see_my_spot, u_see_target,
@@ -584,12 +586,14 @@ void avatar::on_monster_melee_outcome( const monster &attacker, const Character 
     if( missed ) {
         if( u_see_spot && !in_sleep_state() ) {
             if( monster_missed ) {
-                add_msg( _( "%s misses you." ), u_see_me ? attacker.disp_name( false, true ) : _( "Something" ) );
+                ccb::sim::messages::push( attacker.world(),  _( "%s misses you." ),
+                                          u_see_me ? attacker.disp_name( false, true ) : _( "Something" ) );
             } else {
-                add_msg( _( "You dodge %s." ), u_see_me ? attacker.disp_name() : _( "something" ) );
+                ccb::sim::messages::push( attacker.world(),  _( "You dodge %s." ),
+                                          u_see_me ? attacker.disp_name() : _( "something" ) );
             }
         } else {
-            add_msg( _( "You dodge an attack from an unseen source." ) );
+            ccb::sim::messages::push( attacker.world(),  _( "You dodge an attack from an unseen source." ) );
         }
     } else if( dealt_any ) {
         if( u_see_spot ) {
@@ -598,19 +602,22 @@ void avatar::on_monster_melee_outcome( const monster &attacker, const Character 
             if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
                 play_hurt_sfx( false );
             }
-            add_msg( m_bad, _( "%1$s hits your %2$s." ),
+            ccb::sim::messages::push( attacker.world(),  m_bad, _( "%1$s hits your %2$s." ),
                      u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
                      body_part_name_accusative( bp_hit ) );
         } else {
-            add_msg( m_bad, _( "Something hits your %s." ), body_part_name_accusative( bp_hit ) );
+            ccb::sim::messages::push( attacker.world(),  m_bad, _( "Something hits your %s." ),
+                                      body_part_name_accusative( bp_hit ) );
         }
     } else if( u_see_spot ) {
-        add_msg( _( "%1$s hits your %2$s, but your %3$s protects you." ),
-                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                 body_part_name_accusative( bp_hit ), skin_name() );
+        ccb::sim::messages::push( attacker.world(),
+                                  _( "%1$s hits your %2$s, but your %3$s protects you." ),
+                                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                  body_part_name_accusative( bp_hit ), skin_name() );
     } else {
-        add_msg( _( "Something hits your %1$s, but your %2$s protects you." ),
-                 body_part_name_accusative( bp_hit ), skin_name() );
+        ccb::sim::messages::push( attacker.world(),
+                                  _( "Something hits your %1$s, but your %2$s protects you." ),
+                                  body_part_name_accusative( bp_hit ), skin_name() );
     }
 }
 
@@ -625,28 +632,30 @@ void Character::on_monster_melee_outcome( const monster &attacker, const Charact
     if( missed ) {
         if( !in_sleep_state() ) {
             if( monster_missed ) {
-                add_msg( _( "%1$s misses %2$s!" ),
+                ccb::sim::messages::push( attacker.world(),  _( "%1$s misses %2$s!" ),
                          u_see_me ? attacker.disp_name( false, true ) : _( "Something" ), disp_name() );
             } else {
-                add_msg( _( "%1$s dodges %2$s attack." ),
+                ccb::sim::messages::push( attacker.world(),  _( "%1$s dodges %2$s attack." ),
                          disp_name(), u_see_me ? attacker.name() : _( "something" ) );
             }
         }
     } else if( dealt_any ) {
         if( attacker.has_effect( effect_ridden ) && attacker.has_flag( mon_flag_RIDEABLE_MECH ) &&
             attacker.pos_bub() == observer.pos_bub() ) {
-            add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), attacker.name(), disp_name(),
-                     total_dealt );
+            ccb::sim::messages::push( attacker.world(),  m_good, _( "Your %1$s hits %2$s for %3$d damage!" ),
+                                      attacker.name(), disp_name(),
+                                      total_dealt );
         } else {
-            add_msg( _( "%1$s hits %2$s %3$s." ),
+            ccb::sim::messages::push( attacker.world(),  _( "%1$s hits %2$s %3$s." ),
                      u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
                      disp_name( true ), body_part_name_accusative( bp_hit ) );
         }
     } else {
-        add_msg( _( "%1$s hits %2$s %3$s but is stopped by %4$s %5$s." ),
-                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                 disp_name( true ), body_part_name_accusative( bp_hit ), disp_name( true ),
-                 skin_name() );
+        ccb::sim::messages::push( attacker.world(),
+                                  _( "%1$s hits %2$s %3$s but is stopped by %4$s %5$s." ),
+                                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                  disp_name( true ), body_part_name_accusative( bp_hit ), disp_name( true ),
+                                  skin_name() );
     }
 }
 
@@ -662,22 +671,24 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
     if( dealt_any ) {
         if( attacker.has_effect( effect_ridden ) && attacker.has_flag( mon_flag_RIDEABLE_MECH ) &&
             attacker.pos_bub() == observer.pos_bub() ) {
-            add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), attacker.get_name(),
-                     disp_name(), total_dealt );
+            ccb::sim::messages::push( attacker.world(),  m_good, _( "Your %1$s hits %2$s for %3$d damage!" ),
+                                      attacker.get_name(),
+                                      disp_name(), total_dealt );
         }
         if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                 ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
             if( !u_see_me && u_see_target ) {
-                add_msg( _( "Something hits the %1$s!" ), disp_name() );
+                ccb::sim::messages::push( attacker.world(),  _( "Something hits the %1$s!" ), disp_name() );
             } else if( !u_see_target ) {
-                add_msg( _( "The %1$s hits something!" ), attacker.name() );
+                ccb::sim::messages::push( attacker.world(),  _( "The %1$s hits something!" ), attacker.name() );
             } else {
-                add_msg( _( "The %1$s hits %2$s!" ), attacker.name(), disp_name() );
+                ccb::sim::messages::push( attacker.world(),  _( "The %1$s hits %2$s!" ), attacker.name(),
+                                          disp_name() );
             }
         }
     } else if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
             ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
-        add_msg( _( "%1$s hits %2$s but is stopped by its %3$s." ),
+        ccb::sim::messages::push( attacker.world(),  _( "%1$s hits %2$s but is stopped by its %3$s." ),
                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
                  disp_name(), skin_name() );
     }

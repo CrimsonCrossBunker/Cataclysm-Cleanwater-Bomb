@@ -23,14 +23,16 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
     avatar &player_character = runtime().u();
 
     if( !can_interact_at( action, here, target ) ) {
-        add_msg( m_info, _( "That action is no longer available at the selected tile." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "That action is no longer available at the selected tile." ) );
         return;
     }
 
     const bool vertical_action = action == ACTION_MOVE_UP || action == ACTION_MOVE_DOWN;
     if( ( vertical_action && target != player_character.pos_bub() ) ||
         ( !vertical_action && square_dist( target.xy(), player_character.pos_bub().xy() ) > 1 ) ) {
-        add_msg( m_info, _( "You are no longer close enough to perform that action." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "You are no longer close enough to perform that action." ) );
         return;
     }
 
@@ -41,7 +43,8 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
         case ACTION_CLOSE:
             if( player_character.is_mounted() &&
                 !player_character.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-                add_msg( m_info, _( "You can't close things while you're riding." ) );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "You can't close things while you're riding." ) );
             } else {
                 player_character.assign_activity( close_tile_activity_actor( target ) );
             }
@@ -69,7 +72,7 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
             break;
         }
         default:
-            add_msg( m_info, _( "That action cannot be queued." ) );
+            ccb::sim::messages::push( player_character.world(),  m_info, _( "That action cannot be queued." ) );
             break;
     }
 }

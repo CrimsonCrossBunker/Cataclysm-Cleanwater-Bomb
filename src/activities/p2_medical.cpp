@@ -204,7 +204,8 @@ void update_healed_npc_opinion( Character &who, Character &patient, npc &patient
     if( trust_gain > 0 || value_gain > 0 ) {
         patient_npc.op_of_u.trust += trust_gain;
         patient_npc.op_of_u.value += value_gain;
-        add_msg( m_good, _( "%s appreciates your medical help." ), patient.disp_name() );
+        ccb::sim::messages::push( who.world(),  m_good, _( "%s appreciates your medical help." ),
+                                  patient.disp_name() );
     }
 }
 
@@ -390,7 +391,8 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
     const requirement_data &reqs = fix.get_requirements();
     const temp_crafting_inventory &inv = who.crafting_inventory();
     if( !reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
-        add_msg( m_info, _( "You are currently unable to heal the %s." ), healed_bp->name.translated() );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You are currently unable to heal the %s." ),
+                                  healed_bp->name.translated() );
         return;
     }
     for( const auto &e : reqs.get_components() ) {
@@ -421,7 +423,7 @@ void fix_wound_activity_actor::finish( player_activity &act, Character &who )
         who.practice_proficiency( wound_prof.prof, fix.time );
     }
 
-    add_msg( m_good, fix.success_msg.translated() );
+    ccb::sim::messages::push( who.world(),  m_good, fix.success_msg.translated() );
 }
 
 void fix_wound_activity_actor::serialize( JsonOut &jsout ) const

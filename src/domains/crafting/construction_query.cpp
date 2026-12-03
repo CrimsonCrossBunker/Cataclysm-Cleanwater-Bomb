@@ -522,7 +522,7 @@ void finish_place_construction(
                   player_character.world()->active_map_context() != nullptr ) ?
                 player_character.world()->current_map() : g->runtime().current_map();
     if( valid.find( pnt ) == valid.end() ) {
-        cons.front()->explain_failure( pnt );
+        cons.front()->explain_failure( here.world(), pnt );
         return;
     }
     // Maybe there is already a partial_con on an existing trap, that isn't caught by the usual trap-checking.

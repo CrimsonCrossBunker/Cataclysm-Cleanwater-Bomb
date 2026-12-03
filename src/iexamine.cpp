@@ -151,7 +151,7 @@ void iexamine::none( Character &p, const tripoint_bub_ms &examp )
     map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
                 ? p.world()->current_map()
                 : g->runtime().current_map();
-    add_msg( _( "That is a %s." ), here.name( examp ) );
+    ccb::sim::messages::push( p.world(),  _( "That is a %s." ), here.name( examp ) );
 }
 
 bool iexamine::always_false( const tripoint_bub_ms &/*examp*/ )

@@ -5,8 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "protocol/handles.h"
@@ -58,6 +60,52 @@ class MessageSink
 
     private:
         std::vector<SequencedMessage> buffer_;
+};
+
+/**
+ * Virtual backend interface allowing full engine or test message logs
+ * (with cooldowns, formatting, and JSON serialization) to attach to a
+ * WorldRuntime without pulling legacy message dependencies into L1.
+ */
+class IWorldMessageBackend
+{
+    public:
+        virtual ~IWorldMessageBackend() = default;
+
+        virtual void push( std::string text, int type, int flags,
+                           const std::string *exclude_player_id ) = 0;
+        virtual void clear() = 0;
+        virtual void deactivate() = 0;
+        virtual std::size_t size() const = 0;
+        virtual std::vector<std::pair<std::string, std::string>> recent(
+                    std::size_t count, bool formatted,
+                    const std::string *recipient_player_id ) const = 0;
+};
+
+/**
+ * Per-world gameplay message log owned by WorldRuntime.
+ */
+class WorldMessages
+{
+    public:
+        void set_backend( std::shared_ptr<IWorldMessageBackend> backend ) noexcept {
+            backend_ = std::move( backend );
+        }
+        const std::shared_ptr<IWorldMessageBackend> &backend() const noexcept {
+            return backend_;
+        }
+
+        void push( std::string text, int type = 5 /* m_neutral */, int flags = 0 );
+        void clear();
+        void deactivate();
+        std::size_t size() const;
+        std::vector<std::pair<std::string, std::string>> recent(
+                    std::size_t count, bool formatted = false ) const;
+
+    private:
+        std::vector<std::pair<std::string, std::string>> entries_;
+        bool active_ = true;
+        std::shared_ptr<IWorldMessageBackend> backend_;
 };
 
 } // namespace ccb::sim

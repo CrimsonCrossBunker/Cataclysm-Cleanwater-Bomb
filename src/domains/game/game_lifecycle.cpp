@@ -272,7 +272,7 @@ void game::reset_game_state()
     sim_world().faction_manager_ptr->clear();
     sim_world().power_networks_ptr->clear();
     runtime().missions()->clear_all();
-    Messages::clear_messages();
+    ccb::sim::messages::clear( &runtime() );
     sim_world().timed_events = timed_event_manager();
 
     SCT.vSCT.clear(); //Delete pending messages
@@ -428,7 +428,7 @@ bool game::is_game_over()
         }
         bury_screen();
         ccb::sim::scripting::domain_script_port( &runtime() ).notify_avatar_death( sim_world().u );
-        Messages::deactivate();
+        ccb::sim::messages::deactivate( &runtime() );
         if( options_manager::get_option<std::string>( runtime().options(),  "DEATHCAM" ) == "always" ) {
             sim_world().uquit = QUIT_WATCH;
         } else if( options_manager::get_option<std::string>( runtime().options(),  "DEATHCAM" ) == "ask" ) {
@@ -468,7 +468,7 @@ void game::bury_screen() const
 void game::death_screen()
 {
     sim_world().gamemode->game_over();
-    Messages::display_messages();
+    ccb::sim::messages::display( &runtime() );
     sim_world().u.get_avatar_diary()->death_entry();
     ccb::sim::prompts::show_scores_ui();
     disp_NPC_epilogues();

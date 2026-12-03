@@ -85,7 +85,7 @@ void teleporter_list::translocate( ccb::sim::WorldRuntime &rt,
 {
     if( known_teleporters.empty() ) {
         // we can't go somewhere if we don't know how to get there!
-        add_msg( m_bad, _( "No translocator target known." ) );
+        ccb::sim::messages::push( &rt,  m_bad, _( "No translocator target known." ) );
         return;
     }
     std::vector<std::pair<ccb::protocol::world_coord, std::string>> entries;
@@ -100,7 +100,7 @@ void teleporter_list::translocate( ccb::sim::WorldRuntime &rt,
         omt_dest = tripoint_abs_omt( chosen->x, chosen->y, chosen->z );
     }
     if( !omt_dest ) {
-        add_msg( _( "Teleport canceled." ) );
+        ccb::sim::messages::push( &rt,  _( "Teleport canceled." ) );
         return;
     }
 
@@ -111,14 +111,14 @@ void teleporter_list::translocate( ccb::sim::WorldRuntime &rt,
         if( you && you == &( you->world() != nullptr ? you->world()->u() : g->runtime().u() ) ) {
             valid_targets = true;
             if( !place_avatar_overmap( *you, *omt_dest ) ) {
-                add_msg( _( "Failed to teleport.  Teleporter obstructed or destroyed." ) );
+                ccb::sim::messages::push( &rt,  _( "Failed to teleport.  Teleporter obstructed or destroyed." ) );
                 deactivate_teleporter( *omt_dest, pt );
             }
         }
     }
 
     if( !valid_targets ) {
-        add_msg( _( "No valid targets to teleport." ) );
+        ccb::sim::messages::push( &rt,  _( "No valid targets to teleport." ) );
     }
 }
 

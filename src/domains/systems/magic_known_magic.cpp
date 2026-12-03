@@ -266,21 +266,24 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
     }
 }
 
-void known_magic::forget_spell( const std::string &sp )
+void known_magic::forget_spell( const std::string &sp, const ccb::sim::WorldRuntime *const world )
 {
-    forget_spell( spell_id( sp ) );
+    forget_spell( spell_id( sp ), world );
 }
 
-void known_magic::forget_spell( const spell_id &sp )
+void known_magic::forget_spell( const spell_id &sp, const ccb::sim::WorldRuntime *const world )
 {
     if( !knows_spell( sp ) ) {
         debugmsg( "Can't forget a spell you don't know!" );
         return;
     }
-    add_msg( m_bad, _( "All knowledge of %s leaves you." ), sp->name );
+    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world :
+            ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::messages::push( rt, m_bad, _( "All knowledge of %s leaves you." ), sp->name );
     // TODO: add parameter for owner of known_magic for this function
-    ( *g->runtime().events() ).send<event_type::character_forgets_spell>( g->runtime().player().getID(),
-            sp->id );
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_forgets_spell>( rt->player().getID(), sp->id );
+    }
     spellbook.erase( sp );
 }
 
@@ -630,7 +633,7 @@ void known_magic::on_mutation_loss( const trait_id &mid, Character &guy )
         if( new_level > 0 ) {
             temp_sp.set_level( guy, new_level );
         } else {
-            forget_spell( sp.first );
+            forget_spell( sp.first, guy.world() );
         }
     }
 }

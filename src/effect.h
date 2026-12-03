@@ -28,6 +28,11 @@ class JsonObject;
 class JsonOut;
 class effect_type;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -139,7 +144,7 @@ class effect_type
         game_message_type lose_game_message_type( int intensity = 1 ) const;
 
         // adds a message to the log for applying an effect
-        void add_apply_msg( int intensity ) const;
+        void add_apply_msg( int intensity, const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         /** Returns the memorial log added when a new effect is obtained. */
         std::string get_apply_memorial_log( memorial_gender gender ) const;
@@ -320,7 +325,8 @@ class effect
          *  if their duration is <= 0. This is called in the middle of a loop through all effects, which is
          *  why we aren't allowed to remove the effects here. */
         void decay( std::vector<efftype_id> &rem_ids, std::vector<bodypart_id> &rem_bps,
-                    const time_point &time, bool player, const effects_map &eff_map = effects_map() );
+                    const time_point &time, bool player, const effects_map &eff_map = effects_map(),
+                    const ccb::sim::WorldRuntime *world = nullptr );
 
         /** Returns the remaining duration of an effect. */
         time_duration get_duration() const;
@@ -367,7 +373,8 @@ class effect
          * @param alert whether decay messages should be displayed
          * @return new intensity of the effect after val subjected to above cap
          */
-        int set_intensity( int val, bool alert = false );
+        int set_intensity( int val, bool alert = false,
+                           const ccb::sim::WorldRuntime *world = nullptr );
 
         /**
          * Clamps intensity of effect to range [1..max_intensity]
@@ -381,13 +388,15 @@ class effect
          * @param alert whether decay messages should be displayed
          * @return new intensity of the effect after modification and capping
          */
-        int mod_intensity( int mod, bool alert = false );
+        int mod_intensity( int mod, bool alert = false,
+                           const ccb::sim::WorldRuntime *world = nullptr );
 
         /**
          * Set intensity of effect if it is duration based
          * @return potentially updated intensity of the effect
          */
-        int apply_int_dur_factor( bool alert = false );
+        int apply_int_dur_factor( bool alert = false,
+                                  const ccb::sim::WorldRuntime *world = nullptr );
 
         /** Returns the string id of the resist trait to be used in has_trait("id"). */
         const std::vector<trait_id> &get_resist_traits() const;

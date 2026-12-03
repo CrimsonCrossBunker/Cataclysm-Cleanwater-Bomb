@@ -4,6 +4,11 @@
 
 #include "domains/iuse/iuse_actor_transform_tools.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 
 /**
  * Starts a fire instantly
@@ -165,7 +170,8 @@ class inscribe_actor : public iuse_actor
         translation verb;
         translation gerund;
 
-        bool item_inscription( item &tool, item &cut ) const;
+        bool item_inscription( item &tool, item &cut,
+                               const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         explicit inscribe_actor( const std::string &type = "inscribe" ) : iuse_actor( type ) {}
         std::optional<std::string> inscription_gerund() const override {

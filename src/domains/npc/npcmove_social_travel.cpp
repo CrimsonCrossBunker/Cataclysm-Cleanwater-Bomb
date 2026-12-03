@@ -7,6 +7,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 #include "clzones.h"
+#include "messages.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -225,10 +226,12 @@ void npc::mug_player( Character &mark )
         // Describe the action
         if( &mark != &player_character ) {
             if( u_see ) {
-                add_msg( _( "%1$s takes %2$s's money!" ), get_name(), mark.get_name() );
+                ccb::sim::messages::push( player_character.world(),  _( "%1$s takes %2$s's money!" ), get_name(),
+                                          mark.get_name() );
             }
         } else {
-            add_msg( m_bad, _( "%s takes your money!" ), get_name() );
+            ccb::sim::messages::push( player_character.world(),  m_bad, _( "%s takes your money!" ),
+                                      get_name() );
         }
         return;
     }
@@ -275,10 +278,12 @@ void npc::mug_player( Character &mark )
     }
     if( &mark != &player_character ) {
         if( u_see ) {
-            add_msg( _( "%1$s takes %2$s's %3$s." ), get_name(), mark.get_name(), stolen.tname() );
+            ccb::sim::messages::push( player_character.world(),  _( "%1$s takes %2$s's %3$s." ), get_name(),
+                                      mark.get_name(), stolen.tname() );
         }
     } else {
-        add_msg( m_bad, _( "%1$s takes your %2$s." ), get_name(), stolen.tname() );
+        ccb::sim::messages::push( player_character.world(),  m_bad, _( "%1$s takes your %2$s." ),
+                                  get_name(), stolen.tname() );
     }
     mod_moves( -get_speed() );
     if( &mark == &player_character ) {

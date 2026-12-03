@@ -491,13 +491,13 @@ void weather_sound( const translation &sound_message, std::string_view sound_eff
                       player_character.world()->current_map() : g->runtime().current_map();
     if( !player_character.has_effect( effect_sleep ) && !player_character.is_deaf() ) {
         if( here.get_abs_sub().z() >= 0 ) {
-            add_msg( sound_message );
+            ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
                 sfx::play_variant_sound( "environment", sound_effect, 80, random_direction() );
             }
         } else if( one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() /
                 player_character.hearing_ability() ), 1 ) ) ) {
-            add_msg( sound_message );
+            ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
                 sfx::play_variant_sound(
                     "environment", sound_effect,

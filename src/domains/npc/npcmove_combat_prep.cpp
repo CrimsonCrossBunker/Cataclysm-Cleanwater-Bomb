@@ -8,6 +8,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );
@@ -630,7 +631,7 @@ void npc::do_reload( const item_location &it )
     viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
                           *world()->player_view() : *g->runtime().player_view();
     if( player_view.sees( here, *this ) ) {
-        add_msg( _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
+        ccb::sim::messages::push( here.world(),  _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
         sfx::play_variant_sound( "reload", it->typeId().str(), sfx::get_heard_volume( pos_bub() ),
                                  sfx::get_heard_angle( pos_bub() ) );
     }

@@ -78,8 +78,9 @@ void tent_placement_activity_actor::finish( player_activity &act, Character &p )
     }
     here.furn_set( p.pos_bub() + target, door_closed );
 
-    add_msg( m_info, _( "You set up the %s on the ground." ), it.tname() );
-    add_msg( m_info, _( "Examine the center square to pack it up again." ) );
+    ccb::sim::messages::push( p.world(),  m_info, _( "You set up the %s on the ground." ), it.tname() );
+    ccb::sim::messages::push( p.world(),  m_info,
+                              _( "Examine the center square to pack it up again." ) );
     act.set_to_null();
 }
 
@@ -223,8 +224,9 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
         } else {
             you.cancel_activity();
         }
-        add_msg( m_info, _( "%s did not find an unfinished construction at the activity spot." ),
-                 you.disp_name() );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "%s did not find an unfinished construction at the activity spot." ),
+                                  you.disp_name() );
         return;
     }
     if( server_owned && pc->counter >= 10000000 ) {
@@ -235,7 +237,8 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     // if you ( or NPC ) are finishing someone else's started construction...
     const construction &built = pc->id.obj();
     if( !you.has_trait( trait_DEBUG_HS ) && !you.meets_skill_requirements( built ) ) {
-        add_msg( m_info, _( "%s can't work on this construction anymore." ), you.disp_name() );
+        ccb::sim::messages::push( you.world(),  m_info, _( "%s can't work on this construction anymore." ),
+                                  you.disp_name() );
         you.cancel_activity();
         if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
                you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {

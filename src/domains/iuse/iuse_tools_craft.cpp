@@ -483,7 +483,8 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
             }
         }
         if( candidates.empty() ) {
-            add_msg( m_info, _( "You don't have any guns to modify." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "You don't have any guns to modify." ) );
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
@@ -498,7 +499,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
     }
 
     if( !loc ) {
-        add_msg( m_info, _( "Never mind." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, _( "Never mind." ) );
         return std::nullopt;
     }
 
@@ -574,7 +575,8 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
             }
         }
         if( candidates.empty() ) {
-            add_msg( m_info, _( "You don't have compatible tools." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "You don't have compatible tools." ) );
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
@@ -588,7 +590,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
     }
 
     if( !loc ) {
-        add_msg( m_info, _( "Never mind." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, _( "Never mind." ) );
         return std::nullopt;
     }
 
@@ -650,7 +652,8 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
             if( !p->wield( *it ) ) {
                 // Will likely happen if it is too heavy, or the player is
                 // wielding something that can't be unwielded
-                add_msg( m_bad, "%s", p->can_wield( *it ).str() );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad, "%s",
+                                          p->can_wield( *it ).str() );
                 return nullptr;
             }
             // `it` is no longer the item we are using (note that `player::wielded` is a value).

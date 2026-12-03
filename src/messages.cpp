@@ -61,7 +61,7 @@ struct game_message {
                   const time_point &when = calendar::turn_zero ) :
         message( std::move( msg ) ),
         timestamp_in_turns( when ),
-        timestamp_in_user_actions( g->get_user_action_counter() ),
+        timestamp_in_user_actions( g != nullptr ? g->get_user_action_counter() : 0 ),
         type( t ) {
     }
 
@@ -123,7 +123,7 @@ struct game_message {
     }
 };
 
-class messages_impl
+class messages_impl final : public ccb::sim::IWorldMessageBackend
 {
     public:
         std::deque<game_message> messages;   // Messages to be printed
@@ -131,6 +131,39 @@ class messages_impl
         time_point curmes = calendar::turn_zero; // The last-seen message.
         bool active = true;
         const ccb::sim::WorldRuntime *world = nullptr;
+
+        void push( std::string text, const int type, const int flags,
+                   const std::string *const exclude_player_id ) override {
+            std::optional<player_id> exclude;
+            if( exclude_player_id != nullptr && !exclude_player_id->empty() ) {
+                exclude.emplace( *exclude_player_id );
+            }
+            add_msg_string( std::move( text ), static_cast<game_message_type>( type ),
+                            static_cast<game_message_flags>( flags ), exclude );
+        }
+
+        void clear() override {
+            messages.clear();
+            active = true;
+        }
+
+        void deactivate() override {
+            active = false;
+        }
+
+        std::size_t size() const override {
+            return messages.size();
+        }
+
+        std::vector<std::pair<std::string, std::string>> recent(
+                    const std::size_t count, const bool formatted,
+        const std::string *const recipient_player_id ) const override {
+            std::optional<player_id> recipient;
+            if( recipient_player_id != nullptr && !recipient_player_id->empty() ) {
+                recipient.emplace( *recipient_player_id );
+            }
+            return recent_messages( count, formatted, recipient );
+        }
 
         bool has_undisplayed_messages() const {
             return !messages.empty() && messages.back().turn() > curmes;
@@ -169,7 +202,7 @@ class messages_impl
             // coalesce messages
             last_msg.count++;
             last_msg.timestamp_in_turns = now;
-            last_msg.timestamp_in_user_actions = g->get_user_action_counter();
+            last_msg.timestamp_in_user_actions = g != nullptr ? g->get_user_action_counter() : 0;
             last_msg.type = m.type;
 
             return true;
@@ -206,8 +239,8 @@ class messages_impl
                 return;
             }
 
-            unsigned int message_limit = options_manager::get_option<int>( ( g != nullptr ?
-                g->runtime().options() : nullptr ),  "MESSAGE_LIMIT" );
+            unsigned int message_limit = options_manager::get_option<int>(
+                                             world != nullptr ? world->options() : nullptr, "MESSAGE_LIMIT" );
             while( messages.size() > message_limit ) {
                 messages.pop_front();
             }
@@ -261,8 +294,8 @@ class messages_impl
 
         void modify_msg_with_exclamations( std::string &msg, game_message_type const type ) {
             // add smileys to messages if the player is high on weed
-            Character *p_char = &g->runtime().player();
-            if( !p_char->has_effect( effect_weed_high ) ) {
+            Character *p_char = world != nullptr ? world->primary_character() : nullptr;
+            if( p_char == nullptr || !p_char->has_effect( effect_weed_high ) ) {
                 return;
             }
 
@@ -447,103 +480,37 @@ class messages_impl
         }
 };
 
-// Messages object.
-messages_impl player_messages;
+messages_impl *ensure_impl( const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    const std::shared_ptr<ccb::sim::IWorldMessageBackend> &existing = world->messages().backend();
+    if( existing ) {
+        return static_cast<messages_impl *>( existing.get() );
+    }
+    std::shared_ptr<messages_impl> created = std::make_shared<messages_impl>();
+    created->world = world;
+    world->messages().set_backend( created );
+    return created.get();
+}
+
+const messages_impl *peek_impl( const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    return static_cast<const messages_impl *>( world->messages().backend().get() );
+}
 
 bool message_exceeds_ttl( const game_message &message )
 {
-    return message_ttl > 0 &&
+    return g != nullptr && message_ttl > 0 &&
            message.timestamp_in_user_actions + message_ttl <= g->get_user_action_counter();
 }
 
-} //namespace
-
-std::vector<std::pair<std::string, std::string>> Messages::recent_messages( const size_t count )
-{
-    return player_messages.recent_messages( count );
-}
-
-std::vector<std::pair<std::string, std::string>> Messages::recent_messages_with_formatting(
-    const size_t count )
-{
-    return player_messages.recent_messages( count, true );
-}
-
-bool Messages::has_debug_filter( debugmode::debug_filter type )
-{
-    return debug_mode && debugmode::enabled_filters.count( type ) == 1;
-}
-
-void Messages::serialize( JsonOut &json )
-{
-    json.member( "player_messages" );
-    json.start_object();
-    json.member( "messages", player_messages.messages );
-    json.member( "curmes", player_messages.curmes );
-    json.end_object();
-}
-
-void Messages::deserialize( const JsonObject &json )
-{
-    if( !json.has_member( "player_messages" ) ) {
-        return;
-    }
-
-    JsonObject obj = json.get_object( "player_messages" );
-    obj.read( "messages", player_messages.messages );
-    obj.read( "curmes", player_messages.curmes );
-}
-
-void Messages::bind_world( const ccb::sim::WorldRuntime *const world ) noexcept
-{
-    player_messages.world = world;
-}
-
-void Messages::add_msg( std::string msg )
-{
-    player_messages.add_msg_string( std::move( msg ) );
-}
-
-void Messages::add_msg( const game_message_params &params, std::string msg )
-{
-    player_messages.add_msg_string( std::move( msg ), params );
-}
-
-void Messages::add_observer_msg( const game_message_params &params, std::string message,
-                                 const std::optional<player_id> &owner )
-{
-    player_messages.add_msg_string( std::move( message ), params.type, params.flags, owner );
-}
-
-std::vector<std::pair<std::string, std::string>> Messages::recent_messages_for_player(
-    size_t count, const player_id &recipient )
-{
-    return player_messages.recent_messages( count, false, recipient );
-}
-
-void Messages::clear_messages()
-{
-    player_messages.messages.clear();
-    player_messages.active = true;
-}
-
-void Messages::deactivate()
-{
-    player_messages.active = false;
-}
-
-size_t Messages::size()
-{
-    return player_messages.messages.size();
-}
-
-bool Messages::has_undisplayed_messages()
-{
-    return player_messages.has_undisplayed_messages();
-}
-
 // Returns pairs of message log type id and untranslated name
-static const std::vector<std::pair<game_message_type, const char *>> &msg_type_and_names()
+const std::vector<std::pair<game_message_type, const char *>> &msg_type_and_names()
 {
     static const std::vector<std::pair<game_message_type, const char *>> type_n_names = {
         { m_good, translate_marker_context( "message type", "good" ) },
@@ -557,14 +524,134 @@ static const std::vector<std::pair<game_message_type, const char *>> &msg_type_a
     return type_n_names;
 }
 
-void Messages::display_messages()
+} // namespace
+
+namespace ccb::sim::messages
 {
-    const time_point now = calendar::now( player_messages.world );
+
+std::vector<std::pair<std::string, std::string>> recent(
+            const WorldRuntime *const world, const size_t count, const bool formatted )
+{
+    const messages_impl *const impl = peek_impl( world );
+    return impl != nullptr ? impl->recent_messages( count, formatted ) :
+           std::vector<std::pair<std::string, std::string>>();
+}
+
+bool filter( debugmode::debug_filter type )
+{
+    return debug_mode && debugmode::enabled_filters.count( type ) == 1;
+}
+
+void serialize( const WorldRuntime *const world, JsonOut &json )
+{
+    const messages_impl *const impl = peek_impl( world );
+    json.member( "player_messages" );
+    json.start_object();
+    if( impl != nullptr ) {
+        json.member( "messages", impl->messages );
+        json.member( "curmes", impl->curmes );
+    } else {
+        json.member( "messages", std::deque<game_message>() );
+        json.member( "curmes", calendar::turn_zero );
+    }
+    json.end_object();
+}
+
+void deserialize( const WorldRuntime *const world, const JsonObject &json )
+{
+    messages_impl *const impl = ensure_impl( world );
+    if( impl == nullptr || !json.has_member( "player_messages" ) ) {
+        return;
+    }
+
+    JsonObject obj = json.get_object( "player_messages" );
+    obj.read( "messages", impl->messages );
+    obj.read( "curmes", impl->curmes );
+}
+
+void bind_world( const WorldRuntime *const world ) noexcept
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->world = world;
+    }
+}
+
+void push( const WorldRuntime *const world, std::string msg )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->add_msg_string( std::move( msg ) );
+    }
+}
+
+void push( const WorldRuntime *const world, const game_message_params &params, std::string msg )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->add_msg_string( std::move( msg ), params );
+    }
+}
+
+void emit_debug( const WorldRuntime *const world, const debugmode::debug_filter,
+                 const std::string &msg )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->add_msg_string( std::string( msg ), m_debug, gmf_none );
+    }
+}
+
+void observer( const WorldRuntime *const world, const game_message_params &params,
+               std::string message, const std::optional<player_id> &owner )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->add_msg_string( std::move( message ), params.type, params.flags, owner );
+    }
+}
+
+std::vector<std::pair<std::string, std::string>> recent_for_player(
+            const WorldRuntime *const world, const size_t count, const player_id &recipient )
+{
+    const messages_impl *const impl = peek_impl( world );
+    return impl != nullptr ? impl->recent_messages( count, false, recipient ) :
+           std::vector<std::pair<std::string, std::string>>();
+}
+
+void clear( const WorldRuntime *const world )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->clear();
+    }
+}
+
+void deactivate( const WorldRuntime *const world )
+{
+    if( messages_impl *const impl = ensure_impl( world ) ) {
+        impl->deactivate();
+    }
+}
+
+size_t size( const WorldRuntime *const world )
+{
+    const messages_impl *const impl = peek_impl( world );
+    return impl != nullptr ? impl->size() : 0;
+}
+
+bool has_undisplayed( const WorldRuntime *const world )
+{
+    const messages_impl *const impl = peek_impl( world );
+    return impl != nullptr && impl->has_undisplayed_messages();
+}
+
+void display( const WorldRuntime *const world )
+{
+    messages_impl *const impl = ensure_impl( world );
+    if( impl == nullptr ) {
+        return;
+    }
+    const time_point now = calendar::now( impl->world );
     std::vector<ccb::sim::prompts::GameplayMessageView> entries;
-    const size_t msg_count = size();
+    const size_t msg_count = impl->messages.size();
     entries.reserve( msg_count );
     for( size_t i = 0; i < msg_count; ++i ) {
-        const game_message &msg = player_messages.history( static_cast<int>( i ) );
+        const game_message &msg = impl->history( static_cast<int>( i ) );
         ccb::sim::prompts::GameplayMessageView entry;
         entry.text_with_count = msg.get_with_count();
         entry.elapsed_clipped = to_string_clipped(
@@ -577,93 +664,103 @@ void Messages::display_messages()
         msg_types.emplace_back( static_cast<int>( p.first ), p.second );
     }
     ccb::sim::prompts::show_messages_dialog_view( entries, msg_types, log_from_top );
-    player_messages.curmes = now;
+    impl->curmes = now;
 }
 
-namespace Messages
-{
-std::vector<display_message_snapshot> take_display_messages_snapshot(
-    bool &out_log_from_top )
+std::vector<display_message_snapshot> snapshot(
+    const WorldRuntime *const world, bool &out_log_from_top )
 {
     out_log_from_top = log_from_top;
-    if( !size() ) {
+    messages_impl *const impl = ensure_impl( world );
+    if( impl == nullptr || impl->messages.empty() ) {
         return {};
     }
 
-    const time_point now = calendar::now( player_messages.world );
+    const time_point now = calendar::now( impl->world );
     std::vector<display_message_snapshot> entries;
-    entries.reserve( size() );
-    for( int i = static_cast<int>( size() ) - 1; i >= 0; --i ) {
-        const game_message &m = player_messages.messages[i];
+    entries.reserve( impl->messages.size() );
+    for( int i = static_cast<int>( impl->messages.size() ) - 1; i >= 0; --i ) {
+        const game_message &m = impl->messages[i];
         if( message_exceeds_ttl( m ) ) {
             break;
         }
         display_message_snapshot entry;
         entry.text_with_count = m.get_with_count();
-        entry.color = m.get_color( player_messages.curmes );
-        entry.is_recent = m.is_recent( player_messages.curmes );
+        entry.color = m.get_color( impl->curmes );
+        entry.is_recent = m.is_recent( impl->curmes );
         entry.in_cooldown = m.is_in_cooldown();
         entries.push_back( std::move( entry ) );
     }
 
-    player_messages.curmes = now;
+    impl->curmes = now;
     return entries;
 }
-} // namespace Messages
 
-void add_msg( std::string msg )
-{
-    Messages::add_msg( std::move( msg ) );
-}
-
-void add_msg( const game_message_params &params, std::string msg )
-{
-    Messages::add_msg( params, std::move( msg ) );
-}
+} // namespace ccb::sim::messages
 
 // msg argument will not expand name place holders
+void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
+                             const tripoint_bub_ms &target, std::string msg )
+{
+    if( world == nullptr || world->active_map_context() == nullptr ||
+        world->player_view() == nullptr ) {
+        return;
+    }
+    const map &here = world->current_map();
+    if( world->player_view()->sees( here, target ) ) {
+        ccb::sim::messages::push( world, std::move( msg ) );
+    }
+}
+
 void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
 {
-    const map &here = g->runtime().current_map();
-
-    if( g->runtime().player_view()->sees( here, target ) ) {
-        Messages::add_msg( std::move( msg ) );
-    }
+    add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, std::move( msg ) );
 }
 
 void add_msg_if_player_sees( const Creature &target, std::string msg )
 {
-    const map &here = ( target.world() != nullptr &&
-                        target.world()->active_map_context() != nullptr ) ?
-                      target.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const world = target.world();
+    if( world == nullptr || world->active_map_context() == nullptr ||
+        world->player_view() == nullptr ) {
+        return;
+    }
+    const map &here = world->current_map();
+    if( world->player_view()->sees( here, target ) ) {
+        ccb::sim::messages::push( world, std::move( msg ) );
+    }
+}
 
-    viewer &player_view = ( target.world() != nullptr && target.world()->player_view() != nullptr ) ?
-                          *target.world()->player_view() : *g->runtime().player_view();
-    if( player_view.sees( here, target ) ) {
-        Messages::add_msg( std::move( msg ) );
+void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
+                             const tripoint_bub_ms &target,
+                             const game_message_params &params, std::string msg )
+{
+    if( world == nullptr || world->active_map_context() == nullptr ||
+        world->player_view() == nullptr ) {
+        return;
+    }
+    const map &here = world->current_map();
+    if( world->player_view()->sees( here, target ) ) {
+        ccb::sim::messages::push( world, params, std::move( msg ) );
     }
 }
 
 void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_params &params,
                              std::string msg )
 {
-    const map &here = g->runtime().current_map();
-
-    if( g->runtime().player_view()->sees( here, target ) ) {
-        Messages::add_msg( params, std::move( msg ) );
-    }
+    add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, params,
+                            std::move( msg ) );
 }
 
 void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
                              std::string msg )
 {
-    const map &here = ( target.world() != nullptr &&
-                        target.world()->active_map_context() != nullptr ) ?
-                      target.world()->current_map() : g->runtime().current_map();
-
-    viewer &player_view = ( target.world() != nullptr && target.world()->player_view() != nullptr ) ?
-                          *target.world()->player_view() : *g->runtime().player_view();
-    if( player_view.sees( here, target ) ) {
-        Messages::add_msg( params, std::move( msg ) );
+    const ccb::sim::WorldRuntime *const world = target.world();
+    if( world == nullptr || world->active_map_context() == nullptr ||
+        world->player_view() == nullptr ) {
+        return;
+    }
+    const map &here = world->current_map();
+    if( world->player_view()->sees( here, target ) ) {
+        ccb::sim::messages::push( world, params, std::move( msg ) );
     }
 }

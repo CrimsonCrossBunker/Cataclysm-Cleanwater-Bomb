@@ -526,7 +526,7 @@ void efile_activity_actor::canceled( player_activity &act, Character &who )
 {
     if( who.world() != nullptr ? &who == &who.world()->player() :
         ( g != nullptr && &who == &g->runtime().player() ) ) {
-        add_msg( m_info, _( "You stop processing the remaining devices." ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You stop processing the remaining devices." ) );
     } else {
         if( who.world() != nullptr && who.world()->controls() != nullptr ?
             who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {

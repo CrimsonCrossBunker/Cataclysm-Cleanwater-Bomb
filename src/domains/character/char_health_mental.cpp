@@ -261,7 +261,8 @@ void ccb::domains::character::apply_murder_penalties( Character &char_self,  Cre
         return; // Nothing to do here
     }
     if( player_character.has_trait( trait_PACIFIST ) ) {
-        add_msg( _( "A cold shock of guilt washes over you." ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "A cold shock of guilt washes over you." ) );
         player_character.add_morale( morale_killer_has_killed, -15, 0, 1_days, 1_hours );
     }
     if( victim->counts_for_kill_morale() ) {
@@ -287,7 +288,7 @@ void ccb::domains::character::apply_murder_penalties( Character &char_self,  Cre
             !player_character.has_flag( json_flag_SAPIOVORE ) &&
             !player_character.has_flag( json_flag_NUMB ) &&
             !player_character.has_flag( json_flag_INSENSITIVITY ) ) {
-            add_msg( _( "You feel ashamed of your actions." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "You feel ashamed of your actions." ) );
             morale_effect -= 10;
         }
         cata_assert( morale_effect <= 0 );

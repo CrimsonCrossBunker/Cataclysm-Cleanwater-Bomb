@@ -197,7 +197,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     mons->mounted_player = (&char_self);
     avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u();
     if( &char_self == &player_avatar && player_avatar.get_grab_type() != object_type::NONE ) {
-        add_msg( m_warning, _( "You let go of the grabbed object." ) );
+        ccb::sim::messages::push( char_self.world(),  m_warning, _( "You let go of the grabbed object." ) );
         player_avatar.grab( object_type::NONE );
     }
     char_self.add_msg_if_player( m_good, _( "You climb on the %s." ), z.get_name() );
@@ -532,7 +532,8 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
                                    g->runtime().u();
         if( player_character.get_grab_type() != object_type::NONE ) {
-            add_msg( m_warning, _( "You let go of the grabbed object." ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "You let go of the grabbed object." ) );
             player_character.grab( object_type::NONE );
         }
         char_self.set_movement_mode( move_mode_walk );
@@ -569,7 +570,7 @@ void ccb::domains::character::dismount( Character &char_self )
         }
         const std::optional<tripoint_bub_ms> pnt( here.get_bub( abs_pt ) );
         if( !g->is_empty( *pnt ) ) {
-            add_msg( m_warning, _( "You cannot dismount there!" ) );
+            ccb::sim::messages::push( char_self.world(),  m_warning, _( "You cannot dismount there!" ) );
             return;
         }
 
@@ -584,7 +585,8 @@ void ccb::domains::character::dismount( Character &char_self )
         avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
                                    g->runtime().u();
         if( &char_self == &player_character && player_character.get_grab_type() != object_type::NONE ) {
-            add_msg( m_warning, _( "You let go of the grabbed object." ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "You let go of the grabbed object." ) );
             player_character.grab( object_type::NONE );
         }
         critter->remove_effect( effect_ridden );

@@ -294,7 +294,8 @@ void read_efile_from_device( Character *p, const item_location &used_edevice,
         item_location current_efile = efiles.back().first;
         p->use( current_efile );
     } else {
-        add_msg( m_info, _( "This device has no files!" ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "This device has no files!" ) );
     }
 }
 

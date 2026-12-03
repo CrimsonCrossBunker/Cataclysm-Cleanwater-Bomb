@@ -330,7 +330,8 @@ void avatar::report_multi_projectile_hit( const int count, const std::string &pr
 {
     const std::string impact_count = multi_projectile_count_description( count );
     //~ Phrase describing getting hit by multiple projectiles, i.e. "You are hit by many bomb fragments, dealing 50 damage."
-    add_msg( _( "You are hit by %s %s, %s." ), impact_count, proj_name, dam_desc );
+    ccb::sim::messages::push( world(),  _( "You are hit by %s %s, %s." ), impact_count, proj_name,
+                              dam_desc );
 }
 
 void npc::report_multi_projectile_hit( const int count, const std::string &proj_name,
@@ -346,8 +347,9 @@ void monster::report_multi_projectile_hit( const int count, const std::string &p
 {
     const std::string impact_count = multi_projectile_count_description( count );
     //~ Phrase describing getting hit by multiple projectiles, i.e. "The zombie is hit by many bomb fragments, dealing 50 damage."
-    add_msg( _( "%s is hit by %s %s, %s." ), disp_name( false, true ), impact_count, proj_name,
-             dam_desc );
+    ccb::sim::messages::push( world(),  _( "%s is hit by %s %s, %s." ), disp_name( false, true ),
+                              impact_count, proj_name,
+                              dam_desc );
 }
 
 float npc::threat_difficulty_rating() const
@@ -367,7 +369,7 @@ float monster::threat_difficulty_rating() const
 void avatar_action::autoattack( avatar &you, map &m )
 {
     if( you.has_flag( json_flag_CANNOT_ATTACK ) ) {
-        add_msg( m_info, _( "You are incapable of attacking!" ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You are incapable of attacking!" ) );
         return;
     }
     const item_location weapon = you.get_wielded_item();
@@ -386,7 +388,8 @@ void avatar_action::autoattack( avatar &you, map &m )
                c->attitude_perceived_by( you ) != Creature::Attitude::HOSTILE;
     } ), critters.end() );
     if( critters.empty() ) {
-        add_msg( m_info, _( "No hostile creature in reach.  Waiting a turn." ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "No hostile creature in reach.  Waiting a turn." ) );
         if( g->check_safe_mode_allowed() ) {
             ccb::domains::character::pause( you );
         }
@@ -412,7 +415,8 @@ void avatar_action::autoattack( avatar &you, map &m )
     }
 
     if( weapon && !you.used_weapon() && !weapon->is_gun() ) {
-        add_msg( m_info, _( "You can't use reach attacks while forcing yourself to fight unarmed." ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "You can't use reach attacks while forcing yourself to fight unarmed." ) );
         return;
     } else {
         ccb::domains::character::reach_attack( you,  best.pos_bub() );
@@ -434,7 +438,8 @@ bool avatar_action::mounted_charge_available( const avatar &you )
 void avatar_action::mounted_charge( avatar &you )
 {
     if( !mounted_charge_available( you ) ) {
-        add_msg( m_info, _( "You cannot begin a mounted charge right now." ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "You cannot begin a mounted charge right now." ) );
         return;
     }
     const item_location weapon = you.get_wielded_item();
@@ -492,7 +497,7 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
         sfx::play_variant_sound( "fire_gun", "empty", sfx::get_heard_volume( you.pos_bub() ) );
     }
     for( const std::string &message : messages ) {
-        add_msg( m_info, message );
+        ccb::sim::messages::push( you.world(),  m_info, message );
     }
     return false;
 }
@@ -511,7 +516,7 @@ void avatar_action::fire_wielded_weapon( avatar &you, bool sweeping )
     }
 
     if( weapon->is_gunmod() ) {
-        add_msg( m_info,
+        ccb::sim::messages::push( you.world(),  m_info,
                  _( "The %s must be attached to a gun, it can not be fired separately." ),
                  weapon->tname() );
         return;
@@ -521,8 +526,9 @@ void avatar_action::fire_wielded_weapon( avatar &you, bool sweeping )
                !weapon->ammo_types().count( ccb::domains::items::loaded_ammo( *(weapon) ).ammo_type() ) ) {
         // Multimag guns enforce per-pocket ammo at load time; this gate is for
         // single-mag guns whose accepted ammo can shift via gunmod conversion.
-        add_msg( m_info, _( "The %s can't be fired while loaded with incompatible ammunition %s" ),
-                 weapon->tname(), weapon->ammo_current()->nname( 1 ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "The %s can't be fired while loaded with incompatible ammunition %s" ),
+                                  weapon->tname(), weapon->ammo_current()->nname( 1 ) );
         return;
     }
 
@@ -550,7 +556,7 @@ void avatar_action::mend( avatar &you, item_location loc )
 {
 
     if( you.fine_detail_vision_mod() > 4 ) {
-        add_msg( m_bad, _( "It's too dark to work on mending this." ) );
+        ccb::sim::messages::push( you.world(),  m_bad, _( "It's too dark to work on mending this." ) );
         return;
     }
 
@@ -558,7 +564,7 @@ void avatar_action::mend( avatar &you, item_location loc )
         if( you.is_armed() ) {
             loc = you.get_wielded_item();
         } else {
-            add_msg( m_info, _( "You're not wielding anything." ) );
+            ccb::sim::messages::push( you.world(),  m_info, _( "You're not wielding anything." ) );
             return;
         }
     }
@@ -583,7 +589,7 @@ void avatar_action::eat( avatar &you, item_location &loc )
 
     if( !loc ) {
         you.cancel_activity();
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( you.world(),  _( "Never mind." ) );
         return;
     }
     if( !cata_mp::is_client_mode() ) {
@@ -609,7 +615,7 @@ void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_me
                           const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     if( !cata_mp::can_prepare_throw( you, loc ) ) {
-        add_msg( m_info, _( "You can't throw that item right now." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You can't throw that item right now." ) );
         return;
     }
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( you, loc );
@@ -687,13 +693,14 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                           you.has_active_mutation( trait_SHELL3 );
     if( in_shell ) {
-        add_msg( m_info, _( "You can't effectively throw while you're in your shell." ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "You can't effectively throw while you're in your shell." ) );
         return;
     } else if( you.has_effect( effect_incorporeal ) ) {
-        add_msg( m_info, _( "You lack the substance to affect anything." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You lack the substance to affect anything." ) );
         return;
     } else if( you.has_flag( json_flag_CANNOT_ATTACK ) ) {
-        add_msg( m_info, _( "You are incapable of throwing anything!" ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You are incapable of throwing anything!" ) );
         return;
     }
 
@@ -702,8 +709,9 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         monster *mons = you.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
-                add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
-                         mons->get_name() );
+                ccb::sim::messages::push( you.world(),  m_bad,
+                                          _( "Your %s refuses to move as its batteries have been drained." ),
+                                          mons->get_name() );
                 return;
             }
             in_mech = true;
@@ -731,22 +739,23 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     if( !in_mech && !keep_wielded ) {
         const ret_val<void> ret = you.can_wield( *loc );
         if( !ret.success() ) {
-            add_msg( m_info, "%s", ret.c_str() );
+            ccb::sim::messages::push( you.world(),  m_info, "%s", ret.c_str() );
             return;
         }
     }
 
     const int range = ccb::domains::character::throw_range( you, thrown );
     if( range < 0 ) {
-        add_msg( m_info, _( "You don't have that item." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You don't have that item." ) );
         return;
     } else if( range == 0 ) {
-        add_msg( m_info, _( "That is too heavy to throw." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "That is too heavy to throw." ) );
         return;
     }
 
     if( you.is_wielding( *orig ) && orig->has_flag( flag_NO_UNWIELD ) ) {
-        add_msg( m_info, _( "That's part of your body, you can't throw that!" ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "That's part of your body, you can't throw that!" ) );
         return;
     }
 
@@ -758,7 +767,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     if( you.is_worn( *orig ) ) {
         ret_val<void> ret = you.can_takeoff( *orig );
         if( !ret.success() ) {
-            add_msg( m_info, "%s", ret.c_str() );
+            ccb::sim::messages::push( you.world(),  m_info, "%s", ret.c_str() );
             return;
         }
     }
@@ -793,7 +802,7 @@ void avatar_action::plthrow_wielded( avatar &you,
 {
     item_location weapon = you.get_wielded_item();
     if( !weapon ) {
-        add_msg( _( "You aren't holding something you can throw." ) );
+        ccb::sim::messages::push( you.world(),  _( "You aren't holding something you can throw." ) );
         return;
     }
     avatar_action::plthrow( you, weapon, blind_throw_from_pos );

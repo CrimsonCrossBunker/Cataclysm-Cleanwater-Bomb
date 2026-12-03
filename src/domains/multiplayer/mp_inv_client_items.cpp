@@ -263,7 +263,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
         return true;
     }
     if( !supports_owned_bionic_action( bio, action ) ) {
-        add_msg( m_info,
+        ccb::sim::messages::push( who.world(),  m_info,
                  _( "This bionic action is not supported in multiplayer yet." ) );
         return false;
     }

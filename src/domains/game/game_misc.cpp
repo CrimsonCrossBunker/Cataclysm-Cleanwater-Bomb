@@ -275,28 +275,31 @@ void game::vehicle_turning_assist()
     map &here = runtime().current_map();
     vehicle *veh = controlled_vehicle( sim_world().u, here );
     if( !veh ) {
-        add_msg( m_info, _( "You must be driving to choose a turning control point." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "You must be driving to choose a turning control point." ) );
         return;
     }
     if( cata_mp::is_client_mode() ) {
-        add_msg( m_info, _( "Turning control points are not yet supported on multiplayer clients." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "Turning control points are not yet supported on multiplayer clients." ) );
         return;
     }
     if( veh->turning_arc ) {
         veh->turning_arc.reset();
-        add_msg( m_info, _( "Turning assistance cancelled." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "Turning assistance cancelled." ) );
         return;
     }
     if( veh->velocity <= 0 || veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ||
         veh->can_use_rails( here ) || !ccb::domains::vehicles::kinematics::valid_wheel_config( *(veh),  here ) ||
         ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  sim_world().u ) ||
         veh->is_autodriving || veh->autopilot_on ) {
-        add_msg( m_info,
+        ccb::sim::messages::push( here.world(),  m_info,
                  _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
         return;
     }
     const safe_reference<vehicle> lifetime = veh->get_safe_reference();
-    add_msg( m_info, _( "Select a visible point ahead and to one side to define the turning arc." ) );
+    ccb::sim::messages::push( here.world(),  m_info,
+                              _( "Select a visible point ahead and to one side to define the turning arc." ) );
     const std::optional<ccb::protocol::world_coord> target_wc =
         ccb::sim::prompts::look_around_simple();
     const std::optional<tripoint_bub_ms> target =
@@ -306,8 +309,10 @@ void game::vehicle_turning_assist()
         return;
     }
     const tripoint_bub_ms origin = veh->pos_bub( here );
-    if( target->z() != origin.z() || !here.inbounds( *target ) || !sim_world().u.sees( here, *target ) ) {
-        add_msg( m_info, _( "Choose a visible point on the same level as your vehicle." ) );
+    if( target->z() != origin.z() || !here.inbounds( *target ) ||
+        !sim_world().u.sees( here, *target ) ) {
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "Choose a visible point on the same level as your vehicle." ) );
         return;
     }
     const tripoint_rel_ms delta = *target - origin;
@@ -316,14 +321,14 @@ void game::vehicle_turning_assist()
     const double lateral = -delta.x() * std::sin( heading ) + delta.y() * std::cos( heading );
     const std::optional<vehicle_turning_arc> arc = vehicle_turning_arc::through( forward, lateral );
     if( !arc ) {
-        add_msg( m_info,
+        ccb::sim::messages::push( here.world(),  m_info,
                  _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
         return;
     }
     ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, sim_world().u, 0, 0, 0, arc );
     if( lifetime && veh->turning_arc ) {
         vehicle_guidance = true;
-        add_msg( m_info,
+        ccb::sim::messages::push( here.world(),  m_info,
                  _( "Turning assistance engaged.  Steer manually, brake, or choose this action again to cancel." ) );
     }
 }
@@ -369,14 +374,14 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
 
 void game::toggle_debug_hour_timer()
 {
-    debug_hour_timer.toggle();
+    debug_hour_timer.toggle( &runtime() );
 }
 
-void game_debug_hour_timer::toggle()
+void game_debug_hour_timer::toggle( const ccb::sim::WorldRuntime *const rt )
 {
     enabled = !enabled;
     start_time = std::nullopt;
-    add_msg( string_format( "debug timer %s", enabled ? "enabled" : "disabled" ) );
+    ccb::sim::messages::push( rt, string_format( "debug timer %s", enabled ? "enabled" : "disabled" ) );
 }
 
 void game_debug_hour_timer::print_time( const ccb::sim::WorldRuntime *const rt )
@@ -386,9 +391,9 @@ void game_debug_hour_timer::print_time( const ccb::sim::WorldRuntime *const rt )
             const IRLTimeMs now = std::chrono::time_point_cast<std::chrono::milliseconds>(
                                       std::chrono::steady_clock::now() );
             if( start_time ) {
-                add_msg( "in-game hour took: %d ms", ( now - *start_time ).count() );
+                ccb::sim::messages::push( rt,  "in-game hour took: %d ms", ( now - *start_time ).count() );
             } else {
-                add_msg( "starting debug timer" );
+                ccb::sim::messages::push( rt,  "starting debug timer" );
             }
             start_time = now;
         }

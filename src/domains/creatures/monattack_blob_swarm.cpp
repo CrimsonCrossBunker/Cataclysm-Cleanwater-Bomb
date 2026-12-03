@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -363,34 +364,41 @@ bool mattack::dance( monster *z )
     if( player_view.sees( here, *z ) ) {
         switch( rng( 1, 10 ) ) {
             case 1:
-                add_msg( m_neutral, _( "The %s swings its arms from side to side!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral,
+                                          _( "The %s swings its arms from side to side!" ), z->name() );
                 break;
             case 2:
-                add_msg( m_neutral, _( "The %s does some fancy footwork!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s does some fancy footwork!" ),
+                                          z->name() );
                 break;
             case 3:
-                add_msg( m_neutral, _( "The %s shrugs its shoulders!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s shrugs its shoulders!" ),
+                                          z->name() );
                 break;
             case 4:
-                add_msg( m_neutral, _( "The %s spins in place!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s spins in place!" ), z->name() );
                 break;
             case 5:
-                add_msg( m_neutral, _( "The %s crouches on the ground!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s crouches on the ground!" ),
+                                          z->name() );
                 break;
             case 6:
-                add_msg( m_neutral, _( "The %s looks left and right!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s looks left and right!" ),
+                                          z->name() );
                 break;
             case 7:
-                add_msg( m_neutral, _( "The %s jumps back and forth!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s jumps back and forth!" ),
+                                          z->name() );
                 break;
             case 8:
-                add_msg( m_neutral, _( "The %s raises its arms in the air!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s raises its arms in the air!" ),
+                                          z->name() );
                 break;
             case 9:
-                add_msg( m_neutral, _( "The %s swings its hips!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s swings its hips!" ), z->name() );
                 break;
             case 10:
-                add_msg( m_neutral, _( "The %s claps!" ), z->name() );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "The %s claps!" ), z->name() );
                 break;
         }
     }
@@ -413,8 +421,9 @@ bool mattack::dogthing( monster *z )
         return false;
     }
 
-    add_msg( _( "The %s's head explodes in a mass of roiling tentacles!" ),
-             z->name() );
+    ccb::sim::messages::push( here.world(),
+                              _( "The %s's head explodes in a mass of roiling tentacles!" ),
+                              z->name() );
 
     ccb::domains::maps::add_splash( here,  z->bloodType(), z->pos_bub(), 2, 3 );
 
@@ -460,19 +469,21 @@ bool mattack::ratking( monster *z )
 
     switch( rng( 1, 5 ) ) { // What do we say?
         case 1:
-            add_msg( m_warning, _( "\"YOU… ARE FILTH…\"" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning, _( "\"YOU… ARE FILTH…\"" ) );
             break;
         case 2:
-            add_msg( m_warning, _( "\"VERMIN… YOU ARE VERMIN…\"" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "\"VERMIN… YOU ARE VERMIN…\"" ) );
             break;
         case 3:
-            add_msg( m_warning, _( "\"LEAVE NOW…\"" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning, _( "\"LEAVE NOW…\"" ) );
             break;
         case 4:
-            add_msg( m_warning, _( "\"WE… WILL FEAST… UPON YOU…\"" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "\"WE… WILL FEAST… UPON YOU…\"" ) );
             break;
         case 5:
-            add_msg( m_warning, _( "\"FOUL INTERLOPER…\"" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning, _( "\"FOUL INTERLOPER…\"" ) );
             break;
     }
     if( rl_dist( z->pos_bub(), player_character.pos_bub() ) <= 10 ) {
@@ -493,12 +504,14 @@ bool mattack::slimespring( monster *z )
 
     // This morale buff effect could get spammy
     if( player_character.get_morale_level() <= 1 ) {
-        add_msg( m_good, "%s", SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
+        ccb::sim::messages::push( player_character.world(),  m_good, "%s",
+                                  SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
         player_character.add_morale( morale_support, 10, 50 );
     }
     // They will stave off loneliness, but aren't a substitute for real friends.
     if( player_character.has_effect( effect_social_dissatisfied ) ) {
-        add_msg( m_good, "%s", SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
+        ccb::sim::messages::push( player_character.world(),  m_good, "%s",
+                                  SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
         player_character.remove_effect( effect_social_dissatisfied );
     }
     if( rl_dist( z->pos_abs(), player_character.pos_abs() ) <= 3 &&
@@ -506,25 +519,28 @@ bool mattack::slimespring( monster *z )
         if( player_character.has_effect( effect_bleed ) ||
             player_character.has_effect( effect_bite ) ) {
             //~ Lowercase is intended: they're small voices.
-            add_msg( _( "\"let me help!\"" ) );
+            ccb::sim::messages::push( player_character.world(),  _( "\"let me help!\"" ) );
             // Yes, your slime microbian(s) handle/don't all Bad Damage at the same time.
             for( const bodypart_id &bp_healed :
                  player_character.get_all_body_parts( get_body_part_flags::only_main ) ) {
                 if( player_character.has_effect( effect_bite, bp_healed.id() ) ) {
                     if( one_in( 3 ) ) {
                         player_character.remove_effect( effect_bite, bp_healed );
-                        add_msg( m_good, _( "The slime cleans you out!" ) );
+                        ccb::sim::messages::push( player_character.world(),  m_good, _( "The slime cleans you out!" ) );
                     } else {
-                        add_msg( _( "The slime flows over you, but your gouges still ache." ) );
+                        ccb::sim::messages::push( player_character.world(),
+                                                  _( "The slime flows over you, but your gouges still ache." ) );
                     }
                 }
                 if( player_character.has_effect( effect_bleed, bp_healed.id() ) ) {
                     if( one_in( 2 ) ) {
                         effect &e = player_character.get_effect( effect_bleed, bp_healed );
                         e.mod_duration( -e.get_int_dur_factor() * rng( 1, 5 ) );
-                        add_msg( m_good, _( "The slime seals up your leaks!" ) );
+                        ccb::sim::messages::push( player_character.world(),  m_good,
+                                                  _( "The slime seals up your leaks!" ) );
                     } else {
-                        add_msg( _( "The slime flows over you, but your fluids are still leaking." ) );
+                        ccb::sim::messages::push( player_character.world(),
+                                                  _( "The slime flows over you, but your fluids are still leaking." ) );
                     }
                 }
             }

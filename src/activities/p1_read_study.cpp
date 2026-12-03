@@ -570,8 +570,9 @@ bool read_activity_actor::npc_read( npc &learner )
                      learner.getID(), skill, skill_level.knowledgeLevel() );
 
             if( display_messages ) {
-                add_msg( m_good, _( "%s increases their %s level." ), learner.disp_name(),
-                         skill_name );
+                ccb::sim::messages::push( here.world(),  m_good, _( "%s increases their %s level." ),
+                                          learner.disp_name(),
+                                          skill_name );
             }
 
             // For study zone activity, we want to continue to the next book, not restart the same one
@@ -579,19 +580,23 @@ bool read_activity_actor::npc_read( npc &learner )
             continuous = false;
 
         } else if( display_messages ) {
-            add_msg( m_info, _( "%s learns a little about %s!" ), learner.disp_name(),
-                     skill_name );
+            ccb::sim::messages::push( here.world(),  m_info, _( "%s learns a little about %s!" ),
+                                      learner.disp_name(),
+                                      skill_name );
         }
 
         if( display_messages &&
-            ( skill_level == islotbook->level || !skill_level.can_train() || ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
-            add_msg( m_info, _( "%s can no longer learn from %s." ), learner.disp_name(),
-                     book->type_name() );
+            ( skill_level == islotbook->level || !skill_level.can_train() ||
+              ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
+            ccb::sim::messages::push( here.world(),  m_info, _( "%s can no longer learn from %s." ),
+                                      learner.disp_name(),
+                                      book->type_name() );
         }
 
     } else if( display_messages && skill ) {
-        add_msg( m_info, _( "%s can no longer learn from %s." ), learner.disp_name(),
-                 book->type_name() );
+        ccb::sim::messages::push( here.world(),  m_info, _( "%s can no longer learn from %s." ),
+                                  learner.disp_name(),
+                                  book->type_name() );
         continuous = false;
         // read non-skill books only once
     } else if( !skill ) {

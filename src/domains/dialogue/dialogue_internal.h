@@ -172,6 +172,11 @@
 // NOLINTNEXTLINE(misc-use-internal-linkage): extern template instantiation of non-anon-ns template
 extern template struct value_or_var<diag_value, eoc_math, string_mutator<translation>>;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::dialogue_split
 {
 
@@ -332,6 +337,7 @@ void queue_eocs( const std::vector<eoc_entry> &eocs, dialogue &d, dialogue newDi
 void run_eocs( const std::vector<eoc_entry> &eocs, dialogue &d, dialogue newDialog,
                const std::optional<dbl_or_var> &iterations,
                const std::optional<std::function<bool( dialogue & )>> &cond );
+
 std::unique_ptr<talker> get_talker( const dialogue &d, const std::optional<str_or_var> &var,
                                     std::optional<var_info> loc, bool parent_beta );
 Character *get_character_from_id( const std::string &id_str, game *g );
@@ -341,7 +347,8 @@ void run_item_eocs( const dialogue &d, bool is_npc, const std::vector<item_locat
                     const std::vector<item_search_data> &data,
                     const item_menu &f, const item_menu_mul &f_mul );
 void expand_dialogue_variable_tags( std::string &text, const dialogue &d );
-void popup_dialogue_message( const std::string &message, PopupFlags flags );
+void popup_dialogue_message( const ccb::sim::WorldRuntime *world, const std::string &message,
+                             PopupFlags flags );
 std::string bye_message( const npc *npc_actor );
 int topic_category( const talk_topic &the_topic );
 const talk_topic &special_talk( const std::string &action );
@@ -386,8 +393,8 @@ void finalize_game_chat( const std::string &message, const std::string &yell_msg
                          const std::string &emote_msg, bool is_order, int volume );
 
 // UI prompt wrappers implemented in src/npctalk.cpp
-void notify_or_popup_dialogue( const std::string &source, const std::string &msg,
-                               PopupFlags flags = PF_NONE );
+void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *world, const std::string &source,
+                               const std::string &msg, PopupFlags flags = PF_NONE );
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
                           bool allow_cancel );
 std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
@@ -407,7 +414,8 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
         const item_location_filter &filter );
 
 // UI prompt and vehicle service helpers between src/npctalk_funcs.cpp and npctalk_funcs_*.cpp
-void notify_or_popup_funcs( const std::string &source, const std::string &msg );
+void notify_or_popup_funcs( const ccb::sim::WorldRuntime *world, const std::string &source,
+                            const std::string &msg );
 npc *pick_follower_npc();
 std::optional<std::string> choose_vehicle_part_variant_prompt( const vpart_info &part );
 std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh,
@@ -416,6 +424,7 @@ std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
     const std::vector<vehicle_part_install_candidate> &candidates,
     const time_duration &install_time );
 std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_prompt(
+    const ccb::sim::WorldRuntime *world,
     const std::vector<vehicle_part_install_candidate> &candidates, size_t count );
 
 vehicle *marked_vehicle_part_repair_target( map &here );

@@ -263,7 +263,8 @@ void aim_sling( avatar &who )
         }
     }
     if( candidates.empty() ) {
-        add_msg( m_info, _( "You need sling-ready ammunition in your inventory." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "You need sling-ready ammunition in your inventory." ) );
         return;
     }
     const auto ready_ammo = std::find_if( candidates.begin(), candidates.end(),
@@ -284,7 +285,7 @@ void aim_sling( avatar &who )
     }
     const ret_val<void> ready = can_launch_sling( who, ammo );
     if( !ready.success() ) {
-        add_msg( m_info, "%s", ready.c_str() );
+        ccb::sim::messages::push( who.world(),  m_info, "%s", ready.c_str() );
         return;
     }
     item round = single_round( *ammo );

@@ -135,7 +135,8 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         return false;
     }
     if( cata_mp::is_hosting() && !multiplayer_session().remote_players.empty() ) {
-        add_msg( m_info, _( "Close the co-op room before travelling to another dimension." ) );
+        ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),  m_info,
+                                  _( "Close the co-op room before travelling to another dimension." ) );
         return false;
     }
     // Keep the last complete save before this trip writes source maps.  The

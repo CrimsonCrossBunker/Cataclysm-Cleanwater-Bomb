@@ -239,19 +239,25 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
             dispatch_character_lifecycle( *owner, "character_ready", *actor, entry.new_character );
         }
     }
+    const ccb::sim::WorldRuntime *warn_world = nullptr;
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner ) {
             continue;
+        }
+        if( warn_world == nullptr && owner->world_runtime != nullptr ) {
+            warn_world = owner->world_runtime;
         }
         sol::table payload = owner->lua->create_table();
         payload["new_game"] = new_game;
         dispatch_lifecycle( *owner, "world_ready", payload );
     }
     if( !character_error.empty() ) {
-        ::add_msg( m_warning, "Lua-first character state was not loaded: " + character_error );
+        ccb::sim::messages::push( warn_world,  m_warning,
+                                  "Lua-first character state was not loaded: " + character_error );
     }
     if( !world_error.empty() ) {
-        ::add_msg( m_warning, "Lua-first world state was not loaded: " + world_error );
+        ccb::sim::messages::push( warn_world,  m_warning,
+                                  "Lua-first world state was not loaded: " + world_error );
     }
     runtime_process_tasks();
 }

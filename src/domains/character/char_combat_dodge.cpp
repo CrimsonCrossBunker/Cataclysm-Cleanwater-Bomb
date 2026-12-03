@@ -266,7 +266,7 @@ void Character::on_try_dodge()
 {
     ret_val<void> can_dodge = ccb::domains::character::can_try_dodge( *this );
     if( !can_dodge.success() ) {
-        add_msg( m_bad, can_dodge.c_str() );
+        ccb::sim::messages::push( world(),  m_bad, can_dodge.c_str() );
         return;
     }
 
@@ -325,7 +325,8 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
 
         if( tec != tec_none && !is_dead_state() ) {
             if( get_stamina() < get_stamina_max() / 3 ) {
-                add_msg( m_bad, _( "You try to counterattack, but you are too exhausted!" ) );
+                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                          _( "You try to counterattack, but you are too exhausted!" ) );
             } else {
                 melee_attack( *source, false, tec );
             }

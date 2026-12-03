@@ -685,12 +685,15 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
         }
         // if we can see it, don't print a direction
         if( pos == you->pos_bub( here ) ) {
-            add_msg( severity, _( "From your position you hear %1$s" ), description );
+            ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),  severity,
+                                      _( "From your position you hear %1$s" ), description );
         } else if( you->sees( here, pos ) ) {
-            add_msg( severity, _( "You hear %1$s" ), description );
+            ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),  severity,
+                                      _( "You hear %1$s" ), description );
         } else {
             std::string direction = direction_name( direction_from( you->pos_bub(), pos ) );
-            add_msg( severity, _( "From the %1$s you hear %2$s" ), direction, description );
+            ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),  severity,
+                                      _( "From the %1$s you hear %2$s" ), direction, description );
         }
     }
 
@@ -702,14 +705,18 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
         const bool trying_to_sleep = you->in_sleep_state();
         if( you->get_effect( effect_alarm_clock ).get_duration() == 1_turns ) {
             if( slept_through ) {
-                add_msg( _( "Your alarm clock finally wakes you up." ) );
+                ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),
+                                          _( "Your alarm clock finally wakes you up." ) );
             } else if( !trying_to_sleep ) {
-                add_msg( _( "Your alarm clock wakes you up." ) );
+                ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),
+                                          _( "Your alarm clock wakes you up." ) );
             } else {
-                add_msg( _( "Your alarm clock goes off and you haven't slept a wink." ) );
+                ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),
+                                          _( "Your alarm clock goes off and you haven't slept a wink." ) );
                 you->mind().activity.set_to_null();
             }
-            add_msg( _( "You turn off your alarm-clock." ) );
+            ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),
+                                      _( "You turn off your alarm-clock." ) );
             you->get_effect( effect_alarm_clock ).set_duration( 0_turns );
         }
     }

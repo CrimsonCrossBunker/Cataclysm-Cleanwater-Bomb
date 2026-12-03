@@ -3,10 +3,14 @@
 #define CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "calendar.h"
+#include "message_routing.h"
+#include "messages.h"
 #include "options.h"
 
 namespace ccb::sim
@@ -109,5 +113,74 @@ bool once_every( const time_duration &event_frequency );
 } // namespace calendar
 
 void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept;
+
+// Legacy free-function message log facades retained strictly for legacy_frontends,
+// main.cpp, and legacy Catch2 tests.
+namespace Messages
+{
+using display_message_snapshot = ccb::sim::messages::display_message_snapshot;
+
+std::vector<std::pair<std::string, std::string>> recent_messages( size_t count );
+std::vector<std::pair<std::string, std::string>> recent_messages_with_formatting( size_t count );
+bool has_debug_filter( debugmode::debug_filter type );
+void add_msg( std::string msg );
+void add_msg( const game_message_params &params, std::string msg );
+void add_observer_msg( const game_message_params &params, std::string message,
+                       const std::optional<player_id> &owner );
+std::vector<std::pair<std::string, std::string>> recent_messages_for_player(
+            size_t count, const player_id &recipient );
+void clear_messages();
+void deactivate();
+size_t size();
+bool has_undisplayed_messages();
+void display_messages();
+std::vector<display_message_snapshot> take_display_messages_snapshot( bool &out_log_from_top );
+void serialize( JsonOut &json );
+void deserialize( const JsonObject &json );
+void bind_world( const ccb::sim::WorldRuntime *world ) noexcept;
+} // namespace Messages
+
+void add_msg( std::string msg );
+template<typename ...Args>
+inline void add_msg( const std::string &msg, Args &&... args )
+{
+    return add_msg( string_format( msg, std::forward<Args>( args )... ) );
+}
+template<typename ...Args>
+inline void add_msg( const char *const msg, Args &&... args )
+{
+    return add_msg( string_format( msg, std::forward<Args>( args )... ) );
+}
+template<typename ...Args>
+inline void add_msg( const translation &msg, Args &&... args )
+{
+    return add_msg( string_format( msg.translated(), std::forward<Args>( args )... ) );
+}
+
+void add_msg( const game_message_params &params, std::string msg );
+template<typename ...Args>
+inline void add_msg( const game_message_params &params, const std::string &msg, Args &&... args )
+{
+    if( params.type == m_debug && !debug_mode ) {
+        return;
+    }
+    return add_msg( params, string_format( msg, std::forward<Args>( args )... ) );
+}
+template<typename ...Args>
+inline void add_msg( const game_message_params &params, const char *const msg, Args &&... args )
+{
+    if( params.type == m_debug && !debug_mode ) {
+        return;
+    }
+    return add_msg( params, string_format( msg, std::forward<Args>( args )... ) );
+}
+template<typename ...Args>
+inline void add_msg( const game_message_params &params, const translation &msg, Args &&... args )
+{
+    if( params.type == m_debug && !debug_mode ) {
+        return;
+    }
+    return add_msg( params, string_format( msg.translated(), std::forward<Args>( args )... ) );
+}
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H

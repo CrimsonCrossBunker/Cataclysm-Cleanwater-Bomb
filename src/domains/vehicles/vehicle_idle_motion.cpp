@@ -285,7 +285,8 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
                 Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
                                   ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
                 if( driver == &pc || pc.sees( here, part_bub_pos ) ) {
-                    add_msg( _( "The %s is damaged by driving with a flat!" ), vp.name() );
+                    ccb::sim::messages::push( ( driver != nullptr ? driver->world() : nullptr ),
+                                              _( "The %s is damaged by driving with a flat!" ), vp.name() );
                 }
                 // bullshit to work around vehicle::damage_direct() --> vehicle::mod_hp() doing incorrect(??) calculations.
                 // Each damage instance should be worth exactly one 'level' of vehicle part damage.

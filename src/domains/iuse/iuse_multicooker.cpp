@@ -190,30 +190,33 @@ static bool multicooker_hallu( Character &p )
     switch( random_hallu ) {
 
         case 1:
-            add_msg( m_info, _( "And when you gaze long into a screen, the screen also gazes into you." ) );
+            ccb::sim::messages::push( p.world(),  m_info,
+                                      _( "And when you gaze long into a screen, the screen also gazes into you." ) );
             return true;
 
         case 2:
-            add_msg( m_bad, _( "The multi-cooker boiled your head!" ) );
+            ccb::sim::messages::push( p.world(),  m_bad, _( "The multi-cooker boiled your head!" ) );
             return true;
 
         case 3:
-            add_msg( m_info, _( "The characters on the screen display an obscene joke.  Strange humor." ) );
+            ccb::sim::messages::push( p.world(),  m_info,
+                                      _( "The characters on the screen display an obscene joke.  Strange humor." ) );
             return true;
 
         case 4:
             //~ Single-spaced & lowercase are intentional, conveying hurried speech-KA101
-            add_msg( m_warning, _( "Are you sure?!  the multi-cooker wants to poison your food!" ) );
+            ccb::sim::messages::push( p.world(),  m_warning,
+                                      _( "Are you sure?!  the multi-cooker wants to poison your food!" ) );
             return true;
 
         case 5:
-            add_msg( m_info,
+            ccb::sim::messages::push( p.world(),  m_info,
                      _( "The multi-cooker argues with you about the taste preferences.  You don't want to deal with it." ) );
             return true;
 
         case 6:
             if( !one_in( 5 ) ) {
-                add_msg( m_warning, _( "The multi-cooker runs away!" ) );
+                ccb::sim::messages::push( p.world(),  m_warning, _( "The multi-cooker runs away!" ) );
                 if( monster *const m = g->place_critter_around( mon_hallu_multicooker, p.pos_bub(), 1 ) ) {
                     m->hallucination = true;
                     m->add_effect( effect_run, 1_turns, true );
@@ -253,7 +256,7 @@ std::optional<int> multicooker_take_dish( Character *p, item *it, item *dish_it 
                                   dish_name );
             return 0;
         }
-        liquid_handler::handle_all_liquid( dish, pickup_range );
+        liquid_handler::handle_all_liquid( dish, pickup_range, nullptr, p->world() );
     } else {
         p->i_add( dish );
     }
@@ -568,7 +571,8 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
         if( player.get_int() + player.get_skill_level( skill_cooking ) + player.get_skill_level(
                 skill_survival ) > 16 ) {
-            add_msg( m_info, _( "The multi-cooker should be finishing shortly…" ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "The multi-cooker should be finishing shortly…" ) );
         }
     }
 
@@ -591,7 +595,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         if( ccb::domains::items::can_contain( *(it),  meal ).success() ) {
             it->put_in( meal, pocket_type::CONTAINER );
         } else {
-            add_msg( m_info,
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
                      _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." ) );
             return 0;
         }

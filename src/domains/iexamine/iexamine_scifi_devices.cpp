@@ -197,7 +197,8 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 
     // Apply flag to item
     loc->set_flag( flag_DIAMOND );
-    add_msg( m_good, _( "You apply a diamond coating to your %s" ), loc->type_name() );
+    ccb::sim::messages::push( you.world(),  m_good, _( "You apply a diamond coating to your %s" ),
+                              loc->type_name() );
     you.mod_moves( -to_moves<int>( 10_seconds ) );
 }
 
@@ -274,7 +275,8 @@ void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
     } );
 
     if( chastize ) {
-        add_msg( _( "Non recyclables detected.  Please clasify residues properly." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "Non recyclables detected.  Please clasify residues properly." ) );
     }
 
     for( item_location it : recyclables ) {

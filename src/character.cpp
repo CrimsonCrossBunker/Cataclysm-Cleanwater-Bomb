@@ -337,7 +337,8 @@ void debug_toggle_item_fault( Character &char_self, item_location &obj, bool rem
                               f.obj().name() ) );
     }
     if( opts.empty() ) {
-        add_msg( m_info, _( "The %s doesn't have any faults to toggle." ), obj->tname() );
+        ccb::sim::messages::push( char_self.world(),  m_info,
+                                  _( "The %s doesn't have any faults to toggle." ), obj->tname() );
         return;
     }
     std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts;
@@ -501,20 +502,23 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
             obj );
     if( mending_options.empty() && repair_options.empty() ) {
         if( interactive ) {
-            add_msg( m_info, _( "No repair method is currently available for the %s." ), obj->tname() );
+            ccb::sim::messages::push( char_self.world(),  m_info,
+                                      _( "No repair method is currently available for the %s." ), obj->tname() );
             if( obj->damage() > obj->degradation() ) {
                 const std::set<itype_id> &rep = ccb::domains::items::repaired_with( *( obj ) );
                 if( rep.empty() ) {
-                    add_msg( m_info, _( "It is damaged, but cannot be repaired." ) );
+                    ccb::sim::messages::push( char_self.world(),  m_info,
+                                              _( "It is damaged, but cannot be repaired." ) );
                 } else {
                     const std::string repair_tools =
                     enumerate_as_string( rep.begin(), rep.end(), []( const itype_id & e ) {
                         return item::nname( e );
                     }, enumeration_conjunction::or_ );
 
-                    add_msg( m_info, _( "It is damaged, and could be repaired with %s.  "
-                                        "%s to use one of those items." ),
-                             repair_tools, press_x( ACTION_USE ) );
+                    ccb::sim::messages::push( char_self.world(),  m_info,
+                                              _( "It is damaged, and could be repaired with %s.  "
+                                                 "%s to use one of those items." ),
+                                              repair_tools, press_x( ACTION_USE ) );
                 }
             }
         }
@@ -533,7 +537,7 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         const int chosen = ccb::sim::prompts::choose_gameplay_menu(
                                "character::mend_item", cfg, prompt_opts );
         if( chosen < 0 || static_cast<size_t>( chosen ) >= total_opts ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( char_self.world(),  _( "Never mind." ) );
             return;
         }
         sel = chosen;
@@ -560,7 +564,8 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         const mend_item_option &opt = mending_options[sel];
         if( !opt.doable ) {
             if( interactive ) {
-                add_msg( m_info, _( "You are currently unable to mend the %s this way." ), obj->tname() );
+                ccb::sim::messages::push( char_self.world(),  m_info,
+                                          _( "You are currently unable to mend the %s this way." ), obj->tname() );
             }
             return;
         }

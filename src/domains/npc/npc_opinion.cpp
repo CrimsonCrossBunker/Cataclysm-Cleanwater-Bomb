@@ -7,6 +7,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
+#include "messages.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -202,7 +203,8 @@ void npc::mutiny()
                           *world()->player_view() : *g->runtime().player_view();
     const bool seen = player_view.sees( here, pos_bub( here ) );
     if( seen ) {
-        add_msg( m_bad, _( "%s is tired of your incompetent leadership and abuse!" ), disp_name() );
+        ccb::sim::messages::push( here.world(),  m_bad,
+                                  _( "%s is tired of your incompetent leadership and abuse!" ), disp_name() );
     }
     // NPCs leaving your faction due to mistreatment further reduce their opinion of you
     if( identity_.my_fac->likes_u < -10 ) {

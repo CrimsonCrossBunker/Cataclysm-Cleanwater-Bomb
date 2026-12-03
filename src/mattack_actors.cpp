@@ -292,7 +292,7 @@ bool leap_actor::call( monster &z ) const
     if( seen &&
         options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
                 ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVEMENT" ) ) {
-        add_msg( message, z.name() );
+        ccb::sim::messages::push( here.world(),  message, z.name() );
     }
 
     for( const mon_effect_data &eff : self_effects ) {
@@ -1683,7 +1683,8 @@ void avatar::on_grab_throw_pocket_spill( const monster &z )
             tripoint_rel_ms vector = pos_bub() - z.pos_bub();
             vector = { vector.x() * path_distance, vector.y() * path_distance, vector.z() * path_distance };
             pd[index]->spill_contents( z.pos_bub() + vector );
-            add_msg( m_bad, _( "As you hit the ground something comes loose and is knocked away from you!" ) );
+            ccb::sim::messages::push( z.world(),  m_bad,
+                                      _( "As you hit the ground something comes loose and is knocked away from you!" ) );
             ccb::sim::prompts::notify_gameplay_popup(
                 "mattack_actors::knock_loose",
                 _( "As you hit the ground something comes loose and is knocked away from you!" ) );

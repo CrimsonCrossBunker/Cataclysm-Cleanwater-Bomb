@@ -4,6 +4,7 @@
 
 #include "lua_platform_creatures.h"
 #include "lua_platform_missions.h"
+#include "messages.h"
 #include "monster_uid.h"
 #include "vehicle_uid.h"
 #include "sim/world/world_runtime.h"
@@ -58,7 +59,7 @@ void report_callback_error( const runtime &owner, std::string_view handler,
     message += " failed: ";
     message += error.what();
     DebugLog( D_ERROR, D_MAIN ) << message;
-    ::add_msg( m_bad, message );
+    ccb::sim::messages::push( owner.world_runtime, m_bad, message );
 }
 
 static sol::object platform_callback_entity_to_lua(

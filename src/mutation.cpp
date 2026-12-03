@@ -2663,10 +2663,12 @@ bool ccb::domains::character::handle_bio_mut_conflict( Character &char_self,  co
         char_self.remove_bionic( *( *ret ) );
         // massive wounds
         fail_mutation_wounds( char_self, bio, true );
-        add_msg( m_bad, _( "The changes in your body destroy your %s." ), bio->name );
+        ccb::sim::messages::push( char_self.world(),  m_bad,
+                                  _( "The changes in your body destroy your %s." ), bio->name );
         return true;
     }
-    add_msg( m_bad, _( "Your body strains against your %s and it hurts!" ), bio->name );
+    ccb::sim::messages::push( char_self.world(),  m_bad,
+                              _( "Your body strains against your %s and it hurts!" ), bio->name );
     add_msg_debug( debugmode::DF_MUTATION, "Tried to mutate %s but blocked by %s.",
                    mut->name(), bio->name );
     fail_mutation_wounds( char_self, bio, false );
@@ -2845,7 +2847,7 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
             char_self.set_mutation( trait_selected );
         }
         if( one_in( 3 ) ) {
-            add_msg( m_neutral, end_message );
+            ccb::sim::messages::push( char_self.world(),  m_neutral, end_message );
         }
     }
 }

@@ -245,7 +245,8 @@ void report_disassembly_outcome(
 {
     if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
         ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-        add_msg( _( "You disassemble the %s into its components." ), dis_item.tname() );
+        ccb::sim::messages::push( char_self.world(),  _( "You disassemble the %s into its components." ),
+                                  dis_item.tname() );
     } else {
         add_msg_if_player_sees( char_self, _( "%1s disassembles the %2s into its components." ),
                                 char_self.disp_name( false, true ), dis_item.tname() );
@@ -254,7 +255,8 @@ void report_disassembly_outcome(
         const std::string it_name = item( destroyed.first ).type_name( destroyed.second );
         if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
             ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-            add_msg( m_bad, _( "You fail to recover %1$d %2$s." ), destroyed.second, it_name );
+            ccb::sim::messages::push( char_self.world(),  m_bad, _( "You fail to recover %1$d %2$s." ),
+                                      destroyed.second, it_name );
         } else {
             add_msg_if_player_sees( char_self, m_bad, _( "%1$s fails to recover %2$d %3$s." ),
                                     char_self.disp_name( false, true ), destroyed.second, it_name );
@@ -264,7 +266,8 @@ void report_disassembly_outcome(
         const std::string it_name = item( recovered.first ).type_name( recovered.second );
         if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
             ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-            add_msg( m_good, _( "You recover %1$d %2$s." ), recovered.second, it_name );
+            ccb::sim::messages::push( char_self.world(),  m_good, _( "You recover %1$d %2$s." ),
+                                      recovered.second, it_name );
         } else {
             add_msg_if_player_sees( char_self, m_good, _( "%1$s recovers %2$d %3$s." ),
                                     char_self.disp_name( false, true ), recovered.second, it_name );

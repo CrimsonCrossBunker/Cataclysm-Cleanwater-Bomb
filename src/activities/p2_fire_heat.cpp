@@ -177,14 +177,14 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
                 cold_item.remove_item();
             }
             if( copy.made_of( phase_id::LIQUID ) ) {
-                liquid_handler::handle_all_liquid( copy, pickup_range );
+                liquid_handler::handle_all_liquid( copy, pickup_range, nullptr, p.world() );
             } else {
                 p.i_add_or_drop( copy );
             }
         } else {
             ccb::domains::items::heat_up( *(cold_item) );
             if( cold_item.get_item()->made_of( phase_id::LIQUID ) ) {
-                liquid_handler::handle_all_liquid( *cold_item, pickup_range );
+                liquid_handler::handle_all_liquid( *cold_item, pickup_range, nullptr, p.world() );
             } else {
                 p.i_add_or_drop( *cold_item );
                 cold_item.remove_item();

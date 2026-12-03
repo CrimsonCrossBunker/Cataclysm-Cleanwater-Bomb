@@ -272,7 +272,8 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
     if( !activation_success ) {
         sounds::sound( pos, 6, sounds::sound_t::alarm, _( "distorted buzz-clicking" ), true, "tool",
                        sound_var );
-        add_msg( m_warning, _( "The %s produces a distorted buzz-clicking noise." ), it->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The %s produces a distorted buzz-clicking noise." ), it->tname() );
         return std::nullopt;
     }
 
@@ -283,19 +284,26 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
         return 0;
     }
     if( rads > 50 ) {
-        add_msg( m_warning, _( "The geiger counter buzzes intensely." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The geiger counter buzzes intensely." ) );
     } else if( rads > 35 ) {
-        add_msg( m_warning, _( "The geiger counter clicks wildly." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The geiger counter clicks wildly." ) );
     } else if( rads > 25 ) {
-        add_msg( m_warning, _( "The geiger counter clicks rapidly." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The geiger counter clicks rapidly." ) );
     } else if( rads > 15 ) {
-        add_msg( m_warning, _( "The geiger counter clicks steadily." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The geiger counter clicks steadily." ) );
     } else if( rads > 8 ) {
-        add_msg( m_warning, _( "The geiger counter clicks slowly." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "The geiger counter clicks slowly." ) );
     } else if( rads > 4 ) {
-        add_msg( _( "The geiger counter clicks intermittently." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                  _( "The geiger counter clicks intermittently." ) );
     } else {
-        add_msg( _( "The geiger counter clicks once." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                  _( "The geiger counter clicks once." ) );
     }
     return 0;
 }

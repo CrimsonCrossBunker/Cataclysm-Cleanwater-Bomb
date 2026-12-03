@@ -11,6 +11,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "game.h"
+#include "messages.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
@@ -24,9 +25,10 @@ using ccb::internal::dialogue_split::vehicle_part_repair_is_selectable;
 
 namespace
 {
-void notify_or_popup( const std::string &/*source*/, const std::string &msg )
+void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
+                      const std::string &msg )
 {
-    add_msg( m_info, "%s", msg );
+    ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 
 std::optional<int> query_option_index( const std::string &choice_id, const std::string &/*key*/,
@@ -142,6 +144,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
 }
 
 static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources(
+    const ccb::sim::WorldRuntime *const world,
     const std::vector<vehicle_part_install_candidate> &candidates, const size_t count )
 {
     // A vehicle part can contain another matching item.  Reserve only disjoint item trees.
@@ -165,7 +168,7 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
         }
     }
     if( sources.empty() ) {
-        notify_or_popup( "npctalk_funcs::choose_vehicle_part_batch_sources",
+        notify_or_popup( world, "npctalk_funcs::choose_vehicle_part_batch_sources",
                          _( "Neither side has a tradable vehicle part available for installation." ) );
         return {};
     }
@@ -233,9 +236,10 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
 namespace ccb::internal::dialogue_split
 {
 
-void notify_or_popup_funcs( const std::string &source, const std::string &msg )
+void notify_or_popup_funcs( const ccb::sim::WorldRuntime *const world, const std::string &source,
+                            const std::string &msg )
 {
-    notify_or_popup( source, msg );
+    notify_or_popup( world, source, msg );
 }
 
 npc *pick_follower_npc()
@@ -262,9 +266,10 @@ std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
 }
 
 std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_prompt(
+    const ccb::sim::WorldRuntime *const world,
     const std::vector<vehicle_part_install_candidate> &candidates, size_t count )
 {
-    return choose_vehicle_part_batch_sources( candidates, count );
+    return choose_vehicle_part_batch_sources( world, candidates, count );
 }
 
 } // namespace ccb::internal::dialogue_split
@@ -279,7 +284,7 @@ void talk_function::select_vehicle_part_service( npc &p )
     vehicle *veh = marked_vehicle_part_repair_target( here );
     if( veh == nullptr ) {
         p.set_value( vehicle_part_service_status, "no_vehicle" );
-        notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+        notify_or_popup( p.world(), "npctalk_funcs::select_vehicle_part_service",
                          _( "No eligible player vehicle is marked for service." ) );
         return;
     }
@@ -412,7 +417,8 @@ void talk_function::goto_location( npc &p )
     if( destination == tripoint_abs_omt::zero || destination.is_invalid() || path.empty() ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
-        add_msg( m_info, _( "That is not a valid destination for %s." ), p.disp_name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "That is not a valid destination for %s." ), p.disp_name() );
         return;
     }
     const int tiles_to_travel = path.size();
@@ -442,7 +448,7 @@ static void bionic_remove_common( npc &p, Character &patient )
 {
     const bionic_collection all_bio = *patient.body_state().my_bionics;
     if( all_bio.empty() ) {
-        notify_or_popup( "npctalk_funcs::bionic_remove",
+        notify_or_popup( patient.world(), "npctalk_funcs::bionic_remove",
                          string_format( _( "%s doesn't have any bionics installed…" ), patient.get_name() ) );
         return;
     }
@@ -475,7 +481,8 @@ static void bionic_remove_common( npc &p, Character &patient )
                                                 std::move( bio_options ) );
     // Did we cancel?
     if( !bionic_index || static_cast<size_t>( *bionic_index ) >= bionics.size() ) {
-        notify_or_popup( "npctalk_funcs::bionic_remove", _( "You decide to hold off…" ) );
+        notify_or_popup( patient.world(), "npctalk_funcs::bionic_remove",
+                         _( "You decide to hold off…" ) );
         return;
     }
 
@@ -544,7 +551,7 @@ static void generic_barber( const std::string &mut_type )
     }
     const trait_and_var &chosen = hair_muts[*choice - 1];
     player_character.set_mutation( chosen.trait, chosen.trait->variant( chosen.variant ) );
-    add_msg( m_info, _( "You get a trendy new cut!" ) );
+    ccb::sim::messages::push( player_character.world(),  m_info, _( "You get a trendy new cut!" ) );
 }
 
 void talk_function::barber_beard( npc &/*p*/ )

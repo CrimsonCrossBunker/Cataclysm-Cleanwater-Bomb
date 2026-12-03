@@ -393,7 +393,8 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
         std::vector < item > &newits = completion.pending;
 
         if( making.is_practice() ) {
-            add_msg( _( "You finish practicing %s." ), making.result_name() );
+            ccb::sim::messages::push( char_self.world(),  _( "You finish practicing %s." ),
+                                      making.result_name() );
             // practice recipes don't produce a result item
         } else if( !making.result().is_null() ) {
             newits = making.create_results( batch_size, &used, calendar::now( char_self.world() ) );
@@ -455,16 +456,20 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
             if( char_self.knows_recipe( &making ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( _( "You craft %s from memory." ), making.result_name() );
+                    ccb::sim::messages::push( char_self.world(),  _( "You craft %s from memory." ),
+                                              making.result_name() );
                 } else {
-                    add_msg( _( "%1s crafts %2s from memory." ), char_self.get_name(), making.result_name() );
+                    ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s from memory." ),
+                                              char_self.get_name(), making.result_name() );
                 }
             } else {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( _( "You craft %s using a reference." ), making.result_name() );
+                    ccb::sim::messages::push( char_self.world(),  _( "You craft %s using a reference." ),
+                                              making.result_name() );
                 } else {
-                    add_msg( _( "%1s crafts %2s using a reference." ), char_self.get_name(), making.result_name() );
+                    ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s using a reference." ),
+                                              char_self.get_name(), making.result_name() );
                 }
                 // If we made it, but we don't know it, we're using a book, device or NPC
                 // as a reference and have a chance to learn it.
@@ -484,7 +489,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     char_self.learn_recipe( &making );
                     if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                         ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                        add_msg( m_good, _( "You memorized the recipe for %s!" ),
+                        ccb::sim::messages::push( char_self.world(),  m_good, _( "You memorized the recipe for %s!" ),
                                  making.result_name() );
                     } else {
                         add_msg_if_player_sees( char_self.pos_bub(), m_good, _( "%1s memorized the recipe for %2s!" ),

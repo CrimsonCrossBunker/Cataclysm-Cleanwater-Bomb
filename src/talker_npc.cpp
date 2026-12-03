@@ -155,10 +155,10 @@ bool talker_npc::will_talk_to_u( const Character &you, bool force ) const
         me_npc->set_attitude( NPCATT_NULL );
     } else if( !force && ( me_npc->get_attitude() == NPCATT_FLEE ||
                            me_npc-> get_attitude() == NPCATT_FLEE_TEMP ) ) {
-        add_msg( _( "%s is fleeing from you!" ), disp_name() );
+        ccb::sim::messages::push( you.world(),  _( "%s is fleeing from you!" ), disp_name() );
         return false;
     } else if( !force && me_npc->get_attitude() == NPCATT_KILL ) {
-        add_msg( _( "%s is hostile!" ), disp_name() );
+        ccb::sim::messages::push( you.world(),  _( "%s is hostile!" ), disp_name() );
         return false;
     }
     return true;

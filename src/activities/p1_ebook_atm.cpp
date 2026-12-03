@@ -171,8 +171,9 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
     }
     if( who.world() != nullptr ? &who == &who.world()->player() :
         ( g != nullptr && &who == &g->runtime().player() ) ) {
-        add_msg( m_info, _( "You scan %d %s into your device." ), handled_books,
-                 n_gettext( "book", "books", handled_books ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You scan %d %s into your device." ),
+                                  handled_books,
+                                  n_gettext( "book", "books", handled_books ) );
     } else {
         if( who.world() != nullptr && who.world()->controls() != nullptr ?
             who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
@@ -189,7 +190,7 @@ void ebooksave_activity_actor::canceled( player_activity &act, Character &who )
 {
     if( who.world() != nullptr ? &who == &who.world()->player() :
         ( g != nullptr && &who == &g->runtime().player() ) ) {
-        add_msg( m_info, _( "You stop scanning the remaining books." ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You stop scanning the remaining books." ) );
     } else {
         if( who.world() != nullptr && who.world()->controls() != nullptr ?
             who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
@@ -317,7 +318,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             &item::is_cash_card );
         // if there aren't any, then we're done
         if( cash_cards_on_hand.empty() ) {
-            add_msg( m_info, _( "You do not have any cash cards!" ) );
+            ccb::sim::messages::push( who.world(),  m_info, _( "You do not have any cash cards!" ) );
             act.set_to_null();
             return;
         }
@@ -334,7 +335,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             // should we check for max capacity here?
             if( cash_card_withdraw->ammo_remaining() >
                 ccb::domains::items::ammo_capacity( *(destination_cash_card),  ammo_money ) - destination_cash_card->ammo_remaining() ) {
-                add_msg( m_info,
+                ccb::sim::messages::push( who.world(),  m_info,
                          _( "Your highest-value cash card is full; remove from inventory and try another cash card." ) );
                 act.set_to_null();
                 return;
@@ -361,7 +362,8 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         who.i_add( card );
         who.identity().cash -= 1000;
     } else if( option_selected == deposit_money ) {
-        add_msg( m_info, _( "You deposit %s into your account." ), format_money( cash_amount ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You deposit %s into your account." ),
+                                  format_money( cash_amount ) );
         who.use_charges( itype_cash_card, cash_amount );
         who.identity().cash += cash_amount;
     } else if( option_selected == withdraw_money ) {
@@ -369,7 +371,8 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
             &item::is_cash_card );
         if( cash_cards_on_hand.empty() ) {
             //Just in case we run into an edge case
-            add_msg( m_info, _( "You do not have a cash card to withdraw money!" ) );
+            ccb::sim::messages::push( who.world(),  m_info,
+                                      _( "You do not have a cash card to withdraw money!" ) );
             act.set_to_null();
             return;
         }
@@ -397,22 +400,25 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
         }
 
         if( remaining ) {
-            add_msg( m_info, _( "All cash cards at maximum capacity." ) );
+            ccb::sim::messages::push( who.world(),  m_info, _( "All cash cards at maximum capacity." ) );
         }
         who.identity().cash -= cash_amount - remaining;
 
     } else if( option_selected == exchange_cash ) {
-        add_msg( m_info, _( "You have exchanged all of your cash." ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You have exchanged all of your cash." ) );
         return;
     } else if( option_selected == transfer_all_money ) {
-        add_msg( m_info, _( "You have consolidated all of your cash cards." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "You have consolidated all of your cash cards." ) );
         return;
     }
 
     if( who.identity().cash < 0 ) {
-        add_msg( m_info, _( "Your debt is now %s." ), format_money( who.identity().cash ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "Your debt is now %s." ),
+                                  format_money( who.identity().cash ) );
     } else {
-        add_msg( m_info, _( "Your account now holds %s." ), format_money( who.identity().cash ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "Your account now holds %s." ),
+                                  format_money( who.identity().cash ) );
     }
 
 }

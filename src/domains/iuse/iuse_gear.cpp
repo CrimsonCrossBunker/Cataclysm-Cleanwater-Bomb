@@ -403,7 +403,8 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         it->unset_flag( flag_NO_UNWIELD );
         ccb::domains::items::ammo_unset( *(it) );
         it->active = false;
-        add_msg( m_good, _( "%s automatically turned off!" ), it->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
+                                  _( "%s automatically turned off!" ), it->tname() );
         return 0;
     }
 
@@ -421,7 +422,8 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         it->active = false;
 
         if( p ) {
-            add_msg( m_good, _( "%s on your wrists opened!" ), it->tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
+                                      _( "%s on your wrists opened!" ), it->tname() );
         }
 
         return 0;
@@ -434,8 +436,9 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         it->unset_flag( flag_NO_UNWIELD );
         it->charges = 0;
         it->active = false;
-        add_msg( m_good, _( "The %s crackle with electricity from your bionic, then come off your hands!" ),
-                 it->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
+                                  _( "The %s crackle with electricity from your bionic, then come off your hands!" ),
+                                  it->tname() );
 
         return 0;
     }
@@ -452,10 +455,12 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
 
         if( p->is_elec_immune() ) {
             if( one_in( 10 ) ) {
-                add_msg( m_good, _( "The cuffs try to shock you, but you're protected from electricity." ) );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
+                                          _( "The cuffs try to shock you, but you're protected from electricity." ) );
             }
         } else {
-            add_msg( m_bad, _( "Ouch, the cuffs shock you!" ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                      _( "Ouch, the cuffs shock you!" ) );
 
             p->apply_damage( nullptr, bodypart_id( "arm_l" ), rng( 0, 2 ) );
             p->apply_damage( nullptr, bodypart_id( "arm_r" ), rng( 0, 2 ) );
@@ -478,13 +483,16 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
     return 0;
 }
 
-std::optional<int> iuse::ehandcuffs( Character *, item *it, const tripoint_bub_ms & )
+std::optional<int> iuse::ehandcuffs( Character *const p, item *it, const tripoint_bub_ms & )
 {
+    const ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     if( it->active ) {
-        add_msg( _( "The %s are clamped tightly on your wrists.  You can't take them off." ),
-                 it->tname() );
+        ccb::sim::messages::push(
+            world, _( "The %s are clamped tightly on your wrists.  You can't take them off." ),
+            it->tname() );
     } else {
-        add_msg( _( "The %s have discharged and can be taken off." ), it->tname() );
+        ccb::sim::messages::push( world, _( "The %s have discharged and can be taken off." ),
+                                  it->tname() );
     }
 
     return 1;
@@ -512,12 +520,14 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
 
     if( here.impassable( dest ) || here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, dest ) ||
         here.has_furn( dest ) ) {
-        add_msg( m_info, _( "The %s, emits a short angry beep." ), it->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "The %s, emits a short angry beep." ), it->tname() );
         return std::nullopt;
     } else {
         here.furn_set( dest, furn_f_translocator_buoy );
-        add_msg( m_info, _( "Space warps momentarily as the %s is created." ),
-                 furn_f_translocator_buoy.obj().name() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "Space warps momentarily as the %s is created." ),
+                                  furn_f_translocator_buoy.obj().name() );
         return  1;
     }
 }

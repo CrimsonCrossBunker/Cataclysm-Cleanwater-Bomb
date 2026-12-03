@@ -271,7 +271,7 @@ void basecamp::query_new_name( bool force )
             if( name.empty() || force ) {
                 if( ccb::sim::prompts::notify_gameplay_popup(
                         "basecamp::query_new_name", _( "You need to input the base camp name." ) ) ) {
-                    add_msg( m_info, "%s", _( "You need to input the base camp name." ) );
+                    ccb::sim::messages::push( world(),  m_info, "%s", _( "You need to input the base camp name." ) );
                     return;
                 }
             } else {

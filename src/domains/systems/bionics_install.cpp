@@ -376,7 +376,7 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
         const std::string popup_msg_ = string_format(
             _( "Not enough space for bionic installation!%s" ), detailed_info );
         if( ccb::sim::prompts::notify_gameplay_popup( "bionics::install_no_space", popup_msg_ ) ) {
-            add_msg( m_info, "%s", popup_msg_ );
+            ccb::sim::messages::push( char_self.world(),  m_info, "%s", popup_msg_ );
         }
         return false;
     }
@@ -500,14 +500,14 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
                     return;
                 }
                 //~ %1$s - name of the bionic to be upgraded (inferior), %2$s - name of the upgraded bionic (superior).
-                add_msg( m_good, _( "Successfully upgraded %1$s to %2$s." ), bio_name,
+                ccb::sim::messages::push( world(),  m_good, _( "Successfully upgraded %1$s to %2$s." ), bio_name,
                          bid.obj().name );
             } else {
                 debugmsg( "Couldn't find bionic with UID %d to upgrade", upbio_uid );
             }
         } else {
             //~ %s - name of the bionic.
-            add_msg( m_good, _( "Successfully installed %s." ), bid.obj().name );
+            ccb::sim::messages::push( world(),  m_good, _( "Successfully installed %s." ), bid.obj().name );
         }
 
         add_bionic( bid, 0, false, source_item_snapshot );
@@ -570,12 +570,13 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
     int failure_level = static_cast<int>( std::sqrt( success * 4.0 * difficulty / adjusted_skill ) );
     int fail_type = failure_level > 5 ? 5 : failure_level;
     bool drop_cbm = false;
-    add_msg( m_neutral, _( "The installation is a failure." ) );
+    ccb::sim::messages::push( char_self.world(),  m_neutral, _( "The installation is a failure." ) );
 
     if( installer != "NOT_MED" ) {
         //~"Complications" is USian medical-speak for "unintended damage from a medical procedure".
-        add_msg( m_neutral, _( "%s training helps to minimize the complications." ),
-                 installer );
+        ccb::sim::messages::push( char_self.world(),  m_neutral,
+                                  _( "%s training helps to minimize the complications." ),
+                                  installer );
         // In addition to the bonus, medical residents know enough OR protocol to avoid botching.
         // Take MD and be immune to faulty bionics.
         if( fail_type > 3 ) {
@@ -583,7 +584,8 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         }
     }
     if( fail_type <= 0 ) {
-        add_msg( m_neutral, _( "The installation fails without incident." ) );
+        ccb::sim::messages::push( char_self.world(),  m_neutral,
+                                  _( "The installation fails without incident." ) );
         drop_cbm = true;
     } else {
         std::set<bodypart_id> bp_hurt;
@@ -599,7 +601,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
 
             case 2:
             case 3: {
-                add_msg( m_bad, _( "The installation is faulty!" ) );
+                ccb::sim::messages::push( char_self.world(),  m_bad, _( "The installation is faulty!" ) );
                 std::vector<bionic_id> valid;
                 std::copy_if( begin( ccb::internal::bionics_split::faulty_bionics_list() ),
                               end( ccb::internal::bionics_split::faulty_bionics_list() ), std::back_inserter( valid ),

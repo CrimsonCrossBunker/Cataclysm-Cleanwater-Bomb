@@ -64,15 +64,16 @@ static const flag_id json_flag_SHREDDED( "SHREDDED" );
 static const zone_type_id zone_type_NO_AUTO_PICKUP( "NO_AUTO_PICKUP" );
 
 //helper function for Pickup::autopickup
-static void show_pickup_message( const PickupMap &mapPickup )
+static void show_pickup_message( const ccb::sim::WorldRuntime *const world,
+                                 const PickupMap &mapPickup )
 {
     for( const auto &entry : mapPickup ) {
         const std::string name = ccb::domains::items::display_name_with_count( entry.second.first,  entry.second.second );
         if( entry.second.first.invlet != 0 ) {
-            add_msg( _( "You pick up: %s [%c]" ),
-                     name, entry.second.first.invlet );
+            ccb::sim::messages::push( world, _( "You pick up: %s [%c]" ),
+                                      name, entry.second.first.invlet );
         } else {
-            add_msg( _( "You pick up: %s" ), name );
+            ccb::sim::messages::push( world, _( "You pick up: %s" ), name );
         }
     }
 }
@@ -518,20 +519,23 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
     }
 
     if( prompts == interaction::interactive && !mapPickup.empty() ) {
-        show_pickup_message( mapPickup );
+        show_pickup_message( player_character.world(), mapPickup );
     }
     if( prompts == interaction::interactive && got_frozen_liquid ) {
-        add_msg( m_info, _( "Chunks of frozen liquid cannot be picked up without the correct tools." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "Chunks of frozen liquid cannot be picked up without the correct tools." ) );
     }
     if( prompts == interaction::interactive && got_water ) {
-        add_msg( m_info, _( "Spilt liquid cannot be picked back up.  Try mopping it instead." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "Spilt liquid cannot be picked back up.  Try mopping it instead." ) );
     }
     if( prompts == interaction::interactive && got_gas ) {
-        add_msg( m_info, _( "Spilt gasses cannot be picked up.  They will disappear over time." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "Spilt gasses cannot be picked up.  They will disappear over time." ) );
     }
     if( prompts == interaction::interactive && weight_is_okay &&
         player_character.weight_carried() > player_character.weight_capacity() ) {
-        add_msg( m_bad, _( "You're overburdened!" ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad, _( "You're overburdened!" ) );
     }
 
     player_character.body_state().recoil = MAX_RECOIL;

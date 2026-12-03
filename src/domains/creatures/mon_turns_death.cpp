@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -204,8 +205,9 @@ void monster::process_turn()
                                "default" );
                 Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
                 if( player_character.sees( here, pos_bub( here ) ) ) {
-                    add_msg( m_bad, _( "Lightning strikes the %s!" ), name() );
-                    add_msg( m_bad, _( "Your vision goes white!" ) );
+                    ccb::sim::messages::push( player_character.world(),  m_bad, _( "Lightning strikes the %s!" ),
+                                              name() );
+                    ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your vision goes white!" ) );
                     player_character.add_effect( effect_blind, rng( 1_minutes, 2_minutes ) );
                 }
                 add_effect( effect_supercharged, 12_hours );

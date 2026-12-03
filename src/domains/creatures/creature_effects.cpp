@@ -108,11 +108,13 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
                 // Set intensity if value is given
             } else if( intensity > 0 ) {
                 e.set_intensity( intensity, g != nullptr &&
-                                 this == &( world() != nullptr ? world() : &g->runtime() )->u() );
+                                 this == &( world() != nullptr ? world() : &g->runtime() )->u(),
+                                 world() );
                 // Else intensity uses the type'd step size if it already exists
             } else if( e.get_int_add_val() != 0 ) {
                 e.mod_intensity( e.get_int_add_val(), g != nullptr &&
-                                 this == &( world() != nullptr ? world() : &g->runtime() )->u() );
+                                 this == &( world() != nullptr ? world() : &g->runtime() )->u(),
+                                 world() );
             }
             // Bound new effect intensity by [1, max intensity]
             e.clamp_intensity();
@@ -427,7 +429,8 @@ void Creature::process_effects()
             // Run decay effects, marking effects for removal as necessary.
             const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
                     ( g != nullptr ? &g->runtime() : nullptr );
-            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == &rt->u(), *effects );
+            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == &rt->u(),
+                     *effects, rt );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
                 on_effect_int_change( e.get_id(), e.get_intensity(), e.get_bp() );
@@ -524,7 +527,7 @@ void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart
                      intensity );
         if( g != nullptr &&
             this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
-            eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity() );
+            eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity(), world() );
         }
     } else {
         ( *( world() != nullptr ? *world() :
@@ -539,8 +542,9 @@ void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypa
     if( g != nullptr &&
         this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
         if( !type.get_remove_message().empty() ) {
-            add_msg( type.lose_game_message_type( get_effect( eff_id, bp.id() ).get_intensity() ),
-                     type.get_remove_message() );
+            ccb::sim::messages::push( world(),  type.lose_game_message_type( get_effect( eff_id,
+                                      bp.id() ).get_intensity() ),
+                                      type.get_remove_message() );
         }
     }
     ( *( world() != nullptr ? *world() :

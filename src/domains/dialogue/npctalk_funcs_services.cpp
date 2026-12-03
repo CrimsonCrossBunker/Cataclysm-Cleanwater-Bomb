@@ -3,6 +3,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "messages.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );
@@ -320,7 +321,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     }
     if( giving.empty() ) {
         if( &player_character == &active_avatar ) {
-            notify_or_popup_funcs( "npctalk_funcs::give_equipment",
+            notify_or_popup_funcs( player_character.world(), "npctalk_funcs::give_equipment",
                                    string_format( _( "%s has nothing to give!" ), p.get_name() ) );
         }
         return;
@@ -332,7 +333,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     item it = *giving[chosen].loc.get_item();
     giving[chosen].loc.remove_item();
     if( &player_character == &active_avatar ) {
-        notify_or_popup_funcs( "npctalk_funcs::give_equipment",
+        notify_or_popup_funcs( player_character.world(), "npctalk_funcs::give_equipment",
                                string_format( _( "%1$s gives you a %2$s." ), p.get_name(), it.tname() ) );
     }
     it.set_owner( player_character );
@@ -459,7 +460,7 @@ void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
         }
     }
     if( price == 0 ) {
-        add_msg( m_good, _( "You don't need any repairs…" ) );
+        ccb::sim::messages::push( player_character.world(),  m_good, _( "You don't need any repairs…" ) );
         return;
     }
     bool const ret = npc_trading::pay_npc( p, player_character, price );
@@ -493,7 +494,8 @@ void talk_function::buy_haircut( npc &p, Character &player_character )
 {
     player_character.add_morale( morale_haircut, 5, 5, 720_minutes, 3_minutes );
     player_character.assign_activity( wait_npc_activity_actor( 20_minutes, p.get_name() ) );
-    add_msg( m_good, _( "%s gives you a decent haircut…" ), p.get_name() );
+    ccb::sim::messages::push( player_character.world(),  m_good,
+                              _( "%s gives you a decent haircut…" ), p.get_name() );
 }
 
 void talk_function::buy_shave( npc &p )
@@ -505,7 +507,8 @@ void talk_function::buy_shave( npc &p, Character &player_character )
 {
     player_character.add_morale( morale_shave, 10, 10, 360_minutes, 3_minutes );
     player_character.assign_activity( wait_npc_activity_actor( 5_minutes, p.get_name() ) );
-    add_msg( m_good, _( "%s gives you a decent shave…" ), p.get_name() );
+    ccb::sim::messages::push( player_character.world(),  m_good, _( "%s gives you a decent shave…" ),
+                              p.get_name() );
 }
 
 void talk_function::morale_chat_activity( npc &p )

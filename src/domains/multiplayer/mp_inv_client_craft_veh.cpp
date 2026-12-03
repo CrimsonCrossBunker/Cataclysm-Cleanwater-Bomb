@@ -492,7 +492,7 @@ void client_query_vehicle_control()
         target = &at->vehicle();
     }
     if( !target ) {
-        add_msg( _( "No vehicle here to control." ) );
+        ccb::sim::messages::push( who.world(),  _( "No vehicle here to control." ) );
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );

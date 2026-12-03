@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 #include "game.h"
 #include "clzones.h"
+#include "messages.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -418,7 +419,7 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
         if( valid_abs.empty() ) {
             const std::string fail_msg = failure_message.evaluate( d ).translated();
             if( !fail_msg.empty() ) {
-                add_msg( m_info, "%s", fail_msg );
+                ccb::sim::messages::push( here.world(),  m_info, "%s", fail_msg );
             }
         } else if( valid_abs.size() == 1 && allow_autoselect ) {
             picked_abs = valid_abs.front();
@@ -580,7 +581,7 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
             item moved_item = *it->get_item();
             translate_linked_items( moved_item, target_pos - it->pos_abs() );
             map_add_item( moved_item, target_pos );
-            add_msg( success_message.evaluate( d ) );
+            ccb::sim::messages::push( d.world(),  success_message.evaluate( d ) );
             it->remove_item();
         }
         vehicle *veh = d.actor( is_npc )->get_vehicle();
@@ -588,17 +589,21 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
             const tripoint_abs_ms old_pos = veh->pos_abs();
             if( teleport::teleport_vehicle( *veh, target_pos, force ) ) {
                 translate_vehicle_linked_items( *veh, veh->pos_abs() - old_pos );
-                add_msg( success_message.evaluate( d ) );
+                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
+                                          success_message.evaluate( d ) );
             } else {
-                add_msg( fail_message.evaluate( d ) );
+                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
+                                          fail_message.evaluate( d ) );
             }
         }
         zone_data *zone = d.actor( is_npc )->get_zone();
         if( zone ) {
             if( teleport::teleport_zone( *zone, target_pos ) ) {
-                add_msg( success_message.evaluate( d ) );
+                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
+                                          success_message.evaluate( d ) );
             } else {
-                add_msg( fail_message.evaluate( d ) );
+                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
+                                          fail_message.evaluate( d ) );
             }
         }
     };

@@ -357,7 +357,7 @@ void game::display_visibility()
             const std::string msg = _( "No support for curses mode" );
             if( ccb::sim::prompts::notify_gameplay_popup( "game::display_visibility_curses",
                     msg ) ) {
-                add_msg( m_info, "%s", msg );
+                ccb::sim::messages::push( &runtime(),  m_info, "%s", msg );
             }
             displaying_visibility_creature = nullptr;
         }
@@ -384,7 +384,7 @@ void game::display_lighting()
     } else {
         const std::string msg = _( "No support for curses mode" );
         if( ccb::sim::prompts::notify_gameplay_popup( "game::display_lighting_curses", msg ) ) {
-            add_msg( m_info, "%s", msg );
+            ccb::sim::messages::push( &runtime(),  m_info, "%s", msg );
         }
     }
 }

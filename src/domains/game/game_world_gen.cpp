@@ -440,7 +440,8 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
     ccb::domains::character::init_new_character( world.u );
     if( debug_menu::is_debug_character() ) {
         debug_menu::do_debug_quick_setup();
-        add_msg( m_good, _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
+        ccb::sim::messages::push( omb.world(),  m_good,
+                                  _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
     }
 }
 

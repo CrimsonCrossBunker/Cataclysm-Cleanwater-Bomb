@@ -140,10 +140,11 @@ void retire_invalid_tasks( runtime &owner )
         [&retired_task_ids]( const persistent_task & task ) {
             return retired_task_ids.count( task.id ) != 0;
         } ), owner.tasks.end() );
-        ::add_msg( m_warning, n_gettext(
-                       "Lua Mod '%s' discarded %zu persistent task.  See debug.log for details.",
-                       "Lua Mod '%s' discarded %zu persistent tasks.  See debug.log for details.",
-                       retired_task_ids.size() ), owner.mod_id, retired_task_ids.size() );
+        ccb::sim::messages::push(
+            owner.world_runtime, m_warning, n_gettext(
+                "Lua Mod '%s' discarded %zu persistent task.  See debug.log for details.",
+                "Lua Mod '%s' discarded %zu persistent tasks.  See debug.log for details.",
+                retired_task_ids.size() ), owner.mod_id, retired_task_ids.size() );
     }
 }
 

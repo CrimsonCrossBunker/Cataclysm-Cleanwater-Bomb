@@ -1541,7 +1541,8 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
 
     // Spell tests setup
     if( player_character.progression().magic->knows_spell( spell_test_spell_pew ) ) {
-        player_character.progression().magic->forget_spell( spell_test_spell_pew );
+        player_character.progression().magic->forget_spell( spell_test_spell_pew,
+                player_character.world() );
     }
     CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == false );
 

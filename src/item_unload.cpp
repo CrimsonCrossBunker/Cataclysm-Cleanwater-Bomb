@@ -413,11 +413,12 @@ bool start_container_unload( Character &who, item_location &loc,
 {
     item &it = *loc;
     if( it.empty() ) {
-        add_msg( m_info, _( "The %s is already empty!" ), it.tname() );
+        ccb::sim::messages::push( who.world(),  m_info, _( "The %s is already empty!" ), it.tname() );
         return false;
     }
     if( !ccb::domains::items::can_unload( it ) ) {
-        add_msg( m_info, _( "The item can't be unloaded in its current state!" ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "The item can't be unloaded in its current state!" ) );
         return false;
     }
 
@@ -455,21 +456,22 @@ bool start_container_unload( Character &who, item_location &loc,
     return true;
 }
 
-bool validate_unloadable_target( const item &target )
+bool validate_unloadable_target( const ccb::sim::WorldRuntime *const world, const item &target )
 {
     if( target.has_flag( flag_BRASS_CATCHER ) ) {
         return true;
     }
     if( !target.is_magazine() && !ccb::domains::items::uses_magazine( target ) ) {
-        add_msg( m_info, _( "You can't unload a %s!" ), target.tname() );
+        ccb::sim::messages::push( world, m_info, _( "You can't unload a %s!" ), target.tname() );
         return false;
     }
 
     if( target.has_flag( flag_NO_UNLOAD ) ) {
         if( target.has_flag( flag_RECHARGE ) || target.has_flag( flag_USE_UPS ) ) {
-            add_msg( m_info, _( "You can't unload a rechargeable %s!" ), target.tname() );
+            ccb::sim::messages::push( world, m_info, _( "You can't unload a rechargeable %s!" ),
+                                      target.tname() );
         } else {
-            add_msg( m_info, _( "You can't unload a %s!" ), target.tname() );
+            ccb::sim::messages::push( world, m_info, _( "You can't unload a %s!" ), target.tname() );
         }
         return false;
     }
@@ -477,9 +479,9 @@ bool validate_unloadable_target( const item &target )
     if( !ccb::domains::items::magazine_current( target ) && target.ammo_remaining() <= 0 &&
         ccb::domains::items::casings_count( target ) <= 0 ) {
         if( target.is_tool() ) {
-            add_msg( m_info, _( "Your %s isn't charged." ), target.tname() );
+            ccb::sim::messages::push( world, m_info, _( "Your %s isn't charged." ), target.tname() );
         } else {
-            add_msg( m_info, _( "Your %s isn't loaded." ), target.tname() );
+            ccb::sim::messages::push( world, m_info, _( "Your %s isn't loaded." ), target.tname() );
         }
         return false;
     }
@@ -541,7 +543,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
     };
 
     // Next check for any reasons why the item cannot be unloaded
-    if( !validate_unloadable_target( *target ) ) {
+    if( !validate_unloadable_target( who.world(), *target ) ) {
         return false;
     }
 
@@ -613,7 +615,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         target->deactivate( &who );
     }
 
-    add_msg( _( "You unload your %s." ), target->tname() );
+    ccb::sim::messages::push( who.world(),  _( "You unload your %s." ), target->tname() );
 
     if( it.has_flag( flag_MAG_DESTROY ) && it.ammo_remaining() == 0 ) {
         loc.remove_item();

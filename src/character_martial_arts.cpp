@@ -72,24 +72,27 @@ bool character_martial_arts::selected_is_none() const
     return style_selected == style_none;
 }
 
-void character_martial_arts::learn_current_style_CQB( bool is_avatar )
+void character_martial_arts::learn_current_style_CQB(
+    bool is_avatar, const ccb::sim::WorldRuntime *const world )
 {
     add_martialart( style_selected );
     if( is_avatar ) {
-        add_msg( m_good, _( "You have learned %s from extensive practice with the CQB Bionic." ),
-                 style_selected->name );
+        ccb::sim::messages::push( world, m_good,
+                                  _( "You have learned %s from extensive practice with the CQB Bionic." ),
+                                  style_selected->name );
     }
 }
 
-void character_martial_arts::learn_style( const matype_id &mastyle, bool is_avatar )
+void character_martial_arts::learn_style(
+    const matype_id &mastyle, bool is_avatar, const ccb::sim::WorldRuntime *const world )
 {
     add_martialart( mastyle );
 
     if( is_avatar ) {
-        add_msg( m_good, _( "You learn %s." ),
-                 mastyle->name );
-        add_msg( m_info, _( "%s to select martial arts style." ),
-                 press_x( ACTION_PICK_STYLE ) );
+        ccb::sim::messages::push( world, m_good, _( "You learn %s." ),
+                                  mastyle->name );
+        ccb::sim::messages::push( world, m_info, _( "%s to select martial arts style." ),
+                                  press_x( ACTION_PICK_STYLE ) );
     }
 }
 

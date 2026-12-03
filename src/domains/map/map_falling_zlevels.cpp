@@ -10,6 +10,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );
@@ -511,7 +512,7 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
 
     if( valid.empty() ) {
         critter->setpos( c.pos_abs() );
-        add_msg( m_bad, _( "You fall down under %s!" ), critter->disp_name() );
+        ccb::sim::messages::push( rt,  m_bad, _( "You fall down under %s!" ), critter->disp_name() );
     } else {
         critter->setpos( map_self, random_entry( valid ) );
     }

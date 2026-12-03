@@ -390,8 +390,9 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
         return std::nullopt;
     }
     const character_action_guard lifetime( *p );
-    if( !lifetime || !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "Your action on the %s seems to have no effect." ), it->tname() );
+    if( !lifetime || !ccb::domains::items::activation_success( *( it ) ) ) {
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "Your action on the %s seems to have no effect." ), it->tname() );
         return std::nullopt;
     }
 

@@ -124,9 +124,9 @@ static void debug_log_npc_needs_bt( npc &who )
     const std::string legacy_top = who.needs.empty()
                                    ? "need_none" : npc::get_need_str_id( who.needs[0] );
     who.needs = saved_needs;
-    add_msg_debug( debugmode::DF_NPC_NEEDS,
-                   "NPC %s: BT needs goal = %s, legacy = %s",
-                   who.get_name(), bt_goal, legacy_top );
+    add_msg_debug_world( who.world(), debugmode::DF_NPC_NEEDS,
+                         "NPC %s: BT needs goal = %s, legacy = %s",
+                         who.get_name(), bt_goal, legacy_top );
 }
 
 static npc_action resolve_npc_sound_alert( npc &who, npc_short_term_cache &ai_cache )

@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -287,7 +288,8 @@ bool mattack::triffid_heartbeat( monster *z )
     const pathfinding_target pf_t = pathfinding_target::point( z_pos );
     if( rl_dist( z_pos, pos ) > 5 &&
         !ccb::domains::maps::route( here,  pos, pf_t, root_pathfind ).empty() ) {
-        add_msg( m_warning, _( "The root walls creak around you." ) );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "The root walls creak around you." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 3 ) ) {
             if( g->is_empty( dest ) && one_in( 4 ) ) {
                 here.ter_set( dest, ter_t_root_wall );
@@ -393,7 +395,8 @@ bool mattack::fungus_corporate( monster *z )
         const viewer &player_view = ( z->world() != nullptr &&
                                       z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
         if( player_view.sees( here, *z ) ) {
-            add_msg( m_warning, _( "Delicious snacks are released from the %s!" ), z->name() );
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "Delicious snacks are released from the %s!" ), z->name() );
             here.add_item( z->pos_bub(), item( itype_sporeos ) );
         } // only spawns SpOreos if the player is near; can't have the COMMONERS stealing our product from good customers
         return true;
@@ -440,13 +443,14 @@ bool mattack::fungus_big_blossom( monster *z )
     if( firealarm ) {
         if( u_see ) {
             // Sucks up all the smoke
-            add_msg( m_warning, _( "The %s suddenly inhales!" ), z->name() );
+            ccb::sim::messages::push( here.world(),  m_warning, _( "The %s suddenly inhales!" ), z->name() );
         }
         //~Sound of a giant fungal blossom inhaling
         sounds::sound( z->pos_bub(), 20, sounds::sound_t::combat, _( "WOOOSH!" ), true, "misc", "inhale" );
         if( u_see ) {
-            add_msg( m_bad, _( "The %s discharges an immense flow of spores, smothering the flames!" ),
-                     z->name() );
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The %s discharges an immense flow of spores, smothering the flames!" ),
+                                      z->name() );
         }
         //~Sound of a giant fungal blossom blowing out the dangerous fire!
         sounds::sound( z->pos_bub(), 20, sounds::sound_t::combat, _( "POUFF!" ), true, "misc", "exhale" );
@@ -456,7 +460,8 @@ bool mattack::fungus_big_blossom( monster *z )
         //~ That spore sound, much louder
         sounds::sound( z->pos_bub(), 15, sounds::sound_t::combat, _( "POUF." ), true, "misc", "puff" );
         if( u_see ) {
-            add_msg( m_info, _( "The %s pulses, and fresh fungal material bursts forth!" ), z->name() );
+            ccb::sim::messages::push( here.world(),  m_info,
+                                      _( "The %s pulses, and fresh fungal material bursts forth!" ), z->name() );
         }
         z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 12 ) ) {
@@ -485,7 +490,8 @@ bool mattack::fungus_inject( monster *z )
     if( player_character.has_trait( trait_MARLOSS ) &&
         player_character.has_trait( trait_MARLOSS_BLUE ) &&
         !player_character.crossed_threshold() ) {
-        add_msg( m_info, _( "The %s seems to wave you toward the tower…" ), z->name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "The %s seems to wave you toward the tower…" ), z->name() );
         z->anger = 0;
         return true;
     }
@@ -494,7 +500,8 @@ bool mattack::fungus_inject( monster *z )
         // only attacks player_character but the monster is friendly.
         return true;
     }
-    add_msg( m_warning, _( "The %s jabs at you with a needlelike point!" ), z->name() );
+    ccb::sim::messages::push( player_character.world(),  m_warning,
+                              _( "The %s jabs at you with a needlelike point!" ), z->name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
@@ -513,17 +520,20 @@ bool mattack::fungus_inject( monster *z )
     int dam = player_character.deal_damage( z, hit, dam_inst ).total_damage();
     if( dam > 0 ) {
         //~ 1$s is monster name, 2$s bodypart in accusative
-        add_msg( m_bad, _( "The %1$s sinks its point into your %2$s!" ), z->name(),
-                 body_part_name_accusative( hit ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "The %1$s sinks its point into your %2$s!" ), z->name(),
+                                  body_part_name_accusative( hit ) );
         // do not fungal infect a bionic limb
         if( !hit->has_flag( json_flag_BIONIC_LIMB ) && one_in( 10 - dam ) ) {
             player_character.add_effect( effect_fungus, 10_minutes, true );
-            add_msg( m_warning, _( "You feel thousands of live spores pumping into you…" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "You feel thousands of live spores pumping into you…" ) );
         }
     } else {
         //~ 1$s is monster name, 2$s bodypart in accusative
-        add_msg( _( "The %1$s strikes your %2$s, but your armor protects you." ), z->name(),
-                 body_part_name_accusative( hit ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "The %1$s strikes your %2$s, but your armor protects you." ), z->name(),
+                                  body_part_name_accusative( hit ) );
     }
 
     target->on_hit( &here, z, hit,  z->type->melee_skill );
@@ -615,7 +625,8 @@ bool mattack::fungus_sprout( monster *z )
 
     if( push_player ) {
         const units::angle angle = coord_to_angle( z->pos_bub(), player_character.pos_bub() );
-        add_msg( m_bad, _( "You're shoved away as a fungal wall grows!" ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "You're shoved away as a fungal wall grows!" ) );
         g->fling_creature( &player_character, angle, rng( 10, 50 ) );
     }
 
@@ -684,13 +695,13 @@ bool mattack::leech_spawner( monster *z )
     for( int i = 0; i < monsters_spawned; i++ ) {
         if( monster *const new_mon = g->place_critter_around( monster_type, z->pos_bub( here ), 1 ) ) {
             if( u_see ) {
-                add_msg( m_warning,
+                ccb::sim::messages::push( here.world(),  m_warning,
                          _( "An egg pod ruptures and a %s crawls out from the remains!" ), new_mon->name() );
             }
             if( one_in( 25 ) ) {
                 z->poly( mon_leech_stalk );
                 if( u_see ) {
-                    add_msg( m_warning,
+                    ccb::sim::messages::push( here.world(),  m_warning,
                              _( "Resplendent fronds emerge from the still intact pods!" ) );
                 }
             }

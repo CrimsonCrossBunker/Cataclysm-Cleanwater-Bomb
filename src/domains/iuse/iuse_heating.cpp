@@ -596,7 +596,7 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
     p->inventory_state().inv->restack( *p );
     heater heater_data = find_heater( p, it, force_use_it );
     if( heater_data.available_heater == -1 ) {
-        add_msg( m_info, _( "Never mind." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, _( "Never mind." ) );
         return false;
     }
     const bool multiple = ccb::domains::items::has_pocket_type( *(it),  pocket_type::CONTAINER );
@@ -639,7 +639,8 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
     const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *(p),  3 );
     required.time *= ( 1.0f - ( helpersize / 10.0f ) );
     for( std::size_t i = 0; i < helpersize; i++ ) {
-        add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "%s helps with this task…" ), helpers[i]->get_name() );
     }
     p->assign_activity( heat_activity_actor( to_heat, required, heater_data ) );
     return true;

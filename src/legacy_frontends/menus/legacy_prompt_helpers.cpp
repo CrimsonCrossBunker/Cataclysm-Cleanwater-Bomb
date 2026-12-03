@@ -20,6 +20,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"

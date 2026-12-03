@@ -9,6 +9,7 @@
 
 #include "game.h"
 #include "options.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -126,7 +127,8 @@ Creature *monster::attack_target()
 
 void monster::witness_thievery( item *it )
 {
-    add_msg( m_bad, _( "%1$s saw the %2$s being stolen!" ), get_name(), it->tname() );
+    ccb::sim::messages::push( world(),  m_bad, _( "%1$s saw the %2$s being stolen!" ), get_name(),
+                              it->tname() );
     std::vector<npc *> friends;
     for( npc &guy : g->all_npcs() ) {
         if( guy.get_faction() && guy.get_faction()->mon_faction == faction.id() ) {

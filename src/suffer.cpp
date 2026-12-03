@@ -1651,7 +1651,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                 for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
                     if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                         here.add_field( dest, fd_tindalos_rift, 3 );
-                        add_msg( m_info, _( "You hear a low-pitched echoing howl." ) );
+                        ccb::sim::messages::push( you.world(),  m_info, _( "You hear a low-pitched echoing howl." ) );
                     }
                 }
             } else if( rng_outcome == 2 ) {

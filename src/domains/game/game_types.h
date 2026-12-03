@@ -145,7 +145,7 @@ class game_debug_hour_timer
 {
     public:
         using IRLTimeMs = std::chrono::time_point<std::chrono::steady_clock, std::chrono::milliseconds>;
-        void toggle();
+        void toggle( const ccb::sim::WorldRuntime *rt = nullptr );
         void print_time( const ccb::sim::WorldRuntime *rt );
     private:
         bool enabled = false;

@@ -238,13 +238,13 @@ void gates::open_gate( const tripoint_bub_ms &pos )
 
     if( g->runtime().player_view()->sees( here, pos ) ) {
         if( open ) {
-            add_msg( gate.open_message );
+            ccb::sim::messages::push( here.world(),  gate.open_message );
         } else if( close ) {
-            add_msg( gate.close_message );
+            ccb::sim::messages::push( here.world(),  gate.close_message );
         } else if( fail ) {
-            add_msg( gate.fail_message );
+            ccb::sim::messages::push( here.world(),  gate.fail_message );
         } else {
-            add_msg( _( "Nothing happens." ) );
+            ccb::sim::messages::push( here.world(),  _( "Nothing happens." ) );
         }
     }
 }
@@ -410,7 +410,7 @@ void npc::on_gate_hit_message( const std::string &door_name ) const
 
 void avatar::on_gate_hit_message( const std::string &door_name ) const
 {
-    add_msg( m_bad, _( "The %s hits you." ), door_name );
+    ccb::sim::messages::push( world(),  m_bad, _( "The %s hits you." ), door_name );
 }
 
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
@@ -471,7 +471,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
             return false;
         }
         if( can_see ) {
-            add_msg( _( "The %1$s hits the %2$s." ), door_name, critter.name() );
+            ccb::sim::messages::push( u.world(),  _( "The %1$s hits the %2$s." ), door_name, critter.name() );
         }
         if( critter.get_size() <= creature_size::small ) {
             critter.die_in_explosion( nullptr );
@@ -535,9 +535,9 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
             const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
             if( glass_portion && rng_float( 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
                 if( can_see ) {
-                    add_msg( m_warning, _( "A %s shatters!" ), it->tname() );
+                    ccb::sim::messages::push( u.world(),  m_warning, _( "A %s shatters!" ), it->tname() );
                 } else {
-                    add_msg( m_warning, _( "Something shatters!" ) );
+                    ccb::sim::messages::push( u.world(),  m_warning, _( "Something shatters!" ) );
                 }
                 it = items.erase( it );
                 continue;

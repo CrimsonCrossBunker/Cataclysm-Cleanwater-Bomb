@@ -335,7 +335,8 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
             }
         }
         if( base.is_null() ) {
-            add_msg( m_info, _( "Could not find base part in requirements for %s." ), vpinfo.name() );
+            ccb::sim::messages::push( you.world(),  m_info,
+                                      _( "Could not find base part in requirements for %s." ), vpinfo.name() );
             return;
         }
         for( const auto &e : reqs.get_tools() ) {
@@ -527,14 +528,16 @@ void complete_vehicle_remove( player_activity &act, Character &you, map &here, v
     const bool smash_remove = vpi.has_flag( "SMASH_REMOVE" );
     if( get_craft_reservations().vehicle_part_reserved( vp->get_base().uid().get_value() ) ) {
         //~  1$s is the vehicle part name
-        add_msg( m_info, _( "The %1$s is in use by an unattended craft." ), vpi.name() );
+        ccb::sim::messages::push( you.world(),  m_info, _( "The %1$s is in use by an unattended craft." ),
+                                  vpi.name() );
         return;
     }
     const temp_crafting_inventory &inv = you.crafting_inventory();
     const requirement_data &reqs = vpi.removal_requirements();
     if( !reqs.can_make_with_inventory( &you, inv, is_crafting_component ) ) {
         //~  1$s is the vehicle part name
-        add_msg( m_info, _( "You don't meet the requirements to remove the %1$s." ), vpi.name() );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "You don't meet the requirements to remove the %1$s." ), vpi.name() );
         return;
     }
     for( const auto &e : reqs.get_components() ) {

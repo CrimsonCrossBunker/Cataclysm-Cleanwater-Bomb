@@ -655,7 +655,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         pre_obtain_moves = get_moves();
     }
     if( !loc ) {
-        add_msg( m_info, _( "You don't have that item." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "You don't have that item." ) );
         set_moves( pre_obtain_moves );
         return;
     }
@@ -724,15 +724,17 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
                 wear_item( used );
                 loc.remove_item();
             } else {
-                add_msg( m_info, need_splint.str() );
+                ccb::sim::messages::push( here.world(),  m_info, need_splint.str() );
             }
             break;
         }
         case item_use_dispatch_kind::none: {
             if( !is_armed() ) {
-                add_msg( m_info, _( "You are not wielding anything you could use." ) );
+                ccb::sim::messages::push( here.world(),  m_info,
+                                          _( "You are not wielding anything you could use." ) );
             } else {
-                add_msg( m_info, _( "You can't do anything interesting with your %s." ), used.tname() );
+                ccb::sim::messages::push( here.world(),  m_info,
+                                          _( "You can't do anything interesting with your %s." ), used.tname() );
             }
             set_moves( pre_obtain_moves );
             break;

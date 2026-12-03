@@ -46,18 +46,19 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 
     if( is_armed() && !sp.no_hands() && !has_flag( json_flag_SUBTLE_SPELL ) &&
         !get_wielded_item()->has_flag( flag_MAGIC_FOCUS ) && !sp.check_if_component_in_hand( *this ) ) {
-        add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+        ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                  _( "You need your hands free to cast this spell!" ) );
         return false;
     }
 
     if( !sp.valid_caster_condition( *this ) ) {
-        add_msg( game_message_params{ m_bad, gmf_bypass_cooldown }, sp.failed_caster_condition_message() );
+        ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
+                                  sp.failed_caster_condition_message() );
         return false;
     }
 
     if( !progression_.magic->has_enough_energy( *this, sp ) ) {
-        add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+        ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                  _( "You don't have enough %s to cast the spell." ),
                  sp.energy_string() );
         return false;
@@ -65,13 +66,13 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 
     if( !sp.no_hands() && !has_flag( json_flag_SUBTLE_SPELL ) &&
         has_effect( effect_stunned ) ) {
-        add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+        ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                  _( "You can't focus enough to cast spell." ) );
         return false;
     }
 
     if( sp.energy_source() == magic_energy_type::hp && !has_quality( qual_CUT ) ) {
-        add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+        ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                  _( "You cannot cast Blood Magic without a cutting implement." ) );
         return false;
     }
@@ -83,10 +84,10 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
     }
     if( !sp.can_cast( *this ) ) {
         if( !sp.has_required_components( *this ) ) {
-            add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+            ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                      _( "You don't have the components to cast %s." ), sp.name() );
         } else {
-            add_msg( game_message_params{ m_bad, gmf_bypass_cooldown },
+            ccb::sim::messages::push( world(),  game_message_params{ m_bad, gmf_bypass_cooldown },
                      _( "You cannot cast %s right now." ), sp.name() );
         }
         return false;

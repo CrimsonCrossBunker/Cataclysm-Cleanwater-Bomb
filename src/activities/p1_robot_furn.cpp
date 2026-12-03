@@ -126,14 +126,15 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
         if( critter.has_effect( effect_docile ) ) {
             critter.remove_effect( effect_docile );
             if( one_in( 3 ) ) {
-                add_msg( _( "The %s hovers momentarily as it surveys the area." ),
+                ccb::sim::messages::push( who.world(),  _( "The %s hovers momentarily as it surveys the area." ),
                          critter.name() );
             }
         } else {
             critter.add_effect( effect_docile, 1_turns, true );
             if( one_in( 3 ) ) {
-                add_msg( _( "The %s lets out a whirring noise and starts to follow you." ),
-                         critter.name() );
+                ccb::sim::messages::push( who.world(),
+                                          _( "The %s lets out a whirring noise and starts to follow you." ),
+                                          critter.name() );
             }
         }
     } else {

@@ -373,7 +373,7 @@ std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &
 {
     std::vector<item_location> f_inv = ccb::domains::character::cache_get_items_with( you,  flag_FERTILIZER );
     if( f_inv.empty() ) {
-        add_msg( m_info, _( "You have no fertilizer." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You have no fertilizer." ) );
         return std::nullopt;
     }
 

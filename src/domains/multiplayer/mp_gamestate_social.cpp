@@ -300,7 +300,7 @@ void mp_handle_high_five_recv( const std::string &msg )
         // malformed packet — fall back to the looked-up partner name
     }
     mp_apply_high_five( g->runtime().u() );
-    add_msg( m_good, _( "%s high-fives you!" ), from );
+    ccb::sim::messages::push( mp_session().world(), m_good, _( "%s high-fives you!" ), from );
 }
 
 void mp_handle_note_sync( const std::string &msg )
@@ -319,7 +319,7 @@ void mp_handle_note_sync( const std::string &msg )
             omb.add_note( pos, text );
             mp_log( "[cdda-mp] note_sync recv: add at " + std::to_string( pos.x() ) + ","
                     + std::to_string( pos.y() ) + " text=" + text );
-            add_msg( m_info, _( "Your partner marked a spot on the map." ) );
+            ccb::sim::messages::push( omb.world(),  m_info, _( "Your partner marked a spot on the map." ) );
         } else if( op == "delete" ) {
             omb.delete_note( pos );
             mp_log( "[cdda-mp] note_sync recv: delete at " + std::to_string( pos.x() ) + ","
@@ -331,7 +331,8 @@ void mp_handle_note_sync( const std::string &msg )
             mp_log( "[cdda-mp] note_sync recv: danger at " + std::to_string( pos.x() ) + ","
                     + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );
             if( dangerous ) {
-                add_msg( m_warning, _( "Your partner marked an area as dangerous." ) );
+                ccb::sim::messages::push( omb.world(),  m_warning,
+                                          _( "Your partner marked an area as dangerous." ) );
             }
         }
         mp_session().replication.applying_remote_note = false;
@@ -361,12 +362,13 @@ void mp_handle_pass_item( character_id target )
     npc *partner = get_partner_npc( target );
     avatar &giver = g->runtime().u();
     if( !partner || rl_dist( giver.pos_abs(), partner->pos_abs() ) > 1 ) {
-        add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
+        ccb::sim::messages::push( giver.world(),  m_warning,
+                                  _( "You need to be adjacent to your partner." ) );
         return;
     }
     std::vector<item_location> candidates = giver.all_items_loc();
     if( candidates.empty() ) {
-        add_msg( m_info, _( "You have no items to pass." ) );
+        ccb::sim::messages::push( giver.world(),  m_info, _( "You have no items to pass." ) );
         return;
     }
     std::vector<ccb::protocol::ChoiceOption> opts;
@@ -406,9 +408,10 @@ void mp_handle_pass_item( character_id target )
     if( Pickup::give_item( giver, *partner, source ) ) {
         publish_inventory_update( *recipient );
         host_broadcast_post_action();
-        add_msg( _( "You pass the %s to %s." ), name, partner->get_name() );
+        ccb::sim::messages::push( giver.world(),  _( "You pass the %s to %s." ), name,
+                                  partner->get_name() );
     } else {
-        add_msg( m_info, _( "Your partner cannot carry that item." ) );
+        ccb::sim::messages::push( giver.world(),  m_info, _( "Your partner cannot carry that item." ) );
     }
 }
 
@@ -419,12 +422,14 @@ void mp_high_five( character_id target )
     }
     npc *partner = get_partner_npc( target );
     if( !partner ) {
-        add_msg( m_warning, _( "Your partner is not connected." ) );
+        ccb::sim::messages::push( ( partner != nullptr ? partner->world() : nullptr ),  m_warning,
+                                  _( "Your partner is not connected." ) );
         return;
     }
     avatar &av = g->runtime().u();
     if( rl_dist( av.pos_bub().raw(), partner->pos_bub().raw() ) > 1 ) {
-        add_msg( m_warning, _( "You need to be adjacent to your partner to high-five." ) );
+        ccb::sim::messages::push( av.world(),  m_warning,
+                                  _( "You need to be adjacent to your partner to high-five." ) );
         return;
     }
     // Availability gate — a busy partner is never interrupted; the gesture
@@ -433,9 +438,10 @@ void mp_high_five( character_id target )
         const std::string verb = mp_activity_verb_phrase( mp_partner_observation(
                 target ).partner_activity );
         if( verb.empty() ) {
-            add_msg( m_info, _( "%s is busy and leaves you hanging." ), partner->get_name() );
+            ccb::sim::messages::push( av.world(),  m_info, _( "%s is busy and leaves you hanging." ),
+                                      partner->get_name() );
         } else {
-            add_msg( m_info, _( "%s is busy %s and leaves you hanging." ),
+            ccb::sim::messages::push( av.world(),  m_info, _( "%s is busy %s and leaves you hanging." ),
                      partner->get_name(), verb );
         }
         return;
@@ -448,7 +454,7 @@ void mp_high_five( character_id target )
 
     // Local effect on the initiator; the peer applies its own on receipt.
     mp_apply_high_five( av );
-    add_msg( m_good, _( "You high-five %s!" ), partner->get_name() );
+    ccb::sim::messages::push( av.world(),  m_good, _( "You high-five %s!" ), partner->get_name() );
 
     // The name rides in the packet so the receiver renders the correct
     // attribution itself (avoids the "You"->name substitution path that the

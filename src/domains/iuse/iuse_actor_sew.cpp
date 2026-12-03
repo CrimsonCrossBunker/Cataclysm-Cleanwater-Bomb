@@ -323,7 +323,8 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         return std::nullopt;
     }
     if( p->fine_detail_vision_mod() > 4 ) {
-        add_msg( m_info, _( "You can't see to sew!" ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "You can't see to sew!" ) );
         return std::nullopt;
     }
 

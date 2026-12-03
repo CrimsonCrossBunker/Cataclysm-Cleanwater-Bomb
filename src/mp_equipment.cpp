@@ -93,7 +93,8 @@ std::optional<equipment_intent> query_equipment( avatar &who, item_location sour
         }
     }
     if( needs_spill_choice( who, source, intent ) ) {
-        add_msg( m_info, _( "Empty the open container before changing this equipment." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "Empty the open container before changing this equipment." ) );
         return std::nullopt;
     }
     return intent;

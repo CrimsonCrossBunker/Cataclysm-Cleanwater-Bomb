@@ -506,9 +506,10 @@ std::optional<int> iuse::inhaler( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "You try to take a deep breath from your %s, but something blocks the flow." ),
-                 it->tname() );
+    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "You try to take a deep breath from your %s, but something blocks the flow." ),
+                                  it->tname() );
         return std::nullopt;
     }
 

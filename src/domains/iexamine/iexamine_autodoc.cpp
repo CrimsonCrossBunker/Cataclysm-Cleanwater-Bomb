@@ -480,7 +480,7 @@ void autodoc_execute_rad_away( Character &patient )
                                            _( "The Autodoc detected an anti-radiation drug in your bloodstream, so it decided not to administer you another dose right now." ),
                                            _( "The Autodoc detected an anti-radiation drug in <npcname>'s bloodstream, so it decided not to administer them another dose right now." ) );
         } else {
-            add_msg( m_good,
+            ccb::sim::messages::push( patient.world(),  m_good,
                      _( "The Autodoc administered an anti-radiation drug to treat radiation poisoning." ) );
             patient.mod_pain( 3 );
             patient.add_effect( effect_pblue, 1_hours );

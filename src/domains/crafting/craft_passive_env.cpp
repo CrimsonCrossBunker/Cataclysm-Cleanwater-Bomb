@@ -307,10 +307,11 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
     if( !craft.is_craft() ) {
         return;
     }
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     if( ccb::domains::items::get_passive_started_at( craft ) == calendar::before_time_starts ) {
         // No unattended step in flight; clear the cursor and bail.
         ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
+        rt->item_wakeups()->rebuild_for_item( loc );
         return;
     }
     // Overdue for failure: fail_check will handle it on its tick; do not
@@ -325,7 +326,7 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
     // Also on the restore branch, so a craft paused for a lost provider recovers itself.
     const acquire_outcome reservation_result = reserve_step_resources( craft, loc, now );
     if( reservation_result != acquire_outcome::ok ) {
-        craft_note_reservation_pause( craft, reservation_result );
+        craft_note_reservation_pause( rt, craft, reservation_result );
         craft_enter_env_pause( craft, now, loc );
         return;
     }
@@ -370,17 +371,17 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
         return;
     }
     if( !u.has_watch() && !u.has_alarm_clock() ) {
-        add_msg( m_info, no_watch_msg );
+        ccb::sim::messages::push( u.world(),  m_info, no_watch_msg );
         return;
     }
     if( !uistate.distraction_craft_step_complete ) {
-        add_msg( m_info, interrupt_msg );
+        ccb::sim::messages::push( u.world(),  m_info, interrupt_msg );
         return;
     }
     const bool interrupted =
         g->cancel_activity_or_ignore_query( distraction_type::craft_step_complete, interrupt_msg );
     if( !interrupted && u.mind().activity.id().is_null() && !u.has_destination() ) {
-        add_msg( m_info, interrupt_msg );
+        ccb::sim::messages::push( u.world(),  m_info, interrupt_msg );
     }
 }
 

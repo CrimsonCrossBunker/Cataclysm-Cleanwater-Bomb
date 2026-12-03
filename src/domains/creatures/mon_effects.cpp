@@ -6,6 +6,7 @@
 
 #include "game.h"
 #include "options.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -74,8 +75,9 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
     if( !immediate_break && rng( 0, 900 ) > mon.type->melee_dice * mon.type->melee_sides * 1.5 ) {
         if( u_see_me &&
             options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-            add_msg( _( "The %s struggles to break free of its bonds." ), mon.name() );
+                                               ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+            ccb::sim::messages::push( here.world(),  _( "The %s struggles to break free of its bonds." ),
+                                      mon.name() );
         }
     } else if( immediate_break ) {
         mon.remove_effect( effect_tied );
@@ -83,7 +85,7 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
             if( u_see_me &&
                 options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s easily slips out of its bonds." ), mon.name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s easily slips out of its bonds." ), mon.name() );
             }
             here.add_item_or_charges( mon.pos_bub(), *mon.tied_item );
             mon.tied_item.reset();
@@ -98,9 +100,10 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
             mon.tied_item.reset();
             if( u_see_me &&
                 options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( broken ? _( "The %s snaps the bindings holding it down." ) :
-                         _( "The %s breaks free of the bindings holding it down." ), mon.name() );
+                                                   ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                ccb::sim::messages::push( here.world(),
+                                          broken ? _( "The %s snaps the bindings holding it down." ) :
+                                          _( "The %s breaks free of the bindings holding it down." ), mon.name() );
             }
         }
         mon.remove_effect( effect_tied );
@@ -131,7 +134,7 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
             if( u_see_me &&
                 options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s is no longer grabbed!" ), mon.name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s is no longer grabbed!" ), mon.name() );
             }
             continue;
         }
@@ -144,8 +147,9 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
         }
         if( u_see_me &&
             options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-            add_msg( _( "The %s breaks free from the %s's grab!" ), mon.name(), grabber->name() );
+                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+            ccb::sim::messages::push( here.world(),  _( "The %s breaks free from the %s's grab!" ), mon.name(),
+                                      grabber->name() );
         }
         mon.remove_effect( grab.get_id() );
     }
@@ -178,13 +182,13 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s struggles to stand." ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s struggles to stand." ), name() );
             }
         } else {
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s climbs to its feet!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s climbs to its feet!" ), name() );
             }
             remove_effect( effect_downed );
         }
@@ -195,7 +199,7 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s breaks free of the webs!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s breaks free of the webs!" ), name() );
             }
             remove_effect( effect_webbed );
         }
@@ -207,7 +211,7 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s escapes the light snare!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s escapes the light snare!" ), name() );
             }
         }
         return false;
@@ -220,7 +224,7 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s escapes the heavy snare!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s escapes the heavy snare!" ), name() );
             }
         }
         return false;
@@ -232,7 +236,7 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s escapes the bear trap!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s escapes the bear trap!" ), name() );
             }
         }
         return false;
@@ -243,7 +247,7 @@ bool monster::move_effects( bool )
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-                add_msg( _( "The %s frees itself from the rubble!" ), name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s frees itself from the rubble!" ), name() );
             }
         }
         return false;
@@ -258,7 +262,7 @@ bool monster::move_effects( bool )
         if( u_see_me &&
             options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                     ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
-            add_msg( _( "The %s escapes the pit!" ), name() );
+            ccb::sim::messages::push( here.world(),  _( "The %s escapes the pit!" ), name() );
         }
         remove_effect( effect_in_pit );
     }

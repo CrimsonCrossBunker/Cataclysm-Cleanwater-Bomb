@@ -367,10 +367,10 @@ void spell_events::notify( const cata::event &e )
                             true ) ) {
                     player_character.progression().magic->learn_spell( learn_spell_id, player_character, true );
                     spell_type spell_learned = spell_id( learn_spell_id ).obj();
-                    add_msg(
-                        _( "Your experience and knowledge in creating and manipulating magical energies to cast %s have opened your eyes to new possibilities, you can now cast %s." ),
-                        spell_cast.name,
-                        spell_learned.name );
+                    ccb::sim::messages::push( player_character.world(),
+                                              _( "Your experience and knowledge in creating and manipulating magical energies to cast %s have opened your eyes to new possibilities, you can now cast %s." ),
+                                              spell_cast.name,
+                                              spell_learned.name );
                 }
             }
             break;

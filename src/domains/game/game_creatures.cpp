@@ -365,7 +365,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
                                          _( "WARNING: Patient's body is damaged.  Difficulty of the procedure is increased by %s." ),
                                          dmg_lvl );
         if( ccb::sim::prompts::notify_gameplay_popup( "game::save_cyborg_damage", warn_msg ) ) {
-            add_msg( m_warning, "%s", warn_msg );
+            ccb::sim::messages::push( here.world(),  m_warning, "%s", warn_msg );
         }
 
         // Damage of the cyborg increases difficulty
@@ -384,8 +384,10 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     }
 
     if( success > 0 ) {
-        add_msg( m_good, _( "Successfully removed Personality override." ) );
-        add_msg( m_bad, _( "Autodoc immediately destroys the CBM upon removal." ) );
+        ccb::sim::messages::push( here.world(),  m_good,
+                                  _( "Successfully removed Personality override." ) );
+        ccb::sim::messages::push( here.world(),  m_bad,
+                                  _( "Autodoc immediately destroys the CBM upon removal." ) );
 
         here.i_rem( couch_pos, cyborg );
 
@@ -408,19 +410,19 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         switch( fail_type ) {
             case 1:
             case 2:
-                add_msg( m_info, _( "The removal fails." ) );
-                add_msg( m_bad, _( "The body is damaged." ) );
+                ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails." ) );
+                ccb::sim::messages::push( here.world(),  m_bad, _( "The body is damaged." ) );
                 ccb::domains::items::mod_damage( *(cyborg),  1000 );
                 break;
             case 3:
             case 4:
-                add_msg( m_info, _( "The removal fails badly." ) );
-                add_msg( m_bad, _( "The body is badly damaged!" ) );
+                ccb::sim::messages::push( here.world(),  m_info, _( "The removal fails badly." ) );
+                ccb::sim::messages::push( here.world(),  m_bad, _( "The body is badly damaged!" ) );
                 ccb::domains::items::mod_damage( *(cyborg),  2000 );
                 break;
             case 5:
-                add_msg( m_info, _( "The removal is a catastrophe." ) );
-                add_msg( m_bad, _( "The body is destroyed!" ) );
+                ccb::sim::messages::push( here.world(),  m_info, _( "The removal is a catastrophe." ) );
+                ccb::sim::messages::push( here.world(),  m_bad, _( "The body is destroyed!" ) );
                 here.i_rem( couch_pos, cyborg );
                 break;
             default:

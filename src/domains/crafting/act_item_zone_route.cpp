@@ -238,8 +238,9 @@ bool route_to_destination( Character &you, player_activity &act,
                    route.empty() ? "FAILED" : "OK" );
 
     if( route.empty() ) {
-        add_msg( m_info, _( "%s can't reach the source tile.  Try to sort out loot without a cart." ),
-                 you.disp_name() );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "%s can't reach the source tile.  Try to sort out loot without a cart." ),
+                                  you.disp_name() );
         return false;
     }
     // set the destination and restart activity after player arrives there

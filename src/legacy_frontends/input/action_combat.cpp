@@ -3,6 +3,7 @@
 
 #include "domains/combat/combat_internal.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"

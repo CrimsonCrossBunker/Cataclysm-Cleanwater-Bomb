@@ -382,14 +382,14 @@ void handle_partner_action( remote_player_session &recipient, npc *remote,
                         other->turn.pending_partner_swap = true;
                         other->turn.swap_from = remote->identity().name;
                     } else {
-                        add_msg( _( "%s swaps places with you." ), remote->identity().name );
+                        ccb::sim::messages::push( &rt,  _( "%s swaps places with you." ), remote->identity().name );
                     }
                 } else if( action == "push_partner" ) {
                     if( other ) {
                         other->turn.pending_partner_push = true;
                         other->turn.push_from = remote->identity().name;
                     } else {
-                        add_msg( _( "%s pushes you out of the way." ), remote->identity().name );
+                        ccb::sim::messages::push( &rt,  _( "%s pushes you out of the way." ), remote->identity().name );
                     }
                 }
             }
@@ -417,7 +417,8 @@ void handle_high_five_action( remote_player_session &recipient, npc *remote, Jso
                     server->post_send( other->admission, encoded.str() + "\n" );
                 }
             } else {
-                add_msg( m_good, _( "%s high-fives you!" ), remote->identity().name );
+                ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_good,
+                                          _( "%s high-fives you!" ), remote->identity().name );
             }
         }
     } catch( const std::exception & ) {
@@ -497,9 +498,10 @@ bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
     if( action == "session_ending" ) {
         mp_log( "[cdda-mp] SESSION-END RECV: client is leaving — auto-saving host" );
         if( g->save() ) {
-            add_msg( m_info, _( "Your partner is leaving.  The shared world has been saved." ) );
+            ccb::sim::messages::push( mp_session().world(),  m_info,
+                                      _( "Your partner is leaving.  The shared world has been saved." ) );
         } else {
-            add_msg( m_bad,
+            ccb::sim::messages::push( mp_session().world(),  m_bad,
                      _( "Your partner is leaving, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
         return true;
@@ -508,9 +510,10 @@ bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
         mp_log( "[cdda-mp] SAVE-REQ RECV: partner asked host to save the shared world" );
         const bool saved = g->save();
         if( saved ) {
-            add_msg( m_info, _( "Your partner saved — the shared world was saved too." ) );
+            ccb::sim::messages::push( mp_session().world(),  m_info,
+                                      _( "Your partner saved — the shared world was saved too." ) );
         } else {
-            add_msg( m_bad,
+            ccb::sim::messages::push( mp_session().world(),  m_bad,
                      _( "Your partner requested a save, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
         if( auto srv = get_active_server() ) {

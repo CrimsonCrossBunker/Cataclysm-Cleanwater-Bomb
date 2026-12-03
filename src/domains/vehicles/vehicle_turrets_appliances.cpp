@@ -224,7 +224,8 @@ void ccb::domains::vehicles::interaction::process_auto_cooker_part( vehicle &veh
 
     if( current == nullptr ) {
         vp.enabled = false;
-        add_msg( m_info, _( "The electric cooker has finished and turns off." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "The electric cooker has finished and turns off." ) );
         return;
     }
 

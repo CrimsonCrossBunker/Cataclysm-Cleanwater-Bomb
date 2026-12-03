@@ -427,14 +427,15 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
                 gm.cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
                                                     string_format( _( "%s spotted!" ), critter.name() ) );
                 if( world.u.has_trait( trait_M_DEFENDER ) && critter.type->in_species( species_PLANT ) ) {
-                    add_msg( m_warning, _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
+                    ccb::sim::messages::push( critter.world(),  m_warning,
+                                              _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
                     if( !world.u.has_effect( effect_adrenaline_mycus ) ) {
                         world.u.add_effect( effect_adrenaline_mycus, 30_minutes );
                     } else if( world.u.get_effect_int( effect_adrenaline_mycus ) == 1 ) {
                         // Triffids present.  We ain't got TIME to adrenaline comedown!
                         world.u.add_effect( effect_adrenaline_mycus, 15_minutes );
                         world.u.mod_pain( 3 ); // Does take it out of you, though
-                        add_msg( m_info, _( "Our fibers strain with renewed wrath!" ) );
+                        ccb::sim::messages::push( critter.world(),  m_info, _( "Our fibers strain with renewed wrath!" ) );
                     }
                 }
             } else {
@@ -460,7 +461,7 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
                 nullptr,  "AUTOSAFEMODETURNS" ) );
         if( world.turnssincelastmon >= auto_safe_mode && world.safe_mode == SAFE_MODE_OFF ) {
             gm.set_safe_mode( SAFE_MODE_ON );
-            add_msg( m_info, _( "Safe mode ON!" ) );
+            ccb::sim::messages::push( &gm.runtime(),  m_info, _( "Safe mode ON!" ) );
         }
     }
 

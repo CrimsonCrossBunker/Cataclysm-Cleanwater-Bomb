@@ -158,7 +158,7 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
     }
 
     if( veh.is_towing() ) {
-        add_msg( m_info, _( "A towing cable snaps off of %s." ),
+        ccb::sim::messages::push( here.world(),  m_info, _( "A towing cable snaps off of %s." ),
                  veh.tow_data.get_towed()->disp_name() );
         ccb::domains::vehicles::kinematics::invalidate_towing( *(veh.tow_data.get_towed()),  here, true );
     }
@@ -232,7 +232,8 @@ bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, 
     }
     if( safe ) {
         if( c_is_u && display_message ) {
-            add_msg( m_bad, _( "You cannot teleport safely." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                      _( "You cannot teleport safely." ) );
         }
         return false;
     }
@@ -242,7 +243,8 @@ bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, 
              g->runtime() ).events() ).send<event_type::teleports_into_wall>( p->getID(),
                      ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
         if( display_message ) {
-            add_msg( m_bad, _( "You die after teleporting into a solid." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                      _( "You die after teleporting into a solid." ) );
         }
     }
     critter.check_dead_state( &here );
@@ -271,9 +273,11 @@ bool resolve_force_safe_collision( Character *p, map &here, const map *dest,
         }
     }
     if( c_is_u && display_message ) {
-        add_msg( m_bad, _( "You cannot teleport safely." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "You cannot teleport safely." ) );
     } else if( !c_is_u && p != nullptr ) {
-        add_msg( m_bad, _( "%s flickers but remains exactly where they are." ), p->get_name() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "%s flickers but remains exactly where they are." ), p->get_name() );
     }
     return false;
 }
@@ -293,7 +297,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
             } else if( display_message &&
                        ( ( critter.world() != nullptr && critter.world()->player_view() != nullptr ) ?
                          *critter.world()->player_view() : *g->runtime().player_view() ).sees( here, critter ) ) {
-                add_msg( _( "%1$s flickers." ), critter.disp_name() );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  _( "%1$s flickers." ),
+                                          critter.disp_name() );
             }
             return false;
         }
@@ -307,7 +312,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
             poor_soul->check_dead_state( &here );
         } else if( safe ) {
             if( c_is_u && display_message ) {
-                add_msg( m_bad, _( "You cannot teleport safely." ) );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                          _( "You cannot teleport safely." ) );
             }
             return false;
         } else if( !collision ) {
@@ -325,7 +331,7 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                 if( display_message &&
                     ( ( poor_soul->world() != nullptr && poor_soul->world()->player_view() != nullptr ) ?
                       *poor_soul->world()->player_view() : *g->runtime().player_view() ).sees( here, *poor_soul ) ) {
-                    add_msg( m_warning,
+                    ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
                              _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
                              critter.disp_name(), poor_soul->disp_name() );
                 }

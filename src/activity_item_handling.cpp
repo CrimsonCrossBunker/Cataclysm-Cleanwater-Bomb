@@ -201,7 +201,8 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             }
             items_did_not_fit_count += it.count();
             //~ %1$s is item name, %2$s is vehicle name, %3$s is vehicle part name
-            add_msg( m_mixed, _( "Unable to fit %1$s in the %2$s's %3$s." ), it.tname(), veh.name, part_name );
+            ccb::sim::messages::push( here.world(),  m_mixed, _( "Unable to fit %1$s in the %2$s's %3$s." ),
+                                      it.tname(), veh.name, part_name );
             // Retain item in inventory if overflow not too large/heavy or wield if possible otherwise drop on the ground
             if( reason != item_drop_reason::deliberate &&
                 c.can_pickVolume( it ) && ccb::domains::character::can_pickWeight( c,  it, false ) ) {
@@ -215,7 +216,7 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             } else {
                 const std::string ter_name = here.name( where );
                 //~ %1$s - item name, %2$s - terrain name
-                add_msg( _( "The %1$s falls to the %2$s." ), it.tname(), ter_name );
+                ccb::sim::messages::push( here.world(),  _( "The %1$s falls to the %2$s." ), it.tname(), ter_name );
                 result.push_back( here.add_item_or_charges_ret_loc( where, it ) );
                 craft_relocated( result.back() );
             }

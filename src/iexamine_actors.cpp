@@ -357,17 +357,17 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
             }
         }
         if( open ) {
-            add_msg( _( success_msg ) );
+            ccb::sim::messages::push( you.world(),  _( success_msg ) );
             consume_card( cards );
         } else {
-            add_msg( _( redundant_msg ) );
+            ccb::sim::messages::push( you.world(),  _( redundant_msg ) );
         }
     } else if( allow_hacking && iexamine::can_hack( you ) &&
                ccb::sim::prompts::confirm_gameplay_yn(
                    "iexamine_actors::cardreader_hack", _( "Attempt to hack this card-reader?" ) ) ) {
         iexamine::try_start_hacking( you, examp );
     } else if( !allow_hacking && iexamine::can_hack( you ) ) {
-        add_msg( _( "This card-reader cannot be hacked." ) );
+        ccb::sim::messages::push( you.world(),  _( "This card-reader cannot be hacked." ) );
     }
 }
 
@@ -494,7 +494,7 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     dialogue d( talker::create( you ), nullptr );
 
     if( has_condition && !condition( d ) ) {
-        add_msg( condition_fail_msg.translated() );
+        ccb::sim::messages::push( you.world(),  condition_fail_msg.translated() );
         return;
     }
 
@@ -525,7 +525,7 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
 
     if( rl_dist( you.pos_abs_omt(), target ) <=
         std::ceil( static_cast<float>( MAX_VIEW_DISTANCE ) / ( 2 * SEEX ) ) ) {
-        add_msg( _( "Target is too close." ) );
+        ccb::sim::messages::push( you.world(),  _( "Target is too close." ) );
         return;
     }
     time_duration aim_dur = aim_duration.evaluate( d );

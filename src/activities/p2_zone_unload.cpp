@@ -209,7 +209,8 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
         return;
     }
     // If we got here without restarting the activity, it means we're done
-    add_msg( m_info, _( "%s sorted out every item possible." ), you.disp_name( false, true ) );
+    ccb::sim::messages::push( you.world(),  m_info, _( "%s sorted out every item possible." ),
+                              you.disp_name( false, true ) );
     if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
            you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         you.revert_after_activity();

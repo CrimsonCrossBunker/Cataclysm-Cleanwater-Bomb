@@ -29,6 +29,11 @@ class recipe;
 class map;
 struct construction;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::crafting_split
 {
 
@@ -89,8 +94,8 @@ void do_turn_deconstruct( const tripoint_bub_ms &p, Character &who );
 void do_turn_shovel( const tripoint_bub_ms &p, Character &who );
 void do_turn_exhume( const tripoint_bub_ms &p, Character &who );
 
-void failure_standard( const tripoint_bub_ms & );
-void failure_deconstruct( const tripoint_bub_ms & );
+void failure_standard( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
+void failure_deconstruct( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
 } // namespace construct
 
 bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p );
@@ -200,7 +205,8 @@ void aggregate_tool_debits( const std::vector<pending_tool_debit> &debits,
 void release_step_resources( item &craft );
 std::optional<tripoint_abs_ms> craft_site_tile( const item_location &loc );
 uint8_t pause_reason_for( acquire_outcome outcome );
-void craft_note_reservation_pause( item &craft, acquire_outcome outcome );
+void craft_note_reservation_pause( const ccb::sim::WorldRuntime *rt, item &craft,
+                                   acquire_outcome outcome );
 bool tool_covered_by_binding( const item &craft, const itype_id &type );
 void craft_refresh_reservation_lease( item &craft, time_point now, const item_location &loc );
 std::string compose_unattend_message( const item &craft, const recipe_step &step );

@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -68,23 +69,27 @@ bool mattack::upgrade( monster *z )
     const bool can_see = player_view.sees( here, *target );
     if( player_view.sees( here, *z ) ) {
         if( could_see ) {
-            add_msg( m_warning,
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
                      //~ %1$s is the name of the zombie upgrading the other, %2$s is the zombie being upgraded.
                      _( "You feel a sudden, intense burst of energy in the air between the %1$s and the %2$s." ),
                      z->name(), old_name );
         } else {
-            add_msg( m_warning, _( "You feel a sudden, intense burst of energy from the %s." ), z->name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+                                      _( "You feel a sudden, intense burst of energy from the %s." ), z->name() );
         }
     }
     if( target->name() != old_name ) {
         if( could_see && can_see ) {
             //~ %1$s is the pre-upgrade monster, %2$s is the post-upgrade monster.
-            add_msg( m_warning, _( "The %1$s becomes a %2$s!" ), old_name,
-                     target->name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+                                      _( "The %1$s becomes a %2$s!" ), old_name,
+                                      target->name() );
         } else if( could_see ) {
-            add_msg( m_warning, _( "The %s vanishes!" ), old_name );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+                                      _( "The %s vanishes!" ), old_name );
         } else if( can_see ) {
-            add_msg( m_warning, _( "A %s appears!" ), target->name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+                                      _( "A %s appears!" ), target->name() );
         }
     }
 
@@ -137,8 +142,8 @@ bool mattack::brandish( monster *z )
     if( !z->sees( here, z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ) {
         return false;
     }
-    add_msg( m_warning, _( "He's brandishing a knife!" ) );
-    add_msg( _( "Quiet, quiet" ) );
+    ccb::sim::messages::push( here.world(),  m_warning, _( "He's brandishing a knife!" ) );
+    ccb::sim::messages::push( here.world(),  _( "Quiet, quiet" ) );
 
     return true;
 }
@@ -264,7 +269,8 @@ bool mattack::flesh_tendril( monster *z )
 
     if( target == nullptr || !z->sees( here, *target ) ) {
         if( one_in( 70 ) ) {
-            add_msg( _( "The floor trembles underneath your feet." ) );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                      _( "The floor trembles underneath your feet." ) );
             z->mod_moves( -to_moves<int>( 2_seconds ) );
             sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alert, _( "a deafening roar!" ),
                            false, "shout",

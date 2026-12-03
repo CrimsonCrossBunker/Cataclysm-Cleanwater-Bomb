@@ -345,7 +345,7 @@ void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( veh
         get_force_smart_controller_off_when_engine_stop() ) {
         for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
             vp.part().enabled = false;
-            add_msg( _( "Turned off %s." ), vp.part().name() );
+            ccb::sim::messages::push( veh_self.world(),  _( "Turned off %s." ), vp.part().name() );
         }
     }
 }

@@ -1,4 +1,5 @@
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -162,7 +163,7 @@ sol::table leave_npc_player(
             entry, owner, error ) ) {
         return make_game_error_result( state, *error );
     }
-    add_msg( _( "%s leaves." ), entry->get_name() );
+    ccb::sim::messages::push( owner->world(), _( "%s leaves." ), entry->get_name() );
     owner->follower_ids.erase( entry->getID() );
     const faction_id solo_faction(
         "solo_" + entry->identity().name +
@@ -262,7 +263,7 @@ sol::table request_npc_talk(
                           g->runtime().current_map();
         if( entry->sees( here, ( here.world() != nullptr ? here.world()->player() :
                                  g->runtime().player() ) ) ) {
-            add_msg( _( "%s wants to talk to you." ), entry->get_name() );
+            ccb::sim::messages::push( here.world(),  _( "%s wants to talk to you." ), entry->get_name() );
         }
         entry->set_attitude( NPCATT_TALK );
     }

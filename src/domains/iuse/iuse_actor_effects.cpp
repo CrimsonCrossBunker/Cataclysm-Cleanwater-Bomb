@@ -313,14 +313,14 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
     if( weight > convert_weight( max_weight ) ) {
         const std::string msg = string_format( _( "ERROR: Max weight of %.0f %s exceeded" ),
                                                convert_weight( max_weight ), weight_units() );
-        add_msg( m_info, "%s", msg );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, "%s", msg );
     } else {
         p->set_value( "last_weighting_weight_kg",
                       units::to_kilogram( ccb::domains::character::bodyweight_with_bionic( *( p ) ) ) );
         p->set_value( "last_weighting_time", to_turn<int>( calendar::now( p->world() ) ) );
 
         const std::string msg = string_format( "%.0f %s", weight, weight_units() );
-        add_msg( m_info, "%s", msg );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, "%s", msg );
     }
     return 0;
 }
@@ -364,7 +364,8 @@ std::optional<int> change_scent_iuse::use( Character *p, item &it, map *,
     p->add_effect( effect_masked_scent, duration, false, scent_mod );
     ccb::domains::character::set_type_of_scent( *(p),  scenttypeid );
     p->mod_moves( -moves );
-    add_msg( m_info, _( "You use the %s to mask your scent" ), it.tname() );
+    ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                              _( "You use the %s to mask your scent" ), it.tname() );
 
     // Apply the various effects.
     for( const iuse::effect_data &eff : effects ) {

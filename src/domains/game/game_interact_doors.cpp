@@ -123,30 +123,33 @@ void game::use_computer( const tripoint_bub_ms &p )
     map &here = runtime().current_map();
 
     if( sim_world().u.has_trait( trait_ILLITERATE ) ) {
-        add_msg( m_info, _( "You can not read a computer screen!" ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "You can not read a computer screen!" ) );
         return;
     }
     if( sim_world().u.is_blind() ) {
         // we don't have screen readers in game
-        add_msg( m_info, _( "You can not see a computer screen!" ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "You can not see a computer screen!" ) );
         return;
     }
     if( sim_world().u.has_flag( json_flag_HYPEROPIC ) && !sim_world().u.worn_with_flag( flag_FIX_FARSIGHT ) &&
         !sim_world().u.has_effect( effect_contacts ) && !sim_world().u.has_effect( effect_transition_contacts ) &&
         !sim_world().u.has_flag( json_flag_ENHANCED_VISION ) ) {
-        add_msg( m_info, _( "You'll need to put on reading glasses before you can see the screen." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "You'll need to put on reading glasses before you can see the screen." ) );
         return;
     }
     if( sim_world().u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
-        add_msg( m_info, _( "Without hands, you can't use a computer." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "Without hands, you can't use a computer." ) );
         return;
     }
     if( sim_world().u.has_effect( effect_incorporeal ) ) {
-        add_msg( m_info, _( "You lack the substance to use the computer." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "You lack the substance to use the computer." ) );
         return;
     }
     if( sim_world().u.has_flag( json_flag_CANNOT_USE_COMPUTERS ) ) {
-        add_msg( m_info, _( "You don't have any idea how to use this thing." ) );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "You don't have any idea how to use this thing." ) );
         return;
     }
 
@@ -154,7 +157,8 @@ void game::use_computer( const tripoint_bub_ms &p )
 
     if( used == nullptr ) {
         if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) { //Console without map data
-            add_msg( m_bad, _( "The console doesn't display anything coherent." ) );
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The console doesn't display anything coherent." ) );
         } else {
             dbg( D_ERROR ) << "game:use_computer: Tried to use computer at (" <<
                            p.x() << ", " << p.y() << ", " << p.z() << ") - none there";
@@ -188,7 +192,7 @@ void game::exam_vehicle( vehicle &veh, const point_rel_ms &c, int deck )
     map &here = runtime().current_map();
 
     if( veh.magic ) {
-        add_msg( m_info, _( "This is your %s" ), veh.name );
+        ccb::sim::messages::push( here.world(),  m_info, _( "This is your %s" ), veh.name );
         return;
     }
     ccb::sim::prompts::run_veh_interact( here, veh, { c.x(), c.y(), 0 }, deck );
@@ -283,7 +287,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                     ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, sim_world().u.pos_bub() );
                 } else if( reins_idx >= 0 ) {
                     sim_world().u.body_state().controlling_vehicle = false;
-                    add_msg( m_info, _( "You let go of the reins." ) );
+                    ccb::sim::messages::push( here.world(),  m_info, _( "You let go of the reins." ) );
                 }
                 return;
             }
@@ -334,7 +338,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             }
         }
         if( num_valid_controls < 1 ) {
-            add_msg( _( "No vehicle controls found." ) );
+            ccb::sim::messages::push( here.world(),  _( "No vehicle controls found." ) );
             return;
         } else if( num_valid_controls > 1 ) {
             const std::optional<ccb::protocol::world_coord> temp =
@@ -347,11 +351,11 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             if( vp ) {
                 vehicle_controls = vp.value().part_with_feature( "CONTROLS", true );
                 if( !vehicle_controls ) {
-                    add_msg( _( "The vehicle doesn't have controls there." ) );
+                    ccb::sim::messages::push( here.world(),  _( "The vehicle doesn't have controls there." ) );
                     return;
                 }
             } else {
-                add_msg( _( "There's no vehicle there." ) );
+                ccb::sim::messages::push( here.world(),  _( "There's no vehicle there." ) );
                 return;
             }
         }
@@ -363,7 +367,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
             ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, *vehicle_position );
         }
     } else {
-        add_msg( _( "No vehicle controls found there." ) );
+        ccb::sim::messages::push( here.world(),  _( "No vehicle controls found there." ) );
     }
 
     if( sim_world().u.body_state().controlling_vehicle && veh ) {
@@ -492,7 +496,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     if( c != nullptr ) {
         monster *mon = dynamic_cast<monster *>( c );
         if( mon != nullptr ) {
-            add_msg( _( "There is a %s." ), mon->get_name() );
+            ccb::sim::messages::push( here.world(),  _( "There is a %s." ), mon->get_name() );
             if( ccb::sim::scripting::domain_script_port( &runtime() ).allow_native_monster_interaction(
                     sim_world().u, *mon ) ) {
                 if( mon->has_effect( effect_pet ) && !sim_world().u.is_mounted() ) {
@@ -541,7 +545,8 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
             }
             return;
         } else {
-            add_msg( m_warning, _( "You cannot interact with a vehicle while mounted." ) );
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "You cannot interact with a vehicle while mounted." ) );
         }
     }
 
@@ -553,7 +558,8 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         use_computer( examp );
         return;
     } else if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && sim_world().u.is_mounted() ) {
-        add_msg( m_warning, _( "You cannot use a console while mounted." ) );
+        ccb::sim::messages::push( here.world(),  m_warning,
+                                  _( "You cannot use a console while mounted." ) );
     }
     const furn_t &xfurn_t = here.furn( examp ).obj();
     const ter_t &xter_t = here.ter( examp ).obj();
@@ -597,22 +603,23 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     // Feedback for fire lasting time, this can be judged while mounted
     const std::string fire_fuel = get_fire_fuel_string( examp );
     if( !fire_fuel.empty() ) {
-        add_msg( fire_fuel );
+        ccb::sim::messages::push( here.world(),  fire_fuel );
     }
 
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, examp ) ) {
         if( none ) {
             if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, examp ) ) {
-                add_msg( _( "The %s is too unstable to remove anything." ), here.name( examp ) );
+                ccb::sim::messages::push( here.world(),  _( "The %s is too unstable to remove anything." ),
+                                          here.name( examp ) );
             } else {
-                add_msg( _( "The %s is firmly sealed." ), here.name( examp ) );
+                ccb::sim::messages::push( here.world(),  _( "The %s is firmly sealed." ), here.name( examp ) );
             }
         }
     } else {
         //examp has no traps, is a container and doesn't have a special examination function
         if( here.tr_at( examp ).is_null() && here.i_at( examp ).empty() &&
             here.has_flag( ter_furn_flag::TFLAG_CONTAINER, examp ) && none ) {
-            add_msg( _( "It is empty." ) );
+            ccb::sim::messages::push( here.world(),  _( "It is empty." ) );
         } else if( ( here.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER, examp ) &&
                      xfurn_t.has_examine( iexamine::fireplace ) ) ||
                    xfurn_t.has_examine( iexamine::workbench ) ) {

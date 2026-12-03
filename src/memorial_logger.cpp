@@ -295,13 +295,14 @@ void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
     file << eol;
 }
 
-void write_memorial_messages_and_kills( std::ostream &file, const std::string &indent,
+void write_memorial_messages_and_kills( const ccb::sim::WorldRuntime *const world,
+                                        std::ostream &file, const std::string &indent,
                                         const char *eol )
 {
     //Last 20 messages
     file << _( "Final Messages:" ) << eol;
     std::vector<std::pair<std::string, std::string> > recent_messages =
-        Messages::recent_messages( 20 );
+        ccb::sim::messages::recent( world, 20 );
     for( const std::pair<std::string, std::string> &recent_message : recent_messages ) {
         file << indent << recent_message.first << " " << recent_message.second;
         file << eol;
@@ -428,7 +429,7 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     const std::string indent = "  ";
 
     write_memorial_header_and_stats( file, u, epitaph, indent, eol );
-    write_memorial_messages_and_kills( file, indent, eol );
+    write_memorial_messages_and_kills( world(), file, indent, eol );
     write_memorial_character_details( file, u, indent, eol );
 
     //Lifetime stats

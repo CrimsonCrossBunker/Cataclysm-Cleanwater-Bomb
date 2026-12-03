@@ -402,9 +402,10 @@ void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
     parse_tags( text, alpha, beta, d );
 }
 
-void popup_dialogue_message( const std::string &message, const PopupFlags flags )
+void popup_dialogue_message( const ccb::sim::WorldRuntime *const world, const std::string &message,
+                             const PopupFlags flags )
 {
-    notify_or_popup_dialogue( "npctalk::dialogue_message", message, flags );
+    notify_or_popup_dialogue( world, "npctalk::dialogue_message", message, flags );
     g->cancel_activity_or_ignore_query( distraction_type::eoc, "" );
 }
 

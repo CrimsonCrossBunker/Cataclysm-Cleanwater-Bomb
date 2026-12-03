@@ -580,7 +580,8 @@ bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool sil
         return false;
     }
     if( !silent ) {
-        add_msg( _( "You pour %1$s into the %2$s." ), liquid_name, here.name( pos ) );
+        ccb::sim::messages::push( here.world(),  _( "You pour %1$s into the %2$s." ), liquid_name,
+                                  here.name( pos ) );
     }
     return true;
 }

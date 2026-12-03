@@ -391,8 +391,9 @@ bool Creature::stumble_invis( const Creature &player, const bool stumblemsg )
     }
     if( stumblemsg ) {
         const bool player_sees = player.sees( here, *this );
-        add_msg( m_bad, _( "%s stumbles into you!" ), player_sees ? this->disp_name( false,
-                true ) : _( "Something" ) );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "%s stumbles into you!" ),
+                                  player_sees ? this->disp_name( false,
+                                          true ) : _( "Something" ) );
     }
     add_effect( effect_stumbled_into_invisible, 6_seconds );
     // Mark last known location, or extend duration if exists

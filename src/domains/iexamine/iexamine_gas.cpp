@@ -441,7 +441,8 @@ void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripo
     const int cost = liters * pricePerUnit;
     money -= cost;
     you.use_charges( itype_cash_card, cost );
-    add_msg( m_info, _( "Your cash cards now hold %s." ), format_money( money ) );
+    ccb::sim::messages::push( you.world(),  m_info, _( "Your cash cards now hold %s." ),
+                              format_money( money ) );
     you.mod_moves( -to_moves<int>( 5_seconds ) );
 }
 
@@ -478,9 +479,9 @@ void pay_gas_refund_fuel( Character &you, const tripoint_bub_ms &examp,
         amount_money -= transfer;
     }
     if( amount_money ) {
-        add_msg( m_info, _( "All cash cards at maximum capacity." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "All cash cards at maximum capacity." ) );
     }
-    add_msg( m_info, _( "Your cash cards now hold %s." ),
+    ccb::sim::messages::push( you.world(),  m_info, _( "Your cash cards now hold %s." ),
              format_money( you.charges_of( itype_cash_card ) ) );
     you.mod_moves( -to_moves<int>( 5_seconds ) );
 }

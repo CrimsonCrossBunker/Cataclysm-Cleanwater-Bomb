@@ -391,20 +391,24 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
                                        p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     for( const tripoint_bub_ms &dest : here->points_in_radius( center, radius ) ) {
         if( const optional_vpart_position vp = here->veh_at( dest ) ) {
-            add_msg( m_info, _( "The %s is in the way." ), vp->vehicle().name );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "The %s is in the way." ), vp->vehicle().name );
             return std::nullopt;
         }
         if( const Creature *const c = creatures.creature_at( dest ) ) {
-            add_msg( m_info, _( "The %s is in the way." ), c->disp_name() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "The %s is in the way." ), c->disp_name() );
             return std::nullopt;
         }
         if( here->impassable( dest ) || !here->has_flag( ter_furn_flag::TFLAG_FLAT, dest ) ) {
-            add_msg( m_info, _( "The %s in that direction isn't suitable for placing the %s." ),
-                     here->name( dest ), it.tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "The %s in that direction isn't suitable for placing the %s." ),
+                                      here->name( dest ), it.tname() );
             return std::nullopt;
         }
         if( here->has_furn( dest ) ) {
-            add_msg( m_info, _( "There is already furniture (%s) there." ), here->furnname( dest ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "There is already furniture (%s) there." ), here->furnname( dest ) );
             return std::nullopt;
         }
     }

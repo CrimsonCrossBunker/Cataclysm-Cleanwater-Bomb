@@ -106,13 +106,14 @@ scent_map *resolve_world_scent( const ccb::sim::WorldRuntime &rt ) noexcept
     return rt.services().primary_scent;
 }
 
-void achievement_attained( const achievement *a, bool achievements_enabled )
+void achievement_attained( const ccb::sim::WorldRuntime *const rt,
+                           const achievement *a, bool achievements_enabled )
 {
     if( achievements_enabled ) {
-        add_msg( m_good, _( "You completed the achievement \"%s\"." ),
-                 a->name() );
-        const std::string popup_option = ( g != nullptr && g->runtime().options() != nullptr ) ?
-                                         g->runtime().options()->get_option( "ACHIEVEMENT_COMPLETED_POPUP" ).value_as<std::string>() :
+        ccb::sim::messages::push( rt, m_good, _( "You completed the achievement \"%s\"." ),
+                                  a->name() );
+        const std::string popup_option = ( rt != nullptr && rt->options() != nullptr ) ?
+                                         rt->options()->get_option( "ACHIEVEMENT_COMPLETED_POPUP" ).value_as<std::string>() :
                                          "never";
         bool show_popup;
         if( test_mode || popup_option == "never" ) {
@@ -129,8 +130,8 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
         if( show_popup ) {
             std::string message = colorize( _( "Achievement completed!" ), c_light_green );
             message += "\n\n";
-            if( g != nullptr && g->runtime().achievements() != nullptr ) {
-                message += g->runtime().achievements()->ui_text_for( a );
+            if( rt != nullptr && rt->achievements() != nullptr ) {
+                message += rt->achievements()->ui_text_for( a );
             }
             message += "\n";
             message += colorize( _( "Achievement completion popups can be\nconfigured via the "
@@ -139,21 +140,22 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
                     message );
         }
     }
-    if( g != nullptr && g->runtime().events() != nullptr ) {
-        g->runtime().events()->send<event_type::player_gets_achievement>( a->id, achievements_enabled );
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::player_gets_achievement>( a->id, achievements_enabled );
     }
 }
 
-void achievement_failed( const achievement *a, bool achievements_enabled )
+void achievement_failed( const ccb::sim::WorldRuntime *const rt,
+                         const achievement *a, bool achievements_enabled )
 {
     if( !a->is_conduct() ) {
         return;
     }
     if( achievements_enabled ) {
-        add_msg( m_bad, _( "You lost the conduct \"%s\"." ), a->name() );
+        ccb::sim::messages::push( rt, m_bad, _( "You lost the conduct \"%s\"." ), a->name() );
     }
-    if( g != nullptr && g->runtime().events() != nullptr ) {
-        g->runtime().events()->send<event_type::player_fails_conduct>( a->id, achievements_enabled );
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::player_fails_conduct>( a->id, achievements_enabled );
     }
 }
 
@@ -164,21 +166,31 @@ namespace ccb::sim
 
 SimWorld::SimWorld( const game &gm ) :
     scent_ptr( gm ),
-    achievements_tracker_ptr( *stats_tracker_ptr, achievement_attained, achievement_failed, true ),
-    m( *map_ptr ),
-    current_map( *current_map_ptr ),
-    u( *u_ptr ),
-    scent( *scent_ptr ),
-    timed_events( *timed_event_manager_ptr ),
-    uquit( QUIT_NO ),
-    safe_mode( SAFE_MODE_ON ),
-    u_shared_ptr( &u, null_deleter{} ),
-    next_npc_id( 1 ),
-    next_mission_id( 1 ),
-    next_item_uid( 1 ),
-    next_monster_uid( 1 ),
-    next_vehicle_uid( 1 ),
-    dimension_prefix( dimension_world_default )
+    achievements_tracker_ptr(
+        *stats_tracker_ptr,
+        [ & gm]( const achievement * a, bool enabled )
+{
+    achievement_attained( &gm.runtime(), a, enabled );
+},
+[&gm]( const achievement *a, bool enabled )
+{
+    achievement_failed( &gm.runtime(), a, enabled );
+},
+true ),
+     m( *map_ptr ),
+     current_map( *current_map_ptr ),
+     u( *u_ptr ),
+     scent( *scent_ptr ),
+     timed_events( *timed_event_manager_ptr ),
+     uquit( QUIT_NO ),
+     safe_mode( SAFE_MODE_ON ),
+     u_shared_ptr( &u, null_deleter{} ),
+     next_npc_id( 1 ),
+     next_mission_id( 1 ),
+     next_item_uid( 1 ),
+     next_monster_uid( 1 ),
+     next_vehicle_uid( 1 ),
+     dimension_prefix( dimension_world_default )
 {
     current_map.set( &m );
     content_db_ptr = std::make_unique<ContentDatabase>( ContentDatabase::empty() );
@@ -285,7 +297,7 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     sw.faction_manager_ptr->bind_world( rt );
     sw.multiplayer_session_ptr->bind_world( rt );
     get_craft_reservations().bind_world( rt );
-    Messages::bind_world( rt );
+    ccb::sim::messages::bind_world( rt );
 
     ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
 

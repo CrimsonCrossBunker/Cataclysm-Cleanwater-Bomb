@@ -287,23 +287,24 @@ void consume_liquid_source( map &here, player_activity &act, liquid_source_type 
             if( src.on_ground->charges <= 0 ) {
                 source_stack.erase( src.on_ground );
                 if( here.ter( src_bub )->has_examine( iexamine::gaspump ) ) {
-                    add_msg( _( "With a clang and a shudder, the %s pump goes silent." ),
-                             src.liquid.type_name( 1 ) );
+                    ccb::sim::messages::push( here.world(),
+                                              _( "With a clang and a shudder, the %s pump goes silent." ),
+                                              src.liquid.type_name( 1 ) );
                 } else if( const furn_id &f = here.furn( src_bub ); f->has_examine( iexamine::fvat_full ) ) {
-                    add_msg( _( "You squeeze the last drops of %s from the vat." ),
+                    ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %s from the vat." ),
                              src.liquid.type_name( 1 ) );
                     if( here.i_at( src_bub ).empty() ) {
                         here.furn_set( src_bub, f == furn_f_fvat_wood_full ?
                                        furn_f_fvat_wood_empty : furn_f_fvat_empty );
                     }
                 } else if( f->has_examine( iexamine::compost_full ) ) {
-                    add_msg( _( "You squeeze the last drops of %s from the tank." ),
+                    ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %s from the tank." ),
                              src.liquid.type_name( 1 ) );
                     if( here.i_at( src_bub ).empty() && f == furn_f_compost_full ) {
                         here.furn_set( src_bub, furn_f_compost_empty );
                     }
                 } else if( iexamine::has_keg( src_bub ) ) {
-                    add_msg( _( "You squeeze the last drops of %1$s from the %2$s." ),
+                    ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %1$s from the %2$s." ),
                              src.liquid.type_name( 1 ), here.furnname( src_bub ) );
                 }
                 act.set_to_null();

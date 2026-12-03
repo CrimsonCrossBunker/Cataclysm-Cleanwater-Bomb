@@ -726,7 +726,8 @@ static void eff_fun_teleglow( Character &u, effect &it )
                 if( uistate.distraction_hostile_spotted && player_character.sees( here, dest ) ) {
                     g->cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
                                                         _( "A monster appears nearby!" ) );
-                    add_msg( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );
+                    ccb::sim::messages::push( u.world(),  m_warning,
+                                              _( "A portal opens nearby, and a monster crawls through!" ) );
                 }
                 if( one_in( 2 ) ) {
                     // Set ourselves up for removal
@@ -1301,7 +1302,8 @@ void eff_fun_formication( Character &char_self, effect &it )
         !char_self.has_effect( effect_narcosis ) ) {
         if( g != nullptr &&
             &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
-            add_msg( m_warning, _( "You start scratching your %s!" ), body_part_name_accusative( bp ) );
+            ccb::sim::messages::push( char_self.world(),  m_warning, _( "You start scratching your %s!" ),
+                                      body_part_name_accusative( bp ) );
         } else {
             add_msg_if_player_sees( char_self.pos_bub(), _( "%1$s starts scratching their %2$s!" ),
                                     char_self.get_name(), body_part_name_accusative( bp ) );

@@ -490,40 +490,41 @@ void activity_failure_message( Character &you, activity_id new_activity,
 {
 
     if( no_locations ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no suitable locations were found." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.no_path ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no path to a suitable location could be found." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_zone ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no required zone was found." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_blocking ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because the target location is blocked or cannot be reached." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_skill ) {
-        add_msg( m_neutral, _( "%1$s failed to perform the %2$s activity because of insufficient skills." ),
-                 you.disp_name(), new_activity.c_str() );
+        ccb::sim::messages::push( you.world(),  m_neutral,
+                                  _( "%1$s failed to perform the %2$s activity because of insufficient skills." ),
+                                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_unknown_activity ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because the activity couldn't be found.  This is probably an error." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_location ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no suitable location could be found." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location_no_match ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no criteria could be matched." ),
                  you.disp_name(), new_activity.c_str() );
     } else if( fail_reason.skip_location ) {
         // Assumed to have been reported already.
     } else if( fail_reason.no_craft_disassembly_location_route_found ) {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( you.world(),  m_neutral,
                  _( "%1$s failed to perform the %2$s activity because no path to a suitable crafting/disassembly location could be found." ),
                  you.disp_name(), new_activity.c_str() );
     }

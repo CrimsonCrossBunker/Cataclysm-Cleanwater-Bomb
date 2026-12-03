@@ -146,11 +146,11 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
             time_duration duration = rng( 6_turns, 8_turns );
             target.add_effect( effect_source( source ), effect_stunned, duration );
             target.add_effect( effect_source( source ), effect_sensor_stun, duration );
-            add_msg( ( source != nullptr && g != nullptr &&
-                       source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
-                     _( "You land a clean shot on the %1$s sensors, stunning it." ) :
-                     _( "The %1$s is stunned!" ),
-                     target.disp_name( true ) );
+            ccb::sim::messages::push( target.world(), ( source != nullptr && g != nullptr &&
+                                      source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+                                      _( "You land a clean shot on the %1$s sensors, stunning it." ) :
+                                      _( "The %1$s is stunned!" ),
+                                      target.disp_name( true ) );
         }
     }
 
@@ -288,19 +288,22 @@ void Creature::messaging_projectile_attack( const Creature *source,
     if( u_see_this ) {
         if( hit_selection.damage_mult == 0 ) {
             if( source != nullptr ) {
-                add_msg( m_bad, ( g != nullptr &&
-                                  source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
-                         _( "You miss!" ) : _( "The shot misses!" ) );
+                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                          ( g != nullptr &&
+                                            source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+                                          _( "You miss!" ) : _( "The shot misses!" ) );
             }
         } else if( total_damage == 0 ) {
             if( hit_selection.wp_hit.empty() ) {
                 //~ 1$ - monster name, 2$ - character's bodypart or monster's skin/armor
-                add_msg( m_bad, _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
-                         reflected_hit_surface_name( hit_selection.bp_hit ) );
+                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                          _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
+                                          reflected_hit_surface_name( hit_selection.bp_hit ) );
             } else {
                 //~ %1$s: creature name, %2$s: weakpoint hit
-                add_msg( m_bad, _( "The shot hits %1$s in %2$s but deals no damage." ),
-                         disp_name(), hit_selection.wp_hit );
+                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                          _( "The shot hits %1$s in %2$s but deals no damage." ),
+                                          disp_name(), hit_selection.wp_hit );
             }
         } else if( g != nullptr &&
                    this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
@@ -333,25 +336,30 @@ void Creature::messaging_projectile_attack( const Creature *source,
                     SCT.removeCreatureHP();
                 }
                 // Move it here to show crit msg only when you actually hurt the target
-                add_msg( m_good, hit_selection.message );
+                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_good,
+                                          hit_selection.message );
                 if( hit_selection.wp_hit.empty() ) {
                     //~ %1$s: creature name, %2$d: damage value
-                    add_msg( m_good, _( "You hit %1$s for %2$d damage." ),
-                             disp_name(), total_damage );
+                    ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_good,
+                                              _( "You hit %1$s for %2$d damage." ),
+                                              disp_name(), total_damage );
                 } else {
                     //~ %1$s: creature name, %2$s: weakpoint hit, %3$d: damage value
-                    add_msg( m_good, _( "You hit %1$s in %2$s for %3$d damage." ),
-                             disp_name(), hit_selection.wp_hit, total_damage );
+                    ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_good,
+                                              _( "You hit %1$s in %2$s for %3$d damage." ),
+                                              disp_name(), hit_selection.wp_hit, total_damage );
                 }
             } else if( source != this ) {
                 if( hit_selection.wp_hit.empty() ) {
                     //~ 1$ - shooter, 2$ - target
-                    add_msg( _( "%1$s shoots %2$s." ),
-                             source->disp_name(), disp_name() );
+                    ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),
+                                              _( "%1$s shoots %2$s." ),
+                                              source->disp_name(), disp_name() );
                 } else {
                     //~ 1$ - shooter, 2$ - target, 3$ - weakpoint
-                    add_msg( _( "%1$s shoots %2$s in %3$s." ),
-                             source->disp_name(), disp_name(), hit_selection.wp_hit );
+                    ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),
+                                              _( "%1$s shoots %2$s in %3$s." ),
+                                              source->disp_name(), disp_name(), hit_selection.wp_hit );
                 }
             }
         }

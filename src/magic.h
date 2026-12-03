@@ -28,6 +28,11 @@
 #include "type_id.h"
 
 class Character;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 class Creature;
 class JsonObject;
 class JsonOut;
@@ -781,8 +786,10 @@ class known_magic
         void learn_spell( const std::string &sp, Character &guy, bool force = false );
         void learn_spell( const spell_id &sp, Character &guy, bool force = false );
         void learn_spell( const spell_type *sp, Character &guy, bool force = false );
-        void forget_spell( const std::string &sp );
-        void forget_spell( const spell_id &sp );
+        void forget_spell( const std::string &sp,
+                           const ccb::sim::WorldRuntime *world = nullptr );
+        void forget_spell( const spell_id &sp,
+                           const ccb::sim::WorldRuntime *world = nullptr );
         void set_spell_level( const spell_id &, int, const Character * );
         void set_spell_exp( const spell_id &, int, const Character * );
         // time for the Character to memorize the spell

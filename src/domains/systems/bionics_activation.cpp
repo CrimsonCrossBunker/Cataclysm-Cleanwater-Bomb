@@ -665,7 +665,8 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     const bionic_uid activation_uid = initial_bio.get_uid();
     const bool mounted = is_mounted();
     if( initial_bio.incapacitated_time > 0_turns ) {
-        add_msg( m_info, _( "Your %s is shorting out and can't be activated." ), initial_bio.info().name );
+        ccb::sim::messages::push( world(),  m_info, _( "Your %s is shorting out and can't be activated." ),
+                                  initial_bio.info().name );
         return false;
     }
     if( !eff_only && initial_bio.info().activate_remove_cbm ) {

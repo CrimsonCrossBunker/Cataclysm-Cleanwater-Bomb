@@ -67,9 +67,10 @@ static const flag_id json_flag_FROM_FROZEN_LIQUID( "FROM_FROZEN_LIQUID" );
 
 namespace liquid_handler
 {
-void handle_all_liquid( item liquid, const int radius, const item *const avoid )
+void handle_all_liquid( item liquid, const int radius, const item *const avoid,
+                        const ccb::sim::WorldRuntime *const world )
 {
-    while( liquid.charges > 0 && can_handle_liquid( liquid ) ) {
+    while( liquid.charges > 0 && can_handle_liquid( liquid, world ) ) {
         // handle_liquid allows to pour onto the ground, which will handle all the liquid and
         // set charges to 0. This allows terminating the loop.
         // The result of handle_liquid is ignored, the player *has* to handle all the liquid.
@@ -213,7 +214,7 @@ void handle_npc_liquid( item_location liquid, Character &who )
 void handle_all_or_npc_liquid( Character &p, item &newit, int radius, const item *avoid )
 {
     if( &p == &( p.world() != nullptr ? p.world()->u() : g->runtime().u() ) ) {
-        liquid_handler::handle_all_liquid( newit, radius, avoid );
+        liquid_handler::handle_all_liquid( newit, radius, avoid, p.world() );
     } else {
         liquid_handler::handle_npc_liquid( newit, p );
     }
@@ -403,13 +404,13 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
             return;
         }
         // Sometimes the cont parameter is omitted, but the liquid is still within a container that counts
         // as valid target for the liquid. So check for that.
         if( cont == source || ( !cont->empty() && cont->has_item( liquid ) ) ) {
-            add_msg( m_info, _( "That's the same container!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_info, _( "That's the same container!" ) );
             return; // The user has intended to do something, but mistyped.
         }
         target.dest_opt = LD_ITEM;
@@ -425,7 +426,8 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         // From infinite source to the ground somewhere else. The target has
         // infinite space and the liquid can not be used from there anyway.
         if( ccb::domains::items::has_infinite_charges( liquid ) && source_pos != nullptr ) {
-            add_msg( m_info, _( "Clearing out the %s would take forever." ), here.name( *source_pos ) );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "Clearing out the %s would take forever." ), here.name( *source_pos ) );
             return;
         }
 
@@ -439,11 +441,12 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         target.pos = tripoint_bub_ms( target_pos_->x, target_pos_->y, target_pos_->z );
 
         if( source_pos != nullptr && *source_pos == target.pos ) {
-            add_msg( m_info, _( "That's where you took it from!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "That's where you took it from!" ) );
             return;
         }
         if( !here.can_put_items_ter_furn( target.pos ) ) {
-            add_msg( m_info, _( "You can't pour there!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_info, _( "You can't pour there!" ) );
             return;
         }
         target.dest_opt = LD_GROUND;
@@ -462,7 +465,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "handle_liquid::handle_liquid", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
             // Explicitly canceled all options (container, drink, pour).
             return false;
         }
@@ -651,7 +654,7 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
     }
 }
 
-bool can_handle_liquid( const item &liquid )
+bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *const world )
 {
     if( liquid.made_of_from_type( phase_id::SOLID ) ) {
         dbg( D_ERROR ) << "game:handle_liquid: Tried to handle_liquid a non-liquid!";
@@ -660,7 +663,8 @@ bool can_handle_liquid( const item &liquid )
         return false;
     }
     if( !liquid.made_of( phase_id::LIQUID ) ) {
-        add_msg( _( "The %s froze solid before you could finish." ), liquid.tname() );
+        ccb::sim::messages::push( world, _( "The %s froze solid before you could finish." ),
+                                  liquid.tname() );
         return false;
     }
     return true;
@@ -673,7 +677,10 @@ bool handle_liquid( item &liquid, liquid_dest_opt &liquid_target, const item *co
                     const monster *const source_mon, bool silent )
 {
     bool success = false;
-    if( !can_handle_liquid( liquid ) ) {
+    const ccb::sim::WorldRuntime *const world =
+        source_veh != nullptr ? source_veh->world() :
+        ( source_mon != nullptr ? source_mon->world() : nullptr );
+    if( !can_handle_liquid( liquid, world ) ) {
         return false;
     }
     if( liquid_target.dest_opt != LD_NULL ||
@@ -755,7 +762,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
             return;
         }
         target.dest_opt = LD_ITEM;
@@ -785,7 +792,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
         const int ret = ccb::sim::prompts::choose_gameplay_menu(
                             "handle_liquid::select_liquid_target", cfg, menu_opts );
         if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
             // Explicitly canceled all options (container, drink, pour).
             return target;
         }

@@ -94,5 +94,30 @@ int main()
     assert( rt_a.options() == om_a );
     assert( rt_b.options() == om_b );
 
+    // 5. Independent per-world WorldMessages logs
+    rt_a.messages().push( "alpha one" );
+    rt_a.messages().push( "alpha two" );
+    rt_b.messages().push( "beta one" );
+    assert( rt_a.messages().size() == 2 );
+    assert( rt_b.messages().size() == 1 );
+    const auto rec_a = rt_a.messages().recent( 10 );
+    const auto rec_b = rt_b.messages().recent( 10 );
+    assert( rec_a.size() == 2 );
+    assert( rec_a[0].second == "alpha one" );
+    assert( rec_a[1].second == "alpha two" );
+    assert( rec_b.size() == 1 );
+    assert( rec_b[0].second == "beta one" );
+
+    rt_a.messages().clear();
+    assert( rt_a.messages().size() == 0 );
+    assert( rt_b.messages().size() == 1 );
+
+    rt_b.messages().deactivate();
+    rt_b.messages().push( "ignored while inactive" );
+    assert( rt_b.messages().size() == 1 );
+    rt_a.messages().push( "alpha still active" );
+    assert( rt_a.messages().size() == 1 );
+    assert( rt_b.messages().size() == 1 );
+
     return 0;
 }

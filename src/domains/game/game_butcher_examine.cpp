@@ -510,7 +510,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     map &here = runtime().current_map();
     avatar &u = sim_world().u;
     if( u.body_state().controlling_vehicle ) {
-        add_msg( m_info, _( "You can't butcher while driving!" ) );
+        ccb::sim::messages::push( u.world(),  m_info, _( "You can't butcher while driving!" ) );
         return;
     }
 
@@ -522,22 +522,25 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
         if( ccb::domains::maps::sees_some_items( here, pos, u ) ) {
-            add_msg( m_info, _( "You can't access the items here." ) );
+            ccb::sim::messages::push( u.world(),  m_info, _( "You can't access the items here." ) );
         } else {
-            add_msg( m_info, ( factor > INT_MIN || factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
+            ccb::sim::messages::push( u.world(),  m_info, ( factor > INT_MIN ||
+                                      factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
         }
         return;
     }
 
     butcher_tile_candidates cand = collect_butcher_candidates( u, here, pos, factor, factorD );
     if( cand.corpses.empty() && cand.disassembles.empty() && cand.salvageables.empty() ) {
-        add_msg( m_info, ( factor > INT_MIN || factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
+        ccb::sim::messages::push( u.world(),  m_info, ( factor > INT_MIN ||
+                                  factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
         if( cand.first_item_without_tools ) {
-            add_msg( m_info, _( "You don't have the necessary tools to disassemble any items here." ) );
+            ccb::sim::messages::push( u.world(),  m_info,
+                                      _( "You don't have the necessary tools to disassemble any items here." ) );
             const auto ret = ccb::domains::character::can_disassemble(
                                  u, *cand.first_item_without_tools, u.crafting_inventory() );
             if( !ret.success() ) {
-                add_msg( m_info, "%s", ret.c_str() );
+                ccb::sim::messages::push( u.world(),  m_info, "%s", ret.c_str() );
             }
         }
         return;
@@ -563,10 +566,10 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     if( !u.has_morale_to_craft() ) {
         if( choice->kind == butcher_menu_kind::corpse ||
             ( choice->kind == butcher_menu_kind::other && choice->index == MULTIBUTCHER ) ) {
-            add_msg( m_info,
+            ccb::sim::messages::push( u.world(),  m_info,
                      _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
         } else {
-            add_msg( m_info,
+            ccb::sim::messages::push( u.world(),  m_info,
                      _( "You are not in the mood and the prospect of work stops you before you begin." ) );
         }
         return;
@@ -574,7 +577,8 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( u );
     for( std::size_t i = 0; i < helpers.size() && i < 3; i++ ) {
-        add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
+        ccb::sim::messages::push( u.world(),  m_info, _( "%s helps with this task…" ),
+                                  helpers[i]->get_name() );
     }
     execute_butcher_choice( u, pos, cand, disassembly_stacks, salvage_stacks, *choice );
 }

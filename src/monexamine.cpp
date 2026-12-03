@@ -148,7 +148,7 @@ void attach_saddle_to( monster &z )
     }
     item_location loc = tack_loc();
     if( !loc ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
         return;
     }
     if( z.equip_pet_equipment( pet_slot_saddle, *loc.get_item() ) ) {
@@ -164,13 +164,14 @@ void bandage_animal( monster &z )
     item_location wieldede_item = ( z.world() != nullptr ? z.world()->player() :
                                     g->runtime().player() ).get_wielded_item();
     if( !wieldede_item ) {
-        add_msg( _( "You need to wield something to stop the %s's bleeding." ), z.name() );
+        ccb::sim::messages::push( z.world(),  _( "You need to wield something to stop the %s's bleeding." ),
+                                  z.name() );
         return;
     }
     const use_function *usage = wieldede_item.get_item()->type->get_use( "heal" );
     if( usage == nullptr ) {
         //~ %1$s - item name, %2$s - animal name
-        add_msg( _( "This %1$s won't help you stop the %2$s's bleeding." ),
+        ccb::sim::messages::push( z.world(),  _( "This %1$s won't help you stop the %2$s's bleeding." ),
                  wieldede_item.get_item()->display_name(), z.name() );
         return;
     }
@@ -178,11 +179,11 @@ void bandage_animal( monster &z )
     if( actor != nullptr && actor->healing_bleed_level() ) {
         z.remove_effect( effect_bleed );
         wieldede_item.remove_item();
-        add_msg( _( "You stop the %s's bleeding." ), z.name() );
+        ccb::sim::messages::push( z.world(),  _( "You stop the %s's bleeding." ), z.name() );
 
     } else {
         //~ %1$s - item name, %2$s - animal name
-        add_msg( _( "This %1$s won't help you stop the %2$s's bleeding." ),
+        ccb::sim::messages::push( z.world(),  _( "This %1$s won't help you stop the %2$s's bleeding." ),
                  wieldede_item.get_item()->display_name(), z.name() );
     }
 }
@@ -196,7 +197,7 @@ void remove_saddle_from( monster &z )
     if( removed ) {
         ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).i_add( *removed );
     } else {
-        add_msg( m_bad, _( "Remove the saddle's attached equipment first." ) );
+        ccb::sim::messages::push( z.world(),  m_bad, _( "Remove the saddle's attached equipment first." ) );
     }
 }
 
@@ -228,9 +229,10 @@ void swap( monster &z )
         if( t ) {
             z.add_effect( effect_tied, 1_turns, true );
         }
-        add_msg( _( "You swap positions with your %s." ), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You swap positions with your %s." ),
+                                  pet_name );
     } else {
-        add_msg( _( "You fail to budge your %s!" ), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You fail to budge your %s!" ), pet_name );
     }
 }
 
@@ -243,16 +245,18 @@ void push( monster &z )
 
     ///\EFFECT_STR increases chance to successfully push your pet
     if( one_in( player_character.get_str() ) ) {
-        add_msg( _( "You pushed the %s, but it resisted." ), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You pushed the %s, but it resisted." ),
+                                  pet_name );
         return;
     }
 
     // Attempt to double the vector between the player and monster
     const tripoint_rel_ms delta = z.pos_bub() - player_character.pos_bub();
     if( z.move_to( z.pos_bub() + delta.xy() ) ) {
-        add_msg( _( "You pushed the %s." ), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You pushed the %s." ), pet_name );
     } else {
-        add_msg( _( "You pushed the %s, but it resisted." ), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You pushed the %s, but it resisted." ),
+                                  pet_name );
         return;
     }
 }
@@ -279,13 +283,14 @@ void attach_bag_to( monster &z )
     ccb::sim::prompts::inv_titled_filter_item_into( filter, player_character, _( "Bag item" ), -1, {}, loc );
 
     if( !loc ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
         return;
     }
 
     item &it = *loc;
     if( it.weight() > z.weight_capacity() ) {
-        add_msg( _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
         return;
     }
     if( !ccb::domains::items::is_container_empty( it ) ) {
@@ -298,7 +303,8 @@ void attach_bag_to( monster &z )
     if( !z.equip_pet_equipment( pet_slot_storage, it ) ) {
         return;
     }
-    add_msg( _( "You mount the %1$s on your %2$s." ), it.display_name(), pet_name );
+    ccb::sim::messages::push( player_character.world(),  _( "You mount the %1$s on your %2$s." ),
+                              it.display_name(), pet_name );
     player_character.i_rem( &it );
     // Update encumbrance in case we were wearing it
     ccb::domains::character::flag_encumbrance( player_character );
@@ -318,7 +324,8 @@ void dump_items( monster &z )
         here.add_item_or_charges( player_character.pos_bub(), it );
     }
     z.inv.clear();
-    add_msg( _( "You dump the contents of the %s's bag on the ground." ), pet_name );
+    ccb::sim::messages::push( player_character.world(),
+                              _( "You dump the contents of the %s's bag on the ground." ), pet_name );
     player_character.mod_moves( -to_moves<int>( 2_seconds ) );
 }
 
@@ -334,14 +341,16 @@ void remove_bag_from( monster &z )
                                         g->runtime().player() );
         cata::value_ptr<item> removed = z.remove_pet_equipment( *storage_slot );
         if( !removed ) {
-            add_msg( m_bad, _( "Remove dependent equipment first." ) );
+            ccb::sim::messages::push( player_character.world(),  m_bad,
+                                      _( "Remove dependent equipment first." ) );
             return;
         }
         target_map( z ).add_item_or_charges( player_character.pos_bub(), *removed );
-        add_msg( _( "You remove the %1$s from %2$s." ), removed->display_name(), pet_name );
+        ccb::sim::messages::push( player_character.world(),  _( "You remove the %1$s from %2$s." ),
+                                  removed->display_name(), pet_name );
         player_character.mod_moves( -to_moves<int>( 2_seconds ) );
     } else {
-        add_msg( m_bad, _( "Your %1$s doesn't have a bag!" ), pet_name );
+        ccb::sim::messages::push( z.world(),  m_bad, _( "Your %1$s doesn't have a bag!" ), pet_name );
     }
 }
 
@@ -350,7 +359,8 @@ bool give_items_to( monster &z )
     std::string pet_name = z.get_name();
     item *storage_ptr = z.get_pet_storage();
     if( storage_ptr == nullptr ) {
-        add_msg( _( "There is no container on your %s to put things in!" ), pet_name );
+        ccb::sim::messages::push( z.world(),  _( "There is no container on your %s to put things in!" ),
+                                  pet_name );
         return true;
     }
 
@@ -368,13 +378,16 @@ bool give_items_to( monster &z )
         units::mass item_weight = it.weight() * itq.second;
         units::length item_length = it.length();
         if( max_weight < item_weight ) {
-            add_msg( _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
+            ccb::sim::messages::push( player_character.world(),
+                                      _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
             continue;
         } else if( max_volume < item_volume ) {
-            add_msg( _( "The %1$s is too big to fit in the %2$s." ), it.tname(), storage.tname() );
+            ccb::sim::messages::push( player_character.world(),  _( "The %1$s is too big to fit in the %2$s." ),
+                                      it.tname(), storage.tname() );
             continue;
         } else if( max_length < item_length ) {
-            add_msg( _( "The %1$s is too long to fit in the %2$s." ), it.tname(), storage.tname() );
+            ccb::sim::messages::push( player_character.world(),
+                                      _( "The %1$s is too long to fit in the %2$s." ), it.tname(), storage.tname() );
             continue;
         } else {
             max_weight -= item_weight;
@@ -384,20 +397,22 @@ bool give_items_to( monster &z )
     }
     // Quit if there is nothing to add
     if( to_move.empty() ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( player_character.world(),  _( "Never mind." ) );
         return true;
     }
     z.add_effect( effect_controlled, 5_turns );
     player_character.drop( to_move, z.pos_bub(), true );
     // Print an appropriate message for the inserted item or items
     if( to_move.size() > 1 ) {
-        add_msg( _( "You put %1$s items in the %2$s on your %3$s." ), to_move.size(), storage.tname(),
-                 pet_name );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "You put %1$s items in the %2$s on your %3$s." ), to_move.size(), storage.tname(),
+                                  pet_name );
     } else {
         item_location loc = to_move.front().first;
         item &it = *loc;
         //~ %1$s - item name, %2$s - storage item name, %3$s - pet name
-        add_msg( _( "You put the %1$s in the %2$s on your %3$s." ), it.tname(), storage.tname(), pet_name );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "You put the %1$s in the %2$s on your %3$s." ), it.tname(), storage.tname(), pet_name );
     }
     // Return success if all items were inserted
     return to_move.size() == items.size();
@@ -423,23 +438,25 @@ bool add_armor( monster &z )
     item_location loc = pet_armor_loc( z );
 
     if( !loc ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( z.world(),  _( "Never mind." ) );
         return true;
     }
 
     item &armor = *loc;
     units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
     if( max_weight <= armor.weight() ) {
-        add_msg( pgettext( "pet armor", "Your %1$s is too heavy for your %2$s." ), armor.tname( 1 ),
-                 pet_name );
+        ccb::sim::messages::push( z.world(),  pgettext( "pet armor",
+                                  "Your %1$s is too heavy for your %2$s." ), armor.tname( 1 ),
+                                  pet_name );
         return true;
     }
 
     if( !z.equip_pet_equipment( pet_slot_armor, armor ) ) {
         return true;
     }
-    add_msg( pgettext( "pet armor", "You put the %1$s on your %2$s." ), armor.display_name(),
-             pet_name );
+    ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You put the %1$s on your %2$s." ),
+                              armor.display_name(),
+                              pet_name );
     loc.remove_item();
     // TODO: armoring a horse takes a lot longer than 2 seconds. This should be a long action.
     ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).mod_moves( -to_moves<int>
@@ -450,7 +467,8 @@ bool add_armor( monster &z )
 void remove_harness( monster &z )
 {
     z.remove_effect( effect_harnessed );
-    add_msg( m_info, _( "You unhitch %s from the vehicle." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  m_info, _( "You unhitch %s from the vehicle." ),
+                              z.get_name() );
 }
 
 void remove_armor( monster &z )
@@ -459,13 +477,14 @@ void remove_armor( monster &z )
     if( z.armor_item ) {
         cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_armor );
         target_map( z ).add_item_or_charges( z.pos_bub(), *removed );
-        add_msg( pgettext( "pet armor", "You remove the %1$s from %2$s." ), removed->display_name(),
-                 pet_name );
+        ccb::sim::messages::push( z.world(),  pgettext( "pet armor", "You remove the %1$s from %2$s." ),
+                                  removed->display_name(),
+                                  pet_name );
         // TODO: removing armor from a horse takes a lot longer than 2 seconds. This should be a long action.
         ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).mod_moves( -to_moves<int>
                 ( 2_seconds ) );
     } else {
-        add_msg( m_bad, _( "Your %1$s isn't wearing armor!" ), pet_name );
+        ccb::sim::messages::push( z.world(),  m_bad, _( "Your %1$s isn't wearing armor!" ), pet_name );
     }
 }
 
@@ -483,7 +502,7 @@ void cull( monster &z )
     Character &player_character = ( z.world() != nullptr ? z.world()->player() :
                                     g->runtime().player() );
     if( !player_character.has_quality( qual_CUT ) ) {
-        add_msg( _( "You don't have a cutting tool." ) );
+        ccb::sim::messages::push( player_character.world(),  _( "You don't have a cutting tool." ) );
         return;
     }
     z.apply_damage( nullptr, bodypart_id( "torso" ), z.get_hp() );
@@ -520,7 +539,8 @@ void add_leash( monster &z )
     z.tied_item = cata::make_value<item>( *rope_item );
     rope_item.remove_item();
     z.add_effect( effect_leashed, 1_turns, true );
-    add_msg( _( "You add a leash to your %s." ), z.get_name() );
+    ccb::sim::messages::push( player_character.world(),  _( "You add a leash to your %s." ),
+                              z.get_name() );
 }
 
 void remove_leash( monster &z )
@@ -534,7 +554,7 @@ void remove_leash( monster &z )
         ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).i_add( *z.tied_item );
         z.tied_item.reset();
     }
-    add_msg( _( "You remove the leash from your %s." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  _( "You remove the leash from your %s." ), z.get_name() );
 }
 
 void tie_pet( monster &z )
@@ -543,7 +563,7 @@ void tie_pet( monster &z )
         return;
     }
     z.add_effect( effect_tied, 1_turns, true );
-    add_msg( _( "You tie your %s." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  _( "You tie your %s." ), z.get_name() );
 }
 
 void untie_pet( monster &z )
@@ -556,7 +576,7 @@ void untie_pet( monster &z )
         // Restore a leash only when there is an actual rope to represent it.
         z.add_effect( effect_leashed, 1_turns, true );
     }
-    add_msg( _( "You untie your %s." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  _( "You untie your %s." ), z.get_name() );
 }
 
 void start_leading( monster &z )
@@ -569,7 +589,8 @@ void start_leading( monster &z )
     }
     z.add_effect( effect_led_by_leash, 1_turns, true );
     z.unset_dest();
-    add_msg( _( "You take hold of the %s's leash to make it follow you." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  _( "You take hold of the %s's leash to make it follow you." ),
+                              z.get_name() );
 }
 
 void stop_leading( monster &z )
@@ -579,7 +600,7 @@ void stop_leading( monster &z )
     }
     z.remove_effect( effect_led_by_leash );
     // The pet may or may not stop following so don't print that here
-    add_msg( _( "You release the %s's leash." ), z.get_name() );
+    ccb::sim::messages::push( z.world(),  _( "You release the %s's leash." ), z.get_name() );
 }
 
 /*
@@ -654,9 +675,11 @@ void milk_source( monster &source_mon )
         player_character.assign_activity( milk_activity_actor( moves, moves_per_unit, coords, liquid_target,
                 temp_tie ) );
 
-        add_msg( _( "You milk the %s." ), source_mon.get_name() );
+        ccb::sim::messages::push( player_character.world(),  _( "You milk the %s." ),
+                                  source_mon.get_name() );
     } else {
-        add_msg( _( "The %s has no more milk." ), source_mon.get_name() );
+        ccb::sim::messages::push( source_mon.world(),  _( "The %s has no more milk." ),
+                                  source_mon.get_name() );
     }
 }
 
@@ -664,7 +687,7 @@ void shear_animal( monster &z )
 {
     Character &guy = ( z.world() != nullptr ? z.world()->player() : g->runtime().player() );
     if( !guy.has_quality( qual_SHEAR ) ) {
-        add_msg( _( "You don't have a shearing tool." ) );
+        ccb::sim::messages::push( guy.world(),  _( "You don't have a shearing tool." ) );
     }
 
     // was monster already tied before shearing
@@ -1172,13 +1195,15 @@ bool monexamine::mech_hack( monster &z )
                 _( "Swipe your ID card into the mech's security port?" ) ) ) {
             player_character.mod_moves( -100 );
             z.make_pet( player_character );
-            add_msg( m_good, _( "The %s whirs into life and opens its restraints to accept a pilot." ),
-                     z.get_name() );
+            ccb::sim::messages::push( player_character.world(),  m_good,
+                                      _( "The %s whirs into life and opens its restraints to accept a pilot." ),
+                                      z.get_name() );
             player_character.use_amount( card_type, 1 );
             return true;
         }
     } else {
-        add_msg( m_info, _( "You do not have the required ID card to activate this mech." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "You do not have the required ID card to activate this mech." ) );
     }
     return false;
 }
@@ -1228,7 +1253,7 @@ bool monexamine::pay_bot( monster &z )
                     _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
                     z.get_name(), to_string( z.get_effect_dur( effect_pet ) ) );
                 if( ccb::sim::prompts::notify_gameplay_popup( "monexamine::pay_bot", msg ) ) {
-                    add_msg( m_info, "%s", msg );
+                    ccb::sim::messages::push( player_character.world(),  m_info, "%s", msg );
                 }
                 return true;
             }

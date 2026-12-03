@@ -440,7 +440,7 @@ void client_request_pickup( const Pickup::selection &selection )
     const auto request = make_pickup_request( selection, here, mp_session().client_pickup );
     if( !request ) {
         if( !selection.targets.empty() ) {
-            add_msg( m_info, _( "The selected items could not be picked up." ) );
+            ccb::sim::messages::push( who.world(),  m_info, _( "The selected items could not be picked up." ) );
         }
         return;
     }

@@ -332,7 +332,8 @@ void construction::load( const JsonObject &jo, const std::string_view )
             { "do_turn_exhume", construct::do_turn_exhume },
         }
     };
-    static const std::map < std::string, void( * )( const tripoint_bub_ms & ) >
+    static const std::map < std::string,
+           void( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & ) >
     explain_fail_map = {{
             { "standard", construct::failure_standard },
             { "deconstruct", construct::failure_deconstruct },

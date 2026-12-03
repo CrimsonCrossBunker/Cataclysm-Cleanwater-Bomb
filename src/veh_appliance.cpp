@@ -103,7 +103,7 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
         if( veh_target.has_tag( flag_APPLIANCE ) ) {
             if( veh->is_powergrid() && veh_target.is_powergrid() &&
                 ccb::domains::vehicles::topology::merge_appliance_into_grid( *(veh),  &here, veh_target ) ) {
-                add_msg( _( "You merge it into the adjacent power grid." ) );
+                ccb::sim::messages::push( here.world(),  _( "You merge it into the adjacent power grid." ) );
                 continue;
             }
             if( connected_vehicles.find( &veh_target ) == connected_vehicles.end() ) {

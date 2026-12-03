@@ -555,7 +555,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     if( !u.mind().activity.id().is_null() ) {
         g->cancel_activity_or_ignore_query( distraction_type::noise, alarm_msg );
     } else if( !u.has_destination() ) {
-        add_msg( m_info, alarm_msg );
+        ccb::sim::messages::push( u.world(),  m_info, alarm_msg );
     }
     g->runtime().item_wakeups()->rebuild_for_item( loc );
 }

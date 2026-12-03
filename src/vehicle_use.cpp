@@ -304,11 +304,12 @@ void vehicle::toggle_tracking()
     if( tracking_on ) {
         omb.remove_vehicle( this );
         tracking_on = false;
-        add_msg( _( "You stop keeping track of the vehicle position." ) );
+        ccb::sim::messages::push( omb.world(),  _( "You stop keeping track of the vehicle position." ) );
     } else {
         omb.add_vehicle( this );
         tracking_on = true;
-        add_msg( _( "You start keeping track of this vehicle's position." ) );
+        ccb::sim::messages::push( omb.world(),
+                                  _( "You start keeping track of this vehicle's position." ) );
     }
 }
 
@@ -322,7 +323,7 @@ void ccb::domains::vehicles::interaction::display_effects( vehicle &veh_self )
             effect_message += '\n';
         }
     }
-    add_msg( effect_message );
+    ccb::sim::messages::push( veh_self.world(),  effect_message );
 }
 
 void ccb::domains::vehicles::topology::connect( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &source_pos,
@@ -597,7 +598,8 @@ void ccb::domains::vehicles::fuel::start_engines( vehicle &veh_self,  map &here,
         if( driver ) {
             driver->add_msg_if_player( m_info, _( "The %s doesn't have an engine!" ), veh_self.name );
         } else {
-            add_msg( m_info, _( "The %s doesn't have an engine!" ), veh_self.name );
+            ccb::sim::messages::push( ( driver != nullptr ? driver->world() : nullptr ),  m_info,
+                                      _( "The %s doesn't have an engine!" ), veh_self.name );
         }
         veh_self.refresh( );
         return;
@@ -1477,7 +1479,7 @@ static void place_carried_furniture( map &here, vehicle_part &part )
         part.unload_furniture( here, tripoint_bub_ms( selected_tile->x, selected_tile->y,
                                selected_tile->z ) );
     } else {
-        add_msg( fail_msg ); // user cancelled or picked invalid tile
+        ccb::sim::messages::push( here.world(),  fail_msg ); // user cancelled or picked invalid tile
     }
 }
 
@@ -1507,15 +1509,17 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     const bool crane_lift = ccb::domains::character::best_nearby_lifting_assist( you ) >= picked_up_furn->mass;
 
     if( picked_up_furn->move_str_req < 0 ) {
-        add_msg( _( "That furniture can't be moved." ) );
+        ccb::sim::messages::push( you.world(),  _( "That furniture can't be moved." ) );
         return;
     } else if( !crane_lift && picked_up_furn->move_str_req > lifting_str_available ) {
         if( ccb::domains::character::get_lift_assist( you ) > 0 ) {
-            add_msg( string_format( _( "Even working together, you are unable to lift the %s." ),
-                                    picked_up_furn->name() ) );
+            ccb::sim::messages::push( you.world(),
+                                      string_format( _( "Even working together, you are unable to lift the %s." ),
+                                              picked_up_furn->name() ) );
         } else {
-            add_msg( string_format( _( "You aren't able to lift the %s on your own." ),
-                                    picked_up_furn->name() ) );
+            ccb::sim::messages::push( you.world(),
+                                      string_format( _( "You aren't able to lift the %s on your own." ),
+                                              picked_up_furn->name() ) );
         }
         return;
     }
@@ -1532,7 +1536,8 @@ void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_se
     }
 
     if( veh_self.parts[part].is_broken() || veh_self.parts[part].removed ) {
-        add_msg( _( "The %s is broken and cannot be used." ), veh_self.parts[part].name() );
+        ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),
+                                  _( "The %s is broken and cannot be used." ), veh_self.parts[part].name() );
         return;
     }
 
@@ -1540,7 +1545,8 @@ void ccb::domains::vehicles::interaction::use_tiedown_furniture( vehicle &veh_se
     const bool will_unload_furniture = veh_self.parts[part].get_base().has_var( "tied_down_furniture" );
 
     if( !veh_self.get_items( veh_self.parts[part] ).empty() && !will_unload_furniture ) {
-        add_msg( m_warning, _( "Can't store furniture while there are items in the way." ) );
+        ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),  m_warning,
+                                  _( "Can't store furniture while there are items in the way." ) );
         return;
     }
 
@@ -2423,8 +2429,8 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
         menu.add( _( "Peek through the closed curtains" ) )
             .hotkey( "CURTAIN_PEEK" )
             .skip_locked_check()
-        .on_submit( [vppos] {
-            add_msg( _( "You carefully peek through the curtains." ) );
+        .on_submit( [here, vppos] {
+            ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),  _( "You carefully peek through the curtains." ) );
             g->peek( vppos );
         } );
     }

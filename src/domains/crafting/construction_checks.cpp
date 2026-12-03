@@ -116,10 +116,11 @@ bool construct::check_channel( const tripoint_bub_ms &p )
             // contains when construction finishes, and infinite sources are valid too.
             return true;
         case water_source_kind::conflict:
-            add_msg( m_warning, _( "Fresh and salt water would mix here, so you can't dig a channel." ) );
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "Fresh and salt water would mix here, so you can't dig a channel." ) );
             return false;
         case water_source_kind::none:
-            add_msg( m_info,
+            ccb::sim::messages::push( here.world(),  m_info,
                      _( "You need to dig next to a water source or a channel that is connected to one." ) );
             return false;
     }
@@ -400,7 +401,8 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
                 proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
             }
             if( proceed ) {
-                add_msg( m_info, _( "Exhuming a grave is really against your beliefs." ) );
+                ccb::sim::messages::push( who.world(),  m_info,
+                                          _( "Exhuming a grave is really against your beliefs." ) );
                 who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );
                 if( one_in( 3 ) ) {
                     who.vomit();
@@ -425,14 +427,16 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
     }
 }
 
-void construct::failure_standard( const tripoint_bub_ms & )
+void construct::failure_standard( const ccb::sim::WorldRuntime *const world,
+                                  const tripoint_bub_ms & )
 {
-    add_msg( m_info, _( "You cannot build there!" ) );
+    ccb::sim::messages::push( world, m_info, _( "You cannot build there!" ) );
 }
 
-void construct::failure_deconstruct( const tripoint_bub_ms & )
+void construct::failure_deconstruct( const ccb::sim::WorldRuntime *const world,
+                                     const tripoint_bub_ms & )
 {
-    add_msg( m_info, _( "You cannot deconstruct this!" ) );
+    ccb::sim::messages::push( world, m_info, _( "You cannot deconstruct this!" ) );
 }
 
 } // namespace ccb::internal::crafting_split

@@ -142,7 +142,8 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
         }
         const int damage = bash_info->damage_to( smash_damage );
         if( ( damage <= 0 && one_in( 10 ) ) || type->indestructible ) {
-            add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), type->get_name() );
+            ccb::sim::messages::push( char_self.world(),  m_neutral,
+                                      _( "You don't seem to be damaging the %s." ), type->get_name() );
             ret.did_smash = true;
         } else if( damage > 0 && x_in_y( damage, bash_info->hp() ) ) {
             sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
@@ -154,7 +155,8 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
                 here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
             }
             char_self.mod_moves( -bash_info->fd_bash_move_cost );
-            add_msg( m_info, bash_info->field_bash_msg_success.translated() );
+            ccb::sim::messages::push( char_self.world(),  m_info,
+                                      bash_info->field_bash_msg_success.translated() );
             ret.did_smash = true;
             ret.success = true;
         } else {
@@ -184,7 +186,7 @@ static void handle_glass_weapon_shatter( Character &char_self, map &here,
     }
     const int vol = weapon->volume() * glass_fraction / 250_ml;
     if( glass_portion && rng( 0, vol + 3 ) < vol ) {
-        add_msg( m_bad, _( "Your %s shatters!" ), weapon->tname() );
+        ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s shatters!" ), weapon->tname() );
         ccb::domains::items::spill_contents( *weapon, char_self.pos_bub() );
         sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
                        "glass" );
@@ -216,9 +218,11 @@ static void emit_smash_feedback( map &here, const tripoint_bub_ms &smashp,
         ccb::sim::session::draw_async_anim( smash_wc, "bash_ineffective" );
         if( one_in( 10 ) ) {
             if( here.has_furn( smashp ) && here.furn( smashp ).obj().bash ) {
-                add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.furnname( smashp ) );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "You don't seem to be damaging the %s." ),
+                                          here.furnname( smashp ) );
             } else {
-                add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.tername( smashp ) );
+                ccb::sim::messages::push( here.world(),  m_neutral, _( "You don't seem to be damaging the %s." ),
+                                          here.tername( smashp ) );
             }
         }
     }
@@ -234,8 +238,9 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
-            add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
-                     mons->get_name() );
+            ccb::sim::messages::push( char_self.world(),  m_bad,
+                                      _( "Your %s refuses to move as its batteries have been drained." ),
+                                      mons->get_name() );
             return ret;
         }
     }
@@ -299,9 +304,10 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
                 name_to_bash = here.tername( smashp );
             }
             if( !best_part_to_smash.first->smash_message.empty() ) {
-                add_msg( best_part_to_smash.first->smash_message, name_to_bash );
+                ccb::sim::messages::push( char_self.world(),  best_part_to_smash.first->smash_message,
+                                          name_to_bash );
             } else {
-                add_msg( _( "You use your %1$s to smash the %2$s." ),
+                ccb::sim::messages::push( char_self.world(),  _( "You use your %1$s to smash the %2$s." ),
                          body_part_name_accusative( best_part_to_smash.first ), name_to_bash );
             }
         }
@@ -334,7 +340,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         char_self.body_state().recoil = MAX_RECOIL;
         emit_smash_feedback( here, smashp, bash_result, ret );
     } else {
-        add_msg( _( "There's nothing there to smash!" ) );
+        ccb::sim::messages::push( char_self.world(),  _( "There's nothing there to smash!" ) );
     }
 
     return ret;

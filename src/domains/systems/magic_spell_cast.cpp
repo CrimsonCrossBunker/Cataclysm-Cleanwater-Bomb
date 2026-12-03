@@ -631,7 +631,7 @@ void spell::cast_all_effects( const tripoint_bub_ms &target ) const
 
             // This spell flag makes it so the message of the spell that's cast using this spell will be sent.
             // if a message is added to the casting spell, it will be sent as well.
-            add_msg( sp.message() );
+            ccb::sim::messages::push( here.world(),  sp.message() );
 
             sp.cast_all_effects( target );
         }

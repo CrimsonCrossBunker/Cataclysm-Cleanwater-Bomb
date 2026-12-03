@@ -195,7 +195,7 @@ bool try_apply_action_result_message( const std::string &msg, avatar &you )
             if( result.get_string( "type", "" ) == "pickup_result" ) {
                 const bool complete = result.get_bool( "complete" );
                 if( apply_pickup_result( you, result, mp_session().client_pickup ) && !complete ) {
-                    add_msg( m_info, _( "Some selected items could not be moved." ) );
+                    ccb::sim::messages::push( you.world(),  m_info, _( "Some selected items could not be moved." ) );
                 }
                 return true;
             }
@@ -321,9 +321,10 @@ std::optional<bool> try_apply_lifecycle_and_social_message( const std::string &m
         mp_log( saved ? "[cdda-mp] SAVE-DONE RECV: host saved the shared world" :
                 "[cdda-mp] SAVE-DONE RECV: host did not confirm a successful save" );
         if( saved ) {
-            add_msg( m_good, _( "The host saved the shared world and your character." ) );
+            ccb::sim::messages::push( you.world(),  m_good,
+                                      _( "The host saved the shared world and your character." ) );
         } else {
-            add_msg( m_bad,
+            ccb::sim::messages::push( you.world(),  m_bad,
                      _( "The host did not confirm a successful save.  Keep the session open and ask the host to retry saving." ) );
         }
         return true;
@@ -350,7 +351,7 @@ std::optional<bool> try_apply_lifecycle_and_social_message( const std::string &m
     // when the silent host stops granting turns — confusing UX for what is
     // really "your character died".
     if( msg.find( R"("type":"you_died")" ) != std::string::npos ) {
-        add_msg( m_bad, "%s", _( "You died." ) );
+        ccb::sim::messages::push( you.world(),  m_bad, "%s", _( "You died." ) );
         map &here = ( you.world() != nullptr &&
                       you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
                     g->runtime().current_map();
@@ -488,10 +489,12 @@ void apply_host_proxy_visuals_and_actions( JsonObject &jo, avatar &you )
         mp_log( "[cdda-mp] DIAG cli-render: proxy='" + host_name + "' own_av='" +
                 you.identity().name + "'" );
         if( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) {
-            add_msg( _( "%s swaps places with you." ), jo.get_string( "swap_from", host_name ) );
+            ccb::sim::messages::push( you.world(),  _( "%s swaps places with you." ),
+                                      jo.get_string( "swap_from", host_name ) );
         }
         if( jo.has_bool( "partner_pushed" ) && jo.get_bool( "partner_pushed" ) ) {
-            add_msg( _( "%s pushes you out of the way." ), jo.get_string( "push_from", host_name ) );
+            ccb::sim::messages::push( you.world(),  _( "%s pushes you out of the way." ),
+                                      jo.get_string( "push_from", host_name ) );
         }
     }
 

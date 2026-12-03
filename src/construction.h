@@ -23,6 +23,10 @@ namespace cata::lua_platform
 {
 class content_transaction;
 } // namespace cata::lua_platform
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 #include "translation.h"
 #include "type_id.h"
 
@@ -93,7 +97,7 @@ struct construction {
         // Custom after-effects
         std::vector<void ( * )( const tripoint_bub_ms &, Character & )> post_specials;
         // Custom error message display
-        void ( *explain_failure )( const tripoint_bub_ms & );
+        void ( *explain_failure )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
         // Whether it's furniture or terrain
         bool pre_is_furniture = false;
         // Whether it's furniture or terrain

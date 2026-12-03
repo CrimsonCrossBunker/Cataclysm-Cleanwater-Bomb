@@ -1066,14 +1066,15 @@ int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
         kind != tile_water_kind::pond_dry && kind != tile_water_kind::salt_pond_water &&
         kind != tile_water_kind::salt_pond_dry && kind != tile_water_kind::other_water &&
         kind != tile_water_kind::other_dry ) {
-        add_msg( m_info, _( "You can't pour that there." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "You can't pour that there." ) );
         return 0;
     }
     itype_id liquid_id = finite_liquid_id_at( here, p, kind );
     if( kind == tile_water_kind::channel_dry ) {
         liquid_id = canonical_liquid_id( liquid.typeId() );
         if( liquid_id != itype_water && liquid_id != itype_salt_water ) {
-            add_msg( m_warning, _( "That liquid does not belong in a water channel." ) );
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "That liquid does not belong in a water channel." ) );
             return 0;
         }
     }
@@ -1085,7 +1086,8 @@ int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
     if( connected == water_source_kind::conflict ||
         ( liquid_id == itype_salt_water && connected_fresh ) ||
         ( liquid_id == itype_water && connected_salt ) ) {
-        add_msg( m_warning, _( "That would mix fresh water and salt water." ) );
+        ccb::sim::messages::push( here.world(),  m_warning,
+                                  _( "That would mix fresh water and salt water." ) );
         return 0;
     }
     return pour_into_finite_water_impl( p, liquid, liquid_id );
@@ -1099,7 +1101,8 @@ int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
 {
     map &here = g->runtime().current_map();
     if( canonical_liquid_id( liquid.typeId() ) != canonical_liquid_id( liquid_id ) ) {
-        add_msg( m_warning, _( "You can't pour %s into this water." ), liquid.tname() );
+        ccb::sim::messages::push( here.world(),  m_warning, _( "You can't pour %s into this water." ),
+                                  liquid.tname() );
         return 0;
     }
 
@@ -1115,7 +1118,7 @@ int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
     }
     const int free_space = total_capacity - stored;
     if( free_space <= 0 ) {
-        add_msg( m_info, _( "The water is already full." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "The water is already full." ) );
         return 0;
     }
 
@@ -1125,11 +1128,13 @@ int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
     }
     liquid.charges -= poured;
     if( poured > 0 ) {
-        add_msg( m_info, _( "You pour some %s into the water." ), liquid.tname() );
+        ccb::sim::messages::push( here.world(),  m_info, _( "You pour some %s into the water." ),
+                                  liquid.tname() );
     }
     if( liquid.charges > 0 && poured == free_space ) {
-        add_msg( m_info, _( "It can't hold any more, so some %s remains in your container." ),
-                 liquid.tname() );
+        ccb::sim::messages::push( here.world(),  m_info,
+                                  _( "It can't hold any more, so some %s remains in your container." ),
+                                  liquid.tname() );
     }
     return poured;
 }
@@ -1171,18 +1176,21 @@ void fill_channel_at( const tripoint_abs_ms &p )
         case water_source_kind::salt_finite:
             refresh_connected_water( p );
             if( is_salt_channel_ter( terrain_at( here, p ) ) ) {
-                add_msg( m_good, _( "The open channels fill with salt water." ) );
+                ccb::sim::messages::push( here.world(),  m_good, _( "The open channels fill with salt water." ) );
             } else if( is_fresh_channel_ter( terrain_at( here, p ) ) ) {
-                add_msg( m_good, _( "Water flows through the open channels." ) );
+                ccb::sim::messages::push( here.world(),  m_good, _( "Water flows through the open channels." ) );
             } else {
-                add_msg( m_info, _( "The channel is open, but the connected source is too low to reach it." ) );
+                ccb::sim::messages::push( here.world(),  m_info,
+                                          _( "The channel is open, but the connected source is too low to reach it." ) );
             }
             break;
         case water_source_kind::conflict:
-            add_msg( m_warning, _( "Fresh and salt water would mix here, so the channel stays dry." ) );
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "Fresh and salt water would mix here, so the channel stays dry." ) );
             break;
         case water_source_kind::none:
-            add_msg( m_info, _( "The channel isn't connected to any water source and stays dry." ) );
+            ccb::sim::messages::push( here.world(),  m_info,
+                                      _( "The channel isn't connected to any water source and stays dry." ) );
             break;
     }
 }

@@ -394,7 +394,8 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         if( !u_see ) {
             return;
         }
-        add_msg( msg_type, player_healing_player ? player_player_msg : other_msg );
+        ccb::sim::messages::push( player_character.world(),  msg_type,
+                                  player_healing_player ? player_player_msg : other_msg );
     };
 
     if( patient.has_effect( effect_bleed, healed ) ) {
@@ -444,7 +445,8 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
 
     healer.add_msg_if_player( _( "You finish using the %s." ), it.tname() );
     if( u_see && &healer != &player_character ) {
-        add_msg( _( "%1$s finishes using the %2$s." ), healer.disp_name(), it.tname() );
+        ccb::sim::messages::push( player_character.world(),  _( "%1$s finishes using the %2$s." ),
+                                  healer.disp_name(), it.tname() );
     }
     for( const iuse::effect_data &eff : effects ) {
         patient.add_effect( eff.id, eff.duration, eff.bp, eff.permanent, eff.intensity );
@@ -525,7 +527,7 @@ static bodypart_id pick_part_to_heal(
         }
 
         if( healed_part->has_flag( json_flag_NO_LIMB_FIRST_AID ) ) {
-            add_msg( m_info, _( "You can't use first aid on that limb." ) );
+            ccb::sim::messages::push( patient.world(),  m_info, _( "You can't use first aid on that limb." ) );
             continue;
         }
 
@@ -535,9 +537,11 @@ static bodypart_id pick_part_to_heal(
 
         if( patient.is_limb_broken( healed_part ) ) {
             if( healed_part == bodypart_id( "arm_l" ) || healed_part == bodypart_id( "arm_r" ) ) {
-                add_msg( m_info, _( "That arm is broken.  It needs surgical attention or a splint." ) );
+                ccb::sim::messages::push( patient.world(),  m_info,
+                                          _( "That arm is broken.  It needs surgical attention or a splint." ) );
             } else if( healed_part == bodypart_id( "leg_l" ) || healed_part == bodypart_id( "leg_r" ) ) {
-                add_msg( m_info, _( "That leg is broken.  It needs surgical attention or a splint." ) );
+                ccb::sim::messages::push( patient.world(),  m_info,
+                                          _( "That leg is broken.  It needs surgical attention or a splint." ) );
             } else {
                 debugmsg( "That body part is bugged.  It needs developer's attention." );
             }
@@ -600,7 +604,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
                                         get_stopbleed_level( healer ), bite, infect, force, get_bandaged_level( healer ),
                                         get_disinfected_level( healer ) );
             if( healed == bodypart_str_id::NULL_ID() ) {
-                add_msg( m_info, _( "Never mind." ) );
+                ccb::sim::messages::push( patient.world(),  m_info, _( "Never mind." ) );
                 return bodypart_str_id::NULL_ID().id(); // canceled
             }
             return healed;

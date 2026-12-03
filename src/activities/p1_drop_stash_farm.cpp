@@ -101,7 +101,8 @@ map &target_map( const Creature &who )
 } // namespace
 
 // TODO: Display costs in the multidrop menu
-static void debug_drop_list( const std::vector<drop_or_stash_item_info> &items )
+static void debug_drop_list( const ccb::sim::WorldRuntime *const world,
+                             const std::vector<drop_or_stash_item_info> &items )
 {
     if( !debug_mode ) {
         return;
@@ -116,7 +117,7 @@ static void debug_drop_list( const std::vector<drop_or_stash_item_info> &items )
         }
         res += string_format( "Drop %d %s\n", it.count(), loc->display_name( it.count() ) );
     }
-    add_msg( m_debug, "%s", res );
+    ccb::sim::messages::push( world, m_debug, "%s", res );
 }
 
 static bool is_bulk_unload( const item_location &lhs, const item_location &rhs )
@@ -134,7 +135,7 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
 {
     std::list<item> res;
 
-    debug_drop_list( items );
+    debug_drop_list( who.world(), items );
 
     auto it = items.begin();
     for( ; it != items.end(); ++it ) {
@@ -587,12 +588,14 @@ static void stash_on_pet( const std::list<item> &items, monster &pet, Character 
 
     for( const item &it : items ) {
         if( it.volume() > remaining_volume ) {
-            add_msg( m_bad, _( "%1$s did not fit and fell to the %2$s." ), it.display_name(),
-                     here.name( pet.pos_bub() ) );
+            ccb::sim::messages::push( who.world(),  m_bad, _( "%1$s did not fit and fell to the %2$s." ),
+                                      it.display_name(),
+                                      here.name( pet.pos_bub() ) );
             here.add_item_or_charges( pet.pos_bub(), it );
         } else if( it.weight() > remaining_weight ) {
-            add_msg( m_bad, _( "%1$s is too heavy and fell to the %2$s." ), it.display_name(),
-                     here.name( pet.pos_bub() ) );
+            ccb::sim::messages::push( who.world(),  m_bad, _( "%1$s is too heavy and fell to the %2$s." ),
+                                      it.display_name(),
+                                      here.name( pet.pos_bub() ) );
             here.add_item_or_charges( pet.pos_bub(), it );
         } else {
             pet.add_item( it );

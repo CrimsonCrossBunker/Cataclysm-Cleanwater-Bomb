@@ -399,11 +399,13 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
     // There must be some historical significance to these items.
     if( !ccb::domains::items::is_salvageable( it ) ) {
         if( p ) {
-            add_msg( m_info, _( "Can't salvage anything from %s." ), it.tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "Can't salvage anything from %s." ), it.tname() );
         }
         if( ccb::domains::items::is_disassemblable( it ) ) {
             if( p ) {
-                add_msg( m_info, _( "Try disassembling the %s instead." ), it.tname() );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                          _( "Try disassembling the %s instead." ), it.tname() );
             }
         }
         return false;
@@ -411,13 +413,15 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
 
     if( !it.empty() ) {
         if( p ) {
-            add_msg( m_info, _( "Please empty the %s before cutting it up." ), it.tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "Please empty the %s before cutting it up." ), it.tname() );
         }
         return false;
     }
     if( !can_produce_results( it ) ) {
         if( p ) {
-            add_msg( m_info, _( "The %s is too small to salvage material from." ), it.tname() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "The %s is too small to salvage material from." ), it.tname() );
         }
         return false;
     }

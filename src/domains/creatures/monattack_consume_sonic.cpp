@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -446,8 +447,9 @@ bool mattack::absorb_meat( monster *z )
                 const int ml_per_charge = ml_of_meat / total_charges;
                 //We have a max size of meat here to avoid absorbing whole corpses.
                 if( ml_per_charge > max_meat_absorbed * 1000 ) {
-                    add_msg( m_info, _( "The %1$s quivers hungrily in the direction of the %2$s." ), z->name(),
-                             current_item.tname() );
+                    ccb::sim::messages::push( player_character.world(),  m_info,
+                                              _( "The %1$s quivers hungrily in the direction of the %2$s." ), z->name(),
+                                              current_item.tname() );
                     return false;
                 }
                 if( current_item.count_by_charges() ) {
@@ -464,8 +466,9 @@ bool mattack::absorb_meat( monster *z )
                     here.use_amount( p, 0, current_item.type->get_id(), meat_absorbed );
                 }
                 if( player_character.sees( here, *z ) ) {
-                    add_msg( m_warning, _( "The %1$s absorbs the %2$s, growing larger." ), z->name(),
-                             current_item.tname() );
+                    ccb::sim::messages::push( player_character.world(),  m_warning,
+                                              _( "The %1$s absorbs the %2$s, growing larger." ), z->name(),
+                                              current_item.tname() );
                     add_msg_debug( debugmode::DF_MATTACK, "The %1$s now has %2$s out of %3$s hp", z->name(),
                                    z->get_hp(),
                                    z->get_hp_max() );

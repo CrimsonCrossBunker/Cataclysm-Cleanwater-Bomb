@@ -213,7 +213,8 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
                 player_character.posz() ) ) ) == &veh ) {
             if( act.values[6] >= part ) {
                 player_character.cancel_activity();
-                add_msg( m_info, _( "The vehicle part you were working on has gone!" ) );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The vehicle part you were working on has gone!" ) );
             }
         }
     }
@@ -221,7 +222,8 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
     if( player_character.get_grab_type() == object_type::VEHICLE &&
         player_character.pos_bub() + player_character.body_state().grab_point == part_pos ) {
         if( veh.parts_at_relative( vp.mount_pos3(), false ).empty() ) {
-            add_msg( m_info, _( "The vehicle part you were holding has been destroyed!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "The vehicle part you were holding has been destroyed!" ) );
             player_character.grab( object_type::NONE );
         }
     }

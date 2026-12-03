@@ -352,7 +352,8 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 
     //Add fruit
     if( liquidate ) {
-        add_msg( _( "The %s are sold for %d merch…" ), plant_names[plant_index], merch_amount );
+        ccb::sim::messages::push( player_character.world(),  _( "The %s are sold for %d merch…" ),
+                                  plant_names[plant_index], merch_amount );
         item merch = item( itype_FMCNote );
         player_character.i_add_or_drop( merch, merch_amount );
     } else {
@@ -360,7 +361,8 @@ void talk_function::field_harvest( npc &p, const std::string &place )
             tmp.charges = 1;
         }
         player_character.i_add_or_drop( tmp, number_plants );
-        add_msg( _( "You receive %d %s…" ), number_plants, plant_names[plant_index] );
+        ccb::sim::messages::push( player_character.world(),  _( "You receive %d %s…" ), number_plants,
+                                  plant_names[plant_index] );
     }
     tmp = item( seed_types[plant_index], calendar::now( p.world() ) );
     const islot_seed &seed_data = *tmp.type->seed;
@@ -369,6 +371,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
             tmp.charges = 1;
         }
         player_character.i_add_or_drop( tmp, number_seeds );
-        add_msg( _( "You receive %d %s…" ), number_seeds, tmp.type_name( 3 ) );
+        ccb::sim::messages::push( player_character.world(),  _( "You receive %d %s…" ), number_seeds,
+                                  tmp.type_name( 3 ) );
     }
 }

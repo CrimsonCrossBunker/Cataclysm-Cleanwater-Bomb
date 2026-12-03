@@ -133,7 +133,7 @@ static bool save_remote_player( remote_player_session &recipient )
     } catch( const std::exception & ) {
         // A malformed record may contain private credentials in its parser
         // excerpt. Keep the on-screen failure actionable without exposing it.
-        add_msg( m_bad,
+        ccb::sim::messages::push( ( remote != nullptr ? remote->world() : nullptr ),  m_bad,
                  _( "Could not save the multiplayer character.  Keep the world open and check the save directory." ) );
         return false;
     }
@@ -428,7 +428,8 @@ void publish_and_sync_remote_player( remote_player_session &recipient,
     recipient.turn.client_acted_this_turn = false;
     mp_save_npc_ids();
 
-    add_msg( m_good, _( "%s has connected and joined the game." ), remote->identity().name );
+    ccb::sim::messages::push( primary.world(),  m_good, _( "%s has connected and joined the game." ),
+                              remote->identity().name );
     const std::string resumed = rn ? make_player_resume_result( *rn, recipient.pickup ) : "";
     auto srv = get_active_server();
     if( srv ) {
@@ -591,7 +592,7 @@ void release_remote_player( remote_player_session &recipient )
     }
     mp_save_npc_ids();
     mp_cancel_help_if_partner_done();
-    add_msg( m_bad, _( "The other player has disconnected." ) );
+    ccb::sim::messages::push( omb.world(),  m_bad, _( "The other player has disconnected." ) );
     std::cout << "[cdda-mp] Remote player removed from world." << std::endl;
 }
 

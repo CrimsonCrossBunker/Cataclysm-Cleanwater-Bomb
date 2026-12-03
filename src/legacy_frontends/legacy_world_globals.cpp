@@ -261,3 +261,107 @@ void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept
 {
     rt.clock().bind_external( legacy_clock_read, legacy_clock_write, nullptr );
 }
+
+namespace
+{
+const ccb::sim::WorldRuntime *legacy_message_world() noexcept
+{
+    return g != nullptr ? &g->runtime() : nullptr;
+}
+} // namespace
+
+namespace Messages
+{
+std::vector<std::pair<std::string, std::string>> recent_messages( const size_t count )
+{
+    return ccb::sim::messages::recent( legacy_message_world(), count );
+}
+
+std::vector<std::pair<std::string, std::string>> recent_messages_with_formatting(
+            const size_t count )
+{
+    return ccb::sim::messages::recent( legacy_message_world(), count, true );
+}
+
+bool has_debug_filter( debugmode::debug_filter type )
+{
+    return ccb::sim::messages::filter( type );
+}
+
+void add_msg( std::string msg )
+{
+    ccb::sim::messages::push( legacy_message_world(), std::move( msg ) );
+}
+
+void add_msg( const game_message_params &params, std::string msg )
+{
+    ccb::sim::messages::push( legacy_message_world(), params, std::move( msg ) );
+}
+
+void add_observer_msg( const game_message_params &params, std::string message,
+                       const std::optional<player_id> &owner )
+{
+    ccb::sim::messages::observer( legacy_message_world(), params, std::move( message ), owner );
+}
+
+std::vector<std::pair<std::string, std::string>> recent_messages_for_player(
+            const size_t count, const player_id &recipient )
+{
+    return ccb::sim::messages::recent_for_player( legacy_message_world(), count, recipient );
+}
+
+void clear_messages()
+{
+    ccb::sim::messages::clear( legacy_message_world() );
+}
+
+void deactivate()
+{
+    ccb::sim::messages::deactivate( legacy_message_world() );
+}
+
+size_t size()
+{
+    return ccb::sim::messages::size( legacy_message_world() );
+}
+
+bool has_undisplayed_messages()
+{
+    return ccb::sim::messages::has_undisplayed( legacy_message_world() );
+}
+
+void display_messages()
+{
+    ccb::sim::messages::display( legacy_message_world() );
+}
+
+std::vector<display_message_snapshot> take_display_messages_snapshot( bool &out_log_from_top )
+{
+    return ccb::sim::messages::snapshot( legacy_message_world(), out_log_from_top );
+}
+
+void serialize( JsonOut &json )
+{
+    ccb::sim::messages::serialize( legacy_message_world(), json );
+}
+
+void deserialize( const JsonObject &json )
+{
+    ccb::sim::messages::deserialize( legacy_message_world(), json );
+}
+
+void bind_world( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    ccb::sim::messages::bind_world( world );
+}
+} // namespace Messages
+
+void add_msg( std::string msg )
+{
+    Messages::add_msg( std::move( msg ) );
+}
+
+void add_msg( const game_message_params &params, std::string msg )
+{
+    Messages::add_msg( params, std::move( msg ) );
+}

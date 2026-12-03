@@ -426,14 +426,14 @@ void ccb::domains::character::update_vitamins( Character &char_self,  const vita
                                         g->runtime().u() );
     if( lvl > 0 ) {
         if( char_self.has_effect( def ) ) {
-            char_self.get_effect( def ).set_intensity( lvl, alert );
+            char_self.get_effect( def ).set_intensity( lvl, alert, char_self.world() );
         } else {
             char_self.add_effect( def, 1_turns, true, lvl );
         }
     }
     if( lvl < 0 ) {
         if( char_self.has_effect( exc ) ) {
-            char_self.get_effect( exc ).set_intensity( -lvl, alert );
+            char_self.get_effect( exc ).set_intensity( -lvl, alert, char_self.world() );
         } else {
             char_self.add_effect( exc, 1_turns, true, -lvl );
         }
@@ -449,7 +449,7 @@ void ccb::domains::character::rooted_message( const Character &char_self )
                           g->runtime().current_map();
         if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
             ccb::domains::character::is_barefoot( char_self ) ) {
-            add_msg( m_info, _( "You sink your roots into the soil." ) );
+            ccb::sim::messages::push( char_self.world(),  m_info, _( "You sink your roots into the soil." ) );
         }
     }
 }

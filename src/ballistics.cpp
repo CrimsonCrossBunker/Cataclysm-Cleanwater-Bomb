@@ -931,7 +931,8 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
     if( mon_ptr ) {
         Creature &z = *mon_ptr;
         attack.targets_hit[&z].first += 0;
-        add_msg( _( "The attack bounced to %s!" ), z.get_name() );
+        ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),
+                                  _( "The attack bounced to %s!" ), z.get_name() );
         projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
         if( here->is_reality_bubble() ) {
             sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",

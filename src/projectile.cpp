@@ -153,7 +153,8 @@ static void foamcrete_build( const tripoint_bub_ms &p )
                 return;
             }
         }
-        add_msg( m_bad, _( "The foamcrete falls without a wall to anchor against." ) );
+        ccb::sim::messages::push( here.world(),  m_bad,
+                                  _( "The foamcrete falls without a wall to anchor against." ) );
     } else if( here.get_field_intensity( p, field_fd_foamcrete ) >= 2 ) {
         ccb::domains::maps::bash( here,  p, 9001, false, true, false );
         here.ter_set( p, ter_t_foamcrete_wall );

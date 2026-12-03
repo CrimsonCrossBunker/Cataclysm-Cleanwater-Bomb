@@ -267,10 +267,10 @@ void apply_knockback_wall_bash( Character &ch, map &here, std::size_t force_rema
 void apply_player_impact_stun( Character &u, std::size_t force_remaining )
 {
     if( u.has_effect( effect_stunned ) ) {
-        add_msg( m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
+        ccb::sim::messages::push( u.world(),  m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
                                    "You were stunned AGAIN for %d turns!", force_remaining ), force_remaining );
     } else {
-        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
+        ccb::sim::messages::push( u.world(),  m_bad, n_gettext( "You were stunned for %d turn!",
                                    "You were stunned for %d turns!", force_remaining ), force_remaining );
     }
     u.add_effect( effect_stunned, 1_turns * force_remaining );
@@ -283,7 +283,7 @@ void knockback_monster( game &gm, map &here, creature_tracker &creatures, monste
     const tripoint_bub_ms targ_pos = targ->pos_bub( here );
     if( stun > 0 ) {
         targ->add_effect( effect_stunned, 1_turns * stun );
-        add_msg( _( "%s was stunned!" ), targ->name() );
+        ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->name() );
     }
     for( size_t i = 1; i < traj.size(); i++ ) {
         if( here.impassable( traj[i].xy() ) ) {
@@ -291,8 +291,8 @@ void knockback_monster( game &gm, map &here, creature_tracker &creatures, monste
             const std::size_t force_remaining = traj.size() - i;
             if( stun != 0 ) {
                 targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                add_msg( _( "%s was stunned!" ), targ->name() );
-                add_msg( _( "%s slammed into an obstacle!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "%s slammed into an obstacle!" ), targ->name() );
                 targ->apply_damage( nullptr, bodypart_id( "torso" ), dam_mult * force_remaining );
                 targ->check_dead_state( &here );
             }
@@ -303,17 +303,19 @@ void knockback_monster( game &gm, map &here, creature_tracker &creatures, monste
             const std::size_t force_remaining = traj.size() - i;
             if( stun != 0 ) {
                 targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                add_msg( _( "%s was stunned!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->name() );
             }
             traj.erase( traj.begin(), traj.begin() + i );
             if( creatures.creature_at<monster>( traj.front() ) ) {
-                add_msg( _( "%s collided with something else and sent it flying!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "%s collided with something else and sent it flying!" ),
+                                          targ->name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                add_msg( guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
                          _( "%s collided with someone else and sent him flying!" ) :
                          _( "%s collided with someone else and sent her flying!" ), targ->name() );
             } else if( pos == traj.front() ) {
-                add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  m_bad, _( "%s collided with you and sent you flying!" ),
+                                          targ->name() );
             }
             gm.knockback( traj, stun, dam_mult );
             break;
@@ -323,14 +325,14 @@ void knockback_monster( game &gm, map &here, creature_tracker &creatures, monste
             !targ->is_dead() ) {
             targ->die( &here, nullptr );
             if( gm.sim_world().u.sees( here, *targ ) ) {
-                add_msg( _( "The %s drowns!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s drowns!" ), targ->name() );
             }
         }
         if( !here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) &&
             targ->has_flag( mon_flag_AQUATIC ) && !targ->is_dead() ) {
             targ->die( &here, nullptr );
             if( gm.sim_world().u.sees( here, *targ ) ) {
-                add_msg( _( "The %s flops around and dies!" ), targ->name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s flops around and dies!" ), targ->name() );
             }
         }
     }
@@ -342,7 +344,7 @@ void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
 {
     if( stun > 0 ) {
         targ->add_effect( effect_stunned, 1_turns * stun );
-        add_msg( _( "%s was stunned!" ), targ->get_name() );
+        ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->get_name() );
     }
     for( size_t i = 1; i < traj.size(); i++ ) {
         if( here.impassable( traj[i].xy() ) ) {
@@ -351,7 +353,7 @@ void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
             if( stun != 0 ) {
                 targ->add_effect( effect_stunned, 1_turns * force_remaining );
                 if( targ->has_effect( effect_stunned ) ) {
-                    add_msg( _( "%s was stunned!" ), targ->get_name() );
+                    ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->get_name() );
                 }
                 apply_knockback_wall_bash( *targ, here, force_remaining, dam_mult );
             }
@@ -361,23 +363,26 @@ void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
             targ->setpos( here, traj[i - 1] );
             const std::size_t force_remaining = traj.size() - i;
             if( stun != 0 ) {
-                add_msg( _( "%s was stunned!" ), targ->get_name() );
+                ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->get_name() );
                 targ->add_effect( effect_stunned, 1_turns * force_remaining );
             }
             traj.erase( traj.begin(), traj.begin() + i );
             const tripoint_bub_ms &traj_front = traj.front();
             if( creatures.creature_at<monster>( traj_front ) ) {
-                add_msg( _( "%s collided with something else and sent it flying!" ), targ->get_name() );
+                ccb::sim::messages::push( here.world(),  _( "%s collided with something else and sent it flying!" ),
+                                          targ->get_name() );
             } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
-                add_msg( guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
                          _( "%s collided with someone else and sent him flying!" ) :
                          _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
                        gm.sim_world().u.has_trait( trait_LEG_TENT_BRACE ) &&
                        ccb::domains::character::is_barefoot( gm.sim_world().u ) ) {
-                add_msg( _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),
+                                          _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() ) {
-                add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->get_name() );
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  m_bad,
+                                          _( "%s collided with you and sent you flying!" ), targ->get_name() );
             }
             gm.knockback( traj, stun, dam_mult );
             break;
@@ -393,7 +398,7 @@ void knockback_player( game &gm, map &here, creature_tracker &creatures,
     std::size_t force_remaining = traj.size();
     if( stun > 0 ) {
         gm.sim_world().u.add_effect( effect_stunned, 1_turns * stun );
-        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
+        ccb::sim::messages::push( here.world(),  m_bad, n_gettext( "You were stunned for %d turn!",
                                    "You were stunned for %d turns!", stun ), stun );
     }
     for( size_t i = 1; i < traj.size(); i++ ) {
@@ -414,9 +419,9 @@ void knockback_player( game &gm, map &here, creature_tracker &creatures,
             }
             traj.erase( traj.begin(), traj.begin() + i );
             if( creatures.creature_at<monster>( traj.front() ) ) {
-                add_msg( _( "You collided with something and sent it flying!" ) );
+                ccb::sim::messages::push( here.world(),  _( "You collided with something and sent it flying!" ) );
             } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                add_msg( guy->identity().male ?
+                ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  guy->identity().male ?
                          _( "You collided with someone and sent him flying!" ) :
                          _( "You collided with someone and sent her flying!" ) );
             }
@@ -506,9 +511,11 @@ void finish_fling_landing( const game &gm, map &here, Creature *c, Character *yo
         }
         if( is_u ) {
             if( controlled ) {
-                add_msg( _( "You dive into water." ) );
+                ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),
+                                          _( "You dive into water." ) );
             } else {
-                add_msg( m_warning, _( "You fall into water." ) );
+                ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),  m_warning,
+                                          _( "You fall into water." ) );
             }
         }
     }

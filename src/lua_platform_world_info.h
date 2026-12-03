@@ -6,6 +6,11 @@
 
 #include "lua_platform_sol.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -16,7 +21,8 @@ void install_world_info_api(
     sol::table &services,
     std::function<void()> require_read,
     std::function<void()> require_actions,
-    std::function<bool()> has_active_callback );
+    std::function<bool()> has_active_callback,
+    std::function<ccb::sim::WorldRuntime *()> resolve_world );
 
 } // namespace cata::lua_platform
 

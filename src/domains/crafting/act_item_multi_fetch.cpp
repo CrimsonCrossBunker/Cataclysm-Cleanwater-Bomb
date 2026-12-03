@@ -397,9 +397,9 @@ bool fetch_required_activity_actor::fetch_activity(
                            ( g != nullptr && &you == &g->runtime().player() ) ) ) {
                         if( pickup_count == 1 ) {
                             const std::string item_name = it.tname();
-                            add_msg( _( "%1$s picks up a %2$s." ), you.disp_name(), item_name );
+                            ccb::sim::messages::push( you.world(),  _( "%1$s picks up a %2$s." ), you.disp_name(), item_name );
                         } else {
-                            add_msg( _( "%s picks up several items." ),  you.disp_name() );
+                            ccb::sim::messages::push( you.world(),  _( "%s picks up several items." ),  you.disp_name() );
                         }
                     }
                     items_there.erase( item_iter );

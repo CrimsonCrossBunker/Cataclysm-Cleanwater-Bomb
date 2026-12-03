@@ -342,14 +342,16 @@ void mp_partner_activity_transition_check()
     const std::string partner_name = mp_partner_display_name();
     if( mp_session().presentation.partner_activity_prev.empty() &&
         !mp_partner_observation().partner_activity.empty() ) {
-        add_msg( m_info, _( "%1$s begins %2$s." ), partner_name,
-                 mp_activity_verb_phrase( mp_partner_observation().partner_activity ) );
+        ccb::sim::messages::push( mp_session().world(), m_info, _( "%1$s begins %2$s." ),
+                                  partner_name,
+                                  mp_activity_verb_phrase( mp_partner_observation().partner_activity ) );
     } else if( !mp_session().presentation.partner_activity_prev.empty() &&
                mp_partner_observation().partner_activity.empty() ) {
         // Use the just-ended activity's verb so the message reads "<name> has
         // finished reading." instead of the generic "<name> has finished."
-        add_msg( m_info, _( "%1$s has finished %2$s." ), partner_name,
-                 mp_activity_verb_phrase( mp_session().presentation.partner_activity_prev ) );
+        ccb::sim::messages::push( mp_session().world(), m_info, _( "%1$s has finished %2$s." ),
+                                  partner_name,
+                                  mp_activity_verb_phrase( mp_session().presentation.partner_activity_prev ) );
     }
     mp_session().presentation.partner_activity_prev = mp_partner_observation().partner_activity;
     // Partner's activity changed — if we were helping with the OLD one and
@@ -381,7 +383,7 @@ void mp_chat_display( const std::string &from, const std::string &text, bool fro
     ccb::sim::session::mark_mp_hud_resize();
     // Wrap the colored tag around the body so the main message log shows the
     // exact same host/client distinction as the overlay.
-    add_msg( "<color_%s>%s</color>", tag, formatted );
+    ccb::sim::messages::push( mp_session().world(), "<color_%s>%s</color>", tag, formatted );
     cata_mp::mp_log( "[cdda-mp] chat: " + formatted );
 }
 

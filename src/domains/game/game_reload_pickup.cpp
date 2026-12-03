@@ -173,7 +173,7 @@ void game::insert_item( drop_locations &targets )
     }, title, 1, _( "You have no container to insert items." ), item_loc );
 
     if( !item_loc ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( &runtime(),  _( "Never mind." ) );
         return;
     }
 
@@ -189,7 +189,7 @@ void game::insert_item()
     }, _( "Insert item" ), 1, _( "You have no container to insert items." ), item_loc );
 
     if( !item_loc ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( &runtime(),  _( "Never mind." ) );
         return;
     }
 
@@ -265,28 +265,30 @@ void game::reload( item_location &loc, bool prompt, bool empty )
             // TODO(multimag): remaining_ammo_capacity() is a first-loaded-mag
             // fallback; multi-well items will report "already fully loaded"
             // when only the first well is full.
-            if( ( ccb::domains::items::is_ammo_container( *(loc) ) || loc->is_magazine() ) && loc->ammo_remaining( ) > 0 &&
-                ccb::domains::items::remaining_ammo_capacity( *(loc) ) == 0 ) {
-                add_msg( m_info, _( "The %s is already fully loaded!" ), loc->tname() );
+            if( ( ccb::domains::items::is_ammo_container( *( loc ) ) || loc->is_magazine() ) &&
+                loc->ammo_remaining( ) > 0 &&
+                ccb::domains::items::remaining_ammo_capacity( *( loc ) ) == 0 ) {
+                ccb::sim::messages::push( &runtime(),  m_info, _( "The %s is already fully loaded!" ),
+                                          loc->tname() );
                 return;
             }
             if( ccb::domains::items::is_ammo_belt( *(loc) ) ) {
                 const auto &linkage = loc->type->magazine->linkage;
                 if( linkage && !sim_world().u.has_charges( *linkage, 1 ) ) {
-                    add_msg( m_info, _( "You need at least one %s to reload the %s!" ),
+                    ccb::sim::messages::push( &runtime(),  m_info, _( "You need at least one %s to reload the %s!" ),
                              item::nname( *linkage, 1 ), loc->tname() );
                     return;
                 }
             }
             if( ccb::domains::items::is_watertight_container( *(loc) ) && ccb::domains::items::is_container_full( *(loc) ) ) {
-                add_msg( m_info, _( "The %s is already full!" ), loc->tname() );
+                ccb::sim::messages::push( &runtime(),  m_info, _( "The %s is already full!" ), loc->tname() );
                 return;
             }
 
             [[fallthrough]];
 
         case hint_rating::cant:
-            add_msg( m_info, _( "You can't reload a %s!" ), loc->tname() );
+            ccb::sim::messages::push( &runtime(),  m_info, _( "You can't reload a %s!" ), loc->tname() );
             return;
 
         case hint_rating::good:
@@ -303,7 +305,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
             loc = loc.obtain( sim_world().u );
         }
         if( !loc ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( &runtime(),  _( "Never mind." ) );
             return;
         }
     }
@@ -331,7 +333,8 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     if( opt ) {
         const int extra_moves = loc->get_var( "dirt", 0 ) > 7800 ? 2500 : 0;
         if( extra_moves > 0 ) {
-            add_msg( m_warning, _( "You struggle to reload the fouled %s." ), loc->tname() );
+            ccb::sim::messages::push( &runtime(),  m_warning, _( "You struggle to reload the fouled %s." ),
+                                      loc->tname() );
         }
         sim_world().u.assign_activity( reload_activity_actor( std::move( opt ), extra_moves ) );
     }
@@ -342,7 +345,7 @@ void game::reload_wielded( bool prompt )
 {
     item_location weapon = sim_world().u.get_wielded_item();
     if( !weapon || !ccb::domains::items::is_reloadable( *(weapon) ) ) {
-        add_msg( _( "You aren't holding something you can reload." ) );
+        ccb::sim::messages::push( &runtime(),  _( "You aren't holding something you can reload." ) );
         return;
     }
     reload( weapon, prompt );

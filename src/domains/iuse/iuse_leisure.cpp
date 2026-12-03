@@ -320,7 +320,7 @@ std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_m
     you->add_msg_if_player( pgettext( "dice", "You roll a %1$d on your %2$d sided %3$s" ), roll,
                             num_sides, rolled->tname() );
     if( roll == num_sides ) {
-        add_msg( m_good, _( "Critical!" ) );
+        ccb::sim::messages::push( ( you != nullptr ? you->world() : nullptr ),  m_good, _( "Critical!" ) );
     }
     if( rolled == &split_die ) {
         you->i_add_or_drop( split_die );
@@ -646,10 +646,12 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
         const std::string res = ( f_ans && !f_ans->cancelled ) ? f_ans->selected_id : "";
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
-                add_msg( n_gettext( "You and your %d friend start playing.",
-                                    "You and your %d friends start playing.", fcount ), fcount );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                          n_gettext( "You and your %d friend start playing.",
+                                                     "You and your %d friends start playing.", fcount ), fcount );
             } else {
-                add_msg( _( "You and your friend start playing." ) );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                          _( "You and your friend start playing." ) );
             }
             for( npc *n : followers ) {
                 entertain_players.emplace_back( n->getID() );

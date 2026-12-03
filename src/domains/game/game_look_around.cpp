@@ -202,8 +202,8 @@ bool game::apply_view_action( const view_action &selection )
     here.update_visibility_cache( sim_world().u.posz() );
     if( selection.action == view_action::kind::travel ) {
         const auto route = safe_route_to( sim_world().u, here.get_bub( selection.target ), selection.distance,
-        []( const std::string & msg ) {
-            add_msg( msg );
+        [&here]( const std::string & msg ) {
+            ccb::sim::messages::push( here.world(),  msg );
         }, true );
         if( route && !route->empty() ) {
             ccb::domains::character::set_destination( sim_world().u,  *route );

@@ -153,7 +153,8 @@ void mp_cancel_help_if_partner_done()
         return;
     }
     mp_log( "[cdda-mp] HELP-CANCEL: partner activity ended, dropping ACT_HELP_PARTNER" );
-    add_msg( m_info, _( "Your partner finished — you stop helping." ) );
+    ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_info,
+                              _( "Your partner finished — you stop helping." ) );
     av.cancel_activity();
 }
 } // namespace ccb::internal::mp_split

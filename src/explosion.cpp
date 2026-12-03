@@ -769,7 +769,7 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
             continue;
         }
         if( rl_dist( critter.pos_bub(), p ) <= radius ) {
-            add_msg( _( "%s is caught in the shockwave!" ), critter.name() );
+            ccb::sim::messages::push( critter.world(),  _( "%s is caught in the shockwave!" ), critter.name() );
             g->knockback( p, critter.pos_bub(), force, stun, dam_mult );
         }
     }
@@ -783,7 +783,7 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
             continue;
         }
         if( rl_dist( guy.pos_bub(), p ) <= radius ) {
-            add_msg( _( "%s is caught in the shockwave!" ), guy.get_name() );
+            ccb::sim::messages::push( guy.world(),  _( "%s is caught in the shockwave!" ), guy.get_name() );
             g->knockback( p, guy.pos_bub(), force, stun, dam_mult );
         }
     }
@@ -791,7 +791,8 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
     if( rl_dist( player_character.pos_bub(), p ) <= radius && &player_character != immune &&
         ( !player_character.has_trait( trait_LEG_TENT_BRACE ) ||
           !ccb::domains::character::is_barefoot( player_character ) ) ) {
-        add_msg( m_bad, _( "You're caught in the shockwave!" ) );
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "You're caught in the shockwave!" ) );
         g->knockback( p, player_character.pos_bub(), force, stun, dam_mult );
     }
 }
@@ -803,7 +804,7 @@ void scrambler_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
         if( critter.has_flag( mon_flag_ELECTRONIC ) ) {
             critter.make_friendly();
         }
-        add_msg( m_warning, _( "The %s sparks and begins searching for a target!" ),
+        ccb::sim::messages::push( &rt,  m_warning, _( "The %s sparks and begins searching for a target!" ),
                  critter.name() );
     }
 }
@@ -818,7 +819,8 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
         const itype_id mon_item_id = critter.type->revert_to_itype;
         if( !mon_item_id.is_empty() && deact_chance != 0 && one_in( deact_chance ) ) {
             if( sight ) {
-                add_msg( _( "The %s beeps erratically and deactivates!" ), critter.name() );
+                ccb::sim::messages::push( here.world(),  _( "The %s beeps erratically and deactivates!" ),
+                                          critter.name() );
             }
             here.add_item_or_charges( p, critter.to_item() );
             for( auto &ammodef : critter.ammo ) {
@@ -829,7 +831,7 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
             g->remove_zombie( critter );
         } else {
             if( sight ) {
-                add_msg( _( "The EMP blast fries the %s!" ), critter.name() );
+                ccb::sim::messages::push( here.world(),  _( "The EMP blast fries the %s!" ), critter.name() );
             }
             const int dam = dice( 10, 10 );
             critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
@@ -841,22 +843,25 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
     } else if( critter.has_flag( mon_flag_ELECTRIC_FIELD ) ) {
         if( !critter.has_effect( effect_emp ) ) {
             if( sight ) {
-                add_msg( m_good, _( "The %s's electrical field momentarily goes out!" ), critter.name() );
+                ccb::sim::messages::push( here.world(),  m_good,
+                                          _( "The %s's electrical field momentarily goes out!" ), critter.name() );
             }
             critter.add_effect( effect_emp, 3_minutes );
         } else {
             const int dam = dice( 3, 5 );
             if( sight ) {
-                add_msg( m_good, _( "The %s's disabled electrical field reverses polarity!" ),
-                         critter.name() );
-                add_msg( m_good, _( "It takes %d damage." ), dam );
+                ccb::sim::messages::push( here.world(),  m_good,
+                                          _( "The %s's disabled electrical field reverses polarity!" ),
+                                          critter.name() );
+                ccb::sim::messages::push( here.world(),  m_good, _( "It takes %d damage." ), dam );
             }
             critter.add_effect( effect_emp, 1_minutes );
             critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
             critter.check_dead_state( &here );
         }
     } else if( sight ) {
-        add_msg( _( "The %s is unaffected by the EMP blast." ), critter.name() );
+        ccb::sim::messages::push( here.world(),  _( "The %s is unaffected by the EMP blast." ),
+                                  critter.name() );
     }
 }
 
@@ -919,7 +924,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
     const bool sight = player_character.sees( here, p );
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
         if( sight ) {
-            add_msg( _( "The %s is rendered non-functional!" ), here.tername( p ) );
+            ccb::sim::messages::push( &rt,  _( "The %s is rendered non-functional!" ), here.tername( p ) );
         }
         here.furn_set( p, furn_f_machinery_electronic );
         return;
@@ -929,13 +934,13 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
         const int rn = rng( 1, 100 );
         if( rn > 92 || rn < 40 ) {
             if( sight ) {
-                add_msg( _( "The card reader is rendered non-functional." ) );
+                ccb::sim::messages::push( &rt,  _( "The card reader is rendered non-functional." ) );
             }
             here.ter_set( p, ter_t_card_reader_broken );
         }
         if( rn > 80 ) {
             if( sight ) {
-                add_msg( _( "The nearby doors slide open!" ) );
+                ccb::sim::messages::push( &rt,  _( "The nearby doors slide open!" ) );
             }
             for( const tripoint_bub_ms &pos : here.points_in_radius( p, 3 ) ) {
                 if( here.ter( pos ) == ter_t_door_metal_locked ) {
@@ -944,7 +949,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
             }
         }
         if( rn >= 40 && rn <= 80 && sight ) {
-            add_msg( _( "Nothing happens." ) );
+            ccb::sim::messages::push( &rt,  _( "Nothing happens." ) );
         }
     }
     if( monster *const mon_ptr = rt.creatures()->creature_at<monster>( p ) ) {
@@ -956,7 +961,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
     for( item &it : here.i_at( p ) ) {
         if( it.has_flag( flag_ELECTRONIC ) && !it.is_broken() ) {
             if( sight ) {
-                add_msg( _( "The EMP blast fries the %s!" ), it.tname() );
+                ccb::sim::messages::push( &rt,  _( "The EMP blast fries the %s!" ), it.tname() );
             }
             it.deactivate();
             item_location loc = item_location( map_cursor( p ), &it );

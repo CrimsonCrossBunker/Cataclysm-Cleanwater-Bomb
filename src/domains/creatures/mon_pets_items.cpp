@@ -3,6 +3,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "messages.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -344,8 +345,9 @@ bool monster::check_mech_powered() const
     }
     const itype &type = *battery_item->type;
     if( battery_item->ammo_remaining( ) <= type.magazine->capacity / 10 && one_in( 10 ) ) {
-        add_msg( m_bad, _( "Your %s emits a beeping noise as its batteries start to get low." ),
-                 get_name() );
+        ccb::sim::messages::push( world(),  m_bad,
+                                  _( "Your %s emits a beeping noise as its batteries start to get low." ),
+                                  get_name() );
     }
     return true;
 }

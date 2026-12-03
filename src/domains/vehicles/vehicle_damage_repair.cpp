@@ -223,9 +223,9 @@ void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &he
         const int dmg = rng( 0, strain * 4 );
         ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp, dmg );
         if( one_in( 2 ) ) {
-            add_msg( _( "Your engine emits a high pitched whine." ) );
+            ccb::sim::messages::push( here.world(),  _( "Your engine emits a high pitched whine." ) );
         } else {
-            add_msg( _( "Your engine emits a loud grinding sound." ) );
+            ccb::sim::messages::push( here.world(),  _( "Your engine emits a loud grinding sound." ) );
         }
     }
 }

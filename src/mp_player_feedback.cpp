@@ -137,7 +137,7 @@ void apply_player_feedback( const JsonObject &state )
     auto &session = g->multiplayer_session();
     for( const player_feedback_message &entry : messages ) {
         if( entry.sequence > session.client_feedback_sequence ) {
-            Messages::add_msg( entry.params, entry.text );
+            ccb::sim::messages::push( session.world(), entry.params, entry.text );
             session.client_feedback_sequence = entry.sequence;
         }
     }
@@ -360,7 +360,8 @@ void apply_observer_messages( const JsonObject &state )
         };
         const std::string rendered = ccb::sim::MessageSink::render_spec( entry.spec, ctx, resolve_name );
         if( !rendered.empty() ) {
-            Messages::add_msg( severity_to_msg_type( entry.spec.severity ), rendered );
+            ccb::sim::messages::push( local_player.world(),
+                                      severity_to_msg_type( entry.spec.severity ), rendered );
         }
         session.client_observer_message_sequence = entry.sequence;
     }

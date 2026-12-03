@@ -169,7 +169,8 @@ bool crafting_allowed( const Character &p, const recipe &rec )
     }
 
     if( rec.category->is_building ) {
-        add_msg( m_info, _( "Overmap terrain building recipes are not implemented yet!" ) );
+        ccb::sim::messages::push( p.world(),  m_info,
+                                  _( "Overmap terrain building recipes are not implemented yet!" ) );
         return false;
     }
     return true;
@@ -474,7 +475,7 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
         if( !( char_self.world() != nullptr &&
                char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
                    char_self ) : char_self.has_native_player_control() ) && !rec->npc_can_craft( reason ) ) {
-            add_msg( m_info, reason );
+            ccb::sim::messages::push( char_self.world(),  m_info, reason );
             return;
         }
         if( crafting_allowed( char_self, *rec ) ) {

@@ -486,7 +486,7 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
                     veh_self.parts[ elem ].enabled = false;
                 }
                 if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-                    add_msg( _( "The %s's reactor dies!" ), veh_self.name );
+                    ccb::sim::messages::push( player_character.world(),  _( "The %s's reactor dies!" ), veh_self.name );
                 }
             }
         }
@@ -524,13 +524,13 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
         veh_self.is_alarm_on = false;
         veh_self.camera_on = false;
         if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-            add_msg( _( "The %s's battery dies!" ), veh_self.name );
+            ccb::sim::messages::push( player_character.world(),  _( "The %s's battery dies!" ), veh_self.name );
         }
         if( engine_epower < 0_W ) {
             // Not enough epower to run gas engine ignition system
             veh_self.engine_on = false;
             if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-                add_msg( _( "The %s's engine dies!" ), veh_self.name );
+                ccb::sim::messages::push( player_character.world(),  _( "The %s's engine dies!" ), veh_self.name );
             }
         }
         ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, 0, 1_turns ); // refreshes this->vehicle_noise

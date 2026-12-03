@@ -325,7 +325,8 @@ void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p 
             }
         }
     }
-    add_msg( m_good, !p ? _( "Current overmap revealed." ) : _( "Overmap revealed." ) );
+    ccb::sim::messages::push( om.world(),  m_good,
+                              !p ? _( "Current overmap revealed." ) : _( "Overmap revealed." ) );
 }
 
 void normalize_body( Character &u )

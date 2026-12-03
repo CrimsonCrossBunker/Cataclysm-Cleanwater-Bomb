@@ -5,6 +5,7 @@
 #include "player_control.h"
 #include "game.h"
 #include "mission.h"
+#include "messages.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -345,7 +346,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         }
         if( popup_msg &&
             target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
-            popup_dialogue_message( translated_message, popup_flag );
+            popup_dialogue_message( target->world(), translated_message, popup_flag );
         }
         if( popup_w_interrupt_query_msg &&
             target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
@@ -641,7 +642,8 @@ talk_effect_fun_t::func f_wants_to_talk( bool is_npc )
             }
             if( p->sees( here, ( here.world() != nullptr ? here.world()->player() :
                                  g->runtime().player() ) ) ) {
-                add_msg( _( "%s wants to talk to you." ), p->get_name() );
+                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  _( "%s wants to talk to you." ),
+                                          p->get_name() );
             }
             p->set_attitude( NPCATT_TALK );
         }

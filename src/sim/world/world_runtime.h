@@ -157,6 +157,10 @@ class WorldRuntime
             return message_sink_;
         }
 
+        WorldMessages &messages() const noexcept {
+            return messages_;
+        }
+
         TurnClock &clock() noexcept {
             return clock_;
         }
@@ -343,6 +347,7 @@ class WorldRuntime
         std::vector<protocol::ChoiceAnswer> activity_choice_answers_;
         ChoiceSession activity_choices_{ activity_choice_answers_ };
         MessageSink message_sink_;
+        mutable WorldMessages messages_;
         TurnClock clock_;
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;

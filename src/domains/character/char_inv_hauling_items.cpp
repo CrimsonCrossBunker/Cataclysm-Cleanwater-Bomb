@@ -498,8 +498,10 @@ bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item 
             put_into_vehicle_or_drop( char_self, item_drop_reason::tumbling, { it } );
         } else {
             // successfully added
-            add_msg( _( "You put the %s in your inventory." ), ni->tname() );
-            add_msg( m_info, "%c - %s", ni->invlet == 0 ? ' ' : ni->invlet, ni->tname() );
+            ccb::sim::messages::push( char_self.world(),  _( "You put the %s in your inventory." ),
+                                      ni->tname() );
+            ccb::sim::messages::push( char_self.world(),  m_info, "%c - %s", ni->invlet == 0 ? ' ' : ni->invlet,
+                                      ni->tname() );
         }
     }
     return true;

@@ -1699,7 +1699,7 @@ bool outfit::takeoff( item_location loc, std::list<item> *res, Character &guy )
     item &it = *loc;
     const auto ret = guy.can_takeoff( it, res );
     if( !ret.success() ) {
-        add_msg( m_info, "%s", ret.c_str() );
+        ccb::sim::messages::push( guy.world(),  m_info, "%s", ret.c_str() );
         return false;
     }
     auto iter = std::find_if( worn.begin(), worn.end(), [&it]( const item & wit ) {

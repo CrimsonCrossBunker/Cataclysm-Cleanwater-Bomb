@@ -228,17 +228,17 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
             return;
         }
         if( u.get_grab_type() != object_type::NONE ) {
-            add_msg( _( "You cannot swap places while grabbing something." ) );
+            ccb::sim::messages::push( u.world(),  _( "You cannot swap places while grabbing something." ) );
         } else {
 #ifdef MP_ENABLED
             if( mp_partner ) {
-                add_msg( _( "You swap places with %s." ), who.get_name() );
+                ccb::sim::messages::push( u.world(),  _( "You swap places with %s." ), who.get_name() );
                 cata_mp::client_send( cata_mp::client_partner_action( "swap_with_partner", who.getID() ) );
                 cata_mp::client_mark_action_sent();
                 u.mod_moves( -200 );
             } else {
 #endif
-                add_msg( _( "You swap places with %s." ), who.get_name() );
+                ccb::sim::messages::push( u.world(),  _( "You swap places with %s." ), who.get_name() );
                 gm.swap_critters( u, who );
                 u.mod_moves( -200 );
 #ifdef MP_ENABLED
@@ -263,7 +263,7 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
     }
 #ifdef MP_ENABLED
     if( mp_partner ) {
-        add_msg( _( "You push %s." ), who.get_name() );
+        ccb::sim::messages::push( u.world(),  _( "You push %s." ), who.get_name() );
         cata_mp::client_send( cata_mp::client_partner_action( "push_partner", who.getID() ) );
         cata_mp::client_mark_action_sent();
         u.mod_moves( -20 );
@@ -273,14 +273,14 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
         who.move_away_from( u.pos_bub(), true );
         u.mod_moves( -20 );
         if( oldpos != who.pos_bub() ) {
-            add_msg( _( "%s moves out of the way." ), who.get_name() );
+            ccb::sim::messages::push( u.world(),  _( "%s moves out of the way." ), who.get_name() );
 #ifdef MP_ENABLED
             if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
                 cata_mp::mark_partner_push_pending( who.getID() );
             }
 #endif
         } else {
-            add_msg( m_warning, _( "%s has nowhere to go!" ), who.get_name() );
+            ccb::sim::messages::push( u.world(),  m_warning, _( "%s has nowhere to go!" ), who.get_name() );
         }
 #ifdef MP_ENABLED
     }
@@ -309,7 +309,7 @@ bool handle_npc_menu_use_item( avatar &u, npc &who )
     ccb::sim::prompts::inv_titled_filter_item_into( will_accept, u, _( "Use which item?" ), -1, {},
             loc );
     if( !loc ) {
-        add_msg( _( "Never mind" ) );
+        ccb::sim::messages::push( u.world(),  _( "Never mind" ) );
         return false;
     }
     item &used = *loc;
@@ -405,14 +405,14 @@ bool game::npc_menu( npc &who )
     } else if( choice == npc_choice_tap_shoulder ) {
 #ifdef MP_ENABLED
         if( mp_partner ) {
-            add_msg( _( "You tap %s on the shoulder." ), who.get_name() );
+            ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), who.get_name() );
             cata_mp::client_send( cata_mp::client_partner_action( "tap_partner", who.getID() ) );
             cata_mp::client_mark_action_sent();
             sim_world().u.mod_moves( -10 );
         } else if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
             const std::string name = who.get_name();
             if( cata_mp::tap_waiting_partner( sim_world().u, who ) ) {
-                add_msg( _( "You tap %s on the shoulder." ), name );
+                ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), name );
                 sim_world().u.mod_moves( -10 );
             }
         }
@@ -420,7 +420,8 @@ bool game::npc_menu( npc &who )
     } else if( choice == npc_choice_help_with_task ) {
 #ifdef MP_ENABLED
         if( cata_mp::start_helping_partner( who.getID() ) ) {
-            add_msg( m_info, _( "You join %s to help with their task." ), who.identity().name );
+            ccb::sim::messages::push( who.world(),  m_info, _( "You join %s to help with their task." ),
+                                      who.identity().name );
         }
 #endif
     } else if( choice == npc_choice_pass_item ) {

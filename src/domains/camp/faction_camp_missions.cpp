@@ -445,7 +445,7 @@ void basecamp::abandon_camp()
         talk_function::stop_guard( *guy );
     }
     // We must send this message early, before the name is erased.
-    add_msg( m_info, _( "You abandon %s." ), name );
+    ccb::sim::messages::push( omb.world(),  m_info, _( "You abandon %s." ), name );
     remove_camp();
 }
 

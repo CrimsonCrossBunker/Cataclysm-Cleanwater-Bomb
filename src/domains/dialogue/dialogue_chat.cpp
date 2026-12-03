@@ -6,6 +6,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "messages.h"
 
 namespace
 {
@@ -363,7 +364,8 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
     if( player_character.has_trait( trait_PROF_FOODP ) &&
         !( player_character.is_wearing( itype_foodperson_mask ) ||
            player_character.is_wearing( itype_foodperson_mask_on ) ) ) {
-        add_msg( m_warning, _( "You can't speak without your face!" ) );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "You can't speak without your face!" ) );
         return false;
     }
 
@@ -469,7 +471,7 @@ bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcse
                 ? target_map( *followers.front() )
                 : g->runtime().current_map();
     if( here.impassable( pos ) ) {
-        add_msg( m_info, _( "This destination can't be reached." ) );
+        ccb::sim::messages::push( here.world(),  m_info, _( "This destination can't be reached." ) );
         return false;
     }
     if( npcselect == static_cast<int>( followers.size() ) ) {
@@ -650,14 +652,14 @@ void finalize_game_chat( const std::string &message, const std::string &yell_msg
         final_msg = string_format( _( "\"%s\"" ), yell_msg );
     }
     if( !final_msg.empty() ) {
-        add_msg( _( "You yell %s" ), final_msg );
+        ccb::sim::messages::push( u.world(),  _( "You yell %s" ), final_msg );
         ccb::domains::character::shout( u,  string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ), is_order );
         if( cata_mp::is_client_mode() ) {
             cata_mp::mp_relay_shout( volume, is_order );
         }
     }
     if( !emote_msg.empty() ) {
-        add_msg( emote_msg );
+        ccb::sim::messages::push( u.world(),  emote_msg );
     }
     u.mod_moves( -u.get_speed() );
 }

@@ -630,7 +630,8 @@ void finalize_stage_do_post_pickup( Character &you, map &here, const tripoint_ab
         picked_up_this_pass = false;
         tripoint_abs_ms destination;
         if( !find_dropoff( destination ) ) {
-            add_msg( m_bad, _( "None of the items picked up can be sorted because they won't fit anywhere." ) );
+            ccb::sim::messages::push( you.world(),  m_bad,
+                                      _( "None of the items picked up can be sorted because they won't fit anywhere." ) );
             return_items();
             if( !still_sorting() ) {
                 return;

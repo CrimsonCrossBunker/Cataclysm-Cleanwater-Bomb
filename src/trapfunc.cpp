@@ -150,7 +150,8 @@ bool trapfunc::bubble( const tripoint_bub_ms &p, Creature *c, item * )
         c->add_msg_player_or_npc( m_warning, _( "You step on some bubble wrap!" ),
                                   _( "<npcname> steps on some bubble wrap!" ) );
         if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_warning, _( "Your %s steps on some bubble wrap!" ), c->get_name() );
+            ccb::sim::messages::push( ( c != nullptr ? c->world() : nullptr ),  m_warning,
+                                      _( "Your %s steps on some bubble wrap!" ), c->get_name() );
         }
     }
     sounds::sound( p, 18, sounds::sound_t::alarm, _( "Pop!" ), false, "trap", "bubble_wrap" );
@@ -282,7 +283,8 @@ bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item * )
                                   string_format( _( "A bear trap closes on <npcname>'s %s!" ), body_part_name( hit ) ) );
 
         if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_warning, _( "Your %s is caught by a beartrap!" ), c->get_name() );
+            ccb::sim::messages::push( here.world(),  m_warning, _( "Your %s is caught by a beartrap!" ),
+                                      c->get_name() );
         }
         // Actual effects
         c->add_effect( effect_beartrap, 1_turns, hit, true );
@@ -459,7 +461,8 @@ bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item * )
     bool add_bolt = true;
     if( c != nullptr ) {
         if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_neutral, _( "Your %s triggers a crossbow trap." ), c->get_name() );
+            ccb::sim::messages::push( here.world(),  m_neutral, _( "Your %s triggers a crossbow trap." ),
+                                      c->get_name() );
         }
         c->add_msg_player_or_npc( m_neutral, _( "You trigger a crossbow trap!" ),
                                   _( "<npcname> triggers a crossbow trap!" ) );
@@ -485,7 +488,8 @@ bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
     int shots = 1;
     if( c != nullptr ) {
         if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_neutral, _( "Your %s triggers a shotgun trap!" ), c->get_name() );
+            ccb::sim::messages::push( here.world(),  m_neutral, _( "Your %s triggers a shotgun trap!" ),
+                                      c->get_name() );
         }
         c->add_msg_player_or_npc( m_neutral, _( "You trigger a shotgun trap!" ),
                                   _( "<npcname> triggers a shotgun trap!" ) );
@@ -507,7 +511,8 @@ bool trapfunc::blade( const tripoint_bub_ms &, Creature *c, item * )
     map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
                 c->world()->current_map() : g->runtime().current_map();
     if( c->has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "A blade swings out and hacks your %s!" ), c->get_name() );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "A blade swings out and hacks your %s!" ),
+                                  c->get_name() );
     }
     c->add_msg_player_or_npc( m_bad, _( "A blade swings out and hacks your torso!" ),
                               _( "A blade swings out and hacks <npcname>'s torso!" ) );
@@ -536,7 +541,8 @@ bool trapfunc::snare_light( const tripoint_bub_ms &p, Creature *c, item * )
         // Creatures can still escape earlier (possibly much earlier) based on their melee dice(for creatures) or strength/limb scores (character)
         c->add_effect( effect_lightsnare, 100_turns, true );
         if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "A snare closes on your %s's leg!" ), c->get_name() );
+            ccb::sim::messages::push( here.world(),  m_bad, _( "A snare closes on your %s's leg!" ),
+                                      c->get_name() );
         }
         c->add_msg_player_or_npc( m_bad, _( "A snare closes on your leg." ),
                                   _( "A snare closes on <npcname>s leg." ) );
@@ -560,7 +566,8 @@ bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item * )
     // Determine what got hit
     const bodypart_id hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
     if( c->has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "A snare closes on your %s's leg!" ), c->get_name() );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "A snare closes on your %s's leg!" ),
+                                  c->get_name() );
     }
     //~ %s is bodypart name in accusative.
     c->add_msg_player_or_npc( m_bad, _( "A snare closes on your %s." ),
@@ -621,7 +628,8 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
                                     laid_trap.name(), hit->name.translated() );
 
         if( critter->has_effect( effect_ridden ) ) {
-            add_msg( m_warning, _( "Your %1$s is caught by a %2$s!" ), critter->get_name(), laid_trap.name() );
+            ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s is caught by a %2$s!" ),
+                                      critter->get_name(), laid_trap.name() );
         }
         if( critter != &( critter->world() != nullptr ? critter->world()->u() : g->runtime().u() ) ) {
             add_msg_if_player_sees( p, _( "%1$s is caught by a %2$s!" ), critter->get_name(),
@@ -705,7 +713,8 @@ bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
     //~ the sound of a dissector dissecting
     sounds::sound( p, 10, sounds::sound_t::combat, _( "BRZZZAP!" ), false, "trap", "dissector" );
     if( player_sees ) {
-        add_msg( m_bad, _( "Electrical beams emit from the floor and slice the %s!" ), c->get_name() );
+        ccb::sim::messages::push( here.world(),  m_bad,
+                                  _( "Electrical beams emit from the floor and slice the %s!" ), c->get_name() );
     }
     c->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_cut, 15 ) );
     c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, 20 ) );
@@ -1242,7 +1251,7 @@ void Character::on_thin_ice_collapse( const ter_t &cur )
 bool monster::on_cot_stumble()
 {
     // Haha, only monsters stumble over a cot, humans are smart.
-    add_msg( m_good, _( "The %s stumbles over the cot!" ), get_name() );
+    ccb::sim::messages::push( world(),  m_good, _( "The %s stumbles over the cot!" ), get_name() );
     mod_moves( -get_speed() );
     return true;
 }
@@ -1287,7 +1296,8 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 {
     if( has_effect( effect_ridden ) ) {
         Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-        add_msg( m_bad, _( "Your %s trips over a tripwire!" ), get_name() );
+        ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your %s trips over a tripwire!" ),
+                                  get_name() );
         std::vector<tripoint_bub_ms> valid;
         for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
             if( g->is_empty( jk ) ) {
@@ -1395,12 +1405,14 @@ void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
     }
     if( one_in( chance ) ) {
         if( seen ) {
-            add_msg( m_bad, _( "A bolt shoots out and hits the %s!" ), get_name() );
+            ccb::sim::messages::push( here.world(),  m_bad, _( "A bolt shoots out and hits the %s!" ),
+                                      get_name() );
         }
         deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 30 ) ) );
         add_bolt = !one_in( 10 );
     } else if( seen ) {
-        add_msg( m_neutral, _( "A bolt shoots out, but misses the %s." ), get_name() );
+        ccb::sim::messages::push( here.world(),  m_neutral, _( "A bolt shoots out, but misses the %s." ),
+                                  get_name() );
     }
 }
 
@@ -1474,7 +1486,8 @@ void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &sh
         shots = 1;
     }
     if( seen ) {
-        add_msg( m_bad, _( "A shotgun fires and hits the %s!" ), get_name() );
+        ccb::sim::messages::push( here.world(),  m_bad, _( "A shotgun fires and hits the %s!" ),
+                                  get_name() );
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bullet,
                  rng( 40 * shots, 60 * shots ) ) );
@@ -1593,7 +1606,7 @@ void Character::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
     if( has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
@@ -1649,7 +1662,7 @@ void Character::on_spiked_pit_fall_trap( const tripoint_bub_ms &, const float ef
 void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
@@ -1708,7 +1721,7 @@ void Character::on_glass_pit_fall_trap( const tripoint_bub_ms &, const float eff
 void Creature::on_glass_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
@@ -1728,7 +1741,7 @@ void Creature::on_lava_trap_burn()
 void monster::on_lava_trap_burn()
 {
     if( has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "Your %s is burned by the lava!" ), get_name() );
+        ccb::sim::messages::push( world(),  m_bad, _( "Your %s is burned by the lava!" ), get_name() );
     }
     // TODO: MATERIALS use fire resistance
     int dam = 30;
@@ -1753,7 +1766,7 @@ void monster::on_lava_trap_burn()
 Creature::sinkhole_outcome monster::on_sinkhole_trap_escape( map &, const tripoint_bub_ms & )
 {
     if( has_effect( effect_ridden ) ) {
-        add_msg( m_bad, _( "Your %s falls into a sinkhole!" ), get_name() );
+        ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a sinkhole!" ), get_name() );
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
@@ -1805,14 +1818,14 @@ void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
     }
     if( has_effect( effect_ridden ) ) {
         if( one_in( 3 ) ) {
-            add_msg( m_bad, _( "You're bathed in radiation!" ) );
+            ccb::sim::messages::push( world(),  m_bad, _( "You're bathed in radiation!" ) );
             ccb::domains::character::irradiate( world() != nullptr ? world()->player() :
                                                 g->runtime().player(), rng( 10, 30 ) );
         } else if( one_in( 4 ) ) {
-            add_msg( m_bad, _( "A blinding flash strikes you!" ) );
+            ccb::sim::messages::push( world(),  m_bad, _( "A blinding flash strikes you!" ) );
             explosion_handler::flashbang( p );
         } else {
-            add_msg( _( "Small flashes surround you." ) );
+            ccb::sim::messages::push( world(),  _( "Small flashes surround you." ) );
         }
     }
 }

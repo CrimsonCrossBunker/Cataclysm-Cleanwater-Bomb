@@ -17,7 +17,6 @@
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 #include "timed_event.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -197,20 +196,16 @@ sol::table snapshot_point(
     return result;
 }
 
-ccb::sim::WorldRuntime *active_world()
-{
-    return g == nullptr ? nullptr : &g->runtime();
-}
-
 sol::table calendar_snapshot(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *const world )
 {
     sol::state_view state( lua );
     sol::table result =
         state.create_table();
     result["now"] =
         snapshot_point(
-            state, calendar::now( active_world() ) );
+            state, calendar::now( world ) );
     result["turn_zero"] =
         script_time_point::from_native(
             calendar::turn_zero );
@@ -274,30 +269,34 @@ sol::table time_limits(
     return result;
 }
 
-void require_active_game(
+ccb::sim::WorldRuntime &require_world_runtime(
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
     const std::string_view api_name )
 {
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+    if( world == nullptr ) {
         throw std::runtime_error(
             std::string( api_name ) +
             " requires an active game" );
     }
+    return *world;
 }
 
 sol::table set_now(
     sol::this_state lua,
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
     const script_time_point &requested,
     const sol::optional<script_time_point> &expected )
 {
     constexpr std::string_view api_name =
         "services.time.set_now";
-    require_active_game( api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
     const time_point target =
         requested.to_native();
     require_snapshot_point(
         target, api_name );
     const time_point previous =
-        calendar::now( active_world() );
+        calendar::now( &world );
 
     sol::state_view state( lua );
     if( expected &&
@@ -309,7 +308,7 @@ sol::table set_now(
         } );
     }
 
-    calendar::set_now( *active_world(), target );
+    calendar::set_now( world, target );
     sol::table value =
         state.create_table();
     value["previous"] =
@@ -317,7 +316,7 @@ sol::table set_now(
             state, previous );
     value["current"] =
         snapshot_point(
-            state, calendar::now( active_world() ) );
+            state, calendar::now( &world ) );
     value["delta"] =
         script_time_duration::from(
             turn_number( target ) -
@@ -333,14 +332,15 @@ sol::table set_now(
 
 sol::table advance(
     sol::this_state lua,
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
     const script_time_duration &duration,
     const sol::optional<script_time_point> &expected )
 {
     constexpr std::string_view api_name =
         "services.time.advance";
-    require_active_game( api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
     const std::int64_t current =
-        turn_number( calendar::now( active_world() ) );
+        turn_number( calendar::now( &world ) );
     const std::int64_t delta =
         duration.turns();
     const std::int64_t minimum =
@@ -355,6 +355,7 @@ sol::table advance(
     }
     return set_now(
                lua,
+               resolve_world,
                script_time_point::from_turn(
                    current + delta ),
                expected );
@@ -362,12 +363,13 @@ sol::table advance(
 
 sol::table reschedule_events(
     sol::this_state lua,
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
     const std::string &key,
     const script_time_duration &duration )
 {
     constexpr std::string_view api_name =
         "services.time.reschedule";
-    require_active_game( api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
     if( key.size() > 256 || key.find( '\0' ) != std::string::npos ) {
         throw std::invalid_argument(
             "services.time.reschedule key must be at most 256 bytes" );
@@ -378,12 +380,12 @@ sol::table reschedule_events(
             "services.time.reschedule duration must be within +/-31536000 turns" );
     }
     const std::size_t matched = static_cast<std::size_t>( std::count_if(
-                                    ( *active_world()->timed_events() ).get_all().begin(),
-                                    ( *active_world()->timed_events() ).get_all().end(),
+                                    ( *world.timed_events() ).get_all().begin(),
+                                    ( *world.timed_events() ).get_all().end(),
     [&key]( const timed_event & event ) {
         return event.key == key;
     } ) );
-    ( *active_world()->timed_events() ).set_all( key, duration.to_native() );
+    ( *world.timed_events() ).set_all( key, duration.to_native() );
 
     sol::state_view state( lua );
     sol::table value = state.create_table();
@@ -400,32 +402,36 @@ sol::table reschedule_events(
 void install_time_api(
     sol::table &services,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_write,
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world )
 {
     sol::table time =
         services["time"];
-    time.set_function( "now", [require_read]() {
+    time.set_function( "now", [require_read, resolve_world]() {
         require_read();
-        return script_time_point::from_native( calendar::now( active_world() ) );
+        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+        return script_time_point::from_native( calendar::now( world ) );
     } );
     time.set_function(
         "snapshot",
-        [require_read](
+        [require_read, resolve_world](
             sol::this_state lua,
     const sol::optional<script_time_point> &point ) {
         require_read();
         sol::state_view state( lua );
+        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
         return snapshot_point(
                    state,
                    point ?
                    point->to_native() :
-                   calendar::now( active_world() ) );
+                   calendar::now( world ) );
     } );
     time.set_function(
         "calendar",
-    [require_read]( sol::this_state lua ) {
+    [require_read, resolve_world]( sol::this_state lua ) {
         require_read();
-        return calendar_snapshot( lua );
+        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+        return calendar_snapshot( lua, world );
     } );
     time.set_function(
         "limits",
@@ -435,31 +441,31 @@ void install_time_api(
     } );
     time.set_function(
         "set_now",
-        [require_write](
+        [require_write, resolve_world](
             sol::this_state lua,
             const script_time_point & point,
     const sol::optional<script_time_point> &expected ) {
         require_write();
         return set_now(
-                   lua, point, expected );
+                   lua, resolve_world, point, expected );
     } );
     time.set_function(
         "advance",
-        [require_write](
+        [require_write, resolve_world](
             sol::this_state lua,
             const script_time_duration & duration,
     const sol::optional<script_time_point> &expected ) {
         require_write();
         return advance(
-                   lua, duration, expected );
+                   lua, resolve_world, duration, expected );
     } );
     time.set_function(
         "reschedule",
-        [require_write]( sol::this_state lua,
+        [require_write, resolve_world]( sol::this_state lua,
                          const std::string & key,
     const script_time_duration & duration ) {
         require_write();
-        return reschedule_events( lua, key, duration );
+        return reschedule_events( lua, resolve_world, key, duration );
     } );
 }
 

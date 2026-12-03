@@ -602,7 +602,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
     const std::size_t helpersize = ccb::domains::character::get_num_crafting_helpers( *(p),  3 );
     required.time *= ( 1.0f - ( helpersize / 10.0f ) );
     for( std::size_t i = 0; i < helpersize; i++ ) {
-        add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "%s helps with this task…" ), helpers[i]->get_name() );
     }
     // Assign the activity values.
     p->assign_activity( wash_activity_actor( to_clean, required ) );

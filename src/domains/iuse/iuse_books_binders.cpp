@@ -168,7 +168,8 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
     }
 
     p->progression().martial_arts_data->learn_style( style_to_learn,
-            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() );
+            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player(),
+            p->world() );
 
     return 1;
 }

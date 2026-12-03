@@ -7,6 +7,7 @@
 #include "domains/game/sim_world.h"
 #include "game.h"
 #include "clzones.h"
+#include "messages.h"
 
 namespace
 {
@@ -86,7 +87,8 @@ void talk_function::assign_camp( npc &p )
         p.clear_ai_guard_pos();
         temp_camp->add_assignee( p.getID() );
         temp_camp->validate_assignees();
-        add_msg( _( "%1$s is assigned to %2$s" ), p.disp_name(), temp_camp->camp_name() );
+        ccb::sim::messages::push( p.world(),  _( "%1$s is assigned to %2$s" ), p.disp_name(),
+                                  temp_camp->camp_name() );
         p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
@@ -131,7 +133,7 @@ void talk_function::return_to_camp_duties( npc &p )
     p.chair_pos = std::nullopt;
     p.wander_pos = std::nullopt;
     ccb::domains::character::clear_destination( p );
-    add_msg( _( "%s returns to camp duties." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s returns to camp duties." ), p.get_name() );
 }
 
 void talk_function::stop_guard( npc &p )
@@ -142,7 +144,7 @@ void talk_function::stop_guard( npc &p )
         return;
     }
     p.set_attitude( NPCATT_FOLLOW );
-    add_msg( _( "%s begins to follow you." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s begins to follow you." ), p.get_name() );
     p.set_mission( NPC_MISSION_NULL );
     if( p.has_companion_mission() ) {
         p.reset_companion_mission();
@@ -169,19 +171,19 @@ void talk_function::wake_up( npc &p )
 
 void talk_function::reveal_stats( npc &p )
 {
-    add_msg( m_info, _( "%1$s: Str %2$d, Dex %3$d, Int %4$d, Per %5$d" ),
+    ccb::sim::messages::push( p.world(),  m_info, _( "%1$s: Str %2$d, Dex %3$d, Int %4$d, Per %5$d" ),
              p.disp_name(), p.get_str(), p.get_dex(), p.get_int(), p.get_per() );
 }
 
 void talk_function::end_conversation( npc &p )
 {
-    add_msg( _( "%s starts ignoring you." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s starts ignoring you." ), p.get_name() );
     p.chatbin.first_topic = "TALK_DONE";
 }
 
 void talk_function::insult_combat( npc &p )
 {
-    add_msg( _( "You start a fight with %s!" ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "You start a fight with %s!" ), p.get_name() );
     p.chatbin.first_topic = "TALK_DONE";
     p.set_attitude( NPCATT_KILL );
 }
@@ -277,7 +279,7 @@ void talk_function::hostile( npc &p )
     }
 
     if( p.sees( here, ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) ) {
-        add_msg( _( "%s turns hostile!" ), p.get_name() );
+        ccb::sim::messages::push( p.world(),  _( "%s turns hostile!" ), p.get_name() );
     }
 
     ( p.world() != nullptr ? p.world() :
@@ -287,13 +289,13 @@ void talk_function::hostile( npc &p )
 
 void talk_function::flee( npc &p )
 {
-    add_msg( _( "%s turns to flee!" ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s turns to flee!" ), p.get_name() );
     p.set_attitude( NPCATT_FLEE );
 }
 
 void talk_function::leave( npc &p )
 {
-    add_msg( _( "%s leaves." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s leaves." ), p.get_name() );
     g->remove_npc_follower( p.getID() );
     p.set_follower_leader( character_id() );
     std::string new_fac_id = "solo_";
@@ -322,13 +324,13 @@ void talk_function::stop_following( npc &p )
     if( p.is_player_ally() ) {
         return;
     }
-    add_msg( _( "%s stops following." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s stops following." ), p.get_name() );
     p.set_attitude( NPCATT_NULL );
 }
 
 void talk_function::stranger_neutral( npc &p )
 {
-    add_msg( _( "%s feels less threatened by you." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),  _( "%s feels less threatened by you." ), p.get_name() );
     p.set_attitude( NPCATT_NULL );
     p.chatbin.first_topic = p.chatbin.talk_stranger_neutral;
 }
@@ -398,7 +400,8 @@ void talk_function::remove_stolen_status( npc &p )
 void talk_function::start_mugging( npc &p )
 {
     p.set_attitude( NPCATT_MUG );
-    add_msg( _( "Pause to stay still.  Any movement may cause %s to attack." ), p.get_name() );
+    ccb::sim::messages::push( p.world(),
+                              _( "Pause to stay still.  Any movement may cause %s to attack." ), p.get_name() );
 }
 
 void talk_function::player_leaving( npc &p )

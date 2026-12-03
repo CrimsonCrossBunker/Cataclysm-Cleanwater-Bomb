@@ -11,6 +11,11 @@ class item;
 class monster;
 class vehicle;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 enum liquid_dest : int {
     LD_NULL,
     LD_CONSUME,
@@ -42,7 +47,8 @@ namespace liquid_handler
  * charges of the liquid have been transferred.
  * `true` indicates some charges have been transferred (but not necessarily all of them).
  */
-void handle_all_liquid( item liquid, int radius, const item *avoid = nullptr );
+void handle_all_liquid( item liquid, int radius, const item *avoid = nullptr,
+                        const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  * Store any liquids produced during an NPC activity (e.g. crafting or disassembly) into
@@ -80,7 +86,7 @@ bool consume_liquid( item &liquid, int radius = 0, const item *avoid = nullptr )
  */
 bool handle_all_liquids_from_container( item_location &container, int radius = 0 );
 
-bool can_handle_liquid( const item &liquid );
+bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  * This may start a player activity if either \p source_pos or \p source_veh is not

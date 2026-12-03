@@ -195,12 +195,12 @@ void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 bool iexamine::can_hack( Character &you )
 {
     if( you.has_trait( trait_ILLITERATE ) ) {
-        add_msg( _( "You cannot read!" ) );
+        ccb::sim::messages::push( you.world(),  _( "You cannot read!" ) );
         return false;
     }
     item &best_hacking = ccb::domains::character::best_item_with_quality( you,  qual_HACK );
     if( best_hacking.is_null() || !ccb::domains::items::ammo_sufficient( *(item_location{you, &best_hacking}),  &you ) ) {
-        add_msg( _( "You don't have a hacking tool with enough charges!" ) );
+        ccb::sim::messages::push( you.world(),  _( "You don't have a hacking tool with enough charges!" ) );
         return false;
     }
     return true;
@@ -230,13 +230,14 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
                 "iexamine::cardreader_robofac", swipe_prompt ) ) {
             you.mod_moves( -100 );
             you.use_amount( card_type, 1 );
-            add_msg( m_bad, _( "The card reader short circuits!" ) );
+            ccb::sim::messages::push( you.world(),  m_bad, _( "The card reader short circuits!" ) );
             target_map( you ).ter_set( examp, ter_t_card_reader_broken );
             intercom( you, examp );
             return;
         }
     }
-    add_msg( _( "You have never seen this card reader model before.  Hacking it seems impossible." ) );
+    ccb::sim::messages::push( you.world(),
+                              _( "You have never seen this card reader model before.  Hacking it seems impossible." ) );
 }
 
 void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &examp )
@@ -259,12 +260,12 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
             }
         }
         if( open ) {
-            add_msg( _( "You press your face on the reader." ) );
-            add_msg( m_good, _( "The nearby doors are unlocked." ) );
+            ccb::sim::messages::push( you.world(),  _( "You press your face on the reader." ) );
+            ccb::sim::messages::push( you.world(),  m_good, _( "The nearby doors are unlocked." ) );
             sounds::sound( examp, 6, sounds::sound_t::electronic_speech,
                            _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
         } else {
-            add_msg( _( "The nearby doors are already unlocked." ) );
+            ccb::sim::messages::push( you.world(),  _( "The nearby doors are already unlocked." ) );
             const std::string lock_prompt = _( "Lock doors?" );
             if( ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::cardreader_foodplace_lock", lock_prompt ) ) {
@@ -371,7 +372,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
     } else if( you.has_quality( qual_DIG, 2 ) ) {
         moves = to_moves<int>( 2_minutes );
     } else {
-        add_msg( m_info, _( "If only you had a shovel…" ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "If only you had a shovel…" ) );
         return;
     }
     map &here = target_map( you );
@@ -401,7 +402,8 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( you.get_working_arm_count() < 1 ) {
-        add_msg( m_info, _( "You can't climb because your arms are too damaged or encumbered." ) );
+        ccb::sim::messages::push( you.world(),  m_info,
+                                  _( "You can't climb because your arms are too damaged or encumbered." ) );
         return;
     }
 
@@ -439,22 +441,24 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     if( here.has_flag( ter_furn_flag::TFLAG_CLIMB_SIMPLE, examp ) ) {
 
         if( you.has_proficiency( proficiency_prof_parkour ) ) {
-            add_msg( _( "You vault over the obstacle with ease." ) );
+            ccb::sim::messages::push( you.world(),  _( "You vault over the obstacle with ease." ) );
             move_cost = 100; // Not tall enough to warrant spider-climbing, so only relevant trait.
         } else {
-            add_msg( _( "You vault over the obstacle." ) );
+            ccb::sim::messages::push( you.world(),  _( "You vault over the obstacle." ) );
             move_cost = 300; // Most common move cost for barricades pre-change.
         }
     } else if( you.has_trait( trait_ARACHNID_ARMS_OK ) &&
                !ccb::domains::character::wearing_fitting_on( you,  bodypart_id( "torso" ) ) ) {
-        add_msg( _( "Climbing this obstacle is trivial for one such as you." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "Climbing this obstacle is trivial for one such as you." ) );
         move_cost = 75; // Yes, faster than walking.  6-8 limbs are impressive.
     } else if( you.has_trait( trait_INSECT_ARMS_OK ) &&
                !ccb::domains::character::wearing_fitting_on( you,  bodypart_id( "torso" ) ) ) {
-        add_msg( _( "You quickly scale the fence." ) );
+        ccb::sim::messages::push( you.world(),  _( "You quickly scale the fence." ) );
         move_cost = 90;
     } else if( you.has_proficiency( proficiency_prof_parkour ) ) {
-        add_msg( _( "This obstacle is no match for your freerunning abilities." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This obstacle is no match for your freerunning abilities." ) );
         move_cost = 100;
     } else {
         move_cost = you.has_trait( trait_BADKNEES ) ? 800 : 400;
@@ -498,7 +502,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     for( const bodypart_id &bp : you.get_all_body_parts() ) {
         if( ccb::domains::character::encumb( you,  bp ) >= 10 ) {
-            add_msg( m_info,
+            ccb::sim::messages::push( you.world(),  m_info,
                      _( "Your amorphous body could slip though the %s, but your cumbersome gear can't." ),
                      here.tername( examp ) );
             return;
@@ -511,7 +515,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     you.mod_moves( -to_moves<int>( 2_seconds ) );
-    add_msg( _( "You slide right between the bars." ) );
+    ccb::sim::messages::push( you.world(),  _( "You slide right between the bars." ) );
     you.setpos( here, examp );
 }
 
@@ -575,7 +579,7 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
         if( !actor.check_intact( examp ) ) {
             const std::optional<itype_id> broken_item = actor.tent_broken_item_type();
             if( !broken_item ) {
-                add_msg( _( "The %s is broken and can not be picked up." ), name );
+                ccb::sim::messages::push( you.world(),  _( "The %s is broken and can not be picked up." ), name );
                 none( you, examp );
                 return;
             }

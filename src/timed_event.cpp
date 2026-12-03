@@ -201,7 +201,8 @@ void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_
                        "shout",
                        "scream_tortured" );
         if( !player_character.is_deaf() ) {
-            add_msg( _( "The eye you're carrying lets out a tortured scream!" ) );
+            ccb::sim::messages::push( player_character.world(),
+                                      _( "The eye you're carrying lets out a tortured scream!" ) );
             player_character.add_morale( morale_scream, -15, 0, 30_minutes, 30_seconds );
         }
     }
@@ -291,13 +292,15 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     // Check if we should print a message
     if( flood_buf[pos.x()][pos.y()] != here.ter( pos ) ) {
         if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
-            add_msg( m_warning, _( "Water quickly floods up to your knees." ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "Water quickly floods up to your knees." ) );
             ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
                 pgettext( "memorial_male", "Water level reached knees." ),
                 pgettext( "memorial_female", "Water level reached knees." ) );
         } else {
             // Must be deep water!
-            add_msg( m_warning, _( "Water fills nearly to the ceiling!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "Water fills nearly to the ceiling!" ) );
             ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
                 pgettext( "memorial_male", "Water level reached the ceiling." ),
                 pgettext( "memorial_female", "Water level reached the ceiling." ) );
@@ -388,7 +391,7 @@ void timed_event::actualize()
                 }
             }
             if( saw_grate ) {
-                add_msg( _( "The nearby grates open to reveal a staircase!" ) );
+                ccb::sim::messages::push( rt,  _( "The nearby grates open to reveal a staircase!" ) );
             }
         }
         break;
@@ -470,13 +473,14 @@ void timed_event::per_turn()
             }
             if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) &&
                 !player_character.is_deaf() ) {
-                add_msg( m_warning, _( "You hear screeches from the rock above and around you!" ) );
+                ccb::sim::messages::push( &rt,  m_warning,
+                                          _( "You hear screeches from the rock above and around you!" ) );
             }
             break;
 
         case timed_event_type::AMIGARA:
             if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
-                add_msg( m_warning, _( "The entire cavern shakes!" ) );
+                ccb::sim::messages::push( &rt,  m_warning, _( "The entire cavern shakes!" ) );
             }
             break;
 
@@ -490,7 +494,7 @@ void timed_event::per_turn()
             }
 
             if( calendar::once_every( clock_rt, time_duration::from_seconds( 10 ) ) && faults ) {
-                add_msg( m_info, _( "You hear someone whispering \"%s\"" ),
+                ccb::sim::messages::push( &rt,  m_info, _( "You hear someone whispering \"%s\"" ),
                          SNIPPET.random_from_category( "amigara_whispers" ).value_or( translation() ) );
             }
         }
@@ -498,7 +502,7 @@ void timed_event::per_turn()
 
         case timed_event_type::TEMPLE_OPEN:
             if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
-                add_msg( m_warning, _( "The earth rumbles." ) );
+                ccb::sim::messages::push( &rt,  m_warning, _( "The earth rumbles." ) );
             }
             break;
 

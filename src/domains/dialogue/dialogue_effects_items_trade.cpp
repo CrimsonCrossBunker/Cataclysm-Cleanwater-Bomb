@@ -147,7 +147,7 @@ talk_effect_fun_t::func f_u_buy_item( const JsonObject &jo, std::string_view mem
             const map &here = target_map( d, false );
             if( mission_dialogue::resolve_dialogue_character( d,
                     false ) == &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) {
-                notify_or_popup_dialogue( "npctalk::buy_item", _( "You can't afford it!" ) );
+                notify_or_popup_dialogue( d.world(), "npctalk::buy_item", _( "You can't afford it!" ) );
             }
             run_eoc_vector( false_eocs, d );
             return;
@@ -216,7 +216,7 @@ talk_effect_fun_t::func f_consume_item( const JsonObject &jo, std::string_view m
             } else {
                 item old_item( item_name );
                 //~ %1%s is the "You" or the NPC name, %2$s are a translated item name
-                notify_or_popup_dialogue( "npctalk::consume_item",
+                notify_or_popup_dialogue( d.world(), "npctalk::consume_item",
                                           string_format( _( "%1$s doesn't have a %2$s!" ), p.disp_name(), old_item.tname() ) );
             }
         };
@@ -225,11 +225,11 @@ talk_effect_fun_t::func f_consume_item( const JsonObject &jo, std::string_view m
         } else {
             if( do_popup ) {
                 if( current_count == 1 ) {
-                    notify_or_popup_dialogue( "npctalk::consume_item",
+                    notify_or_popup_dialogue( d.world(), "npctalk::consume_item",
                                               string_format( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
                                                       item::nname( current_item_name ) ) );
                 } else {
-                    notify_or_popup_dialogue( "npctalk::consume_item",
+                    notify_or_popup_dialogue( d.world(), "npctalk::consume_item",
                                               string_format( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
                                                       current_count, item::nname( current_item_name ), current_count ) );
                 }
@@ -397,12 +397,12 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
 
                 if( num_transferred_currency_units == 1 ) {
                     //~ %1%s is the NPC name, %2$s is an item
-                    notify_or_popup_dialogue( "npctalk::bulk_trade",
+                    notify_or_popup_dialogue( d.world(), "npctalk::bulk_trade",
                                               string_format( _( "%1$s gives you a %2$s." ), buyer->disp_name(),
                                                       one_currency_unit.tname() ) );
                 } else if( num_transferred_currency_units > 1 ) {
                     //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                    notify_or_popup_dialogue( "npctalk::bulk_trade",
+                    notify_or_popup_dialogue( d.world(), "npctalk::bulk_trade",
                                               string_format( _( "%1$s gives you %2$d %3$s." ), buyer->disp_name(),
                                                       num_transferred_currency_units, one_currency_unit.tname() ) );
                 }

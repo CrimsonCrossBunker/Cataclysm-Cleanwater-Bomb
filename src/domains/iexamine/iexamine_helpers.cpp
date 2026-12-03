@@ -258,7 +258,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     std::string f_name = here.furnname( examp );
 
     if( !you.has_charges( itype_fire, 1 ) ) {
-        add_msg( _( "This %s is ready to be fired, but you have no fire source." ), f_name );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This %s is ready to be fired, but you have no fire source." ), f_name );
         return;
     } else {
         const std::string fire_prompt = string_format( _( "Fire the %s?" ), f_name );
@@ -427,8 +428,9 @@ Character &best_installer( Character &you, Character &null_player, int difficult
                 }
             }
             //~ %1$s is the name of the ally
-            add_msg( _( "%1$s will perform the operation with a %2$d chance of success." ), ally.disp_name(),
-                     ally_chances[i].first );
+            ccb::sim::messages::push( you.world(),
+                                      _( "%1$s will perform the operation with a %2$d chance of success." ), ally.disp_name(),
+                                      ally_chances[i].first );
             return ally;
         } else {
             break;

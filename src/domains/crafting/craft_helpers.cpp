@@ -153,8 +153,9 @@ item_location set_item_inventory( Character &p, item &newit )
             put_into_vehicle_or_drop( p, item_drop_reason::too_heavy, { newit } );
         } else {
             ret_val = p.i_add( newit );
-            add_msg( m_info, "%c - %s", ret_val->invlet == 0 ? ' ' : ret_val->invlet,
-                     ret_val->tname() );
+            ccb::sim::messages::push( p.world(),  m_info, "%c - %s",
+                                      ret_val->invlet == 0 ? ' ' : ret_val->invlet,
+                                      ret_val->tname() );
         }
     }
     return ret_val;
@@ -478,27 +479,29 @@ uint8_t pause_reason_for( acquire_outcome outcome )
 // would repeat the same line sixty times an hour, and the stored reason is what makes a
 // later recurrence a transition again.  Only the player's own crafts announce; an NPC's
 // pause is still stored, so it explains itself when the craft is examined.
-void craft_note_reservation_pause( item &craft, acquire_outcome outcome )
+void craft_note_reservation_pause( const ccb::sim::WorldRuntime *const rt, item &craft,
+                                   acquire_outcome outcome )
 {
     const uint8_t reason = pause_reason_for( outcome );
     const uint8_t previous = ccb::domains::items::get_reservation_pause_reason( craft );
     ccb::domains::items::set_reservation_pause_reason( craft,  reason );
-    if( reason == previous ||
-        ccb::domains::items::get_crafter_id( craft ) != g->runtime().player().getID() ) {
+    if( reason == previous || rt == nullptr ||
+        ccb::domains::items::get_crafter_id( craft ) != rt->player().getID() ) {
         return;
     }
     switch( static_cast < acquire_outcome >( reason ) ) {
         case acquire_outcome::provider_lost:
-            add_msg( m_warning, _( "Something %s was set up to use is out of reach now." ),
-                     craft.tname() );
+            ccb::sim::messages::push( rt, m_warning, _( "Something %s was set up to use is out of reach now." ),
+                                      craft.tname() );
             break;
         case acquire_outcome::infeasible:
-            add_msg( m_warning, _( "The tools in reach cannot cover every part of %s at once." ),
-                     craft.tname() );
+            ccb::sim::messages::push( rt, m_warning,
+                                      _( "The tools in reach cannot cover every part of %s at once." ),
+                                      craft.tname() );
             break;
         case acquire_outcome::undetermined:
-            add_msg( m_warning, _( "You can't work out which tools to set aside for %s." ),
-                     craft.tname() );
+            ccb::sim::messages::push( rt, m_warning, _( "You can't work out which tools to set aside for %s." ),
+                                      craft.tname() );
             break;
         default:
             break;

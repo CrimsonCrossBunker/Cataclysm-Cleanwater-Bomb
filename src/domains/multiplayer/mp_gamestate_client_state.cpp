@@ -346,7 +346,7 @@ void apply_client_bodyparts_and_damage( const JsonObject &jo )
         const bool recompute_sig = n_dropped == n_parts && n_dropped >= 6 && uniform_drop;
         if( total_damage > 0 && !recompute_sig ) {
             mp_log( "[cdda-mp] BP-DAMAGE-SYNTH: total=" + std::to_string( total_damage ) );
-            add_msg( m_bad, _( "You are hit for %d damage!" ), total_damage );
+            ccb::sim::messages::push( av.world(),  m_bad, _( "You are hit for %d damage!" ), total_damage );
         } else if( recompute_sig ) {
             mp_log( "[cdda-mp] BP-DAMAGE-SYNTH: suppressed uniform recompute (all "
                     + std::to_string( n_parts ) + " parts -" + std::to_string( first_delta )

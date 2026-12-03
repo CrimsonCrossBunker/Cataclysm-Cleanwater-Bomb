@@ -192,11 +192,11 @@ bool ccb::domains::character::try_break_relax_gas( Character &char_self,  const 
     if( pacify.is_null() ) {
         return true;
     } else if( one_in( pacify.get_intensity() ) ) {
-        add_msg( m_good, msg_success );
+        ccb::sim::messages::push( char_self.world(),  m_good, msg_success );
         return true;
     } else {
         char_self.mod_moves( std::max( 0, pacify.get_intensity() * 10 + rng( -30, 30 ) ) );
-        add_msg( m_bad, msg_failure );
+        ccb::sim::messages::push( char_self.world(),  m_bad, msg_failure );
         return false;
     }
 }
@@ -301,13 +301,15 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
     }
     handled_out = true;
     if( !mons->check_mech_powered() ) {
-        add_msg( m_bad, _( "The %s has dead batteries and will not move its arms." ),
-                 mons->get_name() );
+        ccb::sim::messages::push( char_self.world(),  m_bad,
+                                  _( "The %s has dead batteries and will not move its arms." ),
+                                  mons->get_name() );
         return false;
     }
     if( mons->type->has_special_attack( "SMASH" ) && one_in( 3 ) ) {
-        add_msg( m_info, _( "The %s hisses as its hydraulic arm pumps forward!" ),
-                 mons->get_name() );
+        ccb::sim::messages::push( char_self.world(),  m_info,
+                                  _( "The %s hisses as its hydraulic arm pumps forward!" ),
+                                  mons->get_name() );
         mattack::smash_specific( mons, &t );
     } else {
         mons->use_mech_power( 2_kJ );
@@ -359,35 +361,36 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
     Character &player_character = ( char_self.world() != nullptr ? char_self.world()->player() :
                                     g->runtime().player() );
-
+    const ccb::sim::WorldRuntime *const w = player_character.world();
     if( &char_self == &player_character ) {
         if( one_in( 2 ) ) {
             const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
             if( !reason_for_miss.empty() ) {
-                add_msg( reason_for_miss );
+                ccb::sim::messages::push( w, reason_for_miss );
             }
         }
         if( miss_recovery.id != tec_none ) {
-            add_msg( miss_recovery.avatar_message.translated(), t.disp_name() );
+            ccb::sim::messages::push( w, miss_recovery.avatar_message.translated(), t.disp_name() );
         } else if( stumble_pen >= 60 ) {
-            add_msg( m_bad, _( "You miss and stumble with the momentum." ) );
+            ccb::sim::messages::push( w, m_bad, _( "You miss and stumble with the momentum." ) );
         } else if( stumble_pen >= 10 ) {
-            add_msg( _( "You swing wildly and miss." ) );
+            ccb::sim::messages::push( w, _( "You swing wildly and miss." ) );
         } else {
-            add_msg( _( "You miss." ) );
+            ccb::sim::messages::push( w, _( "You miss." ) );
         }
     } else if( player_character.sees( here, char_self ) ) {
         if( miss_recovery.id != tec_none ) {
             char_self.add_msg_if_npc( miss_recovery.npc_message.translated(), t.disp_name() );
         } else if( stumble_pen >= 60 ) {
-            add_msg( _( "%s misses and stumbles with the momentum." ), char_self.get_name() );
+            ccb::sim::messages::push( w,
+                                      _( "%s misses and stumbles with the momentum." ), char_self.get_name() );
         } else if( stumble_pen >= 10 ) {
-            add_msg( _( "%s swings wildly and misses." ), char_self.get_name() );
+            ccb::sim::messages::push( w, _( "%s swings wildly and misses." ),
+                                      char_self.get_name() );
         } else {
-            add_msg( _( "%s misses." ), char_self.get_name() );
+            ccb::sim::messages::push( w, _( "%s misses." ), char_self.get_name() );
         }
     }
-
     if( can_train_melee ) {
         t.times_combatted_player++;
         melee_train( char_self, 2, std::min( 5, skill_training_cap ), skill_training_cap, cur_weap,
@@ -510,10 +513,10 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         !char_self.progression().martial_arts_data->knows_selected_style() ) {
         const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
         if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
-            char_self.progression().martial_arts_data->learn_current_style_CQB(
-                         ( char_self.world() != nullptr &&
-                           char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
-                               char_self ) : char_self.has_native_player_control() ) );
+            const ccb::sim::WorldRuntime *const rt = char_self.world();
+            const bool ctrl = rt && rt->controls() ? rt->controls()->controlled( char_self )
+                              : char_self.has_native_player_control();
+            char_self.progression().martial_arts_data->learn_current_style_CQB( ctrl, rt );
         }
     }
 
@@ -659,26 +662,24 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
            t.world()->controls()->controlled( t ) ) ) {
         t.add_effect( effect_hit_by_player, 10_minutes );
     }
-
     bool mech_handled = false;
     const bool mech_result = handle_mounted_mech_melee( char_self, t, forced_movecost, mech_handled );
     if( mech_handled ) {
         return mech_result;
     }
-
     ccb::domains::character::set_activity_level( char_self, EXTRA_EXERCISE );
     item_location cur_weapon = allow_unarmed ? char_self.used_weapon() : char_self.get_wielded_item();
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
 
     int move_cost = char_self.attack_speed( cur_weap );
     if( ccb::domains::items::attack_time( cur_weap, char_self ) > move_cost * 20 ) {
-        add_msg( m_bad, _( "This weapon is too unwieldy to attack with!" ) );
+        ccb::sim::messages::push( char_self.world(), m_bad,
+                                  _( "This weapon is too unwieldy to attack with!" ) );
         return false;
     }
     if( !confirm_slow_melee_weapon( char_self, cur_weap, move_cost ) ) {
         return false;
     }
-
     const bool hits = hit_spread >= 0;
     const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(), hits );
     const bool can_train_melee = !ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
@@ -749,9 +750,8 @@ int monster::emit_character_melee_attack_event( Character &attacker, const itype
 {
     cata::event e = cata::event::make<event_type::character_melee_attacks_monster>(
                         attacker.getID(), weapon, hits, type->id );
-    ( *( world() != nullptr &&
-         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
-             &attacker, this, e );
+    auto *bus = world() && world()->events() ? world()->events() : g->runtime().events();
+    bus->send_with_talker( &attacker, this, e );
     return type->melee_training_cap;
 }
 
@@ -760,9 +760,8 @@ int Character::emit_character_melee_attack_event( Character &attacker, const ity
 {
     cata::event e = cata::event::make<event_type::character_melee_attacks_character>(
                         attacker.getID(), weapon, hits, getID(), get_name() );
-    ( *( world() != nullptr &&
-         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
-             &attacker, this, e );
+    auto *bus = world() && world()->events() ? world()->events() : g->runtime().events();
+    bus->send_with_talker( &attacker, this, e );
     return MAX_SKILL;
 }
 

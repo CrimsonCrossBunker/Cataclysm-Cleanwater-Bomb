@@ -208,7 +208,7 @@ struct ccb::domains::character::craft_resume_access {
                 }
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
-                    add_msg( _( "You stop crafting." ) );
+                    ccb::sim::messages::push( char_self.world(),  _( "You stop crafting." ) );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), _( "%s stops crafting." ), char_self.get_name() );
                 }

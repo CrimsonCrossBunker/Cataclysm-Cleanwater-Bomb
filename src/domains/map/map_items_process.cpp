@@ -7,6 +7,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );
@@ -159,16 +160,19 @@ static void process_vehicle_washer_and_autoclave( vehicle &cur_veh, vehicle_part
                 vp.enabled = false;
             } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
                 //~ %1$d: Number of minutes remaining, %2$s: Name of the vehicle
-                add_msg( _( "It should take %1$d minutes to finish washing items in the %2$s." ),
-                         to_minutes<int>( time_left ) + 1, cur_veh.name );
+                ccb::sim::messages::push( cur_veh.world(),
+                                          _( "It should take %1$d minutes to finish washing items in the %2$s." ),
+                                          to_minutes<int>( time_left ) + 1, cur_veh.name );
                 break;
             }
         }
         if( washing_machine_finished && !vpi.has_flag( VPFLAG_APPLIANCE ) ) {
             //~ %1$s: Cleaner, %2$s: Name of the vehicle
-            add_msg( _( "The %1$s in the %2$s has finished washing." ), vp.name( false ), cur_veh.name );
+            ccb::sim::messages::push( cur_veh.world(),  _( "The %1$s in the %2$s has finished washing." ),
+                                      vp.name( false ), cur_veh.name );
         } else if( washing_machine_finished ) {
-            add_msg( _( "The %1$s has finished washing." ), vp.name( false ) );
+            ccb::sim::messages::push( cur_veh.world(),  _( "The %1$s has finished washing." ),
+                                      vp.name( false ) );
         }
     }
 
@@ -188,16 +192,18 @@ static void process_vehicle_washer_and_autoclave( vehicle &cur_veh, vehicle_part
             } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
                 const int minutes = to_minutes<int>( time_left ) + 1;
                 //~ %1$d: Number of minutes remaining, %2$s: Name of the vehicle
-                add_msg( n_gettext( "It should take %1$d minute to finish sterilizing items in the %2$s.",
-                                    "It should take %1$d minutes to finish sterilizing items in the %2$s.", minutes ),
-                         minutes, cur_veh.name );
+                ccb::sim::messages::push( cur_veh.world(),
+                                          n_gettext( "It should take %1$d minute to finish sterilizing items in the %2$s.",
+                                                     "It should take %1$d minutes to finish sterilizing items in the %2$s.", minutes ),
+                                          minutes, cur_veh.name );
                 break;
             }
         }
         if( autoclave_finished && !vpi.has_flag( VPFLAG_APPLIANCE ) ) {
-            add_msg( _( "The autoclave in the %s has finished its cycle." ), cur_veh.name );
+            ccb::sim::messages::push( cur_veh.world(),  _( "The autoclave in the %s has finished its cycle." ),
+                                      cur_veh.name );
         } else if( autoclave_finished ) {
-            add_msg( _( "The autoclave has finished its cycle." ) );
+            ccb::sim::messages::push( cur_veh.world(),  _( "The autoclave has finished its cycle." ) );
         }
     }
 }
@@ -279,7 +285,8 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
     bool mws_finished = false;
     vehicle_stack icheck = cur_veh.get_items( vp );
     if( icheck.empty() ) {
-        add_msg( _( "The mobile weather station malfunctions and aborts the scan!" ) );
+        ccb::sim::messages::push( here.world(),
+                                  _( "The mobile weather station malfunctions and aborts the scan!" ) );
         vp.enabled = false;
     }
     for( item &n : cur_veh.get_items( vp ) ) {
@@ -309,12 +316,14 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
                 cur_veh.remove_item( vp, &n );
             }
         } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
-            add_msg( _( "The instruments on the mobile weather station silently rotate." ) );
+            ccb::sim::messages::push( here.world(),
+                                      _( "The instruments on the mobile weather station silently rotate." ) );
             break;
         }
     }
     if( mws_finished ) {
-        add_msg( _( "The mobile weather station has finished its recording.  The printer whirs and the report sits ready to be torn away." ) );
+        ccb::sim::messages::push( here.world(),
+                                  _( "The mobile weather station has finished its recording.  The printer whirs and the report sits ready to be torn away." ) );
         cur_veh.add_item( here, vp, item( itype_mws_weather_data, calendar::turn_zero ) );
         if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
             emit_advanced_mws_printouts( cur_veh, vp, here );

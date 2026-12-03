@@ -16,6 +16,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "messages.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"

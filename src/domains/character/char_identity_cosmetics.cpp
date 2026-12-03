@@ -355,38 +355,38 @@ std::string Character::skin_name() const
 //message related stuff
 void Character::add_msg_if_player( const std::string &msg ) const
 {
-    Messages::add_msg( msg );
+    ccb::sim::messages::push( world(), msg );
 }
 
 void Character::add_msg_player_or_npc( const std::string &player_msg,
                                        const std::string &/*npc_msg*/ ) const
 {
-    Messages::add_msg( player_msg );
+    ccb::sim::messages::push( world(), player_msg );
 }
 
 void Character::add_msg_if_player( const game_message_params &params, const std::string &msg ) const
 {
-    Messages::add_msg( params, msg );
+    ccb::sim::messages::push( world(), params, msg );
 }
 
 void Character::add_msg_player_or_npc( const game_message_params &params,
                                        const std::string &player_msg,
                                        const std::string &/*npc_msg*/ ) const
 {
-    Messages::add_msg( params, player_msg );
+    ccb::sim::messages::push( world(), params, player_msg );
 }
 
 void Character::add_msg_player_or_say( const std::string &player_msg,
                                        const std::string &/*npc_speech*/ ) const
 {
-    Messages::add_msg( player_msg );
+    ccb::sim::messages::push( world(), player_msg );
 }
 
 void Character::add_msg_player_or_say( const game_message_params &params,
                                        const std::string &player_msg,
                                        const std::string &/*npc_speech*/ ) const
 {
-    Messages::add_msg( params, player_msg );
+    ccb::sim::messages::push( world(), params, player_msg );
 }
 
 

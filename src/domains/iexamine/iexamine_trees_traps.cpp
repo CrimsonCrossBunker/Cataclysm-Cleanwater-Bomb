@@ -366,7 +366,8 @@ std::optional<farming_command> query_maple_work( Character &who,
             }
             break;
         case farming_action::maple_sap:
-            if( !items.sap || !items.container || !liquid_handler::can_handle_liquid( *items.sap ) ) {
+            if( !items.sap || !items.container ||
+                !liquid_handler::can_handle_liquid( *items.sap, who.world() ) ) {
                 return std::nullopt;
             }
             choice.sap_destination = query_liquid_destination( *items.sap, &*items.container,
@@ -463,7 +464,8 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     }
 
     if( can_not_be_disarmed() ) {
-        add_msg( m_info, _( "That %s looks too dangerous to mess with.  Best leave it alone." ), name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "That %s looks too dangerous to mess with.  Best leave it alone." ), name() );
         return;
     }
 
@@ -478,7 +480,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
                 "iexamine::trap_takedown", takedown_prompt ) ) {
             return;
         }
-        add_msg( _( "The %s is taken down." ), name() );
+        ccb::sim::messages::push( player_character.world(),  _( "The %s is taken down." ), name() );
         on_disarmed( here, examp );
         return;
     }
@@ -515,18 +517,19 @@ void trap::examine( const tripoint_bub_ms &examp ) const
 
         //Difficulty 0 traps should succeed regardless of proficiencies. (i.e caltrops and nailboards)
         if( roll >= difficulty || difficulty == 0 ) {
-            add_msg( _( "You disarm the trap!" ) );
+            ccb::sim::messages::push( player_character.world(),  _( "You disarm the trap!" ) );
             on_disarmed( here, examp );
             if( difficulty > 1.25 * traps_skill_level ) { // failure might have set off trap
                 player_character.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
             }
         } else if( roll >= ( difficulty * .8 ) ) {
-            add_msg( _( "You fail to disarm the trap." ) );
+            ccb::sim::messages::push( player_character.world(),  _( "You fail to disarm the trap." ) );
             if( difficulty > 1.25 * traps_skill_level ) {
                 player_character.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
             }
         } else {
-            add_msg( m_bad, _( "You fail to disarm the trap, and you set it off!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_bad,
+                                      _( "You fail to disarm the trap, and you set it off!" ) );
             trigger( examp, player_character );
             if( difficulty - roll <= 6 ) {
                 // Give xp for failing, but not if we failed terribly (in which

@@ -679,7 +679,7 @@ std::string handle_snapshot( const JsonObject &params )
         js.member( "messages" );
         js.start_array();
         for( const std::pair<std::string, std::string> &m :
-             Messages::recent_messages( static_cast<size_t>( msg_limit ) ) ) {
+             ccb::sim::messages::recent( you.world(), static_cast<size_t>( msg_limit ) ) ) {
             js.start_object();
             js.member( "time", m.first );
             js.member( "text", m.second );

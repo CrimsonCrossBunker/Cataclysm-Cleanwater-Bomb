@@ -4,6 +4,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -457,9 +458,10 @@ static void update_npc_panic_and_retreat( npc &who, const map &here,
                     rl_dist( who.pos_bub(), player_character.pos_bub() ) - player_character.get_per();
                 if( who.mem_combat.panic - who.personality.bravery > panic_alert ) {
                     if( one_in( 4 ) && who.mem_combat.panic < 10 + who.personality.bravery ) {
-                        add_msg( m_bad, _( "%s is starting to panic a bit." ), who.identity().name );
+                        ccb::sim::messages::push( who.world(),  m_bad, _( "%s is starting to panic a bit." ),
+                                                  who.identity().name );
                     } else if( who.mem_combat.panic >= 10 + who.personality.bravery ) {
-                        add_msg( m_bad, _( "%s is panicking!" ), who.identity().name );
+                        ccb::sim::messages::push( who.world(),  m_bad, _( "%s is panicking!" ), who.identity().name );
                     }
                 }
             }

@@ -201,12 +201,12 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             if( count == 1 ) {
                 //~ %1%s is the NPC name, %2$s is an item
-                notify_or_popup_dialogue( "npctalk::receive_item",
+                notify_or_popup_dialogue( d.world(), "npctalk::receive_item",
                                           string_format( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(),
                                                   new_item.tname() ) );
             } else {
                 //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                notify_or_popup_dialogue( "npctalk::receive_item",
+                notify_or_popup_dialogue( d.world(), "npctalk::receive_item",
                                           string_format( _( "%1$s gives you %2$d %3$s." ), d.actor( true )->disp_name(), count,
                                                   new_item.tname() ) );
             }
@@ -223,7 +223,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         }
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             //~ %1%s is the NPC name, %2$s is an item
-            notify_or_popup_dialogue( "npctalk::receive_item",
+            notify_or_popup_dialogue( d.world(), "npctalk::receive_item",
                                       string_format( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(),
                                               container.tname() ) );
         }
@@ -262,7 +262,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
         }
     }
     if( !popup_message.empty() ) {
-        notify_or_popup_dialogue( "npctalk::receive_item_group", popup_message );
+        notify_or_popup_dialogue( d.world(), "npctalk::receive_item_group", popup_message );
     }
 }
 

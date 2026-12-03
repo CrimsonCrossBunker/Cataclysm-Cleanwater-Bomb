@@ -273,7 +273,7 @@ void start_item_consumption( Character &who, const item_location &source, bool r
         }
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         if( !supports_owned_consumption( *source ) ) {
-            add_msg( m_info,
+            ccb::sim::messages::push( who.world(),  m_info,
                      _( "This item requires a targeted or scripted use action that is not yet available in multiplayer." ) );
             return;
         }

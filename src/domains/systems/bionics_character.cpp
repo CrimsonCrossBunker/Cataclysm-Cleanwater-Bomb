@@ -434,7 +434,7 @@ void Character::remove_bionic( const bionic &bio )
     // any spells you learn from installing a bionic you forget.
     for( const std::pair<const spell_id, int> &spell_pair : removed_bionic.id->learned_spells ) {
         if( cbm_spells.count( spell_pair.first ) == 0 ) {
-            progression_.magic->forget_spell( spell_pair.first );
+            progression_.magic->forget_spell( spell_pair.first, world() );
             if( !character_reference ) {
                 return;
             }

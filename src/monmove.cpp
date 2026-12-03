@@ -1385,7 +1385,7 @@ void monster::move()
     }
     if( has_effect( effect_led_by_leash ) && rl_dist( pos_abs(), player_character.pos_abs() ) > 2 ) {
         remove_effect( effect_led_by_leash );
-        add_msg( m_info, _( "You lose hold of a leash." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info, _( "You lose hold of a leash." ) );
     }
 }
 
@@ -1432,14 +1432,16 @@ void monster::nursebot_operate( Character *dragged_foe )
         if( dragged_foe->has_effect( effect_grabbed ) && !has_effect( effect_countdown ) &&
             ( creatures.creature_at( get_dest() ) == nullptr ||
               creatures.creature_at( get_dest() ) == dragged_foe ) ) {
-            add_msg( m_bad, _( "The %1$s slowly but firmly puts %2$s down onto the Autodoc couch." ), name(),
-                     dragged_foe->disp_name() );
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The %1$s slowly but firmly puts %2$s down onto the Autodoc couch." ), name(),
+                                      dragged_foe->disp_name() );
 
             dragged_foe->move_to( get_dest() );
 
             // There's still time to get away
             add_effect( effect_countdown, 2_turns );
-            add_msg( m_bad, _( "The %s produces a syringe full of some translucent liquid." ), name() );
+            ccb::sim::messages::push( here.world(),  m_bad,
+                                      _( "The %s produces a syringe full of some translucent liquid." ), name() );
         } else if( creatures.creature_at( get_dest() ) != nullptr && has_effect( effect_dragging ) ) {
             sounds::sound( pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
@@ -2501,7 +2503,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
         z->check_dead_state( &here );
 
         if( u_see ) {
-            add_msg( _( "The %1$s bounces off a %2$s!" ), name(), z->name() );
+            ccb::sim::messages::push( here.world(),  _( "The %1$s bounces off a %2$s!" ), name(), z->name() );
         }
 
         return;
@@ -2513,7 +2515,8 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
         p->deal_damage( this, bodypart_id( "torso" ),
                         damage_instance( damage_bash, static_cast<float>( type->size ) ) );
         if( u_see ) {
-            add_msg( _( "The %1$s bounces off %2$s!" ), name(), p->get_name() );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                      _( "The %1$s bounces off %2$s!" ), name(), p->get_name() );
         }
 
         p->check_dead_state( &here );
@@ -2526,7 +2529,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
     if( !die_if_drowning( to ) && has_flag( mon_flag_AQUATIC ) ) {
         die( &here, nullptr );
         if( u_see ) {
-            add_msg( _( "The %s flops around and dies!" ), name() );
+            ccb::sim::messages::push( world(),  _( "The %s flops around and dies!" ), name() );
         }
     }
 
@@ -2536,8 +2539,9 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
         apply_damage( nullptr, bodypart_id( "torso" ), dam );
         add_effect( effect_stunned, 2_turns );
         if( u_see ) {
-            add_msg( _( "The %1$s bounces off a %2$s and takes %3$d damage." ), name(),
-                     ccb::domains::maps::obstacle_name( here,  to ), dam );
+            ccb::sim::messages::push( world(),  _( "The %1$s bounces off a %2$s and takes %3$d damage." ),
+                                      name(),
+                                      ccb::domains::maps::obstacle_name( here,  to ), dam );
         }
 
     } else { // It's no wall

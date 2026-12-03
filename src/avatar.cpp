@@ -207,7 +207,7 @@ void avatar::control_npc_menu( const bool debug )
     if( followers.empty() ) {
         const std::string msg = _( "There's no one to take control of!" );
         if( ccb::sim::prompts::notify_gameplay_popup( "avatar::control_npc_menu", msg ) ) {
-            add_msg( m_info, "%s", msg );
+            ccb::sim::messages::push( world(),  m_info, "%s", msg );
         }
         return;
     }

@@ -175,20 +175,21 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
                 if( ccb::domains::items::get_mtype( it )->has_flag( mon_flag_HUMAN ) ) {
                     if( player_character.has_trait( trait_SPIRITUAL ) ) {
                         player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
-                        add_msg( m_good,
+                        ccb::sim::messages::push( player_character.world(),  m_good,
                                  _( "You feel relieved after providing last rites for this human being, whose name is lost in the Cataclysm." ) );
                     } else {
-                        add_msg( m_neutral, _( "You bury remains of a human, whose name is lost in the Cataclysm." ) );
+                        ccb::sim::messages::push( player_character.world(),  m_neutral,
+                                                  _( "You bury remains of a human, whose name is lost in the Cataclysm." ) );
                     }
                 }
             } else {
                 if( player_character.has_trait( trait_SPIRITUAL ) ) {
                     player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
-                    add_msg( m_good,
+                    ccb::sim::messages::push( player_character.world(),  m_good,
                              _( "You feel sadness, but also relief after providing last rites for %s, whose name you will keep in your memory." ),
                              ccb::domains::items::get_corpse_name( it ) );
                 } else {
-                    add_msg( m_neutral,
+                    ccb::sim::messages::push( player_character.world(),  m_neutral,
                              _( "You bury remains of %s, who joined uncounted masses perished in the Cataclysm." ),
                              ccb::domains::items::get_corpse_name( it ) );
                 }
@@ -203,7 +204,7 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
         iuse::handle_ground_graffiti( player_character, nullptr, _( "Inscribe something on the grave?" ),
                                       &here, p );
     } else {
-        add_msg( m_neutral,
+        ccb::sim::messages::push( player_character.world(),  m_neutral,
                  _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
     }
 
@@ -359,7 +360,8 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
     if( here.has_furn( p ) ) {
         const furn_t &f = here.furn( p ).obj();
         if( !f.has_disassembly() ) {
-            add_msg( m_info, _( "That %s can not be disassembled!" ), f.name() );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "That %s can not be disassembled!" ), f.name() );
             return;
         }
         if( !f.deconstruct || f.deconstruct->furn_set.str().empty() ) {
@@ -367,7 +369,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
         } else {
             here.furn_set( p, f.deconstruct->furn_set );
         }
-        add_msg( _( "The %s is disassembled." ), f.name() );
+        ccb::sim::messages::push( player_character.world(),  _( "The %s is disassembled." ), f.name() );
         item &item_here = here.i_at( p ).size() != 1 ? null_item_reference() : here.i_at( p ).only_item();
         std::vector<item *> drop;
         if( !f.base_item.is_null() ) {
@@ -402,19 +404,21 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
     } else {
         const ter_t &t = here.ter( p ).obj();
         if( !t.deconstruct ) {
-            add_msg( _( "That %s can not be disassembled!" ), t.name() );
+            ccb::sim::messages::push( player_character.world(),  _( "That %s can not be disassembled!" ),
+                                      t.name() );
             return;
         }
         if( t.deconstruct->deconstruct_above ) {
             const tripoint_bub_ms top = p + tripoint::above;
             if( here.has_furn( top ) ) {
-                add_msg( _( "That %s can not be disassembled, since there is furniture above it." ), t.name() );
+                ccb::sim::messages::push( player_character.world(),
+                                          _( "That %s can not be disassembled, since there is furniture above it." ), t.name() );
                 return;
             }
             done_deconstruct( top, player_character );
         }
         here.ter_set( p, t.deconstruct->ter_set );
-        add_msg( _( "The %s is disassembled." ), t.name() );
+        ccb::sim::messages::push( player_character.world(),  _( "The %s is disassembled." ), t.name() );
 
         if( !t.base_item.is_null() ) {
             here.spawn_item( p, t.base_item );
@@ -479,7 +483,8 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
             unroll_digging( here, dig ? 8 : 12, player_character );
         } else {
-            add_msg( m_warning, _( "You just tunneled into lava!" ) );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "You just tunneled into lava!" ) );
             ( here.world() != nullptr ? here.world() :
               &g->runtime() )->events()->send<event_type::digs_into_lava>();
             here.ter_set( p, ter_t_open_air );
@@ -490,11 +495,14 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
 
     bool impassable = here.impassable( p_below );
     if( !impassable ) {
-        add_msg( _( "You dig into a preexisting space, and improvise a ladder." ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "You dig into a preexisting space, and improvise a ladder." ) );
     } else if( dig ) {
-        add_msg( _( "You dig a stairway, adding sturdy timbers and a rope for safety." ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "You dig a stairway, adding sturdy timbers and a rope for safety." ) );
     } else {
-        add_msg( _( "You drill out a passage, heading deeper underground." ) );
+        ccb::sim::messages::push( player_character.world(),
+                                  _( "You drill out a passage, heading deeper underground." ) );
     }
     here.ter_set( p, ter_t_stairs_down ); // There's the top half
     here.ter_set( p_below, impassable ? ter_t_stairs_up :
@@ -574,7 +582,8 @@ void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_c
 
     if( here.ter( p_above ) == ter_t_lava ) {
         here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
-        add_msg( m_warning, _( "The rock overhead feels hot.  You decide *not* to mine magma." ) );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "The rock overhead feels hot.  You decide *not* to mine magma." ) );
         unroll_digging( here, 12, player_character );
         return;
     }
@@ -582,7 +591,8 @@ void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_c
     if( here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p_above ) ||
         here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p_above ) ) {
         here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
-        add_msg( m_warning, _( "The rock above is rather damp.  You decide *not* to mine water." ) );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "The rock above is rather damp.  You decide *not* to mine water." ) );
         unroll_digging( here, 12, player_character );
         return;
     }
@@ -595,7 +605,8 @@ void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_c
     player_character.mod_thirst( 20 + no_mut_penalty );
     player_character.mod_sleepiness( 25 + no_mut_penalty );
 
-    add_msg( _( "You drill out a passage, heading for the surface." ) );
+    ccb::sim::messages::push( player_character.world(),
+                              _( "You drill out a passage, heading for the surface." ) );
     here.ter_set( p, ter_t_stairs_up ); // There's the bottom half
     here.ter_set( p_above, ter_t_stairs_down ); // and there's the top half.
 }
@@ -618,7 +629,8 @@ void construct::done_window_curtains( const tripoint_bub_ms &, Character &who )
     here.spawn_item( avatar_pos, itype_sheet, 2 );
     here.spawn_item( avatar_pos, itype_stick );
     here.spawn_item( avatar_pos, itype_string_36 );
-    add_msg( _( "After boarding up the window the curtains and curtain rod are left." ) );
+    ccb::sim::messages::push( who.world(),
+                              _( "After boarding up the window the curtains and curtain rod are left." ) );
 }
 
 void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Character &who )
@@ -631,12 +643,12 @@ void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Cha
 
     const ter_id &t = here.ter( p );
     if( t == ter_t_clay ) {
-        add_msg( _( "You gather some clay." ) );
+        ccb::sim::messages::push( who.world(),  _( "You gather some clay." ) );
     } else if( t == ter_t_sand ) {
-        add_msg( _( "You gather some sand." ) );
+        ccb::sim::messages::push( who.world(),  _( "You gather some sand." ) );
     } else {
         // Fall through to an undefined material.
-        add_msg( _( "You gather some materials." ) );
+        ccb::sim::messages::push( who.world(),  _( "You gather some materials." ) );
     }
 }
 

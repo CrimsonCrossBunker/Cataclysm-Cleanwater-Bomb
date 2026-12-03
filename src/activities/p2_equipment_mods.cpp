@@ -466,7 +466,8 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
     }
 
     if( act.targets.size() != 2 || !act.targets[0] || !act.targets[1] ) {
-        add_msg( m_info, _( "The gun or modification is no longer available." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "The gun or modification is no longer available." ) );
         return;
     }
     const item_location gun_location = act.targets[0];
@@ -483,7 +484,8 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
     const int qty = act.values[3];
 
     if( !tool.is_empty() && qty > 0 && !who.has_charges( tool, qty ) ) {
-        add_msg( m_info, _( "The installation tool no longer has enough charges." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "The installation tool no longer has enough charges." ) );
         if( show_menu ) {
             ccb::sim::prompts::show_gunmod_ui( who, gun_location, true );
         }
@@ -500,8 +502,9 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
     }
 
     if( rng( 0, 100 ) <= roll ) {
-        add_msg( m_good, _( "You successfully attached the %1$s to your %2$s." ), mod.tname(),
-                 gun.tname() );
+        ccb::sim::messages::push( who.world(),  m_good,
+                                  _( "You successfully attached the %1$s to your %2$s." ), mod.tname(),
+                                  gun.tname() );
         gun.put_in( who.i_rem( &mod ), pocket_type::MOD );
         gun.on_contents_changed();
 
@@ -513,16 +516,19 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
                     who.remove_item( *mod );
                 }
             }
-            add_msg( m_bad, _( "You failed at installing the %s and destroyed your %s!" ), mod.tname(),
-                     gun.tname() );
+            ccb::sim::messages::push( who.world(),  m_bad,
+                                      _( "You failed at installing the %s and destroyed your %s!" ), mod.tname(),
+                                      gun.tname() );
             who.i_rem( &gun );
         } else {
-            add_msg( m_bad, _( "You failed at installing the %s and damaged your %s!" ), mod.tname(),
-                     gun.tname() );
+            ccb::sim::messages::push( who.world(),  m_bad,
+                                      _( "You failed at installing the %s and damaged your %s!" ), mod.tname(),
+                                      gun.tname() );
         }
 
     } else {
-        add_msg( m_info, _( "You failed at installing the %s." ), mod.tname() );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You failed at installing the %s." ),
+                                  mod.tname() );
     }
     if( show_menu ) {
         ccb::sim::prompts::show_gunmod_ui( who, gun_location, true );

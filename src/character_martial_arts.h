@@ -19,6 +19,11 @@ class JsonOut;
 class item;
 class item_location;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class character_martial_arts
 {
     private:
@@ -63,8 +68,10 @@ class character_martial_arts
         bool has_martialart( const matype_id &ma_id ) const;
         /** Adds the entered martial art to the player's list */
         void add_martialart( const matype_id &ma_id );
-        void learn_current_style_CQB( bool is_avatar );
-        void learn_style( const matype_id &mastyle, bool is_avatar );
+        void learn_current_style_CQB( bool is_avatar,
+                                      const ccb::sim::WorldRuntime *world = nullptr );
+        void learn_style( const matype_id &mastyle, bool is_avatar,
+                          const ccb::sim::WorldRuntime *world = nullptr );
         void set_style( const matype_id &mastyle, bool force = false );
         void clear_styles();
         /** Displays a message if the player can or cannot use the martial art */

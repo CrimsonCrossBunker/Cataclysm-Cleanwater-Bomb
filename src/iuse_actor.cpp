@@ -173,16 +173,18 @@ std::unique_ptr<iuse_actor> inscribe_actor::clone() const
     return std::make_unique<inscribe_actor>( *this );
 }
 
-bool inscribe_actor::item_inscription( item &tool, item &cut ) const
+bool inscribe_actor::item_inscription( item &tool, item &cut,
+                                       const ccb::sim::WorldRuntime *const world ) const
 {
     if( !cut.made_of( phase_id::SOLID ) ) {
-        add_msg( m_info, _( "You can't inscribe an item that isn't solid!" ) );
+        ccb::sim::messages::push( world, m_info, _( "You can't inscribe an item that isn't solid!" ) );
         return false;
     }
 
     if( material_restricted && !ccb::domains::items::made_of_any( cut,  material_whitelist ) ) {
-        add_msg( m_info, _( "You can't %1$s %2$s because of the material it is made of." ),
-                 to_lower_case( verb.translated() ), cut.display_name() );
+        ccb::sim::messages::push( world, m_info,
+                                  _( "You can't %1$s %2$s because of the material it is made of." ),
+                                  to_lower_case( verb.translated() ), cut.display_name() );
         return false;
     }
 
@@ -300,7 +302,8 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     }
     // inscribe_item returns false if the action fails or is canceled somehow.
 
-    if( item_inscription( it, cut ) ) {
+    if( item_inscription( it, cut,
+                          p != nullptr ? p->world() : ( here != nullptr ? here->world() : nullptr ) ) ) {
         return cost >= 0 ? cost : 1;
     }
 
@@ -410,7 +413,8 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
     }
 
     if( know_it_all ) {
-        add_msg( m_info, _( "You already know everything this could teach you." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "You already know everything this could teach you." ) );
         return std::nullopt;
     }
 

@@ -201,7 +201,7 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                 valid_socialize_partner->say( SNIPPET.random_from_category( "npc_socialize" ).value_or(
                                                   translation() ).translated() );
             }
-            add_msg( m_good, _( "That was a pleasant conversation with %s." ),
+            ccb::sim::messages::push( who.world(),  m_good, _( "That was a pleasant conversation with %s." ),
                      valid_socialize_partner->disp_name() );
             // 50% chance of increasing 1 npc opinion value each social chat after 6hr
             if( !valid_socialize_partner->has_effect( effect_socialized_recently ) &&
@@ -277,10 +277,10 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                 }
                 // Surface notable context to the player.
                 if( mood_modifier >= 1.5f && value_change > 0 ) {
-                    add_msg( m_good,
+                    ccb::sim::messages::push( who.world(),  m_good,
                              _( "The comfortable surroundings make the conversation especially pleasant." ) );
                 } else if( mood_modifier <= 0.5f && value_change > 0 ) {
-                    add_msg( m_warning,
+                    ccb::sim::messages::push( who.world(),  m_warning,
                              _( "The difficult circumstances make it hard to bond." ) );
                 }
                 valid_socialize_partner->add_effect( effect_socialized_recently, 6_hours );
@@ -356,9 +356,10 @@ void training_activity_actor::train_martial_art( Character &who, matype_id train
     ( *( who.world() != nullptr ? *who.world() :
          g->runtime() ).events() ).send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
     who.progression().martial_arts_data->learn_style(
-           trained_martial_art,
-           who.world() != nullptr ? &who == &who.world()->player() :
-           ( g != nullptr && &who == &g->runtime().player() ) );
+        trained_martial_art,
+        who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ),
+        who.world() );
 }
 
 void training_activity_actor::train_spell( Character &who, spell_id trained_spell )
@@ -445,9 +446,10 @@ void training_activity_actor::finish( player_activity &act, Character &who )
         const std::string subject_name = subject.to_string();
         if( who.world() != nullptr ? &who == &who.world()->player() :
             ( g != nullptr && &who == &g->runtime().player() ) ) {
-            add_msg( m_good, _( "You finish teaching %s." ), subject_name );
+            ccb::sim::messages::push( who.world(),  m_good, _( "You finish teaching %s." ), subject_name );
         } else {
-            add_msg( m_good, _( "%s finishes teaching %s." ), who.disp_name(), subject_name );
+            ccb::sim::messages::push( who.world(),  m_good, _( "%s finishes teaching %s." ), who.disp_name(),
+                                      subject_name );
         }
     }
     act.set_to_null();
@@ -598,7 +600,7 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
 
     if( ccb::domains::character::encumb( who,  bodypart_id( "mouth" ) ) >= 30 ) {
         act.moves_left = 0;
-        add_msg( m_bad, _( "You have trouble breathing, and stop." ) );
+        ccb::sim::messages::push( who.world(),  m_bad, _( "You have trouble breathing, and stop." ) );
     }
 
     if( calendar::once_every( who.world(), 1_minutes ) ) {
@@ -607,7 +609,8 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
                                                     who_ptr );
             who.add_morale( morale_feeling_good, 3, 40 );
             if( vibrator_item.ammo_remaining( who_ptr ) == 0 ) {
-                add_msg( m_info, _( "The %s runs out of batteries." ), vibrator_item.tname() );
+                ccb::sim::messages::push( who.world(),  m_info, _( "The %s runs out of batteries." ),
+                                          vibrator_item.tname() );
             }
         } else {
             //twenty minutes to fill
@@ -617,7 +620,7 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
     // Dead Tired: different kind of relaxation needed
     if( who.get_sleepiness() >= sleepiness_levels::DEAD_TIRED ) {
         act.moves_left = 0;
-        add_msg( m_info, _( "You're too tired to continue." ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You're too tired to continue." ) );
     }
 
     // Vibrator requires that you be able to move around, stretch, etc, so doesn't play

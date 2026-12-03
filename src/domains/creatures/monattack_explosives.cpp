@@ -1,6 +1,7 @@
 #include "mon_internal.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 namespace
 {
@@ -274,7 +275,8 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
         if( data[att].message.empty() ) {
             add_msg_debug( debugmode::DF_MATTACK, "Invalid ammo message in grenadier special." );
         } else {
-            add_msg( m_bad, data[att].message, z->name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_bad,
+                                      data[att].message, z->name() );
         }
     }
 

@@ -11,14 +11,19 @@
 #include "enums.h"
 #include "player_identity.h"
 
-namespace Messages
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+namespace ccb::sim::messages
 {
 // An observer description remains in the local log, but must not be relayed
 // back to the player who already received its first-person counterpart.
-void add_observer_msg( const game_message_params &params, std::string message,
-                       const std::optional<player_id> &owner );
-std::vector<std::pair<std::string, std::string>> recent_messages_for_player(
-            size_t count, const player_id &recipient );
-} // namespace Messages
+void observer( const WorldRuntime *world, const game_message_params &params, std::string message,
+               const std::optional<player_id> &owner );
+std::vector<std::pair<std::string, std::string>> recent_for_player(
+            const WorldRuntime *world, size_t count, const player_id &recipient );
+} // namespace ccb::sim::messages
 
 #endif // CATA_SRC_MESSAGE_ROUTING_H

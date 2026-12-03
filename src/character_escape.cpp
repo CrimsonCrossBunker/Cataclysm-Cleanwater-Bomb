@@ -117,7 +117,8 @@ void ccb::domains::character::try_remove_bear_trap( Character &char_self )
                 mon->remove_effect( effect_beartrap );
                 char_self.remove_effect( effect_beartrap );
                 here.spawn_item( char_self.pos_bub(), itype_beartrap );
-                add_msg( _( "The %s escapes the bear trap!" ), mon->get_name() );
+                ccb::sim::messages::push( char_self.world(),  _( "The %s escapes the bear trap!" ),
+                                          mon->get_name() );
             } else {
                 char_self.add_msg_if_player( m_bad,
                                    _( "Your %s tries to free itself from the bear trap, but can't get loose!" ), mon->get_name() );
@@ -148,7 +149,8 @@ void ccb::domains::character::try_remove_lightsnare( Character &char_self )
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 12 ) ) {
             mon->remove_effect( effect_lightsnare );
             char_self.remove_effect( effect_lightsnare );
-            add_msg( _( "The %s escapes the light snare!" ), mon->get_name() );
+            ccb::sim::messages::push( char_self.world(),  _( "The %s escapes the light snare!" ),
+                                      mon->get_name() );
         }
     } else {
         if( ccb::domains::character::can_escape_trap( char_self,  12 ) ) {
@@ -175,7 +177,8 @@ void ccb::domains::character::try_remove_heavysnare( Character &char_self )
                 char_self.remove_effect( effect_heavysnare );
                 here.spawn_item( char_self.pos_bub(), itype_rope_6 );
                 here.spawn_item( char_self.pos_bub(), itype_snare_trigger );
-                add_msg( _( "The %s escapes the heavy snare!" ), mon->get_name() );
+                ccb::sim::messages::push( char_self.world(),  _( "The %s escapes the heavy snare!" ),
+                                          mon->get_name() );
             }
         }
     } else {
@@ -215,17 +218,20 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
                 const efftype_id effid = grab.get_effect_type()->id;
                 if( !x_in_y( mon->type->melee_skill + mon->type->melee_damage.total_damage(),
                              mon->get_effect_int( effid ) ) ) {
-                    add_msg( m_bad, _( "Your %s tries to break free, but fails!" ), mon->get_name() );
+                    ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s tries to break free, but fails!" ),
+                                              mon->get_name() );
                     return false;
                 } else {
-                    add_msg( m_good, _( "Your %s breaks free from the grab!" ), mon->get_name() );
+                    ccb::sim::messages::push( char_self.world(),  m_good, _( "Your %s breaks free from the grab!" ),
+                                              mon->get_name() );
                     mon->remove_effect( effid );
                 }
             }
         } else {
             // No chivalrous zombies letting you go after pulling you off your horse
             if( one_in( 4 ) ) {
-                add_msg( m_bad, _( "You are pulled from your %s!" ), mon->get_name() );
+                ccb::sim::messages::push( char_self.world(),  m_bad, _( "You are pulled from your %s!" ),
+                                          mon->get_name() );
                 ccb::domains::character::forced_dismount( char_self );
             }
         }
@@ -369,7 +375,8 @@ void ccb::domains::character::try_remove_webs( Character &char_self )
         auto *mon = char_self.body_state().mounted_creature.get();
         if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
                     6 * char_self.get_effect_int( effect_webbed ) ) ) {
-            add_msg( _( "The %s breaks free of the webs!" ), mon->get_name() );
+            ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free of the webs!" ),
+                                      mon->get_name() );
             mon->remove_effect( effect_webbed );
             char_self.remove_effect( effect_webbed );
         }
@@ -390,7 +397,7 @@ void ccb::domains::character::try_remove_impeding_effect( Character &char_self )
             auto *mon = char_self.body_state().mounted_creature.get();
             if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
                         6 * char_self.get_effect_int( eff_id ) ) ) {
-                add_msg( _( "The %s breaks free!" ), mon->get_name() );
+                ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free!" ), mon->get_name() );
                 mon->remove_effect( eff_id );
                 char_self.remove_effect( eff_id );
             }

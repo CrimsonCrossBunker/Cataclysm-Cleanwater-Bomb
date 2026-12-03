@@ -8,6 +8,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -160,7 +161,8 @@ bool npc::do_player_activity()
             current_activity_id = mind_.activity.id();
         } else {
             if( is_player_ally() && attitude == NPCATT_ACTIVITY && !mute_activity ) {
-                add_msg( m_info, string_format( _( "%s completed the assigned task." ), disp_name() ) );
+                ccb::sim::messages::push( world(),  m_info, string_format( _( "%s completed the assigned task." ),
+                                          disp_name() ) );
             }
             current_activity_id = activity_id::NULL_ID();
             revert_after_activity();
@@ -467,7 +469,8 @@ void npc::heal_player( Character &patient )
     // Close enough to heal!
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, patient );
     if( u_see ) {
-        add_msg( _( "%1$s starts healing %2$s." ), disp_name(), patient.disp_name() );
+        ccb::sim::messages::push( patient.world(),  _( "%1$s starts healing %2$s." ), disp_name(),
+                                  patient.disp_name() );
     }
 
     item &used = get_healing_item( ai_cache.can_heal );

@@ -160,7 +160,7 @@ void game::serialize_json( std::ostream &fout )
     }
     json.end_array();
     sim_world().global_variables_instance.serialize( json );
-    Messages::serialize( json );
+    ccb::sim::messages::serialize( &runtime(), json );
     json.member( "unique_npcs", sim_world().unique_npcs );
     json.end_object();
 }
@@ -342,7 +342,7 @@ void game::unserialize_impl( const JsonObject &data )
     data.read( "stats_tracker", *sim_world().stats_tracker_ptr );
     data.read( "achievements_tracker", *sim_world().achievements_tracker_ptr );
     ccb::sim::session::pump_input_events();
-    Messages::deserialize( data );
+    ccb::sim::messages::deserialize( &runtime(), data );
 
 }
 

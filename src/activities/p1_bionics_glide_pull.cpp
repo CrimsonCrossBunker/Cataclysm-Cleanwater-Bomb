@@ -140,7 +140,7 @@ bool handle_autodoc_catastrophic_failure( bionic_operation_guard &guard, Charact
     }
 
     if( u_see ) {
-        add_msg( m_bad, _( "The Autodoc suffers a catastrophic failure." ) );
+        ccb::sim::messages::push( who.world(),  m_bad, _( "The Autodoc suffers a catastrophic failure." ) );
         who.add_msg_player_or_npc( m_bad,
                                    _( "The Autodoc's failure damages you greatly." ),
                                    _( "The Autodoc's failure damages <npcname> greatly." ) );
@@ -188,7 +188,8 @@ bool perform_bionic_operation_midpoint( bionic_operation_guard &guard, Character
 {
     if( !is_installing ) {
         if( u_see && autodoc ) {
-            add_msg( m_info, _( "The Autodoc attempts to carefully extract the bionic." ) );
+            ccb::sim::messages::push( who.world(),  m_info,
+                                      _( "The Autodoc attempts to carefully extract the bionic." ) );
         }
         if( std::optional<bionic *> bio = who.find_bionic_by_uid( removal_uid ) ) {
             ccb::domains::character::perform_uninstall( who, **bio, difficulty, result, skill );
@@ -205,7 +206,8 @@ bool perform_bionic_operation_midpoint( bionic_operation_guard &guard, Character
     }
 
     if( u_see && autodoc ) {
-        add_msg( m_info, _( "The Autodoc attempts to carefully insert the bionic." ) );
+        ccb::sim::messages::push( who.world(),  m_info,
+                                  _( "The Autodoc attempts to carefully insert the bionic." ) );
     }
     if( bid.is_valid() ) {
         const bionic_id upbid = bid->upgraded_bionic;
@@ -344,7 +346,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
     const tripoint_bub_ms actor_pos = who.pos_bub( here );
     if( autodoc ) {
         if( result > 0 ) {
-            add_msg( m_good,
+            ccb::sim::messages::push( who.world(),  m_good,
                      _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
             const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
@@ -353,7 +355,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
                            "Autodoc",
                            "success" );
         } else {
-            add_msg( m_bad,
+            ccb::sim::messages::push( who.world(),  m_bad,
                      _( "The Autodoc jerks back to its resting position after failing the operation." ) );
             const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
@@ -364,10 +366,10 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
         }
     } else {
         if( result > 0 ) {
-            add_msg( m_good,
+            ccb::sim::messages::push( who.world(),  m_good,
                      _( "The operation is a success." ) );
         } else {
-            add_msg( m_bad,
+            ccb::sim::messages::push( who.world(),  m_bad,
                      _( "The operation is a failure." ) );
         }
     }

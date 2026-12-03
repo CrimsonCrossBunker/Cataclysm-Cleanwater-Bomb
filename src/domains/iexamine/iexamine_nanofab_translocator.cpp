@@ -368,7 +368,8 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
         if( item_it->made_of( phase_id::LIQUID ) ) {
             /// @note \EFFECT_DEX decreases chance of spilling gas from a pump
             if( one_in( 10 + you.get_dex() ) ) {
-                add_msg( m_bad, _( "You accidentally spill the %s." ), item_it->type_name() );
+                ccb::sim::messages::push( you.world(),  m_bad, _( "You accidentally spill the %s." ),
+                                          item_it->type_name() );
                 static const auto max_spill_volume = units::from_liter( 1 );
                 const int max_spill_charges = std::max( 1, ccb::domains::items::charges_per_volume( *(item_it),  max_spill_volume ) );
                 /// @note \EFFECT_DEX decreases amount of gas spilled, if gas is spilled from pump
@@ -389,7 +390,7 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
             return;
         }
     }
-    add_msg( m_info, _( "Out of order." ) );
+    ccb::sim::messages::push( you.world(),  m_info, _( "Out of order." ) );
 }
 
 void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
@@ -429,7 +430,7 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
             case ADJUST_ACTIVATION: {
                 if( !activated ) {
                     player_character.translocators.activate_teleporter( omt_loc, examp );
-                    add_msg( m_info, _( "Translocator gate active." ) );
+                    ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
                 } else {
                     const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
                     if( ccb::sim::prompts::confirm_iexamine_yn(
@@ -447,7 +448,7 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
     } else {
         if( !activated ) {
             player_character.translocators.activate_teleporter( omt_loc, examp );
-            add_msg( m_info, _( "Translocator gate active." ) );
+            ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
         } else {
             const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
             if( ccb::sim::prompts::confirm_iexamine_yn(

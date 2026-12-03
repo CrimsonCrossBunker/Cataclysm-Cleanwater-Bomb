@@ -614,7 +614,7 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
             submit( operation::remove_fuel );
             break;
         default:
-            add_msg( m_info, _( "Never mind." ) );
+            ccb::sim::messages::push( you.world(),  m_info, _( "Never mind." ) );
             break;
         case 7:
             submit( operation::quench );

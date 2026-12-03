@@ -10,6 +10,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "messages.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );
@@ -243,14 +244,14 @@ void npc::do_npc_read( bool ebook )
     } else {
         ccb::sim::prompts::inv_ereader_to_use_into( *this, ereader );
         if( !ereader ) {
-            add_msg( _( "Never mind." ) );
+            ccb::sim::messages::push( world(),  _( "Never mind." ) );
             return;
         }
         ccb::sim::prompts::inv_ebookread_into( *this, ereader, book );
     }
 
     if( !book ) {
-        add_msg( _( "Never mind." ) );
+        ccb::sim::messages::push( world(),  _( "Never mind." ) );
         return;
     }
 

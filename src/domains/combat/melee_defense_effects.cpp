@@ -259,9 +259,11 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
     if( tec != tec_none && !defender.is_dead_state() ) {
         const int twenty_percent = std::round( ( 20 * wielded_weapon.type->mat_portion_total ) / 100.0f );
         if( defender.get_stamina() < defender.get_stamina_max() / 3 ) {
-            add_msg( m_bad, _( "You try to counterattack, but you are too exhausted!" ) );
+            ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                      _( "You try to counterattack, but you are too exhausted!" ) );
         } else if( wielded_weapon.made_of( material_glass ) > twenty_percent ) {
-            add_msg( m_bad, _( "The item you are wielding is too fragile to counterattack with!" ) );
+            ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                                      _( "The item you are wielding is too fragile to counterattack with!" ) );
         } else {
             defender.melee_attack( *source, false, tec );
         }

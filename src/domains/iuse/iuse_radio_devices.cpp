@@ -313,7 +313,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
             }
         }
         if( candidates.empty() ) {
-            add_msg( m_info, _( "You don't have any modified tools." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "You don't have any modified tools." ) );
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
@@ -328,7 +329,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
     }
 
     if( !loc ) {
-        add_msg( m_info, _( "Never mind." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info, _( "Never mind." ) );
         return std::nullopt;
     }
 
@@ -337,7 +338,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
         []( const item & e ) {
             return ccb::domains::items::is_toolmod( e ) && !ccb::domains::items::is_irremovable( e );
         } );
-        add_msg( m_info, _( "You remove the %s from the tool." ), mod->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "You remove the %s from the tool." ), mod->tname() );
         p->i_add_or_drop( *mod );
         loc->remove_item( *mod );
         remove_radio_mod( *loc, *p );
@@ -360,7 +362,8 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
         }
     }
     if( radios.empty() ) {
-        add_msg( m_info, _( "You must have an active radio to check for signal direction." ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                  _( "You must have an active radio to check for signal direction." ) );
         return std::nullopt;
     }
     const item radio = *radios.front();
@@ -374,10 +377,12 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
     if( ccb::domains::items::activation_success( *(it) ) ) {
         const tripoint_abs_sm player_pos = p->pos_abs_sm();
         direction angle = direction_from( player_pos.xy(), tref.abs_sm_pos );
-        add_msg( _( "The signal seems strongest to the %s." ), direction_name( angle ) );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                                  _( "The signal seems strongest to the %s." ), direction_name( angle ) );
         return 1;
     } else {
-        add_msg( m_bad, _( "Your %s doesn't seem to pick up any signal at all." ), it->tname() );
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "Your %s doesn't seem to pick up any signal at all." ), it->tname() );
         return std::nullopt;
     }
 }
@@ -452,8 +457,9 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         message = string_format( _( "radio: %s" ), segments[index] );
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
+                                  _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
 
@@ -469,12 +475,14 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
     return 0;
 }
 
-std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms & )
+std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_bub_ms & )
 {
+    const ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
 
     if( !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "Your %s doesn't seem to do anything when you try to scan frequencies." ),
-                 it->tname() );
+        ccb::sim::messages::push(
+            world, m_bad, _( "Your %s doesn't seem to do anything when you try to scan frequencies." ),
+            it->tname() );
         return std::nullopt;
     }
 
@@ -496,7 +504,7 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
     std::vector<radio_tower_reference> options = radio_overmaps( nullptr ).find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
-        add_msg( m_info, "%s", msg );
+        ccb::sim::messages::push( world, m_info, "%s", msg );
         return 1;
     }
     const std::string scan_title = _( "Select a station" );
@@ -542,10 +550,12 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
     return 1;
 }
 
-std::optional<int> iuse::noise_emitter_on( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::noise_emitter_on( Character *const p, item *it,
+        const tripoint_bub_ms &pos )
 {
     if( !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+        ccb::sim::messages::push( p != nullptr ? p->world() : nullptr, m_bad,
+                                  _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
 
@@ -554,10 +564,11 @@ std::optional<int> iuse::noise_emitter_on( Character *, item *it, const tripoint
     return 0;
 }
 
-std::optional<int> iuse::emf_passive_on( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tripoint_bub_ms &pos )
 {
     if( !ccb::domains::items::activation_success( *(it) ) ) {
-        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+        ccb::sim::messages::push( p != nullptr ? p->world() : nullptr, m_bad,
+                                  _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
 

@@ -416,10 +416,11 @@ void build_construction_activity_actor::complete_construction( player_activity &
           ( g != nullptr && &you == &g->runtime().player() ) ) || owned ) {
         for( Character *elem : ccb::domains::character::get_crafting_helpers( you ) ) {
             if( elem->meets_skill_requirements( built ) ) {
-                add_msg( m_info, _( "%s assists you with the work…" ), elem->get_name() );
+                ccb::sim::messages::push( you.world(),  m_info, _( "%s assists you with the work…" ),
+                                          elem->get_name() );
             } else {
                 //NPC near you isn't skilled enough to help
-                add_msg( m_info, _( "%s watches you work…" ), elem->get_name() );
+                ccb::sim::messages::push( you.world(),  m_info, _( "%s watches you work…" ), elem->get_name() );
             }
 
             award_xp( *elem );
@@ -468,8 +469,9 @@ void build_construction_activity_actor::complete_construction( player_activity &
                           calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) );
     }
 
-    add_msg( m_info, _( "%s finished construction: %s." ), you.disp_name( false, true ),
-             built.group->name() );
+    ccb::sim::messages::push( you.world(),  m_info, _( "%s finished construction: %s." ),
+                              you.disp_name( false, true ),
+                              built.group->name() );
     // clear the activity
     act.set_to_null();
     you.body_state().recoil = MAX_RECOIL;
@@ -506,7 +508,7 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
     if( partial_con *const pc = ccb::domains::maps::partial_con_at( here,  examp ) ) {
         if( you.fine_detail_vision_mod() > 4 &&
             !you.has_trait( trait_DEBUG_HS ) ) {
-            add_msg( m_info, _( "It is too dark to construct right now." ) );
+            ccb::sim::messages::push( you.world(),  m_info, _( "It is too dark to construct right now." ) );
             return;
         }
         const construction &built = pc->id.obj();

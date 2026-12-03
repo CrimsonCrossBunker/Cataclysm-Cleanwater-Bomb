@@ -15,6 +15,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -617,7 +618,7 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character &player_chara
         // veh.do_towing_move() may cancel towing, so we need to recheck is_towing here
         if( veh.is_towing() &&
             ccb::domains::vehicles::kinematics::tow_cable_too_far( *veh.tow_data.get_towed() ) ) {
-            add_msg( m_info, _( "A towing cable snaps off of %s." ),
+            ccb::sim::messages::push( player_character.world(),  m_info, _( "A towing cable snaps off of %s." ),
                      veh.tow_data.get_towed()->disp_name() );
             ccb::domains::vehicles::kinematics::invalidate_towing( *veh.tow_data.get_towed(), map_self, true );
         }

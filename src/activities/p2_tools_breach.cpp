@@ -671,12 +671,12 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
             hand_crank_item.ammo_set( itype_battery, hand_crank_item.ammo_remaining() + 1 );
         } else {
             act.set_to_null();
-            add_msg( m_info, _( "You've charged the battery completely." ) );
+            ccb::sim::messages::push( who.world(),  m_info, _( "You've charged the battery completely." ) );
         }
     }
     if( who.get_sleepiness() >= sleepiness_levels::DEAD_TIRED ) {
         act.set_to_null();
-        add_msg( m_info, _( "You're too exhausted to keep cranking." ) );
+        ccb::sim::messages::push( who.world(),  m_info, _( "You're too exhausted to keep cranking." ) );
     }
 }
 

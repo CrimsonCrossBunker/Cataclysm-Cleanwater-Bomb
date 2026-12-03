@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 static const damage_type_id damage_bash( "bash" );
 
 
@@ -208,7 +209,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
         //~ %2$s: first part name
         //~ %3$s: second vehicle display name (with "the")
         //~ %4$s: second part name
-        add_msg( m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
+        ccb::sim::messages::push( you.world(),  m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
                  veh.name, vp1.info().name(),
                  veh2.disp_name(), vp2.info().name() );
     }

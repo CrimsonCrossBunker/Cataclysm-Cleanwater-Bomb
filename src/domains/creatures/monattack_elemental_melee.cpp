@@ -7,6 +7,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -212,7 +213,8 @@ bool mattack::shockstorm( monster *z )
         game_message_type msg_type = ( g != nullptr &&
                                        target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
                                      m_bad : m_neutral;
-        add_msg( msg_type, _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
+        ccb::sim::messages::push( player_character.world(),  msg_type,
+                                  _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
     }
     if( !player_character.is_deaf() ) {
         sfx::play_variant_sound( "fire_gun", "bio_lightning", sfx::get_heard_volume( z_pos ) );
@@ -357,7 +359,8 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
         here.remove_trap( raised.first );
     }
     if( sees_necromancer ) {
-        add_msg( m_info, _( "You feel a strange pulse of energy from the %s." ), z->name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "You feel a strange pulse of energy from the %s." ), z->name() );
     }
     z->remove_effect( effect_raising );
     z->mod_moves( -z->type->speed );
@@ -370,9 +373,10 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
     }
     zed->make_ally( *z );
     if( player_character.sees( here, *zed ) ) {
-        add_msg( m_warning, _( "A nearby %s rises from the dead!" ), zed->name() );
+        ccb::sim::messages::push( player_character.world(),  m_warning,
+                                  _( "A nearby %s rises from the dead!" ), zed->name() );
     } else if( sees_necromancer ) {
-        add_msg( m_info, _( "But nothing seems to happen." ) );
+        ccb::sim::messages::push( player_character.world(),  m_info, _( "But nothing seems to happen." ) );
     }
 }
 
@@ -424,7 +428,8 @@ bool mattack::resurrect( monster *z )
         found_eligible_corpse = true;
         if( raising_level == 0 ) {
             if( sees_necromancer ) {
-                add_msg( m_info, _( "The %s throws its arms wide." ), z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info, _( "The %s throws its arms wide." ),
+                                          z->name() );
             }
             while( z->get_moves() >= 0 ) {
                 z->add_effect( effect_raising, 1_minutes );
@@ -442,7 +447,8 @@ bool mattack::resurrect( monster *z )
     if( corpses.empty() ) {
         if( found_eligible_corpse ) {
             if( sees_necromancer && x_in_y( 1, std::sqrt( lowest_raise_score / 30.0 ) ) ) {
-                add_msg( m_info, _( "The %s gesticulates wildly." ), z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info, _( "The %s gesticulates wildly." ),
+                                          z->name() );
             }
             while( z->get_moves() >= 0 ) {
                 z->add_effect( effect_raising, 1_minutes );
@@ -556,7 +562,8 @@ bool mattack::lunge( monster *z )
             }
             z->mod_moves( z->get_speed() * 2.0 );
             if( seen ) {
-                add_msg( _( "The %1$s lunges for %2$s!" ), z->name(), target->disp_name() );
+                ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                          _( "The %1$s lunges for %2$s!" ), z->name(), target->disp_name() );
             }
             return true;
         }
@@ -672,13 +679,16 @@ bool mattack::evolve_kill_strike( monster *z )
         const std::string upgrade_name = z->name();
         const bool can_see_z_upgrade = player_character.sees( here, *z );
         if( could_see_z && can_see_z_upgrade ) {
-            add_msg( m_warning, _( "The %1$s burrows within %2$s corpse and a %3$s emerges from the remains!" ),
-                     old_name,
-                     target_name, upgrade_name );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "The %1$s burrows within %2$s corpse and a %3$s emerges from the remains!" ),
+                                      old_name,
+                                      target_name, upgrade_name );
         } else if( could_see_z ) {
-            add_msg( m_warning, _( "The %1$s burrows within %2$s corpse!" ), old_name, target_name );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "The %1$s burrows within %2$s corpse!" ), old_name, target_name );
         } else if( can_see_z_upgrade ) {
-            add_msg( m_warning, _( "A %1$s emerges from %2$s corpse!" ), upgrade_name, target_name );
+            ccb::sim::messages::push( player_character.world(),  m_warning,
+                                      _( "A %1$s emerges from %2$s corpse!" ), upgrade_name, target_name );
         }
     }
     return true;

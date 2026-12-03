@@ -530,7 +530,7 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
             throw std::invalid_argument(
                 "services.messages.add message exceeds its native string limit" );
         }
-        ::add_msg(
+        ccb::sim::messages::push( owner->world_runtime,
             game_message_params( platform_message_type(
                                      type.value_or( "neutral" ) ) ), message );
         return true;

@@ -6,6 +6,11 @@
 
 #include "lua_platform_sol.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -14,7 +19,8 @@ namespace cata::lua_platform
 void install_time_api(
     sol::table &services,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_write );
+    const std::function<void()> &require_write,
+    const std::function<ccb::sim::WorldRuntime *()> &resolve_world );
 
 } // namespace cata::lua_platform
 

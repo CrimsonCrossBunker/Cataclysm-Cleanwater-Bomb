@@ -172,8 +172,9 @@ struct butchery_product {
     bool direct_placement = false;
 };
 
-static void butcher_dissect_item( const item &what, const tripoint_bub_ms &pos,
-                                  const time_point &age, const int roll, std::vector<butchery_product> &products )
+static void butcher_dissect_item( const ccb::sim::WorldRuntime *const world, const item &what,
+                                  const tripoint_bub_ms &pos, const time_point &age, const int roll,
+                                  std::vector<butchery_product> &products )
 {
     if( roll < 0 ) {
         return;
@@ -181,10 +182,10 @@ static void butcher_dissect_item( const item &what, const tripoint_bub_ms &pos,
     const bool success = check_butcher_dissect( roll );
     if( ccb::domains::items::is_bionic( what ) && !success ) {
         item burnt_out_cbm( itype_burnt_out_bionic, age );
-        add_msg( m_good, _( "You discover a %s!" ), burnt_out_cbm.tname() );
+        ccb::sim::messages::push( world, m_good, _( "You discover a %s!" ), burnt_out_cbm.tname() );
         products.push_back( { std::move( burnt_out_cbm ), pos, false, true } );
     } else if( success ) {
-        add_msg( m_good, _( "You discover a %s!" ), what.tname() );
+        ccb::sim::messages::push( world, m_good, _( "You discover a %s!" ), what.tname() );
         products.push_back( { what, pos, false, true } );
     }
 }
@@ -1122,7 +1123,8 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
             const int roll = std::max( 0, butchery - corpse_item.damage_level() );
             add_msg_debug( debugmode::DF_ACT_BUTCHER, "Roll penalty for corpse damage = %s",
                            0 - corpse_item.damage_level() );
-            butcher_dissect_item( *it, you.pos_bub(), calendar::now( you.world() ), roll, products );
+            butcher_dissect_item( you.world(), *it, you.pos_bub(), calendar::now( you.world() ), roll,
+                                  products );
         }
         if( dissectable_num > 0 ) {
             practice += dissectable_practice / dissectable_num;

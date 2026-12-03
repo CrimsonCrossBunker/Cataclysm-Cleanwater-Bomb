@@ -115,4 +115,53 @@ void MessageSink::clear()
     buffer_.clear();
 }
 
+void WorldMessages::push( std::string text, const int type, const int flags )
+{
+    if( backend_ ) {
+        backend_->push( std::move( text ), type, flags, nullptr );
+        return;
+    }
+    if( !active_ || text.empty() ) {
+        return;
+    }
+    entries_.emplace_back( std::string(), std::move( text ) );
+}
+
+void WorldMessages::clear()
+{
+    if( backend_ ) {
+        backend_->clear();
+        return;
+    }
+    entries_.clear();
+    active_ = true;
+}
+
+void WorldMessages::deactivate()
+{
+    if( backend_ ) {
+        backend_->deactivate();
+        return;
+    }
+    active_ = false;
+}
+
+std::size_t WorldMessages::size() const
+{
+    if( backend_ ) {
+        return backend_->size();
+    }
+    return entries_.size();
+}
+
+std::vector<std::pair<std::string, std::string>> WorldMessages::recent(
+            std::size_t count, const bool formatted ) const
+{
+    if( backend_ ) {
+        return backend_->recent( count, formatted, nullptr );
+    }
+    count = std::min( count, entries_.size() );
+    return { entries_.end() - static_cast<std::ptrdiff_t>( count ), entries_.end() };
+}
+
 } // namespace ccb::sim

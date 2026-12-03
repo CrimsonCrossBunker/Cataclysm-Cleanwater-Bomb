@@ -137,11 +137,12 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     const int fail_type = std::min( 5, failure_level );
 
     if( fail_type <= 0 ) {
-        add_msg( m_neutral, _( "The removal fails without incident." ) );
+        ccb::sim::messages::push( char_self.world(),  m_neutral,
+                                  _( "The removal fails without incident." ) );
         return;
     }
 
-    add_msg( m_neutral, _( "The removal is a failure." ) );
+    ccb::sim::messages::push( char_self.world(),  m_neutral, _( "The removal is a failure." ) );
     std::set<bodypart_id> bp_hurt;
     switch( fail_type ) {
         case 1:
@@ -212,24 +213,28 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     if( u_see ||
         &patient == &( patient.world() != nullptr ? patient.world()->u() : g->runtime().u() ) ) {
         if( fail_type <= 0 ) {
-            add_msg( m_neutral, _( "The removal fails without incident." ) );
+            ccb::sim::messages::push( char_self.world(),  m_neutral,
+                                      _( "The removal fails without incident." ) );
             return;
         }
         switch( rng( 1, 5 ) ) {
             case 1:
-                add_msg( m_mixed, _( "The %s flub the operation." ), installer.name() );
+                ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The %s flub the operation." ),
+                                          installer.name() );
                 break;
             case 2:
-                add_msg( m_mixed, _( "The %s messes up the operation." ), installer.name() );
+                ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The %s messes up the operation." ),
+                                          installer.name() );
                 break;
             case 3:
-                add_msg( m_mixed, _( "The operation fails." ) );
+                ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The operation fails." ) );
                 break;
             case 4:
-                add_msg( m_mixed, _( "The operation is a failure." ) );
+                ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The operation is a failure." ) );
                 break;
             case 5:
-                add_msg( m_mixed, _( "The %s screws up the operation." ), installer.name() );
+                ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The %s screws up the operation." ),
+                                          installer.name() );
                 break;
         }
     }
@@ -298,9 +303,10 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
                                   g->runtime().player();
 
-    const auto notify_uninstall_popup = []( const char *source, const std::string &msg ) {
+    const auto notify_uninstall_popup = [&player_character]( const char *source,
+    const std::string & msg ) {
         if( ccb::sim::prompts::notify_gameplay_popup( source, msg ) ) {
-            add_msg( m_info, "%s", msg );
+            ccb::sim::messages::push( player_character.world(),  m_info, "%s", msg );
         }
     };
 
@@ -510,7 +516,7 @@ bool remove_dependent_bionics_on_uninstall( Character &char_self,
         if( !char_self.find_bionic_by_uid( dependent_uid ) ) {
             continue;
         }
-        add_msg( m_neutral, _( "%s removed with %s." ),
+        ccb::sim::messages::push( char_self.world(),  m_neutral, _( "%s removed with %s." ),
                  dependent_id->name.translated(), bio_id->name.translated() );
         ( *( char_self.world() != nullptr &&
              char_self.world()->events() != nullptr ? char_self.world()->events() :
@@ -569,7 +575,8 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         char_self.add_msg_player_or_npc(
             m_neutral, _( "Your parts are jiggled back into their familiar places." ),
             _( "<npcname>'s parts are jiggled back into their familiar places." ) );
-        add_msg( m_good, _( "Successfully removed %s." ), bio_id.obj().name );
+        ccb::sim::messages::push( char_self.world(),  m_good, _( "Successfully removed %s." ),
+                                  bio_id.obj().name );
         char_self.remove_bionic( **bio_opt );
         if( !character_reference ) {
             return;

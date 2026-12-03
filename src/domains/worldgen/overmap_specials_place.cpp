@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 void city_buildings::load( const JsonObject &jo, const std::string &src )
 {
     // Just an alias
@@ -511,7 +512,7 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
         } else {
             msg = msg.append( "<unknown>" );
         }
-        add_msg( _( msg ) );
+        ccb::sim::messages::push( om.world(),  _( msg ) );
     }
 }
 

@@ -760,7 +760,8 @@ std::optional<int> iuse::call_of_tindalos( Character *p, item *, const tripoint_
     for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 12 ) ) {
         if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
             here.add_field( dest, fd_tindalos_rift, 3 );
-            add_msg( m_info, _( "You hear a low-pitched echoing howl." ) );
+            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+                                      _( "You hear a low-pitched echoing howl." ) );
         }
     }
     return 1;

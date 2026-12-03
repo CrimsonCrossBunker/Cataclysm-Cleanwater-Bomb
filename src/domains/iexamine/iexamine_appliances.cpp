@@ -198,20 +198,22 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
     map_stack items = here.i_at( examp );
     for( const item &i : items ) {
         if( i.typeId() == itype_chem_carbide ) {
-            add_msg( _( "This furnace already contains calcium carbide." ) );
-            add_msg( _( "Remove it before activating the arc furnace again." ) );
+            ccb::sim::messages::push( you.world(),  _( "This furnace already contains calcium carbide." ) );
+            ccb::sim::messages::push( you.world(),  _( "Remove it before activating the arc furnace again." ) );
             return;
         } else if( ccb::domains::items::made_of_any( i,  arcfurnaceable ) ) {
             fuel_present = true;
         } else {
-            add_msg( m_bad, _( "This furnace contains %s, which can't be made into calcium carbide!" ),
-                     i.tname( 1, false ) );
+            ccb::sim::messages::push( you.world(),  m_bad,
+                                      _( "This furnace contains %s, which can't be made into calcium carbide!" ),
+                                      i.tname( 1, false ) );
             return;
         }
     }
 
     if( !fuel_present ) {
-        add_msg( _( "This furnace is empty.  Fill it with powdered coke and lime mix, and try again." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This furnace is empty.  Fill it with powdered coke and lime mix, and try again." ) );
         return;
     }
 
@@ -229,16 +231,19 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
     const itype *char_type = item::find_type( itype_unfinished_cac2 );
     int char_charges = char_type->charges_per_volume( ( 100 - loss ) * total_volume / 100 );
     if( char_charges < 1 ) {
-        add_msg( _( "The batch in this furnace is too small to yield usable calcium carbide." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "The batch in this furnace is too small to yield usable calcium carbide." ) );
         return;
     }
     //arc furnaces require a huge amount of current, so 1 full storage battery would work as a stand in
     if( ccb::domains::character::available_ups( you ) < 1250_kJ ) {
-        add_msg( _( "This furnace is ready to be turned on, but you lack a UPS with sufficient power." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This furnace is ready to be turned on, but you lack a UPS with sufficient power." ) );
         return;
     } else {
-        add_msg( _( "This furnace contains %s %s of material, and is ready to be turned on." ),
-                 format_volume( total_volume ), volume_units_abbr() );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This furnace contains %s %s of material, and is ready to be turned on." ),
+                                  format_volume( total_volume ), volume_units_abbr() );
         const std::string prompt_msg = _( "Turn on the furnace?" );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::arcfurnace_turn_on", prompt_msg ) ) {
@@ -252,7 +257,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
     item result( itype_unfinished_cac2, calendar::now( you.world() ) );
     result.charges = char_charges;
     here.add_item( examp, result );
-    add_msg( _( "You turn on the furnace." ) );
+    ccb::sim::messages::push( you.world(),  _( "You turn on the furnace." ) );
 }
 
 void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )

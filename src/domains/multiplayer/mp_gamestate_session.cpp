@@ -191,14 +191,16 @@ void mp_start_pending_host()
                     g->sim_world().north_america_world
         };
     } catch( const std::exception &error ) {
-        add_msg( m_bad, _( "Unable to start multiplayer host: %s" ), error.what() );
+        ccb::sim::messages::push( mp_session().world(),  m_bad, _( "Unable to start multiplayer host: %s" ),
+                                  error.what() );
         set_host_mode( false );
         return;
     }
     if( !mp_session().hosting.start( request.port, request.password, request.version,
                                      mp_session().host_info, request.room_players ) ) {
         mp_log( "[ccb-mp] HOST-START failed: " + mp_session().hosting.error() );
-        add_msg( m_bad, _( "Unable to start multiplayer host: %s" ), mp_session().hosting.error() );
+        ccb::sim::messages::push( mp_session().world(),  m_bad, _( "Unable to start multiplayer host: %s" ),
+                                  mp_session().hosting.error() );
         set_host_mode( false );
     }
 }

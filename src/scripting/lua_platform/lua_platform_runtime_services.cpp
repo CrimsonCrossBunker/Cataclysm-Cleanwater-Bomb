@@ -573,15 +573,17 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
         return std::nullopt;
     }
     if( returned.get_type() != sol::type::number || !returned.is<lua_Integer>() ) {
-        ::add_msg( m_bad,
-                   to_translation( "Lua-first item handler must return an integer or nil." ).translated() );
+        ccb::sim::messages::push(
+            owner->world_runtime, m_bad,
+            to_translation( "Lua-first item handler must return an integer or nil." ).translated() );
         return std::nullopt;
     }
     const lua_Integer native_result = returned.as<lua_Integer>();
     if( native_result < std::numeric_limits<int>::min() ||
         native_result > std::numeric_limits<int>::max() ) {
-        ::add_msg( m_bad,
-                   to_translation( "Lua-first item handler result is outside the native range." ).translated() );
+        ccb::sim::messages::push(
+            owner->world_runtime, m_bad,
+            to_translation( "Lua-first item handler result is outside the native range." ).translated() );
         return std::nullopt;
     }
     if( native_result != 0 ) {
@@ -715,10 +717,14 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
         const std::shared_ptr<runtime> owner = weak.lock();
         return calendar::now( owner ? owner->world_runtime : nullptr );
     };
+    const auto resolve_world = [weak]() -> ccb::sim::WorldRuntime * {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return owner ? owner->world_runtime : nullptr;
+    };
     cata::lua_platform::install_value_type_api(
         lua, services, make_require_values_guard( weak ), current_time );
     cata::lua_platform::install_registry_api( lua, services, rd, rd );
-    cata::lua_platform::install_time_api( services, rd, wr );
+    cata::lua_platform::install_time_api( services, rd, wr, resolve_world );
     cata::lua_platform::install_game_handle_api( lua, services, rt, wg, rd );
     cata::lua_platform::install_creature_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_effect_api( services, rt, wg, rd, wr );
@@ -751,7 +757,8 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
     rt_services_detail::install_services_world_extras( services, ctx );
     cata::lua_platform::install_overmap_api( services, rt, wg, rd, wr, ctx.random_index );
     cata::lua_platform::install_snapshot_api( services, rt, wg, rd, current_time );
-    cata::lua_platform::install_world_info_api( services, rd, wr, ctx.has_callback );
+    cata::lua_platform::install_world_info_api(
+        services, rd, wr, ctx.has_callback, resolve_world );
     rt_services_detail::install_services_text_random( lua, services, ctx );
     rt_services_detail::install_services_gameplay_events( lua, services, ctx );
     cata::lua_platform::install_game_interaction_api( services, wr, ctx.has_callback );

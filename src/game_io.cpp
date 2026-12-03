@@ -676,7 +676,7 @@ bool game::load( const save_t &name )
 
     ccb::sim::session::loading_ui_done();
     if( recovering_transition ) {
-        add_msg( m_warning,
+        ccb::sim::messages::push( here.world(),  m_warning,
                  _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
     }
     return true;
@@ -1070,7 +1070,7 @@ bool game::save()
                 platform_state_saved = cata::lua_platform::save_persistent_state(
                                            platform_state_error );
                 if( !platform_state_saved ) {
-                    add_msg( m_warning,
+                    ccb::sim::messages::push( &runtime(),  m_warning,
                              _( "Game saved, but Lua-first Platform state could not be saved: %s" ),
                              platform_state_error );
                     if( sim_world().dimension_checkpoint_pending ) {
@@ -1097,7 +1097,7 @@ bool game::save()
 #endif
             if( sim_world().dimension_checkpoint_pending &&
                 !save_snapshot::finish_dimension_transition( PATH_INFO::world_base_save_path() ) ) {
-                add_msg( m_warning,
+                ccb::sim::messages::push( ( wf != nullptr ? wf->world() : nullptr ),  m_warning,
                          _( "Could not complete the dimension travel checkpoint.  Saving will be retried." ) );
                 if constexpr( cata::lua_platform::is_enabled() ) {
                     cata::lua_platform::after_save( false, "dimension recovery marker could not be removed" );
@@ -1244,7 +1244,7 @@ void game::quicksave( bool automatic )
     quicksave_in_progress = true;
     if( cata_mp::is_client_mode() ) {
         if( !save() ) {
-            add_msg( m_bad, _( "Could not save your exploration memory." ) );
+            ccb::sim::messages::push( &runtime(),  m_bad, _( "Could not save your exploration memory." ) );
         }
         return;
     }
@@ -1255,7 +1255,7 @@ void game::quicksave( bool automatic )
         !cur->world_saves.empty() && !finishing_dimension_rollback ) {
         return;
     }
-    add_msg( m_info, _( "Saving game, this may take a while." ) );
+    ccb::sim::messages::push( &runtime(),  m_info, _( "Saving game, this may take a while." ) );
 
     time_t now = std::time( nullptr ); //timestamp for start of saving procedure
 
@@ -1321,7 +1321,7 @@ void game::quickload()
     }
 
     if( reload_active_save( save_file ) ) {
-        add_msg( _( "Quick load successful!" ) );
+        ccb::sim::messages::push( &runtime(),  _( "Quick load successful!" ) );
         sim_world().moves_since_last_save = 0;
         sim_world().last_save_timestamp = std::time( nullptr );
     } else {
@@ -1362,7 +1362,7 @@ void game::snapshot_menu()
             discard_dimension_rollback_snapshot();
             if( save_snapshot::make_snapshot( world_dir, sel.new_name, sim_world().u.get_name(),
                                               to_turn<int>( calendar::now( runtime() ) ) ) ) {
-                add_msg( _( "Snapshot \"%s\" saved." ), sel.new_name );
+                ccb::sim::messages::push( &runtime(),  _( "Snapshot \"%s\" saved." ), sel.new_name );
             } else {
                 ccb::sim::prompts::prompt_gameplay_getkey(
                     "game_io::snapshot_create_failed", _( "Failed to create the snapshot." ) );
@@ -1405,7 +1405,7 @@ void game::snapshot_menu()
 
         const save_t save_file = save_t::from_save_id( sim_world().u.get_save_id() );
         if( reload_active_save( save_file ) ) {
-            add_msg( _( "Snapshot \"%s\" loaded." ), sel.chosen.name );
+            ccb::sim::messages::push( &runtime(),  _( "Snapshot \"%s\" loaded." ), sel.chosen.name );
         } else {
             ccb::sim::prompts::prompt_gameplay_getkey(
                 "game_io::snapshot_reload_failed", _( "Snapshot restored on disk, but reloading failed." ) );
@@ -1494,7 +1494,8 @@ void game::ensure_dimension_rollback_snapshot()
     if( !save_snapshot::dimension_rollback_exists( world_dir ) &&
         !save_snapshot::make_dimension_rollback( world_dir, sim_world().u.get_name(),
                 to_turn<int>( calendar::now( runtime() ) ) ) ) {
-        add_msg( m_warning, _( "Could not preserve the last save before dimension travel." ) );
+        ccb::sim::messages::push( &runtime(),  m_warning,
+                                  _( "Could not preserve the last save before dimension travel." ) );
     }
 }
 
@@ -1510,7 +1511,8 @@ void game::discard_dimension_rollback_snapshot()
     }
     if( save_snapshot::dimension_rollback_exists( world_dir ) &&
         !save_snapshot::delete_dimension_rollback( world_dir ) ) {
-        add_msg( m_warning, _( "Could not remove the outdated dimension rollback save." ) );
+        ccb::sim::messages::push( &runtime(),  m_warning,
+                                  _( "Could not remove the outdated dimension rollback save." ) );
     }
 }
 

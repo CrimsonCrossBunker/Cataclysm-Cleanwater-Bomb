@@ -170,8 +170,9 @@ std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_
     if( p == nullptr || p != &( p->world() != nullptr ? p->world()->u() : g->runtime().u() ) ) {
         return std::nullopt;
     }
-    if( ccb::domains::items::get_container_pockets( *(it) ).empty() ) {
-        add_msg( m_warning, _( "Your %s does not have any pockets to contain modules." ), it->tname() );
+    if( ccb::domains::items::get_container_pockets( *( it ) ).empty() ) {
+        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+                                  _( "Your %s does not have any pockets to contain modules." ), it->tname() );
         return std::nullopt;
     }
     p->mod_moves( -ccb::sim::prompts::run_exosuit_interact_ui( it ) );

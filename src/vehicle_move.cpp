@@ -1334,11 +1334,12 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
             if( veh.player_is_driving_this_veh( &here ) ) {
                 if( time_stunned > 0_turns ) {
                     //~ 1$s - vehicle name, 2$s - part name, 3$s - NPC or monster
-                    add_msg( m_warning, _( "Your %1$s's %2$s rams into %3$s and stuns it!" ),
-                             veh.name, vp.name(), ret.target_name );
+                    ccb::sim::messages::push( here.world(),  m_warning,
+                                              _( "Your %1$s's %2$s rams into %3$s and stuns it!" ),
+                                              veh.name, vp.name(), ret.target_name );
                 } else {
                     //~ 1$s - vehicle name, 2$s - part name, 3$s - NPC or monster
-                    add_msg( m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
+                    ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
                              veh.name, vp.name(), ret.target_name );
                 }
             }
@@ -1353,11 +1354,12 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
         if( veh.player_is_driving_this_veh( &here ) ) {
             if( !snd.empty() ) {
                 //~ 1$s - vehicle name, 2$s - part name, 3$s - collision object name, 4$s - sound message
-                add_msg( m_warning, _( "Your %1$s's %2$s rams into %3$s with a %4$s!" ),
-                         veh.name, vp.name(), ret.target_name, snd );
+                ccb::sim::messages::push( here.world(),  m_warning,
+                                          _( "Your %1$s's %2$s rams into %3$s with a %4$s!" ),
+                                          veh.name, vp.name(), ret.target_name, snd );
             } else {
                 //~ 1$s - vehicle name, 2$s - part name, 3$s - collision object name
-                add_msg( m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
+                ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s's %2$s rams into %3$s!" ),
                          veh.name, vp.name(), ret.target_name );
             }
         }
@@ -1659,9 +1661,11 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
     if( seen && damage_done ) {
         if( known ) {
             //~ %1$s: name of the vehicle; %2$s: name of the related vehicle part; %3$s: trap name
-            add_msg( m_bad, _( "The %1$s's %2$s runs over %3$s." ), veh_self.name, vp_wheel.name(), tr.name() );
+            ccb::sim::messages::push( player_character.world(),  m_bad, _( "The %1$s's %2$s runs over %3$s." ),
+                                      veh_self.name, vp_wheel.name(), tr.name() );
         } else {
-            add_msg( m_bad, _( "The %1$s's %2$s runs over something." ), veh_self.name, vp_wheel.name() );
+            ccb::sim::messages::push( player_character.world(),  m_bad,
+                                      _( "The %1$s's %2$s runs over something." ), veh_self.name, vp_wheel.name() );
         }
     }
 
@@ -1702,7 +1706,8 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
                 // hard to miss!
                 const std::string direction = direction_name( direction_from( player_character.pos_bub(), p ) );
                 if( tr.id != tr_thick_ice ) {
-                    add_msg( _( "You've spotted a %1$s to the %2$s!" ), tr.name(), direction );
+                    ccb::sim::messages::push( player_character.world(),  _( "You've spotted a %1$s to the %2$s!" ),
+                                              tr.name(), direction );
                 }
             }
         }
@@ -2019,7 +2024,7 @@ void ccb::domains::vehicles::kinematics::possibly_recover_from_skid( vehicle &ve
     // Threshold of recovery is Gaussianesque.
 
     if( std::fabs( dot ) * 100 > dice( 9, 20 ) ) {
-        add_msg( _( "The %s recovers from its skid." ), veh_self.name );
+        ccb::sim::messages::push( veh_self.world(),  _( "The %s recovers from its skid." ), veh_self.name );
         // face_vec takes over.
         veh_self.skidding = false;
         // Wheels absorb horizontal velocity.
@@ -2442,9 +2447,10 @@ vehicle *ccb::domains::vehicles::kinematics::act_on_map( vehicle &veh_self,  map
         if( !should_fall ) {
             veh_self.stop( here );
             if( veh_self.floating.empty() ) {
-                add_msg( m_info, _( "Your %s can't move on this terrain." ), veh_self.name );
+                ccb::sim::messages::push( here.world(),  m_info, _( "Your %s can't move on this terrain." ),
+                                          veh_self.name );
             } else {
-                add_msg( m_info, _( "Your %s is beached." ), veh_self.name );
+                ccb::sim::messages::push( here.world(),  m_info, _( "Your %s is beached." ), veh_self.name );
             }
             return (&veh_self);
         }

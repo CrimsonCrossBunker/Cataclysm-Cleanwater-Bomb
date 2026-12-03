@@ -99,7 +99,7 @@ bool cancel_auto_move( Character &you, const std::string &text )
     ccb::sim::session::invalidate_main_ui();
     if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_auto_move",
                                 string_format( _( "%s Cancel auto move?" ), text ) ) ) {
-        add_msg( m_warning, _( "%s Auto move canceled." ), text );
+        ccb::sim::messages::push( you.world(),  m_warning, _( "%s Auto move canceled." ), text );
         ccb::domains::character::abort_automove( you );
         return true;
     }

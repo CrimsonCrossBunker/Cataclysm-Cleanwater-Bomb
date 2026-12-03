@@ -97,7 +97,7 @@ void flush_client_craft_notices( inventory_activity_client_state &view )
         const distraction_type type = notice.alarm ? distraction_type::noise :
                                       distraction_type::craft_step_complete;
         if( !interrupt || !g->cancel_activity_or_ignore_query( type, notice.message ) ) {
-            add_msg( m_info, notice.message );
+            ccb::sim::messages::push( mp_session().world(), m_info, notice.message );
         }
     }
 }
@@ -191,11 +191,11 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         if( spellbook ) {
             const restore_on_out_of_scope restore_rng( rng_get_engine() );
             if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
-                add_msg( m_bad, _( "You cannot cast spells at this moment." ) );
+                ccb::sim::messages::push( who.world(),  m_bad, _( "You cannot cast spells at this moment." ) );
             } else if( !who.progression().magic->knows_spell() ) {
-                add_msg( m_bad, _( "You don't know any spells to cast." ) );
+                ccb::sim::messages::push( who.world(),  m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
-                add_msg( m_info, _( "Cast a spell first" ) );
+                ccb::sim::messages::push( who.world(),  m_info, _( "Cast a spell first" ) );
             } else {
                 spell_id selected = spell_id::NULL_ID();
                 if( recast ) {

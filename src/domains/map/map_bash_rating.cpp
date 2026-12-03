@@ -8,6 +8,7 @@
 #include "calendar.h"
 
 #include "game.h"
+#include "messages.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
 static const furn_str_id furn_f_wreckage( "f_wreckage" );
@@ -484,7 +485,7 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
     const bool player_sees_damage = player_character.sees( map_self, p );
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
-            add_msg( m_bad, msg );
+            ccb::sim::messages::push( rt,  m_bad, msg );
         }
     }
 }

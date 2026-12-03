@@ -539,11 +539,11 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
             enchant_vals::mod::MOTION_ALARM, 0 ) ) {
         if( ccb::domains::character::has_active_bionic( u, bio_alarm ) ) {
             ccb::domains::character::mod_power_level( u, -bio_alarm->power_trigger );
-            add_msg( m_warning, _( "Your motion alarm goes off!" ) );
+            ccb::sim::messages::push( u.world(),  m_warning, _( "Your motion alarm goes off!" ) );
             g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
                                                     _( "Your motion alarm goes off!" ) );
         } else {
-            add_msg( m_warning, _( "You suddenly feel alerted!" ) );
+            ccb::sim::messages::push( u.world(),  m_warning, _( "You suddenly feel alerted!" ) );
             g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
                                                     _( "Your instincts warn you for danger!" ) );
         }
@@ -634,7 +634,7 @@ static void process_single_npc_turn( game &g_inst, map &m, npc &guy, bool region
     // If we spun too long trying to decide what to do (without spending moves),
     // Invoke cognitive suspension to prevent an infinite loop.
     if( turns == 10 ) {
-        add_msg( _( "%s faints!" ), guy.get_name() );
+        ccb::sim::messages::push( guy.world(),  _( "%s faints!" ), guy.get_name() );
         guy.reboot();
     }
 

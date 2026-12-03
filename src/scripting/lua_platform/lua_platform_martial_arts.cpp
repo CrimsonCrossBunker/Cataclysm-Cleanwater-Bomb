@@ -211,7 +211,7 @@ sol::table learn_state(
         snapshot_state( state, *character, id );
     if( !known_before ) {
         character->progression().martial_arts_data->learn_style(
-            id, character->script_actor_kind() == "avatar" );
+            id, character->script_actor_kind() == "avatar", character->world() );
     }
     sol::table value = state.create_table();
     value["changed"] =

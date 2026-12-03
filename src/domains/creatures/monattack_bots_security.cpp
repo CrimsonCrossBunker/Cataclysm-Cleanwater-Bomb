@@ -2,6 +2,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "messages.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -56,17 +57,19 @@ bool mattack::photograph( monster *z )
         // And you're wearing your badge
         if( player_character.is_wearing( itype_badge_deputy ) ) {
             if( one_in( 3 ) ) {
-                add_msg( m_info, _( "The %s flashes a LED and departs.  Human officer on scene." ),
-                         z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s flashes a LED and departs.  Human officer on scene." ),
+                                          z->name() );
                 z->no_corpse_quiet = true;
                 z->no_extra_death_drops = true;
                 z->die( &here, nullptr );
                 return false;
             } else {
-                add_msg( m_info,
-                         _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
-                         z->name() );
-                add_msg( m_info, _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
+                                          z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
                 return true;
             }
         }
@@ -76,17 +79,19 @@ bool mattack::photograph( monster *z )
         // And you have your shield on
         if( player_character.is_wearing( itype_badge_detective ) ) {
             if( one_in( 4 ) ) {
-                add_msg( m_info, _( "The %s flashes a LED and departs.  Human officer on scene." ),
-                         z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s flashes a LED and departs.  Human officer on scene." ),
+                                          z->name() );
                 z->no_corpse_quiet = true;
                 z->no_extra_death_drops = true;
                 z->die( &here, nullptr );
                 return false;
             } else {
-                add_msg( m_info,
-                         _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
-                         z->name() );
-                add_msg( m_info, _( "Ops used to do that in case you needed backup…" ) );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s acknowledges you as an officer responding, but hangs around to watch." ),
+                                          z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "Ops used to do that in case you needed backup…" ) );
                 return true;
             }
         }
@@ -94,16 +99,19 @@ bool mattack::photograph( monster *z )
         // And you're wearing your badge
         if( player_character.is_wearing( itype_badge_swat ) ) {
             if( one_in( 3 ) ) {
-                add_msg( m_info, _( "The %s flashes a LED and departs.  SWAT's working the area." ),
-                         z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s flashes a LED and departs.  SWAT's working the area." ),
+                                          z->name() );
                 z->no_corpse_quiet = true;
                 z->no_extra_death_drops = true;
                 z->die( &here, nullptr );
                 return false;
             } else {
-                add_msg( m_info, _( "The %s acknowledges you as SWAT onsite, but hangs around to watch." ),
-                         z->name() );
-                add_msg( m_info, _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "The %s acknowledges you as SWAT onsite, but hangs around to watch." ),
+                                          z->name() );
+                ccb::sim::messages::push( player_character.world(),  m_info,
+                                          _( "Probably some now-obsolete Internal Affairs subroutine…" ) );
                 return true;
             }
         }
@@ -112,7 +120,8 @@ bool mattack::photograph( monster *z )
     if( player_character.has_trait( trait_PROF_FED ) ) {
         // And you're wearing your badge
         if( player_character.is_wearing( itype_badge_marshal ) ) {
-            add_msg( m_info, _( "The %s flashes a LED and departs.  The Feds got this." ), z->name() );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "The %s flashes a LED and departs.  The Feds got this." ), z->name() );
             z->no_corpse_quiet = true;
             z->no_extra_death_drops = true;
             z->die( &here, nullptr );
@@ -126,7 +135,8 @@ bool mattack::photograph( monster *z )
         return false;
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
-    add_msg( m_warning, _( "The %s takes your picture!" ), z->name() );
+    ccb::sim::messages::push( player_character.world(),  m_warning, _( "The %s takes your picture!" ),
+                              z->name() );
     // TODO: Make the player known to the faction
     std::string msg;
     if( one_in( 6 ) ) {

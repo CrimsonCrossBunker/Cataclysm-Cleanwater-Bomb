@@ -779,12 +779,12 @@ void computer_session::action_miss_disarm( map &here, avatar &you )
             "computer_session::action_miss_disarm", prompt_msg ) ) {
         ( you.world() != nullptr ? you.world() :
           &g->runtime() )->events()->send<event_type::disarms_nuke>();
-        add_msg( m_info, _( "Nuclear missile disarmed!" ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
         comp.options.clear();
         activate_failure( COMPFAIL_SHUTDOWN, here, you );
     } else {
-        add_msg( m_neutral, _( "Nuclear missile remains active." ) );
+        ccb::sim::messages::push( you.world(),  m_neutral, _( "Nuclear missile remains active." ) );
         return;
     }
 }
@@ -796,18 +796,18 @@ void computer_session::action_miss_launch( map &here, avatar &you )
         ccb::sim::prompts::prompt_gameplay_omt_point(
             _( "Choose a target for the nuclear missile." ), 0 );
     if( !target_opt ) {
-        add_msg( m_info, _( "Target acquisition canceled." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "Target acquisition canceled." ) );
         return;
     }
 
     const std::string confirm_msg = _( "Confirm nuclear missile launch." );
     if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_miss_launch", confirm_msg ) ) {
-        add_msg( m_info, _( "Nuclear missile launched!" ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "Nuclear missile launched!" ) );
         //Remove the option to fire another missile.
         comp.options.clear();
     } else {
-        add_msg( m_info, _( "Nuclear missile launch aborted." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "Nuclear missile launch aborted." ) );
         return;
     }
 
@@ -1224,7 +1224,7 @@ void computer_session::action_srcf_seal( map &here, avatar &you )
     print_line( _( "Charges Detonated" ) );
     print_line( _( "Backup Generator Power Failing" ) );
     print_line( _( "Evacuate Immediately" ) );
-    add_msg( m_warning, _( "Evacuate Immediately!" ) );
+    ccb::sim::messages::push( you.world(),  m_warning, _( "Evacuate Immediately!" ) );
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         const ter_id &t = here.ter( p );
         if( t == ter_t_elevator || t == ter_t_vat ) {
@@ -1584,7 +1584,7 @@ void computer_session::failure_shutdown( map &here, avatar &you )
     for( const tripoint_bub_ms &p : here.points_in_radius( you.pos_bub(), 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
             here.furn_set( p, furn_f_console_broken );
-            add_msg( m_bad, _( "The console shuts down." ) );
+            ccb::sim::messages::push( you.world(),  m_bad, _( "The console shuts down." ) );
             found_tile = true;
         }
     }
@@ -1594,7 +1594,7 @@ void computer_session::failure_shutdown( map &here, avatar &you )
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
             here.furn_set( p, furn_f_console_broken );
-            add_msg( m_bad, _( "The console shuts down." ) );
+            ccb::sim::messages::push( you.world(),  m_bad, _( "The console shuts down." ) );
         }
     }
 }
@@ -1616,7 +1616,8 @@ void computer_session::failure_manhacks( map &here, avatar &you )
         here.points_in_radius( you.pos_bub(), 3 );
     for( int i = 0; i < num_robots; i++ ) {
         if( g->place_critter_within( mon_manhack, range ) ) {
-            add_msg( m_warning, _( "Manhacks drop from compartments in the ceiling." ) );
+            ccb::sim::messages::push( you.world(),  m_warning,
+                                      _( "Manhacks drop from compartments in the ceiling." ) );
         }
     }
 }
@@ -1626,24 +1627,25 @@ void computer_session::failure_secubots( map &here, avatar &you )
     const tripoint_range<tripoint_bub_ms> range =
         here.points_in_radius( you.pos_bub(), 3 );
     if( g->place_critter_within( mon_secubot, range ) ) {
-        add_msg( m_warning, _( "A secubot emerges from a compartment in the floor." ) );
+        ccb::sim::messages::push( you.world(),  m_warning,
+                                  _( "A secubot emerges from a compartment in the floor." ) );
     }
 }
 
 void computer_session::failure_damage( map & /*here*/, avatar &you )
 {
-    add_msg( m_neutral, _( "The console shocks you." ) );
+    ccb::sim::messages::push( you.world(),  m_neutral, _( "The console shocks you." ) );
     if( you.is_elec_immune() ) {
-        add_msg( m_good, _( "You're protected from electric shocks." ) );
+        ccb::sim::messages::push( you.world(),  m_good, _( "You're protected from electric shocks." ) );
     } else {
-        add_msg( m_bad, _( "Your body is damaged by the electric shock!" ) );
+        ccb::sim::messages::push( you.world(),  m_bad, _( "Your body is damaged by the electric shock!" ) );
         you.hurtall( rng( 1, 10 ), nullptr );
     }
 }
 
 void computer_session::failure_pump_explode( map &here, avatar &you )
 {
-    add_msg( m_warning, _( "The pump explodes!" ) );
+    ccb::sim::messages::push( you.world(),  m_warning, _( "The pump explodes!" ) );
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) == ter_t_sewage_pump ) {
             here.make_rubble( p );
@@ -1654,7 +1656,7 @@ void computer_session::failure_pump_explode( map &here, avatar &you )
 
 void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
 {
-    add_msg( m_warning, _( "Sewage leaks!" ) );
+    ccb::sim::messages::push( here.world(),  m_warning, _( "Sewage leaks!" ) );
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) != ter_t_sewage_pump ) {
             continue;

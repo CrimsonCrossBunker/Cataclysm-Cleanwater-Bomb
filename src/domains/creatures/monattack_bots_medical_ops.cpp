@@ -3,6 +3,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "messages.h"
 
 namespace
 {
@@ -87,7 +88,8 @@ bool mattack::nurse_assist( monster *z )
     const bool u_see = player_view.sees( here, *z );
 
     if( u_see && one_in( 100 ) ) {
-        add_msg( m_info, _( "The %s is scanning its surroundings." ), z->name() );
+        ccb::sim::messages::push( here.world(),  m_info, _( "The %s is scanning its surroundings." ),
+                                  z->name() );
     }
 
     bool found_target = false;
@@ -130,18 +132,21 @@ bool mattack::nurse_operate( monster *z )
     const bool u_see = player_character.sees( here, *z );
 
     if( u_see && one_in( 100 ) ) {
-        add_msg( m_info, _( "The %s is scanning its surroundings." ), z->name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "The %s is scanning its surroundings." ), z->name() );
     }
 
     if( ( ( player_character.is_wearing( itype_badge_doctor ) ||
             z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) && u_see ) && one_in( 100 ) ) {
 
-        add_msg( m_info, _( "The %s doesn't seem to register you as a doctor." ), z->name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "The %s doesn't seem to register you as a doctor." ), z->name() );
     }
 
     if( z->ammo[itype_anesthetic] == 0 && u_see ) {
         if( one_in( 100 ) ) {
-            add_msg( m_info, _( "The %s looks at its empty anesthesia kit with a dejected look." ), z->name() );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "The %s looks at its empty anesthesia kit with a dejected look." ), z->name() );
         }
         return false;
     }
@@ -170,8 +175,9 @@ bool mattack::nurse_operate( monster *z )
         }
     }
     if( found_target && u_see ) {
-        add_msg( m_info, _( "The %1$s scans %2$s and seems to detect something." ), z->name(),
-                 target->disp_name() );
+        ccb::sim::messages::push( player_character.world(),  m_info,
+                                  _( "The %1$s scans %2$s and seems to detect something." ), z->name(),
+                                  target->disp_name() );
     }
 
     if( found_target ) {
@@ -182,7 +188,8 @@ bool mattack::nurse_operate( monster *z )
             ter_furn_flag::TFLAG_AUTODOC_COUCH );
 
         if( couch_pos.empty() ) {
-            add_msg( m_info, _( "The %s looks for something but doesn't seem to find it." ), z->name() );
+            ccb::sim::messages::push( player_character.world(),  m_info,
+                                      _( "The %s looks for something but doesn't seem to find it." ), z->name() );
             z->anger = 0;
             return false;
         }
@@ -240,7 +247,7 @@ bool mattack::check_money_left( monster *z )
                 }
                 z->inv.clear();
                 z->remove_effect( effect_has_bag );
-                add_msg( m_info,
+                ccb::sim::messages::push( ( z != nullptr ? z->world() : nullptr ),  m_info,
                          _( "The %s dumps the contents of its bag on the ground and drops the bag on top of it." ),
                          z->get_name() );
             }
@@ -338,8 +345,9 @@ bool mattack::bio_op_takedown( monster *z )
     bool seen = player_view.sees( here, *z );
     Character *foe = dynamic_cast< Character * >( target );
     if( seen ) {
-        add_msg( _( "The %1$s mechanically grabs at %2$s!" ), z->name(),
-                 target->disp_name() );
+        ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                  _( "The %1$s mechanically grabs at %2$s!" ), z->name(),
+                                  target->disp_name() );
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) );
 
@@ -360,7 +368,8 @@ bool mattack::bio_op_takedown( monster *z )
         target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
         target->add_effect( effect_downed, 3_turns );
         if( seen ) {
-            add_msg( _( "%1$s slams %2$s to the ground!" ), z->name(), target->disp_name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                      _( "%1$s slams %2$s to the ground!" ), z->name(), target->disp_name() );
         }
         target->check_dead_state( &here );
         return true;
@@ -448,8 +457,9 @@ bool mattack::bio_op_impale( monster *z )
                                   z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
     const bool seen = player_view.sees( here, *z );
     if( seen ) {
-        add_msg( _( "The %1$s mechanically lunges at %2$s!" ), z->name(),
-                 target->disp_name() );
+        ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                  _( "The %1$s mechanically lunges at %2$s!" ), z->name(),
+                                  target->disp_name() );
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) );
 
@@ -479,7 +489,8 @@ bool mattack::bio_op_impale( monster *z )
                                 target->get_random_body_part_of_type( bp_type::torso ) );
         }
         if( seen ) {
-            add_msg( _( "The %1$s impales %2$s!" ), z->name(), target->disp_name() );
+            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                      _( "The %1$s impales %2$s!" ), z->name(), target->disp_name() );
         }
         target->check_dead_state( &here );
         return true;
@@ -536,8 +547,9 @@ bool mattack::bio_op_disarm( monster *z )
     }
 
     if( seen ) {
-        add_msg( _( "The %1$s mechanically reaches for %2$s!" ), z->name(),
-                 target->disp_name() );
+        ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
+                                  _( "The %1$s mechanically reaches for %2$s!" ), z->name(),
+                                  target->disp_name() );
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) );
 

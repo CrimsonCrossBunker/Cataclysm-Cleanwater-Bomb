@@ -242,11 +242,11 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
         return !value || !craft_reservation::usable_by_automation( *value );
     } ), seed_inv.end() );
     if( seed_inv.empty() ) {
-        add_msg( m_info, _( "You have no seeds to plant." ) );
+        ccb::sim::messages::push( you.world(),  m_info, _( "You have no seeds to plant." ) );
         return;
     }
     if( !here.i_at( examp ).empty() ) {
-        add_msg( _( "Something's lying there…" ) );
+        ccb::sim::messages::push( you.world(),  _( "Something's lying there…" ) );
         return;
     }
 
@@ -259,7 +259,7 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
 
     // Did we cancel?
     if( seed_index < 0 || seed_index >= static_cast<int>( seed_entries.size() ) ) {
-        add_msg( _( "You saved your seeds for later." ) );
+        ccb::sim::messages::push( you.world(),  _( "You saved your seeds for later." ) );
         return;
     }
     const itype_id &seed_id = std::get<0>( seed_entries[seed_index] );
@@ -273,7 +273,8 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( !here.has_flag_ter_or_furn( seed_id->seed->required_terrain_flag, examp ) ) {
-        add_msg( _( "This type of seed can not be planted in this location." ) );
+        ccb::sim::messages::push( you.world(),
+                                  _( "This type of seed can not be planted in this location." ) );
         return;
     }
 

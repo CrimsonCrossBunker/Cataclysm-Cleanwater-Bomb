@@ -222,13 +222,15 @@ void reload_activity_actor::reload_msg( Character &who, bool finished )
         if( reloadable.has_flag( flag_RELOAD_ONE ) && !ammo_uses_speedloader &&
             !ammo_uses_speedloader_clip ) {
 
-            add_msg( m_neutral, _( "You insert %dx %s into the %s." ), qty, ammo_name, reloadable_name );
+            ccb::sim::messages::push( who.world(),  m_neutral, _( "You insert %dx %s into the %s." ), qty,
+                                      ammo_name, reloadable_name );
         }
         make_reload_sound( who, reloadable );
     } else if( ccb::domains::items::is_watertight_container( reloadable ) ) {
-        add_msg( m_neutral, _( "You refill the %s." ), reloadable_name );
+        ccb::sim::messages::push( who.world(),  m_neutral, _( "You refill the %s." ), reloadable_name );
     } else {
-        add_msg( m_neutral, _( "You reload the %1$s with %2$s." ), reloadable_name, ammo_name );
+        ccb::sim::messages::push( who.world(),  m_neutral, _( "You reload the %1$s with %2$s." ),
+                                  reloadable_name, ammo_name );
     }
 }
 
@@ -262,8 +264,9 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
     }
 
     if( reloadable.get_var( "dirt", 0 ) > 7800 ) {
-        add_msg( m_neutral, _( "You manage to loosen some debris and make your %s somewhat operational." ),
-                 reloadable_name );
+        ccb::sim::messages::push( who.world(),  m_neutral,
+                                  _( "You manage to loosen some debris and make your %s somewhat operational." ),
+                                  reloadable_name );
         reloadable.set_var( "dirt", ( reloadable.get_var( "dirt", 0 ) - rng( 790, 2750 ) ) );
     }
 
@@ -319,8 +322,9 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
             // This case is only reachable if wield_check is true
 
             who.wield( target_loc );
-            add_msg( m_neutral, _( "The %s no longer fits in your inventory so you wield it instead." ),
-                     reloadable_name );
+            ccb::sim::messages::push( who.world(),  m_neutral,
+                                      _( "The %s no longer fits in your inventory so you wield it instead." ),
+                                      reloadable_name );
             target_loc = who.used_weapon();
             break;
         case 2:

@@ -15,10 +15,10 @@ map &target_map( const Character &who )
            : g->runtime().current_map();
 }
 
-void notify_or_popup( const std::string &/*source*/, const std::string &msg,
-                      const PopupFlags /*flags*/ = PF_NONE )
+void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
+                      const std::string &msg, const PopupFlags /*flags*/ = PF_NONE )
 {
-    add_msg( m_info, "%s", msg );
+    ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 
 std::optional<int> query_indexed_option( const std::string &choice_id, const std::string &/*key*/,
@@ -353,10 +353,10 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
 namespace ccb::internal::dialogue_split
 {
 
-void notify_or_popup_dialogue( const std::string &source, const std::string &msg,
-                               const PopupFlags flags )
+void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *const world, const std::string &source,
+                               const std::string &msg, const PopupFlags flags )
 {
-    notify_or_popup( source, msg, flags );
+    notify_or_popup( world, source, msg, flags );
 }
 
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
