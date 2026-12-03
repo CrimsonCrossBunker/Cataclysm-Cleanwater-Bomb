@@ -67,6 +67,23 @@
     "copy-from": "fcl_zombie_humanoid_non_message"
   },
   {
+    "id": "dissect_CBM_SCI",
+    "type": "harvest",
+    "entries": [
+      {
+        "drop": "bionics_sci",
+        "type": "bionic_group",
+        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+        "faults": [ "fault_bionic_salvaged" ]
+      }
+    ]
+  },
+  {
+    "id": "CBM_SCI",
+    "type": "harvest",
+    "copy-from": "fcl_zombie_humanoid_non_message"
+  },
+  {
     "id": "dissect_CBM_DOG",
     "type": "harvest",
     "entries": [

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "mon_zombie_scientist",
+    "copy-from": "mon_zombie_scientist",
+    "type": "MONSTER",
+    "dissect": "CBM_SCI"
+  }
+]
