@@ -613,7 +613,9 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
                   char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
                 g->runtime().current_map();
 
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( char_self.world() != nullptr &&
+                            char_self.world()->player_view() != nullptr ) ?
+                          *char_self.world()->player_view() : *g->runtime().player_view();
     if( installer.ammo[itype_anesthetic] <= 0 ) {
         add_msg_if_player_sees( installer, _( "The %s's anesthesia kit looks empty." ), installer.name() );
         return false;

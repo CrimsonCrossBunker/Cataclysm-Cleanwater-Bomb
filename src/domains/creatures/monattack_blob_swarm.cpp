@@ -355,7 +355,9 @@ bool mattack::dance( monster *z )
 {
     const map &here = target_map( z );
 
-    if( get_player_view().sees( here, *z ) ) {
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, *z ) ) {
         switch( rng( 1, 10 ) ) {
             case 1:
                 add_msg( m_neutral, _( "The %s swings its arms from side to side!" ), z->name() );
@@ -402,7 +404,9 @@ bool mattack::dogthing( monster *z )
         return false;
     }
 
-    if( !one_in( 3 ) || !get_player_view().sees( here, *z ) ) {
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    if( !one_in( 3 ) || !player_view.sees( here, *z ) ) {
         return false;
     }
 

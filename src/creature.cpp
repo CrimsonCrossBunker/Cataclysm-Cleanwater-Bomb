@@ -395,7 +395,7 @@ tripoint_abs_omt Creature::pos_abs_omt() const
     return project_to<coords::omt>( location );
 }
 
-std::unique_ptr<talker> get_talker_for( Creature &me )
+std::unique_ptr<talker> talker::create( Creature &me )
 {
     return me.make_talker();
 }
@@ -405,13 +405,13 @@ std::unique_ptr<const_talker> get_const_talker_for( const Creature &me )
     return me.make_const_talker();
 }
 
-std::unique_ptr<talker> get_talker_for( Creature *me )
+std::unique_ptr<talker> talker::create( Creature *me )
 {
     if( !me ) {
         debugmsg( "Null creature type." );
         return std::make_unique<talker>();
     }
-    return get_talker_for( *me );
+    return talker::create( *me );
 }
 
 units::volume Creature::get_volume() const

@@ -646,7 +646,7 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
         } else if( !can_address_dialogue_target( here, who, *guy ) ) {
             return;
         }
-        beta = get_talker_for( *guy );
+        beta = talker::create( *guy );
     } else if( request.has_member( "target" ) && !radio_contact ) {
         tripoint_abs_ms target_pos;
         request.read( "target", target_pos, true );
@@ -670,7 +670,7 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
     }
 
     auto session = std::make_shared<owned_dialogue_session>(
-                       ++state.next_dialogue_session, get_talker_for( who ), std::move( beta ),
+                       ++state.next_dialogue_session, talker::create( who ), std::move( beta ),
                        radio_contact, is_computer, is_not_conversation, remote_name );
     if( session->start( who, here ) ) {
         state.dialogue_session = std::move( session );

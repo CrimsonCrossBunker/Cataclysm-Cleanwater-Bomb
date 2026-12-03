@@ -2,6 +2,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "avatar.h"
 #include "dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_bindings_coords.h"

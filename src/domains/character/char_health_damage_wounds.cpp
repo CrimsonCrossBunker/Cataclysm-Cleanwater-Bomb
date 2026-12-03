@@ -396,7 +396,8 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     const tripoint_bub_ms pos = pos_bub( here );
 
     // TODO: Pre or post blit hit tile onto "this"'s location here
-    if( dam > 0 && get_player_view().sees( here, pos ) ) {
+    if( dam > 0 && ( ( world() != nullptr && world()->player_view() != nullptr ) ?
+                     *world()->player_view() : *g->runtime().player_view() ).sees( here, pos ) ) {
         // Scale the reaction by damage relative to TOTAL max HP, matching the
         // monster path (draw_hit_mon). Using a single body part's max HP here
         // would make limb hits over-react and torso hits under-react.

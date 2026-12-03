@@ -503,11 +503,11 @@ computer_failure computer_failure::from_json( const JsonObject &jo )
     return computer_failure( type );
 }
 
-std::unique_ptr<talker> get_talker_for( computer &me )
+std::unique_ptr<talker> talker::create( computer &me )
 {
     return std::make_unique<talker_furniture>( &me );
 }
-std::unique_ptr<talker> get_talker_for( computer *me )
+std::unique_ptr<talker> talker::create( computer *me )
 {
     return std::make_unique<talker_furniture>( me );
 }

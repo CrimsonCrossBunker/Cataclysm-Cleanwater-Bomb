@@ -128,7 +128,7 @@ sol::table consume_inventory_by_type(
 
     // The mutable Character mixin alone has no const inventory queries.
     // Native dialogue constructs the complete avatar/NPC talker.
-    std::unique_ptr<talker> target = get_talker_for( *character );
+    std::unique_ptr<talker> target = talker::create( *character );
     bool matched = false;
     bool changed = false;
     if( count == 0 && charges > 0 &&

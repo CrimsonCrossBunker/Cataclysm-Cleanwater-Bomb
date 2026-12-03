@@ -383,7 +383,9 @@ bool mattack::fungus_corporate( monster *z )
 
     if( x_in_y( 1, 20 ) ) {
         sounds::sound( z->pos_bub(), 10, sounds::sound_t::speech, _( "\"Buy SpOreos™ now!\"" ) );
-        if( get_player_view().sees( here, *z ) ) {
+        const viewer &player_view = ( z->world() != nullptr &&
+                                      z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+        if( player_view.sees( here, *z ) ) {
             add_msg( m_warning, _( "Delicious snacks are released from the %s!" ), z->name() );
             here.add_item( z->pos_bub(), item( itype_sporeos ) );
         } // only spawns SpOreos if the player is near; can't have the COMMONERS stealing our product from good customers
@@ -413,7 +415,9 @@ bool mattack::fungus_big_blossom( monster *z )
     map &here = target_map( z );
 
     bool firealarm = false;
-    const bool u_see = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const bool u_see = player_view.sees( here, *z );
     // Fungal fire-suppressor! >:D
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 6 ) ) {
         if( here.get_field_intensity( dest, fd_fire ) != 0 ) {
@@ -653,7 +657,9 @@ bool mattack::leech_spawner( monster *z )
 {
     const map &here = target_map( z );
 
-    const bool u_see = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const bool u_see = player_view.sees( here, *z );
     std::list<monster *> allies;
     for( monster &candidate : g->all_monsters() ) {
         if( candidate.in_species( species_LEECH_PLANT ) && !( candidate.has_flag( mon_flag_IMMOBILE ) ||

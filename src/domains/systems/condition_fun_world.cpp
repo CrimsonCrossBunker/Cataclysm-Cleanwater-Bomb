@@ -315,7 +315,10 @@ conditional_t::func f_player_see( bool is_npc )
     return [is_npc, &here]( const_dialogue const & d ) {
         if( d.has_actor( is_npc ) ) {
             const Creature *c = d.const_actor( is_npc )->get_const_creature();
-            return get_player_view().sees( here, *c );
+            viewer &player_view = ( c != nullptr && c->world() != nullptr &&
+                                    c->world()->player_view() != nullptr ) ?
+                                  *c->world()->player_view() : *g->runtime().player_view();
+            return player_view.sees( here, *c );
         }
         return false;
     };

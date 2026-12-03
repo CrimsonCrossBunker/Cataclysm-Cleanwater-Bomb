@@ -513,7 +513,7 @@ void npc::execute_action( npc_action action )
             execute_npc_follow_embarked( *this, here, could_move_fn );
             break;
         case npc_talk_to_player:
-            get_avatar().talk_to( get_talker_for( this ) );
+            get_avatar().talk_to( talker::create( this ) );
             set_moves( 0 );
             break;
         case npc_mug_player:

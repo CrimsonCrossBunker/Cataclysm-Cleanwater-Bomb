@@ -407,7 +407,9 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
     const map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
                       ? p.world()->current_map()
                       : g->runtime().current_map();
-    if( !get_player_view().sees( here, muzzle ) ) {
+    const viewer &player_view = ( p.world() != nullptr &&
+                                  p.world()->player_view() != nullptr ) ? *p.world()->player_view() : *g->runtime().player_view();
+    if( !player_view.sees( here, muzzle ) ) {
         return;
     }
 

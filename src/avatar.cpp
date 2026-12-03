@@ -1058,11 +1058,11 @@ void avatar::translocate( const std::set<tripoint_bub_ms> &targets )
     translocators.translocate( targets );
 }
 
-std::unique_ptr<talker> get_talker_for( avatar &me )
+std::unique_ptr<talker> talker::create( avatar &me )
 {
     return std::make_unique<talker_avatar>( &me );
 }
-std::unique_ptr<talker> get_talker_for( avatar *me )
+std::unique_ptr<talker> talker::create( avatar *me )
 {
     return std::make_unique<talker_avatar>( me );
 }

@@ -46,6 +46,4 @@ class talker_topic: virtual public talker_topic_const, public talker_cloner<talk
         ~talker_topic() override = default;
 };
 
-std::unique_ptr<talker> get_talker_for( const std::vector<std::string> &topics );
-
 #endif // CATA_SRC_TALKER_TOPIC_H

@@ -172,7 +172,7 @@ void game::use_computer( const tripoint_bub_ms &p )
         return;
     }
     if( used->dialogue_on_access ) {
-        sim_world().u.talk_to( get_talker_for( used ) );
+        sim_world().u.talk_to( talker::create( used ) );
     } else {
         computer_session( *used ).use();
     }
@@ -517,7 +517,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
                 } else if( mon->has_flag(
                                mon_flag_CONVERSATION ) &&
                            !mon->type->chat_topics.empty() ) {
-                    sim_world().u.talk_to( get_talker_for( mon ) );
+                    sim_world().u.talk_to( talker::create( mon ) );
                 }
             }
         } else {

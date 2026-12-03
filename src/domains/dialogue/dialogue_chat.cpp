@@ -351,7 +351,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         if( target ) {
             auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
             if( it != ctx.available.end() ) {
-                get_avatar().talk_to( get_talker_for( **it ) );
+                get_avatar().talk_to( talker::create( **it ) );
                 return false;
             }
         }

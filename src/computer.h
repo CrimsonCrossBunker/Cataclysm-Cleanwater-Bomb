@@ -194,7 +194,5 @@ class computer
 
         void remove_option( computer_action action );
 };
-std::unique_ptr<talker> get_talker_for( computer &me );
-std::unique_ptr<talker> get_talker_for( computer *me );
 
 #endif // CATA_SRC_COMPUTER_H

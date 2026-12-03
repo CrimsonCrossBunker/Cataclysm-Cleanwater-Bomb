@@ -215,9 +215,7 @@ class item_location
 
         std::shared_ptr<impl> ptr;
 };
-std::unique_ptr<talker> get_talker_for( item_location &it );
 std::unique_ptr<const_talker> get_const_talker_for( const item_location &it );
-std::unique_ptr<talker> get_talker_for( item_location *it );
 
 namespace std
 {

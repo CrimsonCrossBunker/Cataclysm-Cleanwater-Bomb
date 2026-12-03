@@ -267,7 +267,9 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
     z->ammo[att]--;
 
     // if the player can see it
-    if( get_player_view().sees( here, *z ) ) {
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, *z ) ) {
         if( data[att].message.empty() ) {
             add_msg_debug( debugmode::DF_MATTACK, "Invalid ammo message in grenadier special." );
         } else {

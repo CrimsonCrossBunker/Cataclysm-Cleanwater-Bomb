@@ -521,7 +521,7 @@ sol::table run_mapgen_update(
                 if( !actor ) {
                     return make_game_error_result( state, *error );
                 }
-                active_mission = get_talker_for( *actor )->selected_mission();
+                active_mission = talker::create( *actor )->selected_mission();
             } else if( key == "mission" && entry.second.is<mission_token>() ) {
                 std::optional<game_handle_error> error;
                 active_mission = resolve_mission( entry.second.as<const mission_token &>(),

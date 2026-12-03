@@ -47,7 +47,7 @@ class mapgen_basic_container
         }
         bool generate( mapgendata &dat, const int hardcoded_weight ) {
             for( const std::shared_ptr<mapgen_function> &ptr : mapgens_to_recalc_ ) {
-                dialogue d( get_talker_for( get_avatar() ), std::make_unique<talker>() );
+                dialogue d( talker::create( get_avatar() ), std::make_unique<talker>() );
                 int const weight = ptr->weight.evaluate( d );
                 if( weight >= 1 ) {
                     weights_.add_or_replace( ptr, weight );

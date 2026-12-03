@@ -5,6 +5,7 @@
 #include "avatar.h"
 #include "condition.h"
 #include "dialogue.h"
+#include "talker.h"
 #include "weighted_list.h"
 
 // Works similarly to weighted_list except weights are stored as dbl_or_var, so total_weight isn't constant unless all weights are etc
@@ -275,7 +276,7 @@ template <typename T> struct weighted_dbl_or_var_list {
 
     private:
         dialogue d() const {
-            return { get_talker_for( get_avatar() ), std::make_unique<talker>() };
+            return { talker::create( get_avatar() ), std::make_unique<talker>() };
         }
         void invalidate_precalc() {
             _is_constant = true;

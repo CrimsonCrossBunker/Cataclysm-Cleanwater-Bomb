@@ -279,7 +279,8 @@ void Creature::messaging_projectile_attack( const Creature *source,
 
     const tripoint_bub_ms pos = pos_bub( here );
     const tripoint_bub_ms source_pos = source->pos_bub( here );
-    const viewer &player_view = get_player_view();
+    const viewer &player_view = ( world() != nullptr &&
+                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
     const bool u_see_this = player_view.sees( here, *this );
 
     if( u_see_this ) {
@@ -397,7 +398,8 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
     dealt_damage_instance &dealt_dam = attack.dealt_dam;
     const auto &proj_effects = proj.proj_effects;
 
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( world() != nullptr &&
+                            world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
     if( !magic ) {
         double range_dodge_chance = enchantment_cache->modify_value( enchant_vals::mod::RANGE_DODGE,
             1.0f ) - 1.0f;

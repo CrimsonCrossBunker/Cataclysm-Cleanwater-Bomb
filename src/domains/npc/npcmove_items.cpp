@@ -320,7 +320,8 @@ void npc::pick_up_item()
             return;
         }
     }
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
     // Describe the pickup to the player
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, wanted_item_pos );
     if( u_see ) {
@@ -492,7 +493,8 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
         }
 
         /*Handle player and follower vision*/
-        viewer &player_view = get_player_view();
+        viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                              *world()->player_view() : *g->runtime().player_view();
         if( player_view.sees( here, this->pos_bub( here ) ) || player_view.sees( here,  p ) ) {
             return false;
         }

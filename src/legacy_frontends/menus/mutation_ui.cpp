@@ -24,6 +24,7 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "inventory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "localized_comparator.h"
 #include "magic.h"
 #include "legacy_frontends/menus/spellbook_callback.h"

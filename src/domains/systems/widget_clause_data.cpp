@@ -349,7 +349,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
 
 bool widget_clause::meets_condition( const std::string &opt_var ) const
 {
-    dialogue d( get_talker_for( get_avatar() ), nullptr );
+    dialogue d( talker::create( get_avatar() ), nullptr );
     d.reason = opt_var;
     write_var_value( var_type::context, "widget", &d, opt_var );
     return !has_condition || condition( d );

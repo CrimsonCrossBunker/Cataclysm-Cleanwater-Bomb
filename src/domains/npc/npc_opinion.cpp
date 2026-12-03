@@ -195,7 +195,9 @@ void npc::mutiny()
     if( !identity_.my_fac || !is_player_ally() ) {
         return;
     }
-    const bool seen = get_player_view().sees( here, pos_bub( here ) );
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
+    const bool seen = player_view.sees( here, pos_bub( here ) );
     if( seen ) {
         add_msg( m_bad, _( "%s is tired of your incompetent leadership and abuse!" ), disp_name() );
     }

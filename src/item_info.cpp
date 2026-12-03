@@ -7,6 +7,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "lua_platform_runtime.h"
+#include "talker.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -79,7 +80,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
                     const std::optional<talk_effect_t> examine_effect =
                         SNIPPET.get_EOC_by_id( item_self.snip_id );
                     if( examine_effect.has_value() ) {
-                        dialogue d( get_talker_for( get_avatar() ), nullptr );
+                        dialogue d( talker::create( get_avatar() ), nullptr );
                         examine_effect.value().apply( d );
                     }
                 }

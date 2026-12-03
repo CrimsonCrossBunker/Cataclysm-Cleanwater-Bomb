@@ -289,7 +289,12 @@ bool npc::complain()
     static const std::string hunger_string = "hunger";
     static const std::string thirst_string = "thirst";
 
-    if( !is_player_ally() || !get_player_view().sees( here, *this ) ) {
+    if( !is_player_ally() ) {
+        return false;
+    }
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
+    if( !player_view.sees( here, *this ) ) {
         return false;
     }
 

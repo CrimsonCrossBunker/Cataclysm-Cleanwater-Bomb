@@ -59,7 +59,8 @@ bool mattack::upgrade( monster *z )
     monster *target = random_entry( targets );
 
     std::string old_name = target->name();
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( z->world() != nullptr &&
+                            z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
     const bool could_see = player_view.sees( here, *target );
     target->hasten_upgrade();
     target->try_upgrade( false );

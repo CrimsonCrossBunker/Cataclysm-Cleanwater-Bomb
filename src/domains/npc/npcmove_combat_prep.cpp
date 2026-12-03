@@ -627,7 +627,9 @@ void npc::do_reload( const item_location &it )
     mod_moves( -reload_time );
     body_state_.recoil = MAX_RECOIL;
 
-    if( get_player_view().sees( here, *this ) ) {
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, *this ) ) {
         add_msg( _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
         sfx::play_variant_sound( "reload", it->typeId().str(), sfx::get_heard_volume( pos_bub() ),
                                  sfx::get_heard_angle( pos_bub() ) );

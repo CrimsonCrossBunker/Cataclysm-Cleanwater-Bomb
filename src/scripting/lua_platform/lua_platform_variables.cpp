@@ -263,7 +263,7 @@ void install_actor_variable_writes(
         if( !resolved || !resolved.value->has_multi_part_anatomy() ) {
             throw std::runtime_error( "services.variables.set_string_notifying requires a live Character" );
         }
-        dialogue context( get_talker_for( *resolved.value ), nullptr );
+        dialogue context( talker::create( *resolved.value ), nullptr );
         dialogue_action::set_actor_value( false, key, std::vector<std::string> { value } )( context );
     } );
     variables.set_function(

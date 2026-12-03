@@ -9,6 +9,7 @@
 #include "dialogue.h"
 #include "flexbuffer_json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "player_activity.h"
 #include "player_helpers.h"

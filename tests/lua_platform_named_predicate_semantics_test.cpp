@@ -11,6 +11,7 @@
 #include "dialogue_helpers.h"
 #include "flexbuffer_json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"

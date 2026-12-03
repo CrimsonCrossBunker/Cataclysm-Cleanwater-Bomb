@@ -699,7 +699,9 @@ void npc::set_attitude( npc_attitude new_attitude )
                    get_name(), npc_attitude_id( attitude ), npc_attitude_id( new_attitude ) );
     attitude_group new_group = get_attitude_group( new_attitude );
     attitude_group old_group = get_attitude_group( attitude );
-    if( new_group != old_group && !is_fake() && get_player_view().sees( here, *this ) ) {
+    if( new_group != old_group && !is_fake() &&
+        ( ( world() != nullptr && world()->player_view() != nullptr ) ?
+          *world()->player_view() : *g->runtime().player_view() ).sees( here, *this ) ) {
         switch( new_group ) {
             case attitude_group::hostile:
                 add_msg_if_npc( m_bad, _( "<npcname> gets angry!" ) );

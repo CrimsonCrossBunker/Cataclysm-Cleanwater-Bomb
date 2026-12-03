@@ -337,7 +337,9 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
             const map &here = ( world() != nullptr &&
                                 world()->active_map_context() != nullptr ) ? world()->current_map() :
                               g->runtime().current_map();
-            if( get_player_view().sees( here, pos_bub( here ) ) ) {
+            viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                                  *world()->player_view() : *g->runtime().player_view();
+            if( player_view.sees( here, pos_bub( here ) ) ) {
                 if( identity_.male ) {
                     add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
                 } else {

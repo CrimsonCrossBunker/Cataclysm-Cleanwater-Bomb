@@ -535,7 +535,9 @@ bool mattack::lunge( monster *z )
         return false;
     }
 
-    bool seen = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    bool seen = player_view.sees( here, *z );
     if( dist > 1 ) {
         if( one_in( 5 ) ) {
             // Out of range

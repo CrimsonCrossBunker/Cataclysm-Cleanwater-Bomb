@@ -33,6 +33,7 @@
 #include "lua_platform_runtime_internal.h"
 #include "avatar.h"
 #include "character_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_test_support.h"
 #include "item_group.h"

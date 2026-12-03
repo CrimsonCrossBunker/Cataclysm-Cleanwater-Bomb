@@ -14,6 +14,7 @@
 #include "cata_scope_helpers.h"
 #include "character_id.h"
 #include "dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"

@@ -399,7 +399,7 @@ bool game::npc_menu( npc &who )
                             cata_mp::is_partner_npc( who.getID() );
 #endif
     if( choice == npc_choice_talk ) {
-        sim_world().u.talk_to( get_talker_for( who ) );
+        sim_world().u.talk_to( talker::create( who ) );
     } else if( choice == npc_choice_swap_pos || choice == npc_choice_push ) {
         handle_npc_menu_displacement( *this, who, choice, obeys );
     } else if( choice == npc_choice_tap_shoulder ) {

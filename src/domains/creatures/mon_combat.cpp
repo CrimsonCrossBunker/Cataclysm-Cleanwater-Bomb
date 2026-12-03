@@ -102,7 +102,9 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
         }
     }
 
-    if( blocked && get_player_view().sees( target_map( *this ), *this ) ) {
+    const viewer &player_view = ( world() != nullptr &&
+                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+    if( blocked && player_view.sees( target_map( *this ), *this ) ) {
         add_msg( m_info, _( "%s blocks the attack!" ), disp_name() );
     }
 

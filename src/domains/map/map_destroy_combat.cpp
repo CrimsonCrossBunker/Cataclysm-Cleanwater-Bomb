@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/vehicles/vehicle_collision.h"
+#include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
@@ -173,8 +174,13 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
                 destroyed = true;
             }
         }
-        if( dam <= 0 && get_player_view().sees( map_self, p ) ) {
-            add_msg( _( "The shot is stopped by the %s!" ), data.name() );
+        if( dam <= 0 ) {
+            const viewer &player_view = ( map_self.world() != nullptr &&
+                                          map_self.world()->player_view() != nullptr ) ?
+                                        *map_self.world()->player_view() : *g->runtime().player_view();
+            if( player_view.sees( map_self, p ) ) {
+                add_msg( _( "The shot is stopped by the %s!" ), data.name() );
+            }
         }
         if( data.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
             if( incendiary && x_in_y( initial_damage, 100 ) ) {

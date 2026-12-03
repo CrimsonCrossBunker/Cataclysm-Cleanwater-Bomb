@@ -615,7 +615,7 @@ void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
 {
     const map &here = g->runtime().current_map();
 
-    if( get_player_view().sees( here, target ) ) {
+    if( g->runtime().player_view()->sees( here, target ) ) {
         Messages::add_msg( std::move( msg ) );
     }
 }
@@ -626,7 +626,9 @@ void add_msg_if_player_sees( const Creature &target, std::string msg )
                         target.world()->active_map_context() != nullptr ) ?
                       target.world()->current_map() : g->runtime().current_map();
 
-    if( get_player_view().sees( here, target ) ) {
+    viewer &player_view = ( target.world() != nullptr && target.world()->player_view() != nullptr ) ?
+                          *target.world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, target ) ) {
         Messages::add_msg( std::move( msg ) );
     }
 }
@@ -636,7 +638,7 @@ void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_p
 {
     const map &here = g->runtime().current_map();
 
-    if( get_player_view().sees( here, target ) ) {
+    if( g->runtime().player_view()->sees( here, target ) ) {
         Messages::add_msg( params, std::move( msg ) );
     }
 }
@@ -648,7 +650,9 @@ void add_msg_if_player_sees( const Creature &target, const game_message_params &
                         target.world()->active_map_context() != nullptr ) ?
                       target.world()->current_map() : g->runtime().current_map();
 
-    if( get_player_view().sees( here, target ) ) {
+    viewer &player_view = ( target.world() != nullptr && target.world()->player_view() != nullptr ) ?
+                          *target.world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, target ) ) {
         Messages::add_msg( params, std::move( msg ) );
     }
 }

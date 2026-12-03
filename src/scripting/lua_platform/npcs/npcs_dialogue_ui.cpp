@@ -155,7 +155,7 @@ sol::table open_npc_dialogue(
     const std::int64_t speaker_id_before =
         player->getID().get_value();
     const avatar_talk_to_result result = player->talk_to(
-            get_talker_for( entry ), false, false, false,
+            talker::create( entry ), false, false, false,
             topic, std::string(), false );
     const std::int64_t speaker_id_after =
         player->getID().get_value();

@@ -296,7 +296,10 @@ sol::table scene_npcs(
     {
         const map &here = g->runtime().current_map();
         for( npc &entry : g->all_npcs() ) {
-            if( !visible_allies || ( entry.is_player_ally() && get_player_view().sees( here, entry ) ) ) {
+            const viewer &player_view = ( entry.world() != nullptr &&
+                                          entry.world()->player_view() != nullptr ) ? *entry.world()->player_view() :
+                                        *g->runtime().player_view();
+            if( !visible_allies || ( entry.is_player_ally() && player_view.sees( here, entry ) ) ) {
                 snapshots.push_back( capture_npc_snapshot(
                                          entry, runtime_generation, world_generation ) );
             }

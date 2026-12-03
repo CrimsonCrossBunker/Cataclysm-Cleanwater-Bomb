@@ -280,7 +280,9 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
         if( tfrag_attempts-- < 1 ) {
             if( p && display_message ) {
                 p->add_msg_player_or_npc( m_warning, _( "You flicker." ), _( "<npcname> flickers." ) );
-            } else if( get_player_view().sees( here, critter ) && display_message ) {
+            } else if( display_message &&
+                       ( ( critter.world() != nullptr && critter.world()->player_view() != nullptr ) ?
+                         *critter.world()->player_view() : *g->runtime().player_view() ).sees( here, critter ) ) {
                 add_msg( _( "%1$s flickers." ), critter.disp_name() );
             }
             return false;
@@ -311,7 +313,9 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                                               poor_soul->disp_name() );
                 }
             } else {
-                if( get_player_view().sees( here, *poor_soul ) && display_message ) {
+                if( display_message &&
+                    ( ( poor_soul->world() != nullptr && poor_soul->world()->player_view() != nullptr ) ?
+                      *poor_soul->world()->player_view() : *g->runtime().player_view() ).sees( here, *poor_soul ) ) {
                     add_msg( m_warning,
                              _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
                              critter.disp_name(), poor_soul->disp_name() );

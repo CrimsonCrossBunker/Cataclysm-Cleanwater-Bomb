@@ -564,8 +564,8 @@ float weakpoint::hit_chance( const weakpoint_attack &attack ) const
 {
     // Evaluate condition
     if( has_condition ) {
-        dialogue d( attack.source == nullptr ? nullptr : get_talker_for( *attack.source ),
-                    get_talker_for( *attack.target ) );
+        dialogue d( attack.source == nullptr ? nullptr : talker::create( *attack.source ),
+                    talker::create( *attack.target ) );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MONSTER, "Attack conditionals failed" );
             return 0.0f;

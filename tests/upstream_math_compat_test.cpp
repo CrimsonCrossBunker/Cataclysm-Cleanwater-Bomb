@@ -5,6 +5,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "math_parser.h"
 #include "math_parser_type.h"
 #include "npc.h"

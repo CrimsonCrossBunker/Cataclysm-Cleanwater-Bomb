@@ -598,17 +598,17 @@ void vehicle::refresh_active_item_cache()
     }
 }
 
-std::unique_ptr < talker > get_talker_for( vehicle &me )
+std::unique_ptr<talker> talker::create( vehicle &me )
 {
-    return std::make_unique < talker_vehicle > ( &me );
+    return std::make_unique<talker_vehicle>( &me );
 }
 
-std::unique_ptr < const_talker > get_talker_for( const vehicle &me )
+std::unique_ptr<const_talker> talker::create( const vehicle &me )
 {
-    return std::make_unique < talker_vehicle_const > ( &me );
+    return std::make_unique<talker_vehicle_const>( &me );
 }
 
-std::unique_ptr < talker > get_talker_for( vehicle *me )
+std::unique_ptr<talker> talker::create( vehicle *me )
 {
-    return std::make_unique < talker_vehicle > ( me );
+    return std::make_unique<talker_vehicle>( me );
 }

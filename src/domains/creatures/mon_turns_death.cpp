@@ -54,13 +54,13 @@ void monster::reset_stats()
 
 void monster::reset_special( const std::string &special_name )
 {
-    dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
+    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
     set_special( special_name, type->special_attacks.at( special_name )->cooldown.evaluate( d ) );
 }
 
 void monster::reset_special_rng( const std::string &special_name )
 {
-    dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
+    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
     set_special( special_name, rng( 0,
                                     type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
 }

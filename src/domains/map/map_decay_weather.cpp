@@ -2,6 +2,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -95,7 +96,10 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item, co
             map_self.add_spawn( monster, rng( comest->rot_spawn.rot_spawn_monster_amount.first,
                                      comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
         }
-        if( get_player_view().sees( map_self,  pnt ) ) {
+        const viewer &player_view = ( map_self.world() != nullptr &&
+                                      map_self.world()->player_view() != nullptr ) ?
+                                    *map_self.world()->player_view() : *g->runtime().player_view();
+        if( player_view.sees( map_self,  pnt ) ) {
             if( item.is_seed() ) {
                 add_msg( m_warning, _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
             } else {

@@ -716,7 +716,7 @@ void install_progression_service( sol::state &lua, sol::table &services,
                 "wrong_target", "services.progression.grant_random_missing requires a character handle"
             } );
         }
-        const std::unique_ptr<talker> target = get_talker_for( *character );
+        const std::unique_ptr<talker> target = talker::create( *character );
 
         std::vector<std::size_t> missing;
         missing.reserve( candidates.size() );

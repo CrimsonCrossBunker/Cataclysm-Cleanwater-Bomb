@@ -464,7 +464,4 @@ class vehicle
 
 #include "domains/vehicles/vehicle_remove_part_handler.h"
 
-std::unique_ptr < talker > get_talker_for( vehicle &me );
-std::unique_ptr < const_talker > get_talker_for( const vehicle &me );
-std::unique_ptr < talker > get_talker_for( vehicle *me );
 #endif // CATA_SRC_VEHICLE_H

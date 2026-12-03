@@ -344,8 +344,10 @@ bool Character::uncanny_dodge()
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
 
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
     bool is_u = capabilities().requires_prompts;
-    bool seen = get_player_view().sees( here, *this );
+    bool seen = player_view.sees( here, *this );
 
     const units::energy trigger_cost = bio_uncanny_dodge->power_trigger;
 
@@ -524,7 +526,9 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
 
     on_attacked( *source );
 
-    bool u_see = get_player_view().sees( *here, *this );
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
+    bool u_see = player_view.sees( *here, *this );
     const units::energy trigger_cost_base = bio_ods->power_trigger;
     if( ccb::domains::character::has_active_bionic( *this,  bio_ods ) && get_power_level() > ( 5 * trigger_cost_base ) ) {
         if( capabilities().requires_prompts ) {

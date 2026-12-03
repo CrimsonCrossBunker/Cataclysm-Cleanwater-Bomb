@@ -97,7 +97,9 @@ void mdefense::zapback( monster &m, Creature *const source,
         return;
     }
 
-    if( get_player_view().sees( here, source->pos_bub( here ) ) ) {
+    const viewer &player_view = ( m.world() != nullptr &&
+                                  m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, source->pos_bub( here ) ) ) {
         const game_message_type msg_type = source->capabilities().requires_prompts ? m_bad : m_info;
         add_msg( msg_type, _( "Striking the %1$s shocks %2$s!" ),
                  m.name(), source->disp_name() );
@@ -164,7 +166,9 @@ void mdefense::acidsplash( monster &m, Creature *const source,
         projectile_attack( atk, prj, m.pos_bub( here ), target, dispersion_sources{ 1200 }, &m );
     }
 
-    if( get_player_view().sees( here, m.pos_bub( here ) ) ) {
+    const viewer &player_view = ( m.world() != nullptr &&
+                                  m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, m.pos_bub( here ) ) ) {
         add_msg( m_warning, _( "Acid sprays out of %s as it is hit!" ), m.disp_name() );
     }
 }

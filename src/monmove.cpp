@@ -1970,7 +1970,9 @@ bool monster::attack_at( const tripoint_bub_ms &p )
         if( attitude == Attitude::HOSTILE || has_flag( mon_flag_ATTACKMON ) ) {
             const int hp_before = mon.get_hp();
             const bool attacked = melee_attack( mon );
-            if( attacked && get_player_view().sees( here, p ) ) {
+            const viewer &player_view = ( world() != nullptr &&
+                                          world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+            if( attacked && player_view.sees( here, p ) ) {
                 const int dam_dealt = std::max( 0, hp_before - mon.get_hp() );
                 ccb::sim::session::draw_hit_mon(
                     { p.x(), p.y(), p.z() }, mon, mon.is_dead(), dam_dealt, this );
@@ -2462,7 +2464,9 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
         return;
     }
 
-    bool u_see = get_player_view().sees( here, to );
+    const viewer &player_view = ( world() != nullptr &&
+                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+    bool u_see = player_view.sees( here, to );
 
     creature_tracker &creatures = get_creature_tracker();
     // First, see if we hit another monster

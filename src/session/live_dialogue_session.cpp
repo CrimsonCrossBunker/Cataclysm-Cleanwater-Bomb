@@ -90,8 +90,8 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
     }
 
     auto dlg = std::make_unique<dialogue>(
-                   get_talker_for( speaker_avatar ),
-                   get_talker_for( target_npc ) );
+                   talker::create( speaker_avatar ),
+                   talker::create( target_npc ) );
     dlg->enable_remote_prompts();
 
     const dialogue_start_result started = dlg->begin_conversation();

@@ -31,6 +31,7 @@
 
 #include "cata_catch.h"
 #include "condition.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 

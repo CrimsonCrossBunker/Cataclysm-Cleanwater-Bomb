@@ -199,7 +199,7 @@ sol::table receive_inventory_items(
         }
         ++attempted;
         if( force_equip ) {
-            get_talker_for( *character )->i_add_or_drop( created, true );
+            talker::create( *character )->i_add_or_drop( created, true );
             ++accepted;
         } else if( character->i_add_or_drop( created ) ) {
             ++accepted;

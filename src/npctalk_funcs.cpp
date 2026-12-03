@@ -558,7 +558,9 @@ npc *pick_follower()
 
     std::vector<npc *> followers;
     for( npc &guy : g->all_npcs() ) {
-        if( guy.is_player_ally() && get_player_view().sees( here, guy ) ) {
+        const viewer &player_view = ( guy.world() != nullptr &&
+                                      guy.world()->player_view() != nullptr ) ? *guy.world()->player_view() : *g->runtime().player_view();
+        if( guy.is_player_ally() && player_view.sees( here, guy ) ) {
             followers.push_back( &guy );
         }
     }

@@ -518,7 +518,9 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 
     for( monster &critter : g->all_monsters() ) {
         if( critter.friendly != 0 && critter.has_flag( mon_flag_DOGFOOD ) ) {
-            bool u_see = get_player_view().sees( here, critter );
+            const viewer &player_view = ( p != nullptr && p->world() != nullptr &&
+                                          p->world()->player_view() != nullptr ) ? *p->world()->player_view() : *g->runtime().player_view();
+            bool u_see = player_view.sees( here, critter );
             if( critter.has_effect( effect_docile ) ) {
                 if( u_see ) {
                     p->add_msg_if_player( _( "Your %s looks ready to attack." ), critter.name() );

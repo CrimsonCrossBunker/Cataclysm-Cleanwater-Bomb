@@ -18,6 +18,7 @@
 #include "generic_factory.h"
 #include "imgui/imgui_stdlib.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "npc.h" // for parse_tags()! Why!

@@ -232,7 +232,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             if( npcselect < 0 ) {
                 return;
             }
-            get_avatar().talk_to( get_talker_for( *ctx.available[npcselect] ) );
+            get_avatar().talk_to( talker::create( *ctx.available[npcselect] ) );
             break;
         }
         case NPC_CHAT_YELL:

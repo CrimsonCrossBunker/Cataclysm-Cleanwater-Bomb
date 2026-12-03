@@ -74,8 +74,8 @@ mission mission_type::create( const character_id &npc_id ) const
     ret.monster_type = monster_type;
     ret.monster_kill_goal = monster_kill_goal;
 
-    struct dialogue d( get_talker_for( get_player_character() ),
-                       get_talker_for( g->find_npc( npc_id ) ) );
+    struct dialogue d( talker::create( get_player_character() ),
+                       talker::create( g->find_npc( npc_id ) ) );
     time_duration deadline_as_var = deadline.evaluate( d );
     if( deadline_as_var != 0_turns ) {
         ret.deadline = calendar::turn + deadline_as_var;
@@ -563,7 +563,7 @@ void mission::assign( Character &u )
     } else if( type->goal == MGOAL_KILL_MONSTER_SPEC ) {
         kill_count_to_reach = kills.kill_count( monster_species ) + monster_kill_goal;
     }
-    dialogue d( get_talker_for( u ), get_talker_for( g->find_npc( npc_id ) ) );
+    dialogue d( talker::create( u ), talker::create( g->find_npc( npc_id ) ) );
     const time_duration deadline_as_var = type->deadline.evaluate( d );
     if( !live() ) {
         return;
@@ -883,7 +883,7 @@ bool check_mission_condition_goal( const mission_type &type, const character_id 
         if( n == nullptr ) {
             return false;
         }
-        beta = get_talker_for( *n );
+        beta = talker::create( *n );
         for( mission *m : n->chatbin.missions_assigned ) {
             if( m->get_assigned_player_id() == player_character.getID() ) {
                 miss.emplace_back( m );
@@ -896,7 +896,7 @@ bool check_mission_condition_goal( const mission_type &type, const character_id 
             }
         }
     }
-    dialogue cc( get_talker_for( player_character ), std::move( beta ) );
+    dialogue cc( talker::create( player_character ), std::move( beta ) );
     cc.missions_assigned = std::move( miss );
 
     return type.test_goal_condition( cc );

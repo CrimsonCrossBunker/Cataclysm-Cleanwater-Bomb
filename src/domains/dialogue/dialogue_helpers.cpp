@@ -384,7 +384,7 @@ void run_item_eocs( const dialogue &d, bool is_npc,
 
 void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
 {
-    std::unique_ptr<talker> default_talker = get_talker_for( get_player_character() );
+    std::unique_ptr<talker> default_talker = talker::create( get_player_character() );
     talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
     talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
     parse_tags( text, alpha, beta, d );
@@ -444,7 +444,7 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
         } else if( str == "npc" && d.has_beta ) {
             return d.actor( true )->clone();
         } else if( str == "avatar" ) {
-            return get_talker_for( get_avatar() );
+            return talker::create( get_avatar() );
         } else {
             crit = get_character_from_id( str, g.get() );
         }
@@ -454,7 +454,7 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
     }
 
     if( crit != nullptr ) {
-        return get_talker_for( *crit );
+        return talker::create( *crit );
     }
 
     debugmsg( R"(run_eocs error: no valid talker\n%s)", d.get_callstack() );

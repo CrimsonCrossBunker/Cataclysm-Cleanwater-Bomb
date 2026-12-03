@@ -188,7 +188,7 @@ resolved_variable_talker resolve_variable_talker(
             result.error = creature.error;
             return result;
         }
-        result.value = get_talker_for( *creature.value );
+        result.value = talker::create( *creature.value );
         return result;
     }
     if( handle.kind() == game_handle_kind::vehicle ) {
@@ -199,7 +199,7 @@ resolved_variable_talker resolve_variable_talker(
             result.error = target.error;
             return result;
         }
-        result.value = get_talker_for( *target.value );
+        result.value = talker::create( *target.value );
         return result;
     }
     if( handle.kind() == game_handle_kind::item ) {

@@ -437,7 +437,7 @@ bool enchantment::is_active( const vehicle &veh, const bool active ) const
     }
 
     if( active_conditions.second == condition::DIALOG_CONDITION ) {
-        const_dialogue d( get_talker_for( veh ), nullptr );
+        const_dialogue d( talker::create( veh ), nullptr );
         return dialog_condition( d );
     }
 
@@ -1200,7 +1200,7 @@ void enchant_cache::force_add( const enchantment &rhs, const monster &mon )
 
 void enchant_cache::force_add( const enchantment &rhs, const vehicle &veh )
 {
-    const_dialogue d( get_talker_for( veh ), nullptr );
+    const_dialogue d( talker::create( veh ), nullptr );
     force_add_with_dialogue( rhs, d );
 }
 

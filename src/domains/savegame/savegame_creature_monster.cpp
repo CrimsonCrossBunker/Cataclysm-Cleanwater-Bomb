@@ -113,7 +113,7 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
                 if( ptimeout >= 0 ) {
                     entry.cooldown = ptimeout;
                 } else {
-                    dialogue d( get_talker_for( &mon ), get_talker_for( get_avatar() ) );
+                    dialogue d( talker::create( &mon ), talker::create( get_avatar() ) );
                     entry.cooldown = type->special_attacks.at( aname )->cooldown.evaluate( d );
                     entry.enabled = false;
                 }
@@ -137,7 +137,7 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
         const std::string &aname = sa.first;
         if( special_attacks.find( aname ) == special_attacks.end() ) {
             auto &entry = special_attacks[aname];
-            dialogue d( get_talker_for( &mon ), get_talker_for( get_avatar() ) );
+            dialogue d( talker::create( &mon ), talker::create( get_avatar() ) );
             entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
         }
     }

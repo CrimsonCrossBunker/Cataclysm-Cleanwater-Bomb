@@ -151,7 +151,9 @@ bool monster::move_effects( bool )
     }
 
     map &here = target_map( *this );
-    const bool u_see_me = get_player_view().sees( here, *this );
+    const viewer &player_view = ( world() != nullptr &&
+                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+    const bool u_see_me = player_view.sees( here, *this );
     if( has_effect( effect_tied ) ) {
         monster_try_escape_tied( *this, here, u_see_me );
         return false;

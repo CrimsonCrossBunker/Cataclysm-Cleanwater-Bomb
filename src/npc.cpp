@@ -210,11 +210,11 @@ std::unique_ptr<const_talker> npc::make_const_talker() const
     return std::make_unique<talker_npc_const>( this );
 }
 
-std::unique_ptr<talker> get_talker_for( npc &guy )
+std::unique_ptr<talker> talker::create( npc &guy )
 {
     return std::make_unique<talker_npc>( &guy );
 }
-std::unique_ptr<talker> get_talker_for( npc *guy )
+std::unique_ptr<talker> talker::create( npc *guy )
 {
     return std::make_unique<talker_npc>( guy );
 }

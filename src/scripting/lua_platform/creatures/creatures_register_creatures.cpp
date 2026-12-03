@@ -108,9 +108,12 @@ void register_creatures_query_functions(
         const map &here = ( resolved_target.value->world() != nullptr &&
                             resolved_target.value->world()->active_map_context() != nullptr ) ?
                           resolved_target.value->world()->current_map() : g->runtime().current_map();
+        const viewer &player_view = ( resolved_target.value->world() != nullptr &&
+                                      resolved_target.value->world()->player_view() != nullptr ) ?
+                                    *resolved_target.value->world()->player_view() : *g->runtime().player_view();
         return make_game_value_result(
                    state, sol::make_object(
-                       state, get_player_view().sees(
+                       state, player_view.sees(
                            here, *resolved_target.value ) ) );
     } );
 }

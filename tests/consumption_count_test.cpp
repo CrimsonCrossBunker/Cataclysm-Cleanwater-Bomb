@@ -8,6 +8,7 @@
 #include "character.h"
 #include "dialogue.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "math_parser.h"
 #include "player_helpers.h"
 #include "talker.h"

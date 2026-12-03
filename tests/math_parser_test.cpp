@@ -21,6 +21,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "global_vars.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "math_parser.h"
 #include "math_parser_diag_value.h"
 #include "math_parser_func.h"

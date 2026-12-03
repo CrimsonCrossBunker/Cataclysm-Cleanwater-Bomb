@@ -210,7 +210,9 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
             blind = true;
             critter.add_effect( effect_blind, rng( 1_minutes, 2_minutes ) );
         }
-        viewer &player_view = get_player_view();
+        viewer &player_view = ( critter.world() != nullptr &&
+                                critter.world()->player_view() != nullptr ) ? *critter.world()->player_view() :
+                              *g->runtime().player_view();
         if( player_view.sees( here, critter ) ) {
             p->add_msg_if_player( _( "The %s is sprayed!" ), critter.name() );
             if( blind ) {
@@ -277,7 +279,9 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
             critter.mod_moves( -to_moves<int>( 3_seconds ) );
             p->add_msg_if_player( _( "The %s recoils in pain!" ), critter.name() );
         }
-        viewer &player_view = get_player_view();
+        viewer &player_view = ( critter.world() != nullptr &&
+                                critter.world()->player_view() != nullptr ) ? *critter.world()->player_view() :
+                              *g->runtime().player_view();
         if( player_view.sees( here, critter ) ) {
             p->add_msg_if_player( _( "The %s is sprayed!" ), critter.name() );
             if( blind ) {

@@ -133,7 +133,9 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
     const map &here = ( world() != nullptr &&
                         world()->active_map_context() != nullptr ) ? world()->current_map() :
                       g->runtime().current_map();
-    if( get_player_view().sees( here, *this ) ) {
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
+    if( player_view.sees( here, *this ) ) {
         Messages::add_observer_msg( params, replace_with_npc_name( npc_msg ), owner );
     }
     if( g && !g->multiplayer_session().remote_players.empty() && !npc_msg.empty() ) {

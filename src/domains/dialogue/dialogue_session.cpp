@@ -260,7 +260,7 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }
     }
-    dialogue d( get_talker_for( *this ), std::move( talk_with ), {} );
+    dialogue d( talker::create( *this ), std::move( talk_with ), {} );
     const restore_on_out_of_scope restore_radio( dialogue_by_radio );
     const restore_on_out_of_scope restore_remote_name( dialogue_remote_name );
     dialogue_by_radio = radio_contact;

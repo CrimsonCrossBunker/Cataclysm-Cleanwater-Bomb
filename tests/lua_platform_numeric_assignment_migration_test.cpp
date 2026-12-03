@@ -16,6 +16,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "global_vars.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"

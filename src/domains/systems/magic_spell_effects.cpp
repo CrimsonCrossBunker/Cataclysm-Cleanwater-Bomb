@@ -479,7 +479,7 @@ bool spell::is_valid_target( spell_target t ) const
 bool spell::valid_target_condition( const Creature &caster, const vehicle &veh ) const
 {
     if( type->has_target_condition ) {
-        const_dialogue d( get_const_talker_for( caster ), get_talker_for( veh ) );
+        const_dialogue d( get_const_talker_for( caster ), talker::create( veh ) );
         return type->target_condition( d );
     } else {
         return true;

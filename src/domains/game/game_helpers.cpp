@@ -274,11 +274,6 @@ Character &get_player_character()
     return *legacy_runtime().services().primary_avatar;
 }
 
-viewer &get_player_view()
-{
-    return *legacy_runtime().services().player_view;
-}
-
 avatar &get_avatar()
 {
     return *legacy_runtime().services().primary_avatar;

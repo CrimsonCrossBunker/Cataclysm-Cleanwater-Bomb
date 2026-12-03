@@ -364,7 +364,7 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
         if( actual_topic.empty() ) {
             get_avatar().talk_to( d.actor( true )->clone() );
         } else {
-            get_avatar().talk_to( get_talker_for( std::vector<std::string> { actual_topic } ),
+            get_avatar().talk_to( talker::create( std::vector<std::string> { actual_topic } ),
                                   false, false, true );
         }
         return true;

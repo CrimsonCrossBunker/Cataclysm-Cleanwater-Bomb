@@ -26,6 +26,7 @@
 #include "dialogue_helpers.h"
 #include "global_vars.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_runtime.h"

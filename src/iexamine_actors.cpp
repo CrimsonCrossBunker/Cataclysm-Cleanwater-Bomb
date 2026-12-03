@@ -489,7 +489,7 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
 {
     map &here = target_map( you );
 
-    dialogue d( get_talker_for( you ), nullptr );
+    dialogue d( talker::create( you ), nullptr );
 
     if( has_condition && !condition( d ) ) {
         add_msg( condition_fail_msg.translated() );

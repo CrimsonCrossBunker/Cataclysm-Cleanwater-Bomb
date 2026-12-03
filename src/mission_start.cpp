@@ -338,7 +338,7 @@ void mission_start::reveal_refugee_center( mission *miss, Character &who )
     t.reveal_radius = 1;
     t.min_distance = 0;
 
-    dialogue d( get_talker_for( who ), nullptr );
+    dialogue d( talker::create( who ), nullptr );
     std::optional<tripoint_abs_omt> target_pos = mission_util::assign_mission_target( t, d );
 
     if( !target_pos ) {

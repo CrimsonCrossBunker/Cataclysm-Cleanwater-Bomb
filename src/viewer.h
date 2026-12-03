@@ -17,6 +17,4 @@ class viewer
         virtual ~viewer() = default;
 };
 
-viewer &get_player_view();
-
 #endif // CATA_SRC_VIEWER_H

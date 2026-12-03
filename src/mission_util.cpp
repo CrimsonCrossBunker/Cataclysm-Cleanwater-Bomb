@@ -472,7 +472,7 @@ void mission_util::set_assign_om_target( const JsonObject &jo,
     mission_target_params p = parse_mission_om_target( jo );
     auto mission_func = [p = std::move( p )]( mission * miss, Character & who ) mutable {
         p.mission_pointer = miss;
-        dialogue d( get_talker_for( who ), nullptr );
+        dialogue d( talker::create( who ), nullptr );
         assign_mission_target( p, d );
     };
     funcs.emplace_back( std::move( mission_func ) );
@@ -642,8 +642,8 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
                    miss->identity_generation() == generation && miss->get_assigned_player_id() == assigned_owner &&
                    miss->in_progress() == was_active;
         };
-        ::dialogue d( get_talker_for( who ),
-                      beta_npc == nullptr ? nullptr : get_talker_for( beta_npc ) );
+        ::dialogue d( talker::create( who ),
+                      beta_npc == nullptr ? nullptr : talker::create( beta_npc ) );
         for( const auto &step : steps ) {
             if( !live() ) {
                 return;

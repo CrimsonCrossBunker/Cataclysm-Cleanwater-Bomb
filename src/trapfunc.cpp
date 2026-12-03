@@ -701,7 +701,9 @@ bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
     }
     map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
                 c->world()->current_map() : g->runtime().current_map();
-    bool player_sees = get_player_view().sees( here, p );
+    const viewer &player_view = ( here.world() != nullptr && here.world()->player_view() != nullptr ) ?
+                                *here.world()->player_view() : *g->runtime().player_view();
+    bool player_sees = player_view.sees( here, p );
     if( !c->on_dissector_trap_precheck( here, p, player_sees ) ) {
         return false;
     }
@@ -1364,7 +1366,9 @@ void Character::on_crossbow_trap_hit( map &, bool &add_bolt )
 
 void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
 {
-    bool seen = get_player_view().sees( here, *this );
+    const viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                                *world()->player_view() : *g->runtime().player_view();
+    bool seen = player_view.sees( here, *this );
     int chance = 0;
     // adapted from shotgun code - chance of getting hit depends on size
     switch( get_size() ) {
@@ -1439,7 +1443,9 @@ void Character::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &s
 
 void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots )
 {
-    bool seen = get_player_view().sees( here, *this );
+    const viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                                *world()->player_view() : *g->runtime().player_view();
+    bool seen = player_view.sees( here, *this );
     int chance = 0;
     switch( get_size() ) {
         case creature_size::tiny:

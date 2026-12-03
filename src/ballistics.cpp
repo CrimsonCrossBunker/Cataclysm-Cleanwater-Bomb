@@ -293,7 +293,7 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
     } else if( fx.count( ammo_effect_LIGHTNING ) ) {
         recipe = explosion_lights::beam_lightning;
     }
-    viewer &player_view = get_player_view();
+    viewer &player_view = *g->runtime().player_view();
     map &here = g->runtime().current_map();
     // Draw if either endpoint is visible — a beam crossing the screen reads even
     // when one end is in shadow.
@@ -313,7 +313,7 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
 // A faint tracer streak along a normal bullet's flight path.
 static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
 {
-    viewer &player_view = get_player_view();
+    viewer &player_view = *g->runtime().player_view();
     map &here = g->runtime().current_map();
     if( !player_view.sees( here, source ) && !player_view.sees( here, impact ) ) {
         return;
@@ -332,7 +332,7 @@ static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_m
 // ground or clean miss).
 static void play_impact_spark_vfx( const tripoint_bub_ms &impact )
 {
-    if( !get_player_view().sees( g->runtime().current_map(), impact ) ) {
+    if( !g->runtime().player_view()->sees( g->runtime().current_map(), impact ) ) {
         return;
     }
     vfx_emit e;

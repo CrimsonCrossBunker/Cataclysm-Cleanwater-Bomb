@@ -82,7 +82,9 @@ bool mattack::nurse_assist( monster *z )
 {
     const map &here = target_map( z );
 
-    const bool u_see = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const bool u_see = player_view.sees( here, *z );
 
     if( u_see && one_in( 100 ) ) {
         add_msg( m_info, _( "The %s is scanning its surroundings." ), z->name() );
@@ -331,7 +333,9 @@ bool mattack::bio_op_takedown( monster *z )
         return false;
     }
 
-    bool seen = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    bool seen = player_view.sees( here, *z );
     Character *foe = dynamic_cast< Character * >( target );
     if( seen ) {
         add_msg( _( "The %1$s mechanically grabs at %2$s!" ), z->name(),
@@ -440,7 +444,9 @@ bool mattack::bio_op_impale( monster *z )
         return false;
     }
 
-    const bool seen = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const bool seen = player_view.sees( here, *z );
     if( seen ) {
         add_msg( _( "The %1$s mechanically lunges at %2$s!" ), z->name(),
                  target->disp_name() );
@@ -519,7 +525,9 @@ bool mattack::bio_op_disarm( monster *z )
         return false;
     }
 
-    const bool seen = get_player_view().sees( here, *z );
+    const viewer &player_view = ( z->world() != nullptr &&
+                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const bool seen = player_view.sees( here, *z );
     Character *foe = dynamic_cast< Character * >( target );
 
     // disarm doesn't work on creatures or unarmed targets

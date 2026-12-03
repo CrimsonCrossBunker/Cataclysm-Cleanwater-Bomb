@@ -521,8 +521,12 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
                                        to_wear.tname() );
             }
         }
-    } else if( !quiet && !guy.capabilities().requires_prompts && get_player_view().sees( here, guy ) ) {
-        guy.add_msg_if_npc( _( "<npcname> puts on their %s." ), to_wear.tname() );
+    } else if( !quiet && !guy.capabilities().requires_prompts ) {
+        viewer &player_view = ( guy.world() != nullptr && guy.world()->player_view() != nullptr ) ?
+                              *guy.world()->player_view() : *g->runtime().player_view();
+        if( player_view.sees( here, guy ) ) {
+            guy.add_msg_if_npc( _( "<npcname> puts on their %s." ), to_wear.tname() );
+        }
     }
 
     // skip this for unsorted items in debug mode
@@ -2041,7 +2045,9 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
         }
 
         if( destroy ) {
-            if( get_player_view().sees( here, guy ) ) {
+            viewer &player_view = ( guy.world() != nullptr && guy.world()->player_view() != nullptr ) ?
+                                  *guy.world()->player_view() : *g->runtime().player_view();
+            if( player_view.sees( here, guy ) ) {
                 SCT.add( guy.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                          m_neutral, _( "destroyed" ), m_info );
             }

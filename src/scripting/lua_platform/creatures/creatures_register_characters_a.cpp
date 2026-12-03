@@ -155,7 +155,7 @@ void register_character_social_and_lookup(
             return make_game_error_result( state, *error );
         }
         return make_game_value_result( state,
-                                       sol::make_object( state, get_talker_for( character )->get_kill_xp() ) );
+                                       sol::make_object( state, talker::create( character )->get_kill_xp() ) );
     } );
     characters.set_function(
         "open_topic",
@@ -175,7 +175,7 @@ void register_character_social_and_lookup(
         }
         const bool opened = character->capabilities().requires_prompts;
         if( opened ) {
-            get_avatar().talk_to( get_talker_for( std::vector<std::string> { topic } ),
+            get_avatar().talk_to( talker::create( std::vector<std::string> { topic } ),
                                   false, false, true );
         }
         return make_game_value_result( state, sol::make_object( state, opened ) );

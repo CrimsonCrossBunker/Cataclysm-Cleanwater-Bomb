@@ -15,6 +15,7 @@
 #include "game_constants.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "mission.h"
 #include "npc.h"

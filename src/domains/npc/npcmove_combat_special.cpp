@@ -461,7 +461,8 @@ void npc::heal_player( Character &patient )
         return;
     }
 
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
+                          *world()->player_view() : *g->runtime().player_view();
     // Close enough to heal!
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, patient );
     if( u_see ) {

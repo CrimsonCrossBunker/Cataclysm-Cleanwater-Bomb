@@ -482,7 +482,7 @@ void ccb::domains::character::mutation_reflex_trigger( Character &char_self,  co
 
 bool reflex_activation_data::is_trigger_true( Character &guy ) const
 {
-    dialogue d( get_talker_for( guy ), nullptr );
+    dialogue d( talker::create( guy ), nullptr );
     return trigger( d );
 }
 

@@ -1069,7 +1069,7 @@ void handle_pet_care_or_combat_choice(
             break;
         case pet_menu_choice::talk_to:
             selected_entry = "talk_to";
-            get_avatar().talk_to( get_talker_for( z ) );
+            get_avatar().talk_to( talker::create( z ) );
             break;
         case pet_menu_choice::stop_bleeding:
             selected_entry = "stop_bleeding";
@@ -1265,7 +1265,7 @@ bool monexamine::mfriend_menu( monster &z )
             }
             break;
         case talk_to:
-            get_avatar().talk_to( get_talker_for( z ) );
+            get_avatar().talk_to( talker::create( z ) );
             break;
         case stop_bleeding:
             bandage_animal( z );

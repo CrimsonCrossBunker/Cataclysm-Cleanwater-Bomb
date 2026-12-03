@@ -413,7 +413,5 @@ class avatar : public Character
 };
 
 avatar &get_avatar();
-std::unique_ptr<talker> get_talker_for( avatar &me );
-std::unique_ptr<talker> get_talker_for( avatar *me );
 
 #endif // CATA_SRC_AVATAR_H

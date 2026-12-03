@@ -414,7 +414,10 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                 if( damaged == item::armor_status::DESTROYED ) {
                     //the plate is damaged like normal armor but also ends up destroyed
                     ccb::domains::character::describe_damage( char_self,  du, ablative_armor );
-                    if( get_player_view().sees( here, char_self ) ) {
+                    viewer &player_view = ( char_self.world() != nullptr &&
+                                            char_self.world()->player_view() != nullptr ) ?
+                                          *char_self.world()->player_view() : *g->runtime().player_view();
+                    if( player_view.sees( here, char_self ) ) {
                         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( ablative_armor.tname() ),
                                  m_neutral, _( "destroyed" ), m_info );
                     }

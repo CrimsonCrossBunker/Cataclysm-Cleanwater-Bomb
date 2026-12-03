@@ -175,7 +175,7 @@ bool leap_actor::call( monster &z ) const
     }
 
     if( has_condition ) {
-        dialogue d( get_talker_for( &z ), nullptr );
+        dialogue d( talker::create( &z ), nullptr );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;
@@ -283,7 +283,8 @@ bool leap_actor::call( monster &z ) const
     }
 
     z.mod_moves( -move_cost );
-    viewer &player_view = get_player_view();
+    viewer &player_view = ( z.world() != nullptr && z.world()->player_view() != nullptr ) ?
+                          *z.world()->player_view() : *g->runtime().player_view();
     const tripoint_bub_ms chosen = random_entry( options );
     bool seen = player_view.sees( here, z ); // We can see them jump...
     z.setpos( here, chosen );
@@ -352,8 +353,8 @@ bool mon_action_actor::call( monster &mon ) const
         return false;
     }
     if( has_condition ) {
-        dialogue d( get_talker_for( &mon ),
-                    allow_no_target ? nullptr : get_talker_for( target ) );
+        dialogue d( talker::create( &mon ),
+                    allow_no_target ? nullptr : talker::create( target ) );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;
@@ -409,8 +410,8 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     }
 
     if( has_condition ) {
-        dialogue d( get_talker_for( &mon ),
-                    allow_no_target ? nullptr : get_talker_for( mon.attack_target() ) );
+        dialogue d( talker::create( &mon ),
+                    allow_no_target ? nullptr : talker::create( mon.attack_target() ) );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;
@@ -1055,7 +1056,7 @@ bool melee_actor::call( monster &z ) const
         return false;
     }
     if( has_condition ) {
-        dialogue d( get_talker_for( &z ), get_talker_for( *target ) );
+        dialogue d( talker::create( &z ), talker::create( *target ) );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;
@@ -1380,7 +1381,7 @@ bool gun_actor::call( monster &z ) const
     bool untargeted = false;
 
     if( has_condition ) {
-        dialogue d( get_talker_for( &z ), nullptr );
+        dialogue d( talker::create( &z ), nullptr );
         if( !condition( d ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Attack conditionals failed" );
             return false;

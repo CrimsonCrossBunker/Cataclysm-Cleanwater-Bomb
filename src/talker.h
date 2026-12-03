@@ -11,8 +11,13 @@
 #include "units.h"
 #include "units_fwd.h"
 #include <list>
+#include <memory>
+#include <string>
+#include <vector>
 
+class avatar;
 class computer;
+class Creature;
 class faction;
 class item_location;
 class map;
@@ -786,6 +791,24 @@ class const_talker
 class talker: virtual public const_talker
 {
     public:
+        static std::unique_ptr<talker> create( Creature &me );
+        static std::unique_ptr<talker> create( Creature *me );
+        static std::unique_ptr<talker> create( avatar &me );
+        static std::unique_ptr<talker> create( avatar *me );
+        static std::unique_ptr<talker> create( npc &guy );
+        static std::unique_ptr<talker> create( npc *guy );
+        static std::unique_ptr<talker> create( item_location &it );
+        static std::unique_ptr<talker> create( item_location *it );
+        static std::unique_ptr<talker> create( vehicle &me );
+        static std::unique_ptr<const_talker> create( const vehicle &me );
+        static std::unique_ptr<talker> create( vehicle *me );
+        static std::unique_ptr<talker> create( zone_data &me );
+        static std::unique_ptr<const_talker> create( const zone_data &me );
+        static std::unique_ptr<talker> create( zone_data *me );
+        static std::unique_ptr<talker> create( computer &me );
+        static std::unique_ptr<talker> create( computer *me );
+        static std::unique_ptr<talker> create( const std::vector<std::string> &topics );
+
         talker() = default;
         talker( const talker & ) = default;
         talker( talker && ) = delete;
