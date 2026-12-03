@@ -293,6 +293,7 @@ static const activity_id ACT_PLAY_WITH_PET( "ACT_PLAY_WITH_PET" );
 static const activity_id ACT_PRYING( "ACT_PRYING" );
 static const activity_id ACT_PULL_CREATURE( "ACT_PULL_CREATURE" );
 static const activity_id ACT_PULP( "ACT_PULP" );
+static const activity_id ACT_SHATTER_FROZEN( "ACT_SHATTER_FROZEN" );
 static const activity_id ACT_QUARTER( "ACT_QUARTER" );
 static const activity_id ACT_READ( "ACT_READ" );
 static const activity_id ACT_REEL_CABLE( "ACT_REEL_CABLE" );
@@ -16844,6 +16845,89 @@ std::unique_ptr<activity_actor> wash_activity_actor::deserialize( JsonValue &jsi
     return actor.clone();
 }
 
+bool shatter_frozen_activity_actor::has_tool( const Character &who )
+{
+    static const quality_id hammer( "HAMMER" );
+    static const damage_type_id stab( "stab" );
+    static const flag_id dig_tool( "DIG_TOOL" );
+    const auto tool = who.get_wielded_item();
+    return tool && ( tool->damage_melee( damage_bash ) >= 12 ||
+                     ( tool->damage_melee( stab ) >= 10 &&
+                       ( tool->get_quality( hammer ) >= 2 || tool->has_flag( dig_tool ) ) ) );
+}
+
+void shatter_frozen_activity_actor::start( player_activity &act, Character & )
+{
+    act.moves_total = act.moves_left = INT_MAX;
+}
+
+void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    const auto target = get_creature_tracker().find_by_uid( target_uid );
+    map &here = get_map();
+    if( !target || target->is_dead() || !target->is_weather_frozen() ||
+        target->posz() != who.posz() || rl_dist( who.pos_bub(), target->pos_bub() ) > 1 ||
+        !who.sees( here, *target ) ||
+        !here.clear_path( who.pos_bub(), target->pos_bub(), 1, 1, 100 ) || !has_tool( who ) ) {
+        who.add_msg_if_player( m_info, _( "You can no longer smash that frozen creature." ) );
+        act.set_to_null();
+        return;
+    }
+    const auto tool = who.get_wielded_item();
+    static const damage_type_id stab( "stab" );
+    const int force = tool->damage_melee( damage_bash ) + tool->damage_melee( stab ) + who.get_str();
+    damage_instance impact( damage_bash, force );
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const std::uint64_t generation = act.identity_generation();
+    const auto previous_shatter = target->get_value( "frozen_shattered" );
+    target->set_value( "frozen_shattered", "yes" );
+    who.mod_moves( -100 );
+    who.mod_stamina( -100 );
+    const dealt_damage_instance dealt = target->deal_damage( &who,
+                                        bodypart_id( "torso" ), impact );
+    if( !target->is_dead_state() ) {
+        target->set_value( "frozen_shattered", previous_shatter );
+    }
+    if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+        return;
+    }
+    sounds::sound( target->pos_bub(), 12, sounds::sound_t::combat, _( "crunch!" ), true );
+    if( dealt.total_damage() == 0 ) {
+        who.add_msg_if_player( m_info, _( "Your tool cannot break through its frozen armor." ) );
+        act.set_to_null();
+        return;
+    }
+    if( target->is_dead_state() ) {
+        target->check_dead_state( &here );
+        if( !lifetime || !context || who.activity.identity_generation() != generation ) {
+            return;
+        }
+        who.add_msg_if_player( m_good, _( "You smash the frozen %s apart." ), target->name() );
+        act.set_to_null();
+    }
+}
+
+void shatter_frozen_activity_actor::finish( player_activity &act, Character & )
+{
+    act.set_to_null();
+}
+
+void shatter_frozen_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "target_uid", target_uid );
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> shatter_frozen_activity_actor::deserialize( JsonValue &jsin )
+{
+    const JsonObject data = jsin.get_object();
+    std::int64_t target_uid = 0;
+    data.read( "target_uid", target_uid );
+    return std::make_unique<shatter_frozen_activity_actor>( target_uid );
+}
+
 void pulp_activity_actor::start( player_activity &act, Character &you )
 {
     // indefinitely long so activity won't end until we pulp all the corpses
@@ -20340,6 +20424,7 @@ deserialize_functions = {
     { ACT_PRYING, &prying_activity_actor::deserialize },
     { ACT_PULL_CREATURE, &pull_creature_activity_actor::deserialize },
     { ACT_PULP, &pulp_activity_actor::deserialize },
+    { ACT_SHATTER_FROZEN, &shatter_frozen_activity_actor::deserialize },
     { ACT_QUARTER, &butchery_activity_actor::deserialize },
     { ACT_READ, &read_activity_actor::deserialize },
     { ACT_REEL_CABLE, &reel_cable_activity_actor::deserialize },

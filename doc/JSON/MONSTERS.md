@@ -792,3 +792,70 @@ Field                | Description
 ## "special_attacks"
 
 See [MONSTER_SPECIAL_ATTACKS.md](MONSTER_SPECIAL_ATTACKS.md)
+
+
+## Weather exposure and winter dormancy
+
+These native monster rules do not alter NPC body temperature. `WARM` living
+animals retain body heat and never enter the undead freezing state.
+
+| Monster flag | Behaviour |
+| --- | --- |
+| `HIBERNATES` | Warm, living wildlife seeks local winter shelter and hibernates in cold autumn/winter weather. |
+| `COLD_BLOODED` | Living ectotherms cool toward ambient temperature and enter reversible cold torpor. |
+| `COLDPROOF` | Exempts a monster from weather freezing and cold torpor. |
+
+Black bears (including cubs), bats, chipmunks and groundhogs use `HIBERNATES`.
+Reptiles, amphibians, fish, mollusks and arthropods use cold-blooded behaviour;
+`WARM` overrides it. Hallucinations and fiery monsters are exempt.
+
+Flesh zombies cool gradually, with a size-dependent two-hour thermal time
+constant, multiplied by four under shelter. Below 0 degrees C body temperature
+they lose 25% movement speed and sight range. At -8 degrees C they cannot move
+or attack, have no dodge, and stop tracking sounds. At -15 degrees C their flesh
+becomes more brittle. Warming removes these states. Heat damage also warms the
+body. Water is buffered to at least 4 degrees C for this approximation.
+
+After armour, frozen flesh uses these damage multipliers. Other damage types
+retain their usual handling.
+
+| Damage type | Frozen | Deep-frozen |
+| --- | --- | --- |
+| Bash | 1.20 | 1.50 |
+| Cut | 0.65 | 0.50 |
+| Other edged damage | 0.80 | 0.65 |
+
+The **B** menu can smash an adjacent, visible, still-living frozen zombie when
+the character wields a heavy bludgeon or a suitable ice axe/pickaxe. Each impact
+uses time and stamina, respects armour, and stops if the target thaws, moves
+away or becomes inaccessible. A lethal impact leaves a pulped frozen corpse
+that cannot revive. Frozen corpses take three times as long to cut apart and
+require a metal saw; thaw them before bleeding, field dressing, skinning or
+dissection.
+
+Ectotherms use a shorter, size-dependent 30-minute thermal time constant. Below
+15 degrees C body temperature they lose half their movement speed and 25% sight
+range. Below 2 degrees C they enter torpor and cannot move or attack; torpor
+ends above 8 degrees C. They do not acquire brittle zombie flesh.
+
+Hibernation requires shelter and autumn/winter regional temperatures below
+5 degrees C. Spring/summer, temperatures of 10 degrees C or higher, injury or a
+sufficiently loud sound wake the animal. Disturbance prevents it from immediately
+sleeping again for an hour. Natural hiding places and small-animal cover also
+provide shelter; larger hibernators can den on diggable ground beside trees.
+Shelter searches use only the loaded map within
+12 squares, at most once per ten minutes. Accessible downstairs can lead into a
+loaded cave or basement; distant caves never trigger map generation.
+
+Temperature updates run at most once per minute. Loading catches up at most
+48 hours in two-hour samples (24 samples), using the existing historical weather
+cache. Saved `weather_body_temperature_c` and `last_weather_update` fields are
+optional for older saves. Dormancy is re-evaluated on load, so a saved winter
+sleep does not persist through the following spring.
+
+These thresholds, time constants and damage multipliers are gameplay
+approximations. The physical distinction between gradual carcass cooling and
+brittle deep-frozen meat follows the [FAO cold-storage manual](https://www.fao.org/4/T0098E/T0098E02.htm)
+and [research on frozen beef fracture](https://pubmed.ncbi.nlm.nih.gov/22054692/).
+Animal shelter and dormancy behaviour is informed by [NC Wildlife's black-bear guidance](https://www.ncwildlife.gov/wildlife-habitat/species/black-bear/black-bear-hibernation)
+and [Iowa State's insect cold-hardiness guidance](https://crops.extension.iastate.edu/encyclopedia/cold-hardiness-insects-and-impact-fluctuating-temperatures).

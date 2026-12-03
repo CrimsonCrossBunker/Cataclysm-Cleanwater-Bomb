@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include "cata_path.h"
@@ -463,6 +464,30 @@ std::string_view jurisdiction_at( point_abs_ms position )
         }
     }
     return {};
+}
+
+std::string jurisdiction_name_at( point_abs_ms position )
+{
+    static const std::unordered_map<std::string, std::string> names = [] {
+        std::unordered_map<std::string, std::string> result;
+        std::unordered_set<std::string> known_regions;
+        for( const place &city : cities() )
+        {
+            const std::string region_key = city.country + "/" + city.region;
+            if( city.region.empty() || known_regions.count( region_key ) ) {
+                continue;
+            }
+            const auto code = jurisdiction_at( project_to<coords::ms>( city.position ) );
+            if( !code.empty() ) {
+                result.emplace( std::string( code ), city.region );
+                known_regions.insert( region_key );
+            }
+        }
+        return result;
+    }();
+    const std::string code( jurisdiction_at( position ) );
+    const auto name = names.find( code );
+    return name == names.end() ? code : name->second;
 }
 
 std::string chart_discovery_key( std::string_view jurisdiction )

@@ -107,6 +107,10 @@ class monster : public Creature
             return uid_;
         }
         void ensure_uid();
+        bool is_weather_frozen() const;
+        bool is_weather_dormant() const;
+        bool is_deep_frozen() const;
+        double frozen_temperature_c() const;
         // Transfer between active and overmap storage without creating a new entity.
         monster copy_for_persistence() const;
 
@@ -608,6 +612,15 @@ class monster : public Creature
     private:
         float rate_target_impl( Creature &c, float best, bool smart, bool already_visible ) const;
         monster_uid uid_;
+        double weather_body_temperature_c = 20.0;
+        time_point last_weather_update = calendar::before_time_starts;
+        time_point last_shelter_search = calendar::before_time_starts; // NOLINT(cata-serialize)
+        std::optional<tripoint_abs_ms> weather_shelter; // NOLINT(cata-serialize)
+        bool wants_winter_shelter() const;
+        bool wants_weather_shelter() const;
+        bool is_weather_shelter( const tripoint_bub_ms &p ) const;
+        void disturb_hibernation();
+        void update_weather_exposure( bool force = false );
         int amount_eaten = 0;
         void recheck_fed_status();
     public:

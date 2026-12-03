@@ -97,6 +97,9 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
             return view;
         }
         view.body = mon->type->id.str();
+        if( mon->is_weather_frozen() ) {
+            view.variant = "frozen";
+        }
         view.species = mon->type->species.empty() ? std::string{} :
                        mon->type->species.begin()->str();
         if( mon->has_effect( effect_ridden ) ) {

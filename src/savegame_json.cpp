@@ -3282,6 +3282,8 @@ void monster::load( const JsonObject &data, const tripoint_abs_sm &submap_loc )
 
 void monster::load( const JsonObject &data )
 {
+    data.read( "weather_body_temperature_c", weather_body_temperature_c );
+    data.read( "last_weather_update", last_weather_update );
     Creature::load( data );
 
     int64_t loaded_uid = 0;
@@ -3494,6 +3496,8 @@ void monster::serialize( JsonOut &json ) const
 
 void monster::store( JsonOut &json ) const
 {
+    json.member( "weather_body_temperature_c", weather_body_temperature_c );
+    json.member( "last_weather_update", last_weather_update );
     Creature::store( json );
     json.member( "uid", uid_ );
     json.member( "typeid", type->id );

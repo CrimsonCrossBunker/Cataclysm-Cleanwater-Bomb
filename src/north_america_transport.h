@@ -22,6 +22,7 @@ struct road_cell {
     unsigned lanes = 0;
     std::size_t connections = 0;
     std::size_t mapped_connections = 0;
+    std::size_t mapped_narrow_connections = 0;
     std::size_t mapped_wide_connections = 0;
     std::array<unsigned, 4> mapped_lanes{};
     std::size_t arterial_connections = 0;

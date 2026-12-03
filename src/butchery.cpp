@@ -60,6 +60,8 @@
 #include "weakpoint.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
+static const flag_id flag_FROZEN( "FROZEN" );
+static const quality_id qual_SAW_M( "SAW_M" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
 static const activity_id ACT_BUTCHER_FULL( "ACT_BUTCHER_FULL" );
 static const activity_id ACT_DISMEMBER( "ACT_DISMEMBER" );
@@ -592,6 +594,9 @@ int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_
 
     // At factor 0, base 100 time_to_cut remains 100. At factor 50, it's 50 , at factor 75 it's 25
     time_to_cut *= std::max( 25, 100 - factor );
+    if( corpse_item.has_flag( flag_FROZEN ) ) {
+        time_to_cut *= 3;
+    }
 
     switch( action ) {
         case butcher_type::QUICK:
@@ -1495,6 +1500,13 @@ bool butcher_action_applicable( Character &you, const item &corpse_item,
     const mtype *corpse = corpse_item.get_mtype();
     if( !corpse || action < butcher_type::BLEED || action >= butcher_type::NUM_TYPES ) {
         return false;
+    }
+    if( corpse_item.has_flag( flag_FROZEN ) ) {
+        if( action == butcher_type::BLEED || action == butcher_type::DISSECT ||
+            action == butcher_type::FIELD_DRESS || action == butcher_type::SKIN ||
+            you.max_quality( qual_SAW_M, pickup_range ) < 1 ) {
+            return false;
+        }
     }
     const bool field_dressed = corpse_item.has_flag( flag_FIELD_DRESS ) ||
                                corpse_item.has_flag( flag_FIELD_DRESS_FAILED );

@@ -5747,7 +5747,8 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                                 tileset_ptr->find_tile_type( view.ridden_body ) ?
                                 view.ridden_body : view.body;
         result = draw_from_id_string( id, TILE_CATEGORY::MONSTER, view.species, p, corner,
-                                      view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d );
+                                      view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d,
+                                      0, view.variant );
     }
     if( view.character ) {
         draw_entity_view( *view.character, p, ll, height_3d );

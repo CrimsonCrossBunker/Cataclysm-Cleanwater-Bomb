@@ -725,15 +725,18 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
     for( int y = 0; y < height; ++y ) {
         for( int x = 0; x < width; ++x ) {
             const road_cell &cell = network[y * width + x];
-            std::size_t links = cell.connections & ~cell.mapped_wide_connections &
-                                ~cell.arterial_connections;
+            std::size_t links = ( ( cell.connections & ~cell.mapped_wide_connections ) |
+                                  cell.mapped_narrow_connections ) & ~cell.arterial_connections;
             const point_abs_omt tile = origin + point( x, y );
             if( use_placed_streets ) {
                 const oter_id &terrain = overmap_buffer.ter_existing( tripoint_abs_omt( tile, 0 ) );
                 if( terrain ) {
                     const oter_type_str_id type = terrain->get_type_id();
                     if( type == oter_type_road || type == oter_type_atlas_road_bridge ) {
-                        links &= terrain->get_line();
+                        links = terrain->get_line() & ~cell.arterial_connections;
+                        if( !is_viaduct_underpass( tile, terrain ) ) {
+                            links &= ~cell.mapped_wide_connections;
+                        }
                     } else if( !is_viaduct_underpass( tile, terrain ) ) {
                         std::size_t connected = 0;
                         for( const om_direction::type dir : om_direction::all ) {
@@ -1534,7 +1537,7 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
     for( std::size_t cursor = 0; cursor < pending.size(); ++cursor ) {
         const point p = pending[cursor];
         const road_cell &cell = network[index( p )];
-        if( passable( p ) && ( cell.mapped_connections & ~cell.mapped_wide_connections ) != 0 ) {
+        if( passable( p ) && ( cell.connections & ~cell.mapped_wide_connections ) != 0 ) {
             std::vector<point> path;
             for( point next = p; next != start; ) {
                 path.push_back( center( next ) );
@@ -1612,14 +1615,12 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         return tile.x >= 16 && tile.y >= 16 && tile.x < side - 16 && tile.y < side - 16 &&
                water[tile.y * side + tile.x] == terrain::land;
     };
-    // Only consider mapped inter-city routes from road_network outside urban interiors;
-    // urban local/collector streets terminate at highways instead of building dense overpasses.
-    const auto network = road_network( origin, side, side, false );
+    // Crossings use mapped routes; ramp outlets may also connect to city streets.
+    const auto network = road_network( origin, side, side, city_streets );
     for( int y = 0; y < side; ++y ) {
         for( int x = 0; x < side; ++x ) {
             const road_cell &cell = network[y * side + x];
-            const std::size_t links = cell.mapped_connections & ~cell.mapped_wide_connections &
-                                      ~cell.arterial_connections;
+            const std::size_t links = cell.mapped_narrow_connections & ~cell.arterial_connections;
             const point_abs_omt omt_pos = origin + point( x, y );
             if( links == 0 || in_urban_footprint( omt_pos, 2 ) ) {
                 continue;
@@ -2367,6 +2368,36 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                     }
                 }
             }
+            if( !in_urban_footprint( project_to<coords::omt>( point_abs_ms( center ) ), 2 ) ) {
+                const double access_station = slip_anchor + 220.0;
+                for( const int normal_side : {
+                         -1, 1
+                         } ) {
+                    const double offset = normal_side * ( main_a.half_width + 120.0 );
+                    const point local = center + point(
+                                            std::lround( access_station * main_a.east - offset * main_a.south ),
+                                            std::lround( access_station * main_a.south + offset * main_a.east ) );
+                    const auto road = rural_ramp_road( local, smeta.a, origin, side, network, water );
+                    if( road.empty() ) {
+                        continue;
+                    }
+                    for( std::size_t step = 1; step < road.size(); ++step ) {
+                        span.connections.push_back( { road[step - 1], road[step], 2, false, 8 } );
+                    }
+                    for( const int along : {
+                             -1, 1
+                             } ) {
+                        const double station = access_station + along * 110.0;
+                        const point nose = append_auxiliary_taper( span.connections, center, main_a,
+                                           station, along, normal_side, 5, 36.0, 72.0 );
+                        const point control = nose - point( std::lround( along * 70.0 * main_a.east ),
+                                                            std::lround( along * 70.0 * main_a.south ) );
+                        const point approach = local + point( std::lround( along * 35.0 * main_a.east ),
+                                                              std::lround( along * 35.0 * main_a.south ) );
+                        append_bezier_ramp( span.connections, nose, control, approach, local, 5, 20 );
+                    }
+                }
+            }
             continue;
         }
         const highway_stroke main = make_highway_stroke( smeta.a );
@@ -2420,15 +2451,13 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             const double local_distance = ( span.high - span.low ) / 2 +
                                           ( exit_side < 0 ? span.low_approach : span.high_approach ) + 34;
             const point local = span.at( ( span.low + span.high ) / 2 + exit_side * local_distance );
-            if( !in_outer_ring ) {
-                const std::vector<point> road = rural_ramp_road( local, smeta.a, origin, side,
-                                                network, water );
-                if( road.empty() ) {
-                    continue;
-                }
-                for( std::size_t step = 1; step < road.size(); ++step ) {
-                    span.connections.push_back( { road[step - 1], road[step], 2, false, 8 } );
-                }
+            const std::vector<point> road = rural_ramp_road( local, smeta.a, origin, side,
+                                            network, water );
+            if( road.empty() ) {
+                continue;
+            }
+            for( std::size_t step = 1; step < road.size(); ++step ) {
+                span.connections.push_back( { road[step - 1], road[step], 2, false, 8 } );
             }
             const int normal_side = ( ( local.y - center.y ) * main.east - ( local.x - center.x ) * main.south )
                                     < 0 ? -1 : 1;
@@ -3636,6 +3665,8 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
                 cell.mapped_wide_connections = om_lines::set_segment( cell.mapped_wide_connections, direction );
                 unsigned &road_lanes = cell.mapped_lanes[static_cast<std::size_t>( direction )];
                 road_lanes = std::max( road_lanes, lanes );
+            } else {
+                cell.mapped_narrow_connections = om_lines::set_segment( cell.mapped_narrow_connections, direction );
             }
         } else {
             cell.street = std::max( cell.street, street );
@@ -4022,9 +4053,14 @@ static void draw_raised_deck( mapgendata &dat )
 static bool draw_wide_bridge( mapgendata &dat )
 {
     const oter_type_str_id type = dat.terrain_type()->get_type_id();
+    const oter_id above = dat.zlevel() == 0 && type == oter_type_road ?
+                          overmap_buffer.ter_existing( dat.pos() + tripoint::above ) : oter_id();
+    const bool street_underpass = dat.zlevel() == 0 && type == oter_type_road &&
+                                  above && above->get_type_id() == oter_type_atlas_raised_bridge_deck;
     const bool bridge = type == oter_type_bridge || type == oter_type_bridge_road ||
                         type == oter_type_atlas_raised_bridge_deck ||
-                        type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp;
+                        type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp ||
+                        street_underpass;
     if( !bridge || dat.zlevel() < 0 || dat.zlevel() > 1 ) {
         return false;
     }

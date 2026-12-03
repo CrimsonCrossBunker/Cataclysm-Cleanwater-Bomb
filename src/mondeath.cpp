@@ -187,6 +187,9 @@ item_location mdeath::splatter( map *here, monster &z )
         }
         // Set corpse to damage that aligns with being pulped
         corpse.set_damage( 4000 );
+        if( z.is_weather_frozen() ) {
+            corpse.set_item_temperature( units::from_celsius( z.frozen_temperature_c() ) );
+        }
         corpse.set_flag( json_flag_GIBBED );
         if( z.has_effect( effect_no_ammo ) ) {
             corpse.set_var( "no_ammo", "no_ammo" );
@@ -288,12 +291,12 @@ void mdeath::broken( map *here, monster &z )
 item_location make_mon_corpse( map *here, monster &z, int damageLvl )
 {
     item corpse = item::make_corpse( z.type->id, calendar::turn, z.unique_name, z.get_upgrade_time() );
-    // All corpses are at 37 C at time of death
-    // This may not be true but anything better would be way too complicated
-    if( z.is_warm() ) {
+    if( z.is_weather_frozen() ) {
+        corpse.set_item_temperature( units::from_celsius( z.frozen_temperature_c() ) );
+    } else if( z.is_warm() ) {
         corpse.set_item_temperature( units::from_celsius( 37 ) );
     }
-    corpse.set_damage( damageLvl );
+    corpse.set_damage( z.get_value( "frozen_shattered" ) == "yes" ? corpse.max_damage() : damageLvl );
     if( z.has_effect( effect_no_ammo ) ) {
         corpse.set_var( "no_ammo", "no_ammo" );
     }

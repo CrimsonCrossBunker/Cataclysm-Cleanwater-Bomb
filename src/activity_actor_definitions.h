@@ -4463,6 +4463,27 @@ class unload_loot_activity_actor : public zone_activity_actor
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 };
 
+class shatter_frozen_activity_actor : public activity_actor
+{
+    public:
+        explicit shatter_frozen_activity_actor( std::int64_t target_uid ) : target_uid( target_uid ) {}
+        const activity_id &get_type() const override {
+            static const activity_id id( "ACT_SHATTER_FROZEN" );
+            return id;
+        }
+        static bool has_tool( const Character &who );
+        void start( player_activity &act, Character &who ) override;
+        void do_turn( player_activity &act, Character &who ) override;
+        void finish( player_activity &act, Character &who ) override;
+        std::unique_ptr<activity_actor> clone() const override {
+            return std::make_unique<shatter_frozen_activity_actor>( *this );
+        }
+        void serialize( JsonOut &jsout ) const override;
+        static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
+    private:
+        std::int64_t target_uid;
+};
+
 class pulp_activity_actor : public activity_actor
 {
     public:
