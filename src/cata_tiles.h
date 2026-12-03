@@ -102,6 +102,7 @@ struct tile_type {
     bool multitile = false;
     bool rotates = false;
     bool subtile_scale = true;
+    std::optional<int> vehicle_z_order;
     bool animated = false;
     int height_3d = 0;
     point offset = point::zero;
@@ -1585,6 +1586,9 @@ class cata_tiles
 
         enum class subtile_vpart_pass { all, background, foreground };
         subtile_vpart_pass pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
+        std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
+                    const tile_render_info::sprite::subtile_vpart_entry &entry ) const;
+        int subtile_vpart_z_order( const tile_render_info::sprite::subtile_vpart_entry &entry ) const;
         bool draw_subtile_vpart_entry( const tile_render_info::sprite::subtile_vpart_entry &entry,
                                        const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                                        subtile_vpart_pass pass = subtile_vpart_pass::all );

@@ -626,7 +626,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "dashboard",
           "smart_engine_controller",
           "stereo",
@@ -1446,7 +1445,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "dashboard",
           "stereo",
           "vehicle_alarm",
@@ -1885,7 +1883,7 @@
     "name": "V8 Sports Sedan",
     "curb_mass": "1710 kg",
     "parts": [
-      { "x": 0, "y": -4, "parts": [ "integrated_cooler", "reclining_seat_leather#windshield_front", "seatbelt" ] },
+      { "x": 0, "y": -4, "parts": [ "reclining_seat_leather#windshield_front", "seatbelt" ] },
       { "x": 12, "y": -4, "parts": [ "battery_car" ] },
       { "x": -6, "y": -4, "parts": [ { "part": "tank", "fuel": "gasoline" }, "seat_back_leather#left", "seatbelt" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back_leather#right", "seatbelt" ] },
@@ -1913,7 +1911,7 @@
     "name": "V12 Sports Sedan",
     "curb_mass": "1760 kg",
     "parts": [
-      { "x": 0, "y": -4, "parts": [ "integrated_cooler", "reclining_seat_leather#windshield_front", "seatbelt" ] },
+      { "x": 0, "y": -4, "parts": [ "reclining_seat_leather#windshield_front", "seatbelt" ] },
       { "x": 12, "y": -4, "parts": [ "battery_car" ] },
       { "x": -6, "y": -4, "parts": [ { "part": "tank", "fuel": "gasoline" }, "seat_back_leather#left", "seatbelt" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back_leather#right", "seatbelt" ] },
@@ -1941,7 +1939,7 @@
     "name": "V6 Sports Sedan",
     "curb_mass": "1580 kg",
     "parts": [
-      { "x": 0, "y": -4, "parts": [ "integrated_cooler", "reclining_seat#windshield_front", "seatbelt" ] },
+      { "x": 0, "y": -4, "parts": [ "reclining_seat#windshield_front", "seatbelt" ] },
       { "x": 12, "y": -4, "parts": [ "battery_car" ] },
       { "x": -6, "y": -4, "parts": [ { "part": "tank", "fuel": "gasoline" }, "seat_back#left", "seatbelt" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back#right", "seatbelt" ] },
@@ -1969,7 +1967,7 @@
     "name": "Luxury Sedan",
     "curb_mass": "1840 kg",
     "parts": [
-      { "x": 0, "y": -4, "parts": [ "integrated_cooler", "reclining_seat_leather#windshield_front", "seatbelt" ] },
+      { "x": 0, "y": -4, "parts": [ "reclining_seat_leather#windshield_front", "seatbelt" ] },
       { "x": 12, "y": -4, "parts": [ "battery_car" ] },
       { "x": -6, "y": -4, "parts": [ { "part": "tank", "fuel": "gasoline" }, "seat_back_leather#left", "seatbelt" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back_leather#right", "seatbelt" ] },
@@ -1992,7 +1990,7 @@
     "name": "Electric Sedan",
     "curb_mass": "1920 kg",
     "parts": [
-      { "x": 0, "y": -4, "parts": [ "integrated_cooler", "reclining_seat#windshield_front", "seatbelt", "storage_battery" ] },
+      { "x": 0, "y": -4, "parts": [ "reclining_seat#windshield_front", "seatbelt", "storage_battery" ] },
       { "x": -6, "y": -4, "parts": [ "seat_back#left", "seatbelt", "storage_battery" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back#right", "seatbelt", "storage_battery" ] },
       { "x": 0, "y": 4, "parts": [ "reclining_seat#windshield_front", "seatbelt", "storage_battery" ] },
@@ -2016,7 +2014,7 @@
       {
         "x": 0,
         "y": -4,
-        "parts": [ "integrated_cooler", "reclining_seat_leather#windshield_front", "seatbelt", "storage_battery" ]
+        "parts": [ "reclining_seat_leather#windshield_front", "seatbelt", "storage_battery" ]
       },
       { "x": -6, "y": -4, "parts": [ "seat_back_leather#left", "seatbelt", "storage_battery" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back_leather#right", "seatbelt", "storage_battery" ] },
@@ -2041,7 +2039,7 @@
       {
         "x": 0,
         "y": -4,
-        "parts": [ "integrated_cooler", "reclining_seat_leather#windshield_front", "seatbelt", "storage_battery" ]
+        "parts": [ "reclining_seat_leather#windshield_front", "seatbelt", "storage_battery" ]
       },
       { "x": -6, "y": -4, "parts": [ "seat_back_leather#left", "seatbelt", "storage_battery" ] },
       { "x": -6, "y": 4, "parts": [ "seat_back_leather#right", "seatbelt", "storage_battery" ] },

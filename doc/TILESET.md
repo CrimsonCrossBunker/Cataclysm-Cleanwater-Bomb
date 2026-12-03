@@ -840,13 +840,22 @@ If your tileset already draws a sprite pre-proportioned inside its tile canvas f
 
 #### 4. Z-Order, Occlusion & Tinting
 * Parts with `location->z_order < 0` (`on_ground`, etc.) are skipped on the vehicle sprite pass.
-* Parts render in ascending `(location->z_order, screen_y)` order; `LIGHT` parts render at `>= 6`.
+* Parts render in ascending `(vehicle_z_order, screen_y)` order. The default is ten times the existing location layer, plus a small semantic offset: cargo, seats and other interior parts `+0`, engine hoods/front trunks `+1`, obstacle doors `+2`, quarterpanels/solid boards/windows `+3`, lights `+4`. Lights use at least the `center` location layer before adding their offset. With the stock locations, these are `70`, `71`, `72`, `73`, and `74`; structural frames remain `50` and wheels `60`. This makes both rear quarterpanels cover the luggage well and trunk door, headlights cover hoods, and side doors cover seats independently of the vehicle heading.
+* A vehicle sprite entry can set the optional integer `"vehicle_z_order"` to replace that default. Higher values draw later. It applies to the resolved sprite, including dedicated `vp_subtile_*` IDs, standard `vp_*` IDs, variants, and `looks_like` fallback artwork. An `additional_tiles` state inherits its parent value unless it supplies its own. Sorting resolves this metadata from the active tileset for both live and remembered vehicles; the override is not stored in the save.
+* Within each effective layer, all `bg` pads draw before any `fg` sprites. Existing `fg`/`bg`, `height_3d`, sprite offsets, scaling, and character `overlay_ordering` keep their existing meanings. Roofs still use their separate pass above occupants; changing a sprite's order does not change roof visibility or gameplay collision.
 * Engine blocks and alternators remain hidden beneath non-openable body boards at their mount. A closed, working engine hood also hides engines, alternators, batteries, tanks, reactors, security devices, and cargo whose mount centers fall inside its footprint on the same deck. Opening or breaking the hood exposes those components.
 * **Trunk lids & Engine hoods (`door_trunk`, `hddoor_trunk`, `hatchback_trunk`, `hood`, `hdhood`, `xlhood`)**:
   * **Trunk lids** already exist in vanilla (`vp_door_trunk`, `vp_hddoor_trunk`, `vp_hatchback_trunk`) and support `"multitile": true` with an `"open"` sub-tile in `additional_tiles`.
   * **Engine hoods** (`vp_hood`, `vp_hdhood`, `vp_xlhood`, or sub-tile overrides `vp_subtile_hood` / `vp_subtile_hdhood` / `vp_subtile_xlhood`, with variant lookup e.g. `_horizontal_front` / `_cover`) fall back via `looks_like` (`halfboard` / `hdhalfboard` / `xlhalfboard`) when closed. When opened (`open`), if a tileset defines an `"open"` sub-tile on `vp_subtile_<id>` or `vp_<id>`, that open-hood sprite renders over the exposed `engine_block` and `ALTERNATOR`; otherwise the closed fallback sprite is omitted while open so the engine compartment underneath is cleanly visible.
 * Parts with `z_order >= on_roof` (such as roofs and roof-mounted racks/rotors) are hidden when the player is boarded inside the vehicle.
 * `default_tint_color` and instance vehicle paint tint are applied automatically when `VEHICLE_PART_COLOR` is enabled.
+
+For example, a tileset can define `vp_subtile_halfboard` / `vp_halfboard` at
+`"vehicle_z_order": 73`, `vp_subtile_door_subtile` / `vp_door_subtile` at `72`,
+and `vp_subtile_headlight` / `vp_headlight` at `74`. Their directional variants
+and `open`/`broken` states use the same lookup rules as the artwork. These
+values are defaults, not enforced limits: a pack may supply another integer
+to match its own sprite composition.
 
 #### Engine Hood Artwork
 
