@@ -17,94 +17,146 @@
   {
     "id": "dissect_CBM_CIV",
     "type": "harvest",
-    "entries": [
-      {
-        "drop": "bio_power_storage",
-        "type": "bionic",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      },
-      {
-        "drop": "bionics_common",
-        "type": "bionic_group",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      }
-    ]
+    "copy-from": "zombie_decay_bone_human_skull",
+    "extend": {
+      "entries": [
+        {
+          "drop": "bio_power_storage",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_common",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "CBM_CIV",
     "type": "harvest",
-    "copy-from": "fcl_zombie_humanoid_non_message"
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "burnt_out_bionic",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "dissect_CBM_SUBS",
     "type": "harvest",
-    "entries": [
-      {
-        "drop": "bio_power_storage",
-        "type": "bionic",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      },
-      {
-        "drop": "bionics_subs",
-        "type": "bionic_group",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      },
-      {
-        "drop": "bionics_subs",
-        "type": "bionic_group",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      }
-    ]
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "bio_power_storage",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_subs",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_subs",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "CBM_SUBS",
     "type": "harvest",
-    "copy-from": "fcl_zombie_humanoid_non_message"
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "burnt_out_bionic",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "dissect_CBM_SCI",
     "type": "harvest",
-    "entries": [
-      {
-        "drop": "bionics_sci",
-        "type": "bionic_group",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      }
-    ]
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "bionics_sci",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "CBM_SCI",
     "type": "harvest",
-    "copy-from": "fcl_zombie_humanoid_non_message"
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "burnt_out_bionic",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "dissect_CBM_TECH",
     "type": "harvest",
-    "entries": [
-      {
-        "drop": "bio_power_storage",
-        "type": "bionic",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      },
-      {
-        "drop": "bionics_tech",
-        "type": "bionic_group",
-        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
-        "faults": [ "fault_bionic_salvaged" ]
-      }
-    ]
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "bio_power_storage",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_tech",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "CBM_TECH",
     "type": "harvest",
-    "copy-from": "fcl_zombie_humanoid_non_message"
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "burnt_out_bionic",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
   },
   {
     "id": "dissect_CBM_DOG",
@@ -128,6 +180,12 @@
     "id": "CBM_DOG",
     "type": "harvest",
     "entries": [
+      {
+        "drop": "burnt_out_bionic",
+        "type": "bionic",
+        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+        "faults": [ "fault_bionic_salvaged" ]
+      },
       { "drop": "meat", "type": "flesh", "mass_ratio": 0.3 },
       { "drop": "meat_scrap", "type": "flesh", "mass_ratio": 0.02 },
       { "drop": "lung", "type": "flesh", "mass_ratio": 0.0035 },
