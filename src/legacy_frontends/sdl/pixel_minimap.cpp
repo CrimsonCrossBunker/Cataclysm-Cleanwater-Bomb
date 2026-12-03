@@ -20,6 +20,7 @@
 #include "cached_options.h"
 #include "cata_assert.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "color.h"
@@ -97,10 +98,10 @@ SDL_Color get_map_color_at( const tripoint_bub_ms &p )
     }
 
     if( const furn_id &furn_id = here.furn( p ) ) {
-        return curses_color_to_SDL( furn_id->color() );
+        return curses_color_to_SDL( furn_id->color( calendar::turn ) );
     }
 
-    return curses_color_to_SDL( here.ter( p )->color() );
+    return curses_color_to_SDL( here.ter( p )->color( calendar::turn ) );
 }
 
 SDL_Color get_critter_color( Creature *critter, int flicker, int mixture )

@@ -149,14 +149,15 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
     }
     // Direct receiver for ammo_set so multimag items don't add charges to
     // the wrong well.
-    item *charge_target = parent_mag ? parent_mag : (&item_self);
+    item *charge_target = parent_mag ? parent_mag : ( &item_self );
 
     // Normally efficiency is the chance to get a charge every charge_interval, but if we're catching up from
     // time spent outside the reality bubble it should be applied as a percentage of the total instead.
     bool short_time_passed = turns_elapsed <= ccb::domains::items::link( item_self ).charge_interval;
 
     if( turns_elapsed < 1 || ( short_time_passed &&
-                               !calendar::once_every( time_duration::from_turns( ccb::domains::items::link( item_self ).charge_interval ) ) ) ) {
+                               !calendar::once_every( here.world(),
+                                       time_duration::from_turns( ccb::domains::items::link( item_self ).charge_interval ) ) ) ) {
         // Too early to get any charge
         return ccb::domains::items::link( item_self ).charge_rate;
     }
@@ -380,7 +381,8 @@ bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, co
             return true;
         }
         const int interval = std::max( 1, item_self.type->tool->turns_per_charge );
-        if( to_turn<int>( calendar::turn ) % interval == 0 ) {
+        if( to_turn<int>( calendar::now( carrier != nullptr &&
+                                         carrier->world() != nullptr ? carrier->world() : here.world() ) ) % interval == 0 ) {
             ccb::domains::items::consume_tool_uses( item_self,  1, here, pos, carrier );
         }
         const int charges_used = item_self.type->tick( carrier, item_self, pos );
@@ -410,12 +412,15 @@ bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, co
     }
 
     if( ccb::domains::items::energy_remaining( item_self,  carrier ) > 0_J ) {
-        ccb::domains::items::energy_consume( item_self,  ccb::domains::items::energy_per_second( item_self ), pos, carrier );
+        ccb::domains::items::energy_consume( item_self,
+                                             ccb::domains::items::energy_per_second( item_self ), pos, carrier );
     } else {
         // Non-electrical charge consumption.
         int charges_to_use = 0;
         if( item_self.type->tool->turns_per_charge > 0 &&
-            to_turn<int>( calendar::turn ) % item_self.type->tool->turns_per_charge == 0 ) {
+            to_turn<int>( calendar::now( carrier != nullptr &&
+                                         carrier->world() != nullptr ? carrier->world() : here.world() ) ) %
+            item_self.type->tool->turns_per_charge == 0 ) {
             charges_to_use = std::max( ccb::domains::items::ammo_required( item_self ), 1 );
         }
 

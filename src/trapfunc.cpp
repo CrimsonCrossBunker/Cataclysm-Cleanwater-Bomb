@@ -919,7 +919,8 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
         }
         ( *( c->world() != nullptr &&
              c->world()->timed_events() != nullptr ? c->world()->timed_events() :
-             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_FLOOD, calendar::turn + 3_turns );
+             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_FLOOD,
+                     calendar::now( c->world() ) + 3_turns );
         return true;
     }
     return false;

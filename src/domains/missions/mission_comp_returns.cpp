@@ -55,7 +55,7 @@ static const std::string var_SCAVENGER_HOSPITAL_RAID =
 bool talk_function::scavenging_patrol_return( npc &p )
 {
     npc_ptr comp = companion_choose_return( p, { Scavenging_Patrol_Job, "", {}, std::nullopt},
-                                            calendar::turn - 10_hours );
+                                            calendar::now( p.world() ) - 10_hours );
     if( comp == nullptr ) {
         return false;
     }
@@ -127,7 +127,7 @@ bool talk_function::scavenging_patrol_return( npc &p )
 bool talk_function::scavenging_raid_return( npc &p )
 {
     npc_ptr comp = companion_choose_return( p, { Scavenging_Raid_Job, "", {}, std::nullopt},
-                                            calendar::turn - 10_hours );
+                                            calendar::now( p.world() ) - 10_hours );
     if( comp == nullptr ) {
         return false;
     }
@@ -255,7 +255,7 @@ bool talk_function::scavenging_raid_return( npc &p )
 bool talk_function::hospital_raid_return( npc &p )
 {
     npc_ptr comp = companion_choose_return( p, { Hospital_Raid_Job, "", {}, std::nullopt},
-                                            calendar::turn - 20_hours );
+                                            calendar::now( p.world() ) - 20_hours );
     if( comp == nullptr ) {
         return false;
     }
@@ -378,16 +378,18 @@ bool talk_function::hospital_raid_return( npc &p )
 
 bool talk_function::labor_return( npc &p )
 {
-    npc_ptr comp = companion_choose_return( p, { Menial_Job, "", {}, std::nullopt}, calendar::turn -
+    npc_ptr comp = companion_choose_return( p, { Menial_Job, "", {}, std::nullopt}, calendar::now(
+            p.world() ) -
                                             1_hours );
     if( comp == nullptr ) {
         return false;
     }
 
-    float hours = to_hours<float>( calendar::turn - comp->companion_mission_time );
+    float hours = to_hours<float>( calendar::now( p.world() ) - comp->companion_mission_time );
     int merch_amount = 3 * hours;
 
-    companion_skill_trainer( *comp, "menial", calendar::turn - comp->companion_mission_time, 1 );
+    companion_skill_trainer( *comp, "menial", calendar::now( p.world() ) - comp->companion_mission_time,
+                             1 );
 
     ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::labor_return",
@@ -413,7 +415,7 @@ bool talk_function::labor_return( npc &p )
 bool talk_function::carpenter_return( npc &p )
 {
     npc_ptr comp = companion_choose_return( p, { Carpentry_Job, "", {}, std::nullopt},
-                                            calendar::turn - 1_hours );
+                                            calendar::now( p.world() ) - 1_hours );
     if( comp == nullptr ) {
         return false;
     }
@@ -469,10 +471,10 @@ bool talk_function::carpenter_return( npc &p )
         }
     }
 
-    float hours = to_hours<float>( calendar::turn - comp->companion_mission_time );
+    float hours = to_hours<float>( calendar::now( p.world() ) - comp->companion_mission_time );
     int merch_amount = 5 * hours;
 
-    companion_skill_trainer( *comp, "construction", calendar::turn -
+    companion_skill_trainer( *comp, "construction", calendar::now( p.world() ) -
                              comp->companion_mission_time, 2 );
 
     ccb::sim::prompts::notify_gameplay_popup(
@@ -490,7 +492,8 @@ bool talk_function::carpenter_return( npc &p )
 
 bool talk_function::forage_return( npc &p )
 {
-    npc_ptr comp = companion_choose_return( p, { Forage_Job, "", {}, std::nullopt}, calendar::turn -
+    npc_ptr comp = companion_choose_return( p, { Forage_Job, "", {}, std::nullopt}, calendar::now(
+            p.world() ) -
                                             4_hours );
     if( comp == nullptr ) {
         return false;
@@ -564,10 +567,10 @@ bool talk_function::forage_return( npc &p )
     }
 
     Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
-    float hours = to_hours<float>( calendar::turn - comp->companion_mission_time );
+    float hours = to_hours<float>( calendar::now( p.world() ) - comp->companion_mission_time );
     int merch_amount = 4 * hours;
 
-    companion_skill_trainer( *comp, "gathering", calendar::turn -
+    companion_skill_trainer( *comp, "gathering", calendar::now( p.world() ) -
                              comp->companion_mission_time, 2 );
 
     ccb::sim::prompts::notify_gameplay_popup(
@@ -584,7 +587,7 @@ bool talk_function::forage_return( npc &p )
     if( skill > rng_float( -.5, 8 ) ) {
         item_group_id itemlist = Item_spawn_data_farming_seeds;
         if( one_in( 2 ) ) {
-            switch( season_of_year( calendar::turn ) ) {
+            switch( season_of_year( calendar::now( p.world() ) ) ) {
                 case SPRING:
                     itemlist = Item_spawn_data_forage_spring;
                     break;

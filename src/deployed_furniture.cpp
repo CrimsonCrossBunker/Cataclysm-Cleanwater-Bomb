@@ -97,7 +97,7 @@ bool take_down_deployed_furniture( Character &who, map &here,
     const bool from_above = choice.origin.z() != choice.target.z();
     const auto drop = from_above ? choice.origin : choice.target;
     const tripoint_bub_ms drop_tile = here.get_bub( drop );
-    item recovered( furniture.deployed_item, calendar::turn );
+    item recovered( furniture.deployed_item, calendar::now( who.world() ) );
     // Stage the item without callbacks before removing its source. Native drop
     // actions can then re-enter safely, and a failed placement leaves the item staged.
     item &staged = ccb::domains::maps::add_item_unprocessed( here,  drop_tile, std::move( recovered ) );

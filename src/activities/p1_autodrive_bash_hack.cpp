@@ -515,16 +515,17 @@ void bookbinder_copy_activity_actor::do_turn( player_activity &, Character &p )
 
 void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p )
 {
-    if( !ccb::domains::items::can_contain( *(book_binder),  item( itype_paper, calendar::turn, pages ) ).success() ) {
+    if( !ccb::domains::items::can_contain( *( book_binder ),  item( itype_paper,
+                                           calendar::now( p.world() ), pages ) ).success() ) {
         debugmsg( "Book binder can not contain '%s' recipe when it should.", rec_id.str() );
         act.set_to_null();
         return;
     }
 
-    std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *(book_binder) );
+    std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *( book_binder ) );
 
     if( recipes.emplace( rec_id ).second ) { // if .second is true then recipe was inserted
-        ccb::domains::items::set_saved_recipes( *(book_binder),  recipes );
+        ccb::domains::items::set_saved_recipes( *( book_binder ),  recipes );
         p.add_msg_if_player( m_good, _( "You copy the recipe for %1$s into your recipe book." ),
                              rec_id->result_name() );
 
@@ -547,7 +548,7 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
         }
 
         ccb::domains::character::consume_tools( p,  writing_tools, pages );
-        book_binder->put_in( item( itype_paper, calendar::turn, pages ),
+        book_binder->put_in( item( itype_paper, calendar::now( p.world() ), pages ),
                              pocket_type::MAGAZINE );
     } else {
         debugmsg( "Recipe book already has '%s' recipe when it should not.", rec_id.str() );
@@ -617,7 +618,7 @@ void hotwire_car_activity_actor::do_turn( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    if( calendar::once_every( 5_minutes ) ) {
+    if( calendar::once_every( who.world(), 5_minutes ) ) {
         who.practice( skill_mechanics, 1, 2, true );
     }
 }

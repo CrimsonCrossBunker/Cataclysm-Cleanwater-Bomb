@@ -656,7 +656,7 @@ void apply_state_packet( const std::string &msg, avatar &you )
                 return;
             }
             mp_session().client_turn.observed_host_turn = host_turn;
-            calendar::turn = host_turn;
+            calendar::set_now( you.world() != nullptr ? *you.world() : g->runtime(), host_turn );
         }
         mp_session().client_turn.group_fast_forward = jo.get_bool( "group_fast_forward", false );
 
@@ -686,11 +686,12 @@ void apply_state_packet( const std::string &msg, avatar &you )
 
 bool client_apply_message( const std::string &msg )
 {
-    if( !is_client_mode() || g->sim_world().uquit != QUIT_NO ) {
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    if( !is_client_mode() || rt.sim_world()->uquit != QUIT_NO ) {
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    avatar &you = g->runtime().u();
+    avatar &you = rt.u();
     if( try_apply_action_result_message( msg, you ) ) {
         return true;
     }

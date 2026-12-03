@@ -308,7 +308,7 @@ bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &ds
 
             item_it->charges -= units;
 
-            item liq_d( item_it->type, calendar::turn, units );
+            item liq_d( item_it->type, calendar::now( here.world() ), units );
 
             here.add_item_or_charges( dst, liq_d );
 
@@ -330,7 +330,7 @@ static int fromPumpFuel( map &here, const tripoint_bub_ms &dst, const tripoint_b
         if( item_it->made_of( phase_id::LIQUID ) ) {
             // how much do we have in the pump?
             const int amount = item_it->charges;
-            item liq_d( item_it->type, calendar::turn, amount );
+            item liq_d( item_it->type, calendar::now( here.world() ), amount );
 
             // add the charges to the destination
             const ter_id &backup_ter = here.ter( dst );

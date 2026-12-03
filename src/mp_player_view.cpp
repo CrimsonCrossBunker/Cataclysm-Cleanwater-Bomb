@@ -126,6 +126,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
+        fresh->bind_world( here.world() );
         fresh->normalize();
         ccb::domains::character::setID( *(fresh),  g->assign_npc_id() );
         fresh->set_value( "mp_proxy", std::string( "1" ) );
@@ -323,6 +324,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
+        fresh->bind_world( here.world() );
         fresh->normalize();
         character_id local_id = host_id;
         if( !local_id.is_valid() ||

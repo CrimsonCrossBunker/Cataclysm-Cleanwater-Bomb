@@ -54,8 +54,9 @@ static sol::table resolve_recipe_escrow(
     const bool completed =
         resolved.task.state == basecamp_platform_task_state::completed_unclaimed;
     std::string rejection;
+    const time_point now = calendar::now( resolved.camp->world() );
     if( !resolved.camp->platform_claim_recipe_escrow(
-            token.task_id(), token.identity_generation(), calendar::turn,
+            token.task_id(), token.identity_generation(), now,
             completed, escrow, rejection ) ) {
         const bool rolled_back = transaction.rollback_now();
         if( !rolled_back ) {
@@ -176,6 +177,7 @@ static sol::table start_platform_task(
         } );
     }
     std::string rejection;
+    const time_point now = calendar::now( resolved.camp->world() );
     if( resolved.task.recipe_work || resolved.task.upgrade_work ) {
         const std::vector<platform_recipe_item_request> requests =
             read_recipe_item_requests( requested_arg );
@@ -205,7 +207,7 @@ static sol::table start_platform_task(
         }
         if( !resolved.camp->platform_start_task(
                 token.task_id(), token.identity_generation(), resolved.worker,
-                calendar::turn, time_duration::from_turns( duration_turns ), escrow,
+                now, time_duration::from_turns( duration_turns ), escrow,
                 rejection ) ) {
             const bool restored = transaction.rollback_now();
             if( !restored ) {
@@ -218,7 +220,7 @@ static sol::table start_platform_task(
         transaction.commit();
     } else if( !resolved.camp->platform_start_task(
                    token.task_id(), token.identity_generation(), resolved.worker,
-                   calendar::turn, time_duration::from_turns( duration_turns ), rejection ) ) {
+                   now, time_duration::from_turns( duration_turns ), rejection ) ) {
         return make_game_error_result( state, task_rejection( rejection ) );
     }
     const std::vector<basecamp_platform_task> tasks =
@@ -255,6 +257,7 @@ static sol::table finish_platform_task(
         return make_game_error_result( state, *error );
     }
     std::string rejection;
+    const time_point now = calendar::now( resolved.camp->world() );
     if( resolved.task.recipe_work || resolved.task.upgrade_work ) {
         if( !resolved.worker ) {
             return make_game_error_result( state, {
@@ -283,23 +286,23 @@ static sol::table finish_platform_task(
             if( resolved.task.recipe_work ) {
                 if( !resolved.camp->platform_prepare_recipe_completion(
                         token.task_id(), token.identity_generation(), resolved.worker,
-                        calendar::turn, remaining_escrow, rejection ) ) {
+                        now, remaining_escrow, rejection ) ) {
                     return make_game_error_result( state, task_rejection( rejection ) );
                 }
                 if( !resolved.camp->platform_complete_recipe_task(
                         token.task_id(), token.identity_generation(), resolved.worker,
-                        calendar::turn, original_escrow, remaining_escrow, rejection ) ) {
+                        now, original_escrow, remaining_escrow, rejection ) ) {
                     return make_game_error_result( state, task_rejection( rejection ) );
                 }
             } else {
                 if( !resolved.camp->platform_prepare_upgrade_completion(
                         token.task_id(), token.identity_generation(), resolved.worker,
-                        calendar::turn, remaining_escrow, rejection ) ) {
+                        now, remaining_escrow, rejection ) ) {
                     return make_game_error_result( state, task_rejection( rejection ) );
                 }
                 if( !resolved.camp->platform_complete_upgrade_task(
                         token.task_id(), token.identity_generation(), resolved.worker,
-                        calendar::turn, original_escrow, remaining_escrow, rejection ) ) {
+                        now, original_escrow, remaining_escrow, rejection ) ) {
                     return make_game_error_result( state, task_rejection( rejection ) );
                 }
             }
@@ -327,7 +330,7 @@ static sol::table finish_platform_task(
     }
     if( !resolved.camp->platform_finish_task(
             token.task_id(), token.identity_generation(), resolved.worker,
-            calendar::turn, complete, rejection ) ) {
+            now, complete, rejection ) ) {
         return make_game_error_result( state, task_rejection( rejection ) );
     }
     const std::vector<basecamp_platform_task> tasks =

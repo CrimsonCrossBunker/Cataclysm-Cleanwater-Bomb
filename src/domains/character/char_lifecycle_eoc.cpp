@@ -183,7 +183,7 @@ void ccb::domains::character::queue_effect( Character &char_self,  const std::st
                               const time_duration &effect_duration )
 {
     char_self.metabolism().queued_effects.push_back( delayed_effect{
-        name, calendar::turn + delay, effect_duration
+        name, calendar::now( char_self.world() ) + delay, effect_duration
     } );
 }
 
@@ -243,7 +243,7 @@ void ccb::domains::character::notify_conditions_changed( Character &char_self )
 
 void ccb::domains::character::process_turn_tasks( Character &char_self )
 {
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( char_self.world() );
     std::vector<delayed_effect> due_effects;
     std::vector<delayed_effect> pending_effects;
     pending_effects.reserve( char_self.metabolism().queued_effects.size() );
@@ -593,7 +593,7 @@ void Character::reset_stats()
         }
     }
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( world(), 1_minutes ) ) {
         ccb::domains::character::update_mental_focus( *this );
     }
     ccb::domains::character::update_sensitive_per_effects( *this );

@@ -136,12 +136,17 @@ class game_draw_callback_t
         bool added = false;
 };
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class game_debug_hour_timer
 {
     public:
         using IRLTimeMs = std::chrono::time_point<std::chrono::steady_clock, std::chrono::milliseconds>;
         void toggle();
-        void print_time();
+        void print_time( const ccb::sim::WorldRuntime *rt );
     private:
         bool enabled = false;
         std::optional<IRLTimeMs> start_time = std::nullopt;

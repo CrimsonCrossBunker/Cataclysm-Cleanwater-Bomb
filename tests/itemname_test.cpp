@@ -181,9 +181,9 @@ TEST_CASE( "display_name_rotten_food", "[item][display_name][contents]" )
     item butter_std( itype_butter_test );
     item butter_rot1( itype_butter_test );
     item butter_rot2( itype_butter_test );
-    ccb::domains::items::set_relative_rot( butter_std,  0.5 );
-    ccb::domains::items::set_relative_rot( butter_rot1,  1.01 );
-    ccb::domains::items::set_relative_rot( butter_rot2,  1.02 );
+    ccb::domains::items::set_relative_rot( butter_std,  0.5, calendar::turn );
+    ccb::domains::items::set_relative_rot( butter_rot1,  1.01, calendar::turn );
+    ccb::domains::items::set_relative_rot( butter_rot2,  1.02, calendar::turn );
 
     const std::string butter_std_tname =
         colorize( butter_std.tname(), ccb::domains::items::color_in_inventory( butter_std ) );

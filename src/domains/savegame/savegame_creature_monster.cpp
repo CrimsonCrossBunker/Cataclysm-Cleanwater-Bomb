@@ -149,7 +149,8 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
 void load_monster_lifecycle_fields( const JsonObject &data, const mtype *type,
                                     bool &upgrades, int &upgrade_time,
                                     bool &reproduces, std::optional<time_point> &baby_timer,
-                                    bool &biosignatures, std::optional<time_point> &biosig_timer )
+                                    bool &biosignatures, std::optional<time_point> &biosig_timer,
+                                    time_point now )
 {
     upgrades = data.get_bool( "upgrades", type->upgrades );
     upgrade_time = data.get_int( "upgrade_time", -1 );
@@ -160,7 +161,7 @@ void load_monster_lifecycle_fields( const JsonObject &data, const mtype *type,
     if( baby_timer && *baby_timer == calendar::before_time_starts ) {
         baby_timer.reset();
     } else if( reproduces && type->baby_timer && !baby_timer ) { // Remove after 0.I
-        baby_timer.emplace( calendar::turn + *type->baby_timer );
+        baby_timer.emplace( now + *type->baby_timer );
     }
 
     biosignatures = data.get_bool( "biosignatures", type->biosignatures );
@@ -270,7 +271,7 @@ void monster::load( const JsonObject &data )
     }
 
     load_monster_lifecycle_fields( data, type, upgrades, upgrade_time, reproduces, baby_timer,
-                                   biosignatures, biosig_timer );
+                                   biosignatures, biosig_timer, calendar::now( world() ) );
 
     data.read( "udder_timer", udder_timer );
     data.read( "times_combatted_player", times_combatted_player );
@@ -541,7 +542,7 @@ void Creature::load( const JsonObject &jsin )
     jsin.read( "archery_aim_counter", archery_aim_counter );
 
     if( !jsin.read( "last_updated", last_updated ) ) {
-        last_updated = calendar::turn;
+        last_updated = calendar::now( world() );
     }
 
     jsin.read( "underwater", underwater );

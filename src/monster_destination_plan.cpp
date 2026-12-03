@@ -53,7 +53,8 @@ monster_destination_plan::monster_destination_plan( monster &source, map &here )
     origin_( here.get_abs_sub() ), previous_goal_( current_goal( source ) ),
     source_type_( source.type ), moves_( source.get_moves() ), anger_( source.anger ),
     morale_( source.morale ), friendly_( source.friendly ), hp_( source.get_hp() ),
-    flies_( source.flies() ), turn_( calendar::turn )
+    flies_( source.flies() ), turn_( calendar::now( here.world() != nullptr ? here.world() :
+                                     source.world() ) )
 {}
 
 monster_destination_plan::monster_destination_plan( monster &source, Creature &target,
@@ -98,7 +99,8 @@ bool monster_destination_plan::commit( const std::optional<tripoint_abs_ms> &pro
     consumed_ = true;
     // All dereferences and tracker checks occur on the owner, after validating
     // lifetimes. Removed-this-turn objects may still be alive but not present.
-    if( map_.get() != &here || origin_ != here.get_abs_sub() || turn_ != calendar::turn ) {
+    if( map_.get() != &here || origin_ != here.get_abs_sub() ||
+        turn_ != calendar::now( here.world() ) ) {
         return false;
     }
     Creature *source_creature = source_.get();

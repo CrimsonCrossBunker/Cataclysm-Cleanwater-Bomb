@@ -287,7 +287,7 @@ void ccb::domains::items::inherit_rot_from_components( item & /*item_self*/,  it
         case rot_inherit_mode::MAX:
         default:
             if( most_rotten ) {
-                ccb::domains::items::set_relative_rot( it,  max_rot );
+                ccb::domains::items::set_relative_rot( it,  max_rot, ccb::domains::items::birthday( it ) );
             }
             break;
         case rot_inherit_mode::WEIGHTED:
@@ -299,9 +299,9 @@ void ccb::domains::items::inherit_rot_from_components( item & /*item_self*/,  it
                                                  PRESERVE_FLOOR_COEFF * max_rot *
                                                  blend->bad_mass_fraction ) :
                                        blend->weighted_rot;
-                ccb::domains::items::set_relative_rot( it,  blended );
+                ccb::domains::items::set_relative_rot( it,  blended, ccb::domains::items::birthday( it ) );
             } else if( most_rotten ) {
-                ccb::domains::items::set_relative_rot( it,  max_rot );
+                ccb::domains::items::set_relative_rot( it,  max_rot, ccb::domains::items::birthday( it ) );
             }
             break;
         }
@@ -634,7 +634,7 @@ double ccb::domains::items::get_relative_rot( const item &item_self )
     return 0;
 }
 
-void ccb::domains::items::set_relative_rot( item &item_self,  double val )
+void ccb::domains::items::set_relative_rot( item &item_self,  double val, const time_point &now )
 {
     if( ccb::domains::items::goes_bad( item_self ) ) {
         item_self.runtime_state().rot = ccb::domains::items::get_shelf_life( item_self ) * val;
@@ -642,7 +642,7 @@ void ccb::domains::items::set_relative_rot( item &item_self,  double val )
         // this makes sure the rotting starts from now, not from bday.
         // if this item is the result of smoking or milling don't do this, we want to start from bday.
         if( !item_self.has_flag( flag_PROCESSING_RESULT ) ) {
-            item_self.runtime_state().last_temp_check = calendar::turn;
+            item_self.runtime_state().last_temp_check = now;
         }
     }
 }
@@ -652,10 +652,10 @@ void ccb::domains::items::set_rot( item &item_self,  time_duration val )
     item_self.runtime_state().rot = val;
 }
 
-void ccb::domains::items::randomize_rot( item &item_self )
+void ccb::domains::items::randomize_rot( item &item_self, const time_point &now )
 {
     if( item_self.is_comestible() && item_self.get_comestible()->spoils > 0_turns ) {
-        const time_duration age_from_zero = calendar::turn - calendar::start_of_cataclysm;
+        const time_duration age_from_zero = now - calendar::start_of_cataclysm;
         const time_duration cap = ccb::domains::items::get_shelf_life( item_self ) * 2;
         time_duration base_rot = std::min( age_from_zero, cap );
         const double x_input = rng_float( 0.0, 1.0 );
@@ -665,36 +665,39 @@ void ccb::domains::items::randomize_rot( item &item_self )
         // Applied historical rot up to now, future rot calculations should
         // continue from the current turn (unless this is a processing result).
         if( !item_self.has_flag( flag_PROCESSING_RESULT ) ) {
-            item_self.runtime_state().last_temp_check = calendar::turn;
+            item_self.runtime_state().last_temp_check = now;
         }
     }
 
     for( item_pocket *pocket : item_self.get_contents().get_container_pockets() ) {
         if( pocket->spoil_multiplier() > 0.0f ) {
             for( item *subitem : pocket->all_items_top() ) {
-                ccb::domains::items::randomize_rot( *(subitem) );
+                ccb::domains::items::randomize_rot( *( subitem ), now );
             }
         }
     }
 }
 
-int ccb::domains::items::spoilage_sort_order( const item &item_self,  const float base_spoil_multiplier )
+int ccb::domains::items::spoilage_sort_order( const item &item_self,
+        const float base_spoil_multiplier )
 {
     int bottom = std::numeric_limits<int>::max();
 
     bool any_goes_bad = false;
     time_duration min_spoil_time = calendar::INDEFINITELY_LONG_DURATION;
     item_self.visit_items( [&]( item * const node, item * const parent ) {
-        if( node && ccb::domains::items::goes_bad( *(node) ) ) {
+        if( node && ccb::domains::items::goes_bad( *( node ) ) ) {
             float spoil_multiplier = base_spoil_multiplier;
             if( parent ) {
-                const item_pocket *const parent_pocket = ccb::domains::items::contained_where( *(parent),  *node );
+                const item_pocket *const parent_pocket = ccb::domains::items::contained_where( *( parent ),
+                        *node );
                 if( parent_pocket ) {
                     spoil_multiplier *= parent_pocket->spoil_multiplier();
                 }
             }
             if( spoil_multiplier > 0.0f ) {
-                time_duration remaining_shelf_life = ccb::domains::items::get_shelf_life( *(node) ) - node->runtime_state().rot;
+                time_duration remaining_shelf_life = ccb::domains::items::get_shelf_life( *
+                                                     ( node ) ) - node->runtime_state().rot;
                 if( !any_goes_bad || min_spoil_time * spoil_multiplier > remaining_shelf_life ) {
                     any_goes_bad = true;
                     min_spoil_time = remaining_shelf_life / spoil_multiplier;
@@ -1378,7 +1381,7 @@ float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd
     return burn_added;
 }
 
-bool ccb::domains::items::burn( item &item_self,  fire_data &frd )
+bool ccb::domains::items::burn( item &item_self,  fire_data &frd, const time_point &now )
 {
     constexpr uint64_t unbreakable_bit = static_cast<uint64_t>( hot_flag_bit::UNBREAKABLE );
     if( item_self.combined_hot_flags() & unbreakable_bit ) {
@@ -1407,7 +1410,7 @@ bool ccb::domains::items::burn( item &item_self,  fire_data &frd )
             !mt->burn_into.is_null() && mt->burn_into.is_valid() ) {
             item_self.runtime_state().ensure_corpse_data().corpse = &ccb::domains::items::get_mtype( item_self )->burn_into.obj();
             // Delay rezing
-            ccb::domains::items::set_age( item_self,  0_turns );
+            ccb::domains::items::set_age( item_self,  0_turns, now );
             item_self.burnt = 0;
             return false;
         }
@@ -1495,12 +1498,12 @@ void ccb::domains::items::apply_freezerburn( item &item_self )
 bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation, const tripoint_bub_ms &pos, map &here,
                                     Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( here.world() );
 
     // if player debug menu'd the time backward it breaks stuff, just reset the
     // last_temp_check in this case
     if( now - item_self.runtime_state().last_temp_check < 0_turns ) {
-        ccb::domains::items::reset_temp_check( item_self );
+        ccb::domains::items::reset_temp_check( item_self, now );
         return false;
     }
 
@@ -1659,14 +1662,15 @@ bool item::is_filthy() const
     return has_flag( flag_FILTHY );
 }
 
-time_duration ccb::domains::items::age( const item &item_self )
+time_duration ccb::domains::items::age( const item &item_self, const time_point &now )
 {
-    return calendar::turn - ccb::domains::items::birthday( item_self );
+    return now - ccb::domains::items::birthday( item_self );
 }
 
-void ccb::domains::items::set_age( item &item_self,  const time_duration &age )
+void ccb::domains::items::set_age( item &item_self,  const time_duration &age,
+                                   const time_point &now )
 {
-    ccb::domains::items::set_birthday( item_self,  time_point( calendar::turn ) - age );
+    ccb::domains::items::set_birthday( item_self,  now - age );
 }
 
 time_point ccb::domains::items::birthday( const item &item_self )

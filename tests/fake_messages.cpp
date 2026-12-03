@@ -6,6 +6,7 @@
 
 #include "calendar.h"
 #include "coords_fwd.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "messages.h"
 #include "message_routing.h"
 

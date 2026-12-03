@@ -387,6 +387,7 @@ std::string build_viewport( remote_player_session &recipient, const tripoint_bub
     std::string tiles;
     tiles.reserve( W * H );
 
+    const time_point now = calendar::now( m.world() );
     for( int row = 0; row < H; ++row ) {
         for( int col = 0; col < W; ++col ) {
             const point b = origin + point( col, row );
@@ -403,7 +404,7 @@ std::string build_viewport( remote_player_session &recipient, const tripoint_bub
             } else if( p == avatar_pos ) {
                 tiles += '@';
             } else {
-                int sym = m.ter( p ).obj().symbol();
+                int sym = m.ter( p ).obj().symbol( now );
                 char ch = ( sym >= 32 && sym < 127 ) ? static_cast<char>( sym ) : '?';
                 if( ch == '\\' || ch == '"' ) {
                     tiles += '\\';

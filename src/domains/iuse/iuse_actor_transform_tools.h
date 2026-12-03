@@ -92,7 +92,8 @@ class iuse_transform : public iuse_actor
         /** Asks you to set a timer for a countdown */
         bool set_timer = false;
         bool query_activation_choices( item_activation_choices & ) const override;
-        bool valid_activation_choices( const item_activation_choices & ) const override;
+        bool valid_activation_choices( const item_activation_choices &,
+                                       const time_point &now = calendar::turn_zero ) const override;
         std::optional<int> use_with_choices( Character *, item &, map *,
                                              const tripoint_bub_ms &, const item_activation_choices & ) const override;
         bool supports_owned_activation() const override {
@@ -362,7 +363,7 @@ class delayed_transform_iuse : public iuse_transform
         translation not_ready_msg;
 
         /** How much longer (in turns) until the transformation can be done, can be negative. */
-        int time_to_do( const item &it ) const;
+        int time_to_do( const item &it, const time_point &now ) const;
 
         explicit delayed_transform_iuse( const std::string &type = "delayed_transform" ) : iuse_transform(
                 type ) {}
@@ -375,8 +376,9 @@ class delayed_transform_iuse : public iuse_transform
         std::optional<int> use_with_choices( Character *, item &, map *,
                                              const tripoint_bub_ms &, const item_activation_choices & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
-        std::optional<int> delayed_transform_turns_remaining( const item &it ) const override {
-            return time_to_do( it );
+        std::optional<int> delayed_transform_turns_remaining( const item &it,
+                const time_point &now ) const override {
+            return time_to_do( it, now );
         }
 };
 

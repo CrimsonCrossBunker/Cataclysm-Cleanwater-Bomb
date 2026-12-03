@@ -185,9 +185,9 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
     if( !workpiece || !workpiece->is_craft() || who.mind().activity ) {
         return false;
     }
-    ccb::domains::items::set_crafter_id( *(workpiece),  who.getID() );
-    ccb::domains::items::get_craft_results( *(workpiece) ).owner_selects_destination = true;
-    craft_resolve_overdue_passive( *workpiece, calendar::turn, workpiece );
+    ccb::domains::items::set_crafter_id( *( workpiece ),  who.getID() );
+    ccb::domains::items::get_craft_results( *( workpiece ) ).owner_selects_destination = true;
+    craft_resolve_overdue_passive( *workpiece, calendar::now( who.world() ), workpiece );
     if( !lifetime || !workpiece ) {
         return false;
     }

@@ -11,6 +11,7 @@
 #include "cata_catch.h"
 #include "item.h"
 #include "json.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapgendata.h"
 #include "recipe.h"
 #include "requirements.h"

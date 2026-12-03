@@ -317,7 +317,8 @@ class link_up_actor : public iuse_actor
         std::optional<int> attach_supply( Character &who, item &cable, map &here,
                                           link_state supply, item_location device ) const;
         void detach_link( Character &who, item_location cable, bool owned ) const;
-        bool valid_activation_choices( const item_activation_choices &choices ) const override;
+        bool valid_activation_choices( const item_activation_choices &choices,
+                                       const time_point &now = calendar::turn_zero ) const override;
         bool supports_owned_activation() const override {
             return true;
         }

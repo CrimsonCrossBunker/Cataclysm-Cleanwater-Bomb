@@ -236,3 +236,28 @@ std::unique_ptr<talker> get_talker_for( const std::vector<std::string> &topics )
 {
     return talker::create( topics );
 }
+
+time_point calendar::turn = calendar::turn_zero;
+
+bool calendar::once_every( const time_duration &event_frequency )
+{
+    return calendar::once_every( calendar::turn, event_frequency );
+}
+
+namespace
+{
+std::int64_t legacy_clock_read( void * )
+{
+    return to_turn<int>( calendar::turn );
+}
+
+void legacy_clock_write( void *, std::int64_t t )
+{
+    calendar::turn = time_point::from_turn( static_cast<int>( t ) );
+}
+} // namespace
+
+void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept
+{
+    rt.clock().bind_external( legacy_clock_read, legacy_clock_write, nullptr );
+}

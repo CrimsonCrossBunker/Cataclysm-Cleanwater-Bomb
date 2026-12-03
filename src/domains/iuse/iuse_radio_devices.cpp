@@ -448,7 +448,7 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         } );
 
         std::vector<std::string> segments = foldstring( message, RADIO_PER_TURN );
-        int index = to_turn<int>( calendar::turn ) % segments.size();
+        int index = to_turn<int>( calendar::now( p ? p->world() : nullptr ) ) % segments.size();
         message = string_format( _( "radio: %s" ), segments[index] );
     }
 

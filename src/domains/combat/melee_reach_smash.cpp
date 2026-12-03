@@ -148,7 +148,8 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
             sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
                            "smash", "field" );
             here.remove_field( smashp, type );
-            here.spawn_items( smashp, item_group::items_from( bash_info->drop_group, calendar::turn ) );
+            here.spawn_items( smashp, item_group::items_from( bash_info->drop_group,
+                              calendar::now( here.world() ) ) );
             if( !bash_info->destroyed_field.first.is_null() ) {
                 here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
             }

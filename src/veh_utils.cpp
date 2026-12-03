@@ -168,7 +168,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
         const tripoint_rel_ms mount = pt.mount_pos3();
         const units::angle direction = pt.direction;
         const std::string variant = pt.variant;
-        here.spawn_items( who.pos_bub( here ), pt.pieces_for_broken_part() );
+        here.spawn_items( who.pos_bub( here ), pt.pieces_for_broken_part( calendar::now( here.world() ) ) );
         ccb::domains::vehicles::topology::remove_part( veh,  pt );
         const int partnum = ccb::domains::vehicles::topology::install_part( veh,  here, mount, vpid, std::move( base ) );
         if( partnum >= 0 ) {
@@ -214,7 +214,7 @@ bool unload_solid_fuel( Character &who, map &here, vehicle &target, const itype_
     if( drained <= 0 ) {
         return false;
     }
-    who.i_add( item( fuel, calendar::turn, drained / per_item ) );
+    who.i_add( item( fuel, calendar::now( who.world() ), drained / per_item ) );
     return true;
 }
 

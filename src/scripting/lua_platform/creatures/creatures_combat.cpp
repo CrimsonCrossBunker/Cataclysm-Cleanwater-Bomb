@@ -329,9 +329,10 @@ sol::table ranged_attack_character(
     bool attempted = false;
     item_location wielded = attacker->get_wielded_item();
     if( wielded && wielded->is_gun() ) {
-        const gun_mode mode = ccb::domains::items::gun_current_mode( *(wielded) );
-        const int available = mode.shots_available( calendar::turn );
-        if( available > 0 && ccb::domains::items::ammo_sufficient( *(wielded),  attacker, available * 2 ) ) {
+        const gun_mode mode = ccb::domains::items::gun_current_mode( *( wielded ) );
+        const int available = mode.shots_available( calendar::now( attacker->world() ) );
+        if( available > 0 &&
+            ccb::domains::items::ammo_sufficient( *( wielded ),  attacker, available * 2 ) ) {
             attempted = true;
             map &here = ( attacker->world() != nullptr &&
                           attacker->world()->active_map_context() != nullptr ) ? attacker->world()->current_map() :

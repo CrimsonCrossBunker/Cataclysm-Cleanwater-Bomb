@@ -434,7 +434,7 @@ int weather_generator::convert_winddir( const int inputdir ) const
     return static_cast<int>( finputdir );
 }
 
-units::temperature weather_generator::get_water_temperature() const
+units::temperature weather_generator::get_water_temperature( const time_point &now ) const
 {
     /**
     WATER TEMPERATURE
@@ -442,7 +442,7 @@ units::temperature weather_generator::get_water_temperature() const
     source : http://www.grandriver.ca/index/document.cfm?Sec=2&Sub1=7&sub2=1
     **/
 
-    season_effective_time t( calendar::turn );
+    season_effective_time t( now );
     int season_length = to_days<int>( calendar::season_length() );
     int day = to_days<int>( time_past_new_year( t.t ) );
     int hour = hour_of_day<int>( t.t );
@@ -464,7 +464,7 @@ units::temperature weather_generator::get_water_temperature() const
     return units::from_fahrenheit( water_temperature );
 }
 
-void weather_generator::test_weather( unsigned seed ) const
+void weather_generator::test_weather( unsigned seed, const time_point &now ) const
 {
     // Outputs a Cata year's worth of weather data to a CSV file.
     // Usage:
@@ -475,7 +475,7 @@ void weather_generator::test_weather( unsigned seed ) const
                  "|;year;season;day;hour;minute;temperature(F);humidity(%);pressure(mB);weatherdesc;windspeed(mph);winddirection"
                  << std::endl;
 
-        const time_point begin = calendar::turn;
+        const time_point begin = now;
         const time_point end = begin + 2 * calendar::year_length();
         for( time_point i = begin; i < end; i += 20_minutes ) {
             w_point w = sample_weather( tripoint_abs_ms::zero, i, seed );

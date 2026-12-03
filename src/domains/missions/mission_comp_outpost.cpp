@@ -98,13 +98,14 @@ void talk_function::scavenger_patrol( mission_data &mission_key, npc &p )
         bool avail = false;
 
         for( auto &elem : npc_list ) {
-            const bool done = calendar::turn >= elem->companion_mission_time + 10_hours;
+            const bool done = calendar::now( p.world() ) >= elem->companion_mission_time + 10_hours;
             avail |= done;
             if( done ) {
                 entry += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
-                entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                    elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
+                entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                             p.world() ) -
+                         elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
             }
         }
         if( avail ) {
@@ -132,13 +133,14 @@ void talk_function::scavenger_raid( mission_data &mission_key, npc &p )
         bool avail = false;
 
         for( auto &elem : npc_list ) {
-            const bool done = calendar::turn >= elem->companion_mission_time + 10_hours;
+            const bool done = calendar::now( p.world() ) >= elem->companion_mission_time + 10_hours;
             avail |= done;
             if( done ) {
                 entry += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
-                entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                    elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
+                entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                             p.world() ) -
+                         elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
             }
         }
         if( avail ) {
@@ -170,13 +172,14 @@ void talk_function::hospital_raid( mission_data &mission_key, npc &p )
         bool avail = false;
 
         for( auto &elem : npc_list ) {
-            const bool done = calendar::turn >= elem->companion_mission_time + 20_hours;
+            const bool done = calendar::now( p.world() ) >= elem->companion_mission_time + 20_hours;
             avail |= done;
             if( done ) {
                 entry_return += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
-                entry_return += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                    elem->companion_mission_time ) ) + _( " hours / 20 hours]\n" );
+                entry_return += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                                    p.world() ) -
+                                elem->companion_mission_time ) ) + _( " hours / 20 hours]\n" );
             }
         }
         if( avail ) {
@@ -201,9 +204,10 @@ void talk_function::commune_menial( mission_data &mission_key, npc &p )
         bool avail = false;
 
         for( auto &elem : npc_list ) {
-            avail |= calendar::turn >= elem->companion_mission_time + 1_hours;
-            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
+            avail |= calendar::now( p.world() ) >= elem->companion_mission_time + 1_hours;
+            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                         p.world() ) -
+                     elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -227,9 +231,10 @@ void talk_function::commune_carpentry( mission_data &mission_key, npc &p )
         bool avail = false;
 
         for( auto &elem : npc_list ) {
-            avail |= calendar::turn >= elem->companion_mission_time + 1_hours;
-            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
+            avail |= calendar::now( p.world() ) >= elem->companion_mission_time + 1_hours;
+            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                         p.world() ) -
+                     elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -255,9 +260,10 @@ void talk_function::commune_forage( mission_data &mission_key, npc &p )
         bool avail = false;
         entry = _( "Profit: 4 merch/hour\nDanger: Low\nTime: 4 hour minimum\n\nLabor Roster:\n" );
         for( auto &elem : npc_list ) {
-            avail |= calendar::turn >= elem->companion_mission_time + 4_hours;
-            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                elem->companion_mission_time ) ) + _( " hours / 4 hours]\n" );
+            avail |= calendar::now( p.world() ) >= elem->companion_mission_time + 4_hours;
+            entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::now(
+                         p.world() ) -
+                     elem->companion_mission_time ) ) + _( " hours / 4 hours]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -316,12 +322,12 @@ void talk_function::commune_refuge_caravan( mission_data &mission_key, npc &p )
         display_return = true;
 
         for( auto &elem : npc_list ) {
-            if( calendar::turn >= elem->companion_mission_time ) {
+            if( calendar::now( p.world() ) >= elem->companion_mission_time ) {
                 ready_return = true;
                 return_entry += "  " + elem->get_name() + _( " [COMPLETE, READY TO BE RETURNED]\n" );
             } else {
                 return_entry += "  " + elem->get_name() + " [" + std::to_string( std::abs( to_hours<int>
-                    ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
+                                ( calendar::now( p.world() ) - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
             }
         }
     }
@@ -334,12 +340,12 @@ void talk_function::commune_refuge_caravan( mission_data &mission_key, npc &p )
         display_return = true;
 
         for( auto &elem : npc_list ) {
-            if( calendar::turn >= elem->companion_mission_time ) {
+            if( calendar::now( p.world() ) >= elem->companion_mission_time ) {
                 ready_return = true;
                 return_entry += "  " + elem->get_name() + _( " [COMPLETE, READY TO BE RETURNED]\n" );
             } else {
                 return_entry += "  " + elem->get_name() + " [" + std::to_string( std::abs( to_hours<int>
-                    ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
+                                ( calendar::now( p.world() ) - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
             }
         }
     }

@@ -955,11 +955,13 @@ TEST_CASE( "no_dawn_dusk_tint_in_alternate_dimension", "[light_color][dawn_dusk]
     g->reset_light_level();
 
     // Default dimension: should produce tint
-    const light_color_rgb default_dim = dawn_dusk_color_for_lightmap( dimension_world_default );
+    const light_color_rgb default_dim = dawn_dusk_color_for_lightmap( dimension_world_default,
+                                        calendar::turn );
     CHECK( default_dim.is_colored() );
     CHECK( default_dim.r > 0.0f );
 
     // Alternate dimension: no tint
-    const light_color_rgb nether = dawn_dusk_color_for_lightmap( dimension_world_nether );
+    const light_color_rgb nether = dawn_dusk_color_for_lightmap( dimension_world_nether,
+                                   calendar::turn );
     CHECK_FALSE( nether.is_colored() );
 }

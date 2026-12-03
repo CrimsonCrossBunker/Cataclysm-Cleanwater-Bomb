@@ -359,7 +359,9 @@ void context::grant_item_to_speaker( const script_game_id &item_type ) const
     // This is the no-parameter TALK u_spawn_item path: count defaults to one,
     // the actor is dialogue alpha, and Character talkers own native
     // i_add_or_drop (including its inventory/map fallback).
-    item received( native_type, calendar::turn );
+    item received( native_type, calendar::now( d.world() != nullptr ? d.world() :
+                   ( speaker->get_const_character() != nullptr ? speaker->get_const_character()->world() :
+                     nullptr ) ) );
     if( received.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
         ccb::domains::items::preserve_location( received,  speaker->pos_abs() );
     }

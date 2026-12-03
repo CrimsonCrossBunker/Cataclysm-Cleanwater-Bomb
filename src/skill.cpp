@@ -411,7 +411,7 @@ std::string Skill::get_level_description( int skill_lvl, bool practical ) const
 }
 
 void SkillLevel::train( int amount, float catchup_modifier, float knowledge_modifier,
-                        bool allow_multilevel )
+                        const time_point &now, bool allow_multilevel )
 {
     if( amount < 0 ) {
         debugmsg( "train() called with negative xp: %d", amount );
@@ -462,7 +462,7 @@ void SkillLevel::train( int amount, float catchup_modifier, float knowledge_modi
     _knowledgeExperience += knowledge_amount;
 
     on_exercise_change( allow_multilevel );
-    practice();
+    practice( now );
 }
 
 void SkillLevel::knowledge_train( int amount, int npc_knowledge )
@@ -506,9 +506,9 @@ bool SkillLevel::isRusty() const
            _knowledgeExperience - _exercise >= pow( level() + 1, 2U ) * 10;
 }
 
-bool SkillLevel::rust( int rust_resist, float rust_multiplier )
+bool SkillLevel::rust( const time_point &now, int rust_resist, float rust_multiplier )
 {
-    if( ( calendar::turn - _lastPracticed ) < 24_hours ) {
+    if( ( now - _lastPracticed ) < 24_hours ) {
         // don't rust within the grace period
         return false;
     }
@@ -552,18 +552,19 @@ bool SkillLevel::rust( int rust_resist, float rust_multiplier )
     return false;
 }
 
-void SkillLevel::practice()
+void SkillLevel::practice( const time_point &now )
 {
-    _lastPracticed = calendar::turn;
+    _lastPracticed = now;
 }
 
-void SkillLevel::readBook( int minimumGain, int maximumGain, int maximumLevel )
+void SkillLevel::readBook( int minimumGain, int maximumGain, const time_point &now,
+                           int maximumLevel )
 {
     if( knowledgeLevel() < maximumLevel || maximumLevel < 0 ) {
         knowledge_train( ( knowledgeLevel() + 1 ) * rng( minimumGain, maximumGain ) * 100 );
     }
 
-    practice();
+    practice( now );
 }
 
 bool SkillLevel::can_train() const

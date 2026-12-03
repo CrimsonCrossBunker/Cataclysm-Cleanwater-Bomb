@@ -69,14 +69,15 @@ static const ter_str_id ter_t_underbrush( "t_underbrush" );
 static const ter_str_id ter_t_water_dp( "t_water_dp" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
-time_point timed_event_due_time( const time_duration &delay,
+time_point timed_event_due_time( const time_point &now,
+                                 const time_duration &delay,
                                  const time_duration &phase_offset )
 {
     // Keep the native turn formula exact where representable.  Widen before
-    // adding the calendar turn, delay, and phase offset so signed overflow is
+    // adding the base turn, delay, and phase offset so signed overflow is
     // defined at this scheduling boundary without changing other calendar math.
     const std::int64_t due_turn =
-        static_cast<std::int64_t>( to_turn<int>( calendar::turn ) ) +
+        static_cast<std::int64_t>( to_turn<int>( now ) ) +
         static_cast<std::int64_t>( to_turns<int>( delay ) ) +
         static_cast<std::int64_t>( to_turns<int>( phase_offset ) );
     if( due_turn > std::numeric_limits<int>::max() ) {
@@ -309,7 +310,7 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     }
     ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
         timed_event_type::TEMPLE_FLOOD,
-        calendar::turn + rng( 2_turns, 3_turns ) );
+        calendar::now( player_character.world() ) + rng( 2_turns, 3_turns ) );
 }
 
 void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here )
@@ -453,10 +454,13 @@ void timed_event::actualize()
 
 void timed_event::per_turn()
 {
-    Character &player_character = g->runtime().player();
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    Character &player_character = rt.player();
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr ) ?
                 player_character.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime &clock_rt = player_character.world() != nullptr ?
+            *player_character.world() : rt;
     switch( type ) {
 
         case timed_event_type::SPAWN_WYRMS:
@@ -464,14 +468,14 @@ void timed_event::per_turn()
                 when -= 1_turns;
                 return;
             }
-            if( calendar::once_every( time_duration::from_seconds( rng( 2, 3 ) ) ) &&
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) &&
                 !player_character.is_deaf() ) {
                 add_msg( m_warning, _( "You hear screeches from the rock above and around you!" ) );
             }
             break;
 
         case timed_event_type::AMIGARA:
-            if( calendar::once_every( time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
                 add_msg( m_warning, _( "The entire cavern shakes!" ) );
             }
             break;
@@ -485,7 +489,7 @@ void timed_event::per_turn()
                 }
             }
 
-            if( calendar::once_every( time_duration::from_seconds( 10 ) ) && faults ) {
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( 10 ) ) && faults ) {
                 add_msg( m_info, _( "You hear someone whispering \"%s\"" ),
                          SNIPPET.random_from_category( "amigara_whispers" ).value_or( translation() ) );
             }
@@ -493,7 +497,7 @@ void timed_event::per_turn()
         break;
 
         case timed_event_type::TEMPLE_OPEN:
-            if( calendar::once_every( time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
                 add_msg( m_warning, _( "The earth rumbles." ) );
             }
             break;
@@ -508,7 +512,7 @@ void timed_event_manager::process()
 {
     for( auto it = events.begin(); it != events.end(); ) {
         it->per_turn();
-        if( it->when <= calendar::turn ) {
+        if( it->when <= calendar::now( world() ) ) {
             it->actualize();
             it = events.erase( it );
         } else {
@@ -587,10 +591,11 @@ std::list<timed_event> const &timed_event_manager::get_all() const
 
 void timed_event_manager::set_all( const std::string &key, time_duration time_in_future )
 {
+    const time_point now = calendar::now( world() );
     for( timed_event &e : events ) {
         if( e.key == key ) {
             // This retimes matching events; zero and negative delays remain valid.
-            e.when = timed_event_due_time( time_in_future, 0_seconds );
+            e.when = timed_event_due_time( now, time_in_future, 0_seconds );
         }
     }
 }

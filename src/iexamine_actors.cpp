@@ -547,9 +547,10 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *
             ( loc.get_item() ) )->ammo->ammo_effects ) {
         if( ammo_eff.obj().aoe_explosion_data.power > 0 ) {
-            ( *( you.world() != nullptr ? *you.world() : g->runtime() ).timed_events() ).add(
+            ccb::sim::WorldRuntime &rt = you.world() != nullptr ? *you.world() : g->runtime();
+            ( *rt.timed_events() ).add(
                 timed_event_type::EXPLOSION,
-                calendar::turn + flight_time.evaluate( d ) + aim_dur,
+                calendar::now( rt ) + flight_time.evaluate( d ) + aim_dur,
                 target_abs_ms, ammo_eff.obj().aoe_explosion_data );
         }
 

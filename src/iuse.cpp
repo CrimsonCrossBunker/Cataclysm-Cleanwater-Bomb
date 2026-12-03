@@ -283,7 +283,8 @@ bool iuse_actor::query_activation_choices( item_activation_choices &choices ) co
     return supports_owned_activation();
 }
 
-bool iuse_actor::valid_activation_choices( const item_activation_choices &choices ) const
+bool iuse_actor::valid_activation_choices( const item_activation_choices &choices,
+        const time_point & ) const
 {
     return supports_owned_activation() && choices.empty();
 }
@@ -291,7 +292,10 @@ bool iuse_actor::valid_activation_choices( const item_activation_choices &choice
 std::optional<int> iuse_actor::use_with_choices( Character *p, item &it, map *here,
         const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
 {
-    return valid_activation_choices( choices ) ? use( p, it, here, pos ) : std::nullopt;
+    const time_point now = calendar::now(
+                               p != nullptr &&
+                               p->world() != nullptr ? p->world() : ( here != nullptr ? here->world() : nullptr ) );
+    return valid_activation_choices( choices, now ) ? use( p, it, here, pos ) : std::nullopt;
 }
 
 std::optional<int> use_function::call( Character *p, item &it,

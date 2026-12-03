@@ -150,7 +150,7 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
     runtime_state_.bday = turn;
     contents = item_contents( type->pockets );
     if( type->countdown_interval > 0_seconds ) {
-        countdown_point = calendar::turn + type->countdown_interval;
+        countdown_point = turn + type->countdown_interval;
     }
     tags_state_.item_vars = type->item_variables;
     tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
@@ -224,7 +224,7 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
 
     } else if( type->magazine ) {
         if( type->magazine->count > 0 ) {
-            put_in( item( type->magazine->default_ammo, calendar::turn, type->magazine->count ),
+            put_in( item( type->magazine->default_ammo, turn, type->magazine->count ),
                     pocket_type::MAGAZINE );
         }
 
@@ -284,8 +284,8 @@ safe_reference<item> item::get_safe_reference()
 }
 
 item::item( const recipe *rec, int qty, item_components items, std::vector<item_comp> selections,
-            bool should_add_faults )
-    : item( itype_craft, calendar::turn )
+            bool should_add_faults, time_point turn )
+    : item( itype_craft, turn )
 {
     runtime_state_.craft_data_ = cata::make_value<craft_data>();
     runtime_state_.craft_data_->making = rec;
@@ -323,8 +323,8 @@ item::item( const recipe *rec, int qty, item_components items, std::vector<item_
     }
 }
 
-item::item( const recipe *rec, int qty, item &component )
-    : item( itype_disassembly, calendar::turn )
+item::item( const recipe *rec, int qty, item &component, time_point turn )
+    : item( itype_disassembly, turn )
 {
     runtime_state_.craft_data_ = cata::make_value<craft_data>();
     runtime_state_.craft_data_->making = rec;
@@ -422,7 +422,12 @@ item &item::convert( const itype_id &new_type, Character *carrier )
     const double rel_rot = ccb::domains::items::get_relative_rot( *this );
     const bool was_counted_by_charges = count_by_charges();
     type = find_type( new_type );
-    ccb::domains::items::set_relative_rot( *this,  rel_rot );
+    const time_point convert_now =
+        ( carrier != nullptr && carrier->world() != nullptr )
+        ? calendar::now( carrier->world() )
+        : ( runtime_state_.last_temp_check != calendar::turn_zero
+            ? runtime_state_.last_temp_check : runtime_state_.bday );
+    ccb::domains::items::set_relative_rot( *this,  rel_rot, convert_now );
     tags_state_.requires_tags_processing = true; // new type may have "active" flags
     item temp( *this );
     temp.contents = item_contents( type->pockets );
@@ -439,8 +444,9 @@ item &item::convert( const itype_id &new_type, Character *carrier )
         charges = new_type->charges_default();
     }
 
+    const time_point now = calendar::now( carrier != nullptr ? carrier->world() : nullptr );
     if( temp.type->countdown_interval > 0_seconds ) {
-        countdown_point = calendar::turn + type->countdown_interval;
+        countdown_point = now + type->countdown_interval;
         active = true;
     }
     if( carrier && carrier->has_item( *this ) ) {
@@ -448,7 +454,7 @@ item &item::convert( const itype_id &new_type, Character *carrier )
     }
 
     item_counter = 0;
-    ccb::domains::items::update_link_traits( *this );
+    ccb::domains::items::update_link_traits( *this, now );
     ccb::domains::items::update_inherited_flags( *this );
     ccb::domains::items::update_prefix_suffix_flags( *this );
     return *this;

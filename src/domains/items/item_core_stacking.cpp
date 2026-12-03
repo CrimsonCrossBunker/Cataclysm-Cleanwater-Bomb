@@ -154,20 +154,29 @@ bool ccb::domains::items::combine( item &item_self,  const item &rhs )
     if( ccb::domains::items::has_temperature( item_self ) ) {
         if( ccb::domains::items::goes_bad( item_self ) ) {
             //use maximum rot between the two
-            ccb::domains::items::set_relative_rot( item_self,  std::max( ccb::domains::items::get_relative_rot( item_self ),
-                                        ccb::domains::items::get_relative_rot( rhs ) ) );
+            const time_point lhs_stamp = item_self.runtime_state().last_temp_check != calendar::turn_zero
+                                         ? item_self.runtime_state().last_temp_check
+                                         : ccb::domains::items::birthday( item_self );
+            const time_point rhs_stamp = rhs.runtime_state().last_temp_check != calendar::turn_zero
+                                         ? rhs.runtime_state().last_temp_check
+                                         : ccb::domains::items::birthday( rhs );
+            ccb::domains::items::set_relative_rot( item_self,
+                                                   std::max( ccb::domains::items::get_relative_rot( item_self ),
+                                                           ccb::domains::items::get_relative_rot( rhs ) ), std::max( lhs_stamp, rhs_stamp ) );
         }
         const float lhs_energy = ccb::domains::items::get_item_thermal_energy( item_self );
         const float rhs_energy = ccb::domains::items::get_item_thermal_energy( rhs );
         if( rhs_energy > 0 && lhs_energy > 0 ) {
             const float combined_specific_energy = ( lhs_energy + rhs_energy ) / ( to_gram(
                     item_self.weight() ) + to_gram( rhs.weight() ) );
-            ccb::domains::items::set_item_specific_energy( item_self,  units::from_joule_per_gram( combined_specific_energy ) );
+            ccb::domains::items::set_item_specific_energy( item_self,
+                    units::from_joule_per_gram( combined_specific_energy ) );
         }
 
         if( item_self.item_counter > 0 || rhs.item_counter > 0 ) {
-            item_self.item_counter = ( static_cast<double>( item_self.item_counter ) * item_self.charges + static_cast<double>
-                             ( rhs.item_counter ) * rhs.charges ) / ( item_self.charges + rhs.charges );
+            item_self.item_counter = ( static_cast<double>( item_self.item_counter ) * item_self.charges +
+                                       static_cast<double>
+                                       ( rhs.item_counter ) * rhs.charges ) / ( item_self.charges + rhs.charges );
         }
     }
     item_self.charges += rhs.charges;

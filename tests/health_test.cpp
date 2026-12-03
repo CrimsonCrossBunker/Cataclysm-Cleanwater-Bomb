@@ -3,6 +3,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "character.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "type_id.h"
 

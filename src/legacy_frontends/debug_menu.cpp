@@ -2324,6 +2324,7 @@ static void character_edit_menu()
 
             classes.query();
             if( classes.ret < static_cast<int>( ids.size() ) && classes.ret >= 0 ) {
+                np->bind_world( &g->runtime() );
                 np->randomize( ids[classes.ret] );
             }
         }
@@ -3375,6 +3376,7 @@ static void import_folower()
     }
     try {
         shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+        temp->bind_world( &g->runtime() );
         temp->import_and_clean( npc_files[filemenu.ret] );
         g->add_npc_follower( temp->getID() );
         temp->set_attitude( NPCATT_FOLLOW );
@@ -3528,6 +3530,7 @@ static void spawn_npc()
 {
     avatar &player_character = get_avatar();
     shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+    temp->bind_world( &g->runtime() );
     temp->normalize();
     temp->randomize();
     temp->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
@@ -3551,6 +3554,7 @@ static void spawn_npc_follower()
 {
     avatar &player_character = get_avatar();
     shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+    temp->bind_world( &g->runtime() );
     temp->normalize();
     temp->randomize();
     temp->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
@@ -3597,6 +3601,7 @@ static void spawn_named_npc()
 
         avatar &player_character = get_avatar();
         shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+        temp->bind_world( &g->runtime() );
         temp->normalize();
         temp->load_npc_template( chosen );
         temp->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
@@ -4387,7 +4392,7 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::TEST_WEATHER, translate_marker( "Test weather" ), "weather test", "Data", []()
             {
-                get_weather().get_cur_weather_gen().test_weather( g->get_seed() );
+                get_weather().get_cur_weather_gen().test_weather( g->get_seed(), calendar::turn );
             },
             translate_marker( "Step the weather forecast and print results" )
         },

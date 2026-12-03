@@ -430,12 +430,14 @@ turret_data::status turret_data::query() const
             return status::no_ammo;
         }
     } else {
-        if( ccb::domains::items::ammo_required( gun ) && gun.ammo_remaining( ) < ccb::domains::items::ammo_required( gun ) ) {
+        if( ccb::domains::items::ammo_required( gun ) &&
+            gun.ammo_remaining( ) < ccb::domains::items::ammo_required( gun ) ) {
             return status::no_ammo;
         }
     }
 
-    const int shots = ccb::domains::items::gun_current_mode( gun ).shots_available( calendar::turn );
+    const int shots = ccb::domains::items::gun_current_mode( gun ).shots_available( calendar::now(
+                          here.world() ) );
     const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( gun ) * shots;
     if( energy_drain > units::from_kilojoule( veh->fuel_left( here, fuel_type_battery ) ) ) {
         return status::no_power;
@@ -465,11 +467,12 @@ void turret_data::prepare_fire( Character &you, int sweep_rounds )
 
     // set fuel tank fluid as ammo, if appropriate
     if( uses_vehicle_tanks_or_batteries() ) {
-        gun_mode mode = ccb::domains::items::gun_current_mode( *(base()) );
-        const int qty = ccb::domains::items::ammo_required( *(mode) );
+        gun_mode mode = ccb::domains::items::gun_current_mode( *( base() ) );
+        const int qty = ccb::domains::items::ammo_required( *( mode ) );
         const int fuel_left = veh->fuel_left( here, ammo_current() );
         const int64_t requested = static_cast<int64_t>( qty ) *
-                                  ( sweep_rounds > 0 ? sweep_rounds : mode.shots_available( calendar::turn ) );
+                                  ( sweep_rounds > 0 ? sweep_rounds : mode.shots_available( calendar::now(
+                                              you.world() != nullptr ? you.world() : here.world() ) ) );
         mode->ammo_set( ammo_current(), static_cast<int>( std::min<int64_t>( requested, fuel_left ) ) );
     }
 }
@@ -524,8 +527,10 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     if( !veh || !part ) {
         return 0;
     }
-    const gun_mode mode = ccb::domains::items::gun_current_mode( *(base()) );
-    if( !mode || mode.shots_available( calendar::turn ) <= 0 ) {
+    const gun_mode mode = ccb::domains::items::gun_current_mode( *( base() ) );
+    const time_point now = calendar::now( c.world() != nullptr ? c.world() :
+                                          ( here != nullptr ? here->world() : nullptr ) );
+    if( !mode || mode.shots_available( now ) <= 0 ) {
         return 0;
     }
 
@@ -537,7 +542,7 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
         }
         limit = sweep->rounds( c.pos_bub( *here ), mode.rpm );
         if( automatic ) {
-            limit = std::min( limit, mode.shots_available( calendar::turn ) );
+            limit = std::min( limit, mode.shots_available( now ) );
         }
         const auto battery = units::from_kilojoule( veh->fuel_left( *here, fuel_type_battery ) );
         const units::energy drain = ccb::domains::items::get_gun_energy_drain( *(mode) );
@@ -551,7 +556,7 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
 
     prepare_fire( c, limit );
     if( sweep && automatic ) {
-        mode.start_firing( calendar::turn );
+        mode.start_firing( now );
     }
     const int shots = sweep ? ccb::domains::character::fire_gun_sweep( c,  *here, *sweep, mode, limit, automatic ) :
                       c.fire_gun( *here, target, mode );
@@ -711,11 +716,12 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
     tripoint_bub_ms targ( here.get_bub( target.second ) );
     pt.reset_target( here.get_abs( pos ) );
 
-    const gun_mode mode = ccb::domains::items::gun_current_mode( *(gun.base()) );
+    const gun_mode mode = ccb::domains::items::gun_current_mode( *( gun.base() ) );
     const auto sweep = automatic_target && mode && mode.full_auto() && area == 0 &&
                        !gun.ammo_effects().count( ammo_effect_BOUNCE )
                        ? find_firearm_sweep( cpu, here, targ, gun.range(), mode.rpm,
-                               mode.shots_available( calendar::turn ) ) : std::nullopt;
+                               mode.shots_available( calendar::now( here.world() != nullptr ? here.world() : veh_self.world() ) ) )
+                       : std::nullopt;
     shots = gun.fire( cpu, &here, targ, sweep ? &*sweep : nullptr, true );
 
     if( shots && u_see ) {

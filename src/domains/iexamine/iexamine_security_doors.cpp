@@ -324,7 +324,7 @@ npc *find_intercom_operator( const trait_id &marker_trait,
     } ) ) {
         if( !guy->myclass.is_null() ) {
             const auto &[start, end] = guy->myclass.obj().get_work_hours();
-            const int hour = to_hours<int>( time_past_midnight( calendar::turn ) );
+            const int hour = to_hours<int>( time_past_midnight( calendar::now( guy->world() ) ) );
             if( is_within_work_hours( hour, start, end ) ) {
                 return guy;
             }

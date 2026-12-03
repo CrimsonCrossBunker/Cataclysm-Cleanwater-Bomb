@@ -68,7 +68,8 @@ bool init_farm_json_map(
     if( g != nullptr ) {
         farm_json->bind_world( &g->runtime() );
     }
-    mapgendata dat( omt_tgt, *farm_json->cast_to_map(), 0, calendar::turn, nullptr );
+    mapgendata dat( omt_tgt, *farm_json->cast_to_map(), 0,
+                    calendar::now( farm_json->cast_to_map()->world() ), nullptr );
     std::string omt_id = dat.terrain_type()->get_mapgen_id();
     if( !run_mapgen_func( omt_id, dat ) ) {
         debugmsg( "Failed to run mapgen for farm map" );
@@ -127,7 +128,7 @@ void farm_plant_plot(
             seed_inv.push_back( tmp_seed );
         }
     }
-    ccb::domains::items::set_age( used_seed.front(), 0_turns );
+    ccb::domains::items::set_age( used_seed.front(), 0_turns, calendar::now( comp->world() ) );
     farm_map.add_item_or_charges( pos, used_seed.front() );
     farm_map.set( pos, north_america::planted_soil( farm_map.ter( pos ) ), furn_f_plant_seed );
     if( !tmp_seed->count_by_charges() ) {
@@ -193,7 +194,8 @@ void farm_harvest_plot(
         "harvest", actor, *farm_map_ptr, bub_pos, *seed,
         stage, stage, {}, num_ctx );
 
-    for( item &i : iexamine::get_harvest_items( seed_type, plant_count, seed_cnt, true ) ) {
+    for( item &i : iexamine::get_harvest_items( seed_type, plant_count, seed_cnt, true,
+            calendar::now( actor.world() != nullptr ? actor.world() : farm_map.world() ) ) ) {
         here.add_item_or_charges( player_character.pos_bub(), i );
     }
     farm_map.i_clear( pos );

@@ -8,6 +8,7 @@
 
 #include <cstdint>
 
+#include "calendar.h"
 #include "map_scale_constants.h"
 #include "point.h"
 #include "type_id.h"
@@ -89,7 +90,7 @@ static_assert( std::is_trivially_default_constructible_v<light_color_rgb> );
 
 // Returns the warm dawn/dusk tint color, or empty when not applicable
 // (alternate dimension, outside twilight). Cached per turn.
-light_color_rgb dawn_dusk_color_for_lightmap( dimension_id dimension );
+light_color_rgb dawn_dusk_color_for_lightmap( dimension_id dimension, const time_point &now );
 
 enum class lit_level : uint8_t {
     DARK = 0,

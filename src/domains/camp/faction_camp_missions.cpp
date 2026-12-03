@@ -74,13 +74,13 @@ void basecamp::choose_new_leader()
                                             ( *( world() != nullptr ? *world() : g->runtime() ).global_vars() ).get_global_value(
                                                     var_time_between_succession ).dbl() );
     time_point next_succession_chance = last_succession_time + succession_cooldown;
-    int current_time_int = to_seconds<int>( calendar::turn - calendar::turn_zero );
-    if( next_succession_chance >= calendar::turn ) {
+    int current_time_int = to_seconds<int>( calendar::now( world() ) - calendar::turn_zero );
+    if( next_succession_chance >= calendar::now( world() ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format(
                 _( "It's too early for that.  A new leader can be chosen in %s." ),
-                to_string( next_succession_chance - calendar::turn ) ) );
+                to_string( next_succession_chance - calendar::now( world() ) ) ) );
         return;
     }
     std::vector<std::string> choices;
@@ -207,7 +207,7 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
     npc_ptr comp = talk_function::individual_mission( omt_pos, base_camps::id, desc, miss_id,
         false, equipment, required_skills, false, preselected_choice );
     if( comp != nullptr ) {
-        comp->companion_mission_time_ret = calendar::turn + total_time;
+        comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
@@ -298,7 +298,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
         work_days = base_camps::to_workdays( base_time / result.size() );
 
         for( npc_ptr &comp : result ) {
-            comp->companion_mission_time_ret = calendar::turn + work_days;
+            comp->companion_mission_time_ret = calendar::now( world() ) + work_days;
             comp->companion_mission_exertion = making.exertion_level();
         }
         if( must_feed ) {
@@ -636,13 +636,14 @@ void basecamp::start_crafting( const mission_id &miss_id )
         // Practice recipes train a skill but have no physical result.  Their
         // null result must not become an item in the companion's return cargo.
         if( !making->is_practice() ) {
-            for( const item &results : making->create_results( num_to_make, &used ) ) {
+            const time_point now = calendar::now( world() );
+            for( const item &results : making->create_results( num_to_make, &used, now ) ) {
                 if( !results.is_null() ) {
                     comp->companion_mission_inv.add_item( results );
                 }
             }
         }
-        for( const item &byproducts : making->create_byproducts( num_to_make ) ) {
+        for( const item &byproducts : making->create_byproducts( num_to_make, calendar::now( world() ) ) ) {
             comp->companion_mission_inv.add_item( byproducts );
         }
     }

@@ -23,6 +23,7 @@
 #include "avatar.h"
 #include "avatar_action.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
+#include "calendar.h"
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character.h"
@@ -911,7 +912,8 @@ void surroundings_menu::draw_item_tab()
                     }
                     ImGui::SameLine( 0, 0 );
                     ImGui::PopID();
-                    nc_color color = prio_plus ? c_yellow : prio_minus ? c_red : it->get_selected_color();
+                    nc_color color = prio_plus ? c_yellow : prio_minus ? c_red : it->get_selected_color(
+                                         calendar::turn );
                     std::string newness_str;
                     nc_color newness_color;
                     if( highlight_new ) {
@@ -1057,7 +1059,7 @@ void surroundings_menu::draw_monster_tab()
                 cataimgui::draw_colored_text( sees ? "!" : " ", c_yellow );
 
                 ImGui::TableNextColumn();
-                nc_color mon_color = it->get_selected_color();
+                nc_color mon_color = it->get_selected_color( calendar::turn );
                 cataimgui::TextColoredTrimmed( it->get_selected_name(), mon_color );
 
                 ImGui::TableNextColumn();
@@ -1173,7 +1175,7 @@ void surroundings_menu::draw_terfurn_tab()
                 }
                 ImGui::SameLine( 0, 0 );
                 ImGui::PopID();
-                nc_color color = it->get_selected_color();
+                nc_color color = it->get_selected_color( calendar::turn );
                 cataimgui::TextColoredTrimmed( it->get_selected_name(), color );
 
                 ImGui::TableNextColumn();
@@ -1189,7 +1191,8 @@ void surroundings_menu::draw_terfurn_tab()
             if( ImGui::BeginChild( "info", ImVec2( 0.0f, str_height_to_pixels( info_height ) ) ) ) {
                 if( terfurn_data.selected_entry ) {
                     draw_extended_description(
-                        terfurn_data.selected_entry->get_selected_entity()->extended_description(), info_scroll );
+                        terfurn_data.selected_entry->get_selected_entity()->extended_description( calendar::turn ),
+                        info_scroll );
                 }
             }
             ImGui::EndChild();

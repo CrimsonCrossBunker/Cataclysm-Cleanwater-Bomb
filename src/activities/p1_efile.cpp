@@ -156,8 +156,9 @@ void efile_activity_actor::do_turn( player_activity &act, Character &who )
                 who.world()->current_map() : g->runtime().current_map();
 
     auto edevice_reduce_charge = [&]( item_location & edevice ) {
-        if( calendar::once_every( charge_time( action_type ) ) ) {
-            if( !ccb::domains::items::ammo_sufficient( *(edevice),  &who ) ) {
+        if( calendar::once_every( who.world() != nullptr ? who.world() : here.world(),
+                                  charge_time( action_type ) ) ) {
+            if( !ccb::domains::items::ammo_sufficient( *( edevice ),  &who ) ) {
                 add_msg_if_player_sees(
                     who, m_warning, string_format( _( "The %s ran out of batteries!" ),
                                                    edevice->display_name() ) );

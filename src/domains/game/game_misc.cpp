@@ -379,10 +379,10 @@ void game_debug_hour_timer::toggle()
     add_msg( string_format( "debug timer %s", enabled ? "enabled" : "disabled" ) );
 }
 
-void game_debug_hour_timer::print_time()
+void game_debug_hour_timer::print_time( const ccb::sim::WorldRuntime *const rt )
 {
     if( enabled ) {
-        if( calendar::once_every( time_duration::from_hours( 1 ) ) ) {
+        if( calendar::once_every( rt, time_duration::from_hours( 1 ) ) ) {
             const IRLTimeMs now = std::chrono::time_point_cast<std::chrono::milliseconds>(
                                       std::chrono::steady_clock::now() );
             if( start_time ) {

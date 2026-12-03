@@ -657,7 +657,7 @@ bool mapbuffer::add_uniform_submap( const tripoint_abs_sm &p, const ter_str_id &
 {
     std::unique_ptr<submap> sm = std::make_unique<submap>();
     sm->set_all_ter( ter, true );
-    sm->last_touched = calendar::turn;
+    sm->last_touched = calendar::now( world() );
     return add_submap( p, sm );
 }
 

@@ -183,7 +183,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
 
     // If there is something on the table that can be repaired suggest to repair that instead of printing something new
     if( !on_table.empty() ) {
-        new_item = item( on_table.front()->typeId(), calendar::turn );
+        new_item = item( on_table.front()->typeId(), calendar::now( you.world() ) );
         int damage = on_table.front()->damage_level();
         if( damage <= 0 ) {
             const std::string msg = string_format(
@@ -250,7 +250,8 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         }
 
         //TODO: Allow variables to be cata_variant ids
-        new_item = item( itype_id( nanofab_template->get_var( "NANOFAB_ITEM_ID" ) ), calendar::turn );
+        new_item = item( itype_id( nanofab_template->get_var( "NANOFAB_ITEM_ID" ) ),
+                         calendar::now( you.world() ) );
         int qty = std::max( 1, new_item.volume() / 250_ml );
         reqs = *nanofab_template->type->template_requirements * qty;
     }
@@ -328,7 +329,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    item new_item( itype_id( chosen_recipe ), calendar::turn );
+    item new_item( itype_id( chosen_recipe ), calendar::now( you.world() ) );
 
     const int qty = 1;
     requirement_data reqs = *requirement_data_superalloy_forge * qty;

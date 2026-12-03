@@ -41,11 +41,11 @@ static const quality_id qual_SHEAR( "SHEAR" );
 static const ter_str_id ter_t_greenhouse( "t_greenhouse" );
 static const ter_str_id ter_t_greenhouse_tilled( "t_greenhouse_tilled" );
 
-void milk_activity_actor::start( player_activity &act, Character &/*who*/ )
+void milk_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = total_moves;
     act.moves_left = total_moves;
-    next_unit_move = calendar::turn + time_duration::from_moves( moves_per_unit );
+    next_unit_move = calendar::now( who.world() ) + time_duration::from_moves( moves_per_unit );
 }
 
 void milk_activity_actor::do_turn( player_activity &act, Character &who )
@@ -62,14 +62,14 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
     }
 
     if( target.dest_opt != LD_NULL ) { // Backward compatibility check 2025-04-29.
-        if( calendar::turn >= next_unit_move ) {
+        if( calendar::now( who.world() ) >= next_unit_move ) {
             // Add one since we've included that in next_unit_move.
-            int units = to_moves<int>( calendar::turn - next_unit_move ) / moves_per_unit + 1;
+            int units = to_moves<int>( calendar::now( who.world() ) - next_unit_move ) / moves_per_unit + 1;
             next_unit_move += time_duration::from_moves( moves_per_unit );
 
             auto milked_item = source_mon->ammo.find( source_mon->type->starting_ammo.begin()->first );
             units = std::min( units, milked_item->second );
-            item milk( milked_item->first, calendar::turn, units );
+            item milk( milked_item->first, calendar::now( who.world() ), units );
             ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
 
             if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
@@ -108,7 +108,7 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
         debugmsg( "started milking but udders are now empty before milking finishes" );
         return;
     }
-    item milk( milked_item->first, calendar::turn, milked_item->second );
+    item milk( milked_item->first, calendar::now( who.world() ), milked_item->second );
     ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
     if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
                                        source_mon ) ) {
@@ -203,7 +203,7 @@ std::unique_ptr<activity_actor> milk_activity_actor::deserialize( JsonValue &jsi
         actor.milking_tie = !temp.empty();
         actor.target.dest_opt = LD_NULL;
         actor.moves_per_unit = 3000;
-        actor.next_unit_move = calendar::turn;
+        actor.next_unit_move = calendar::turn_zero;
     }
 
     return actor.clone();
@@ -316,11 +316,11 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
     const std::vector<shearing_roll> shear_roll = shear_data.roll_all( *mon );
     for( const shearing_roll &roll : shear_roll ) {
         if( roll.result->count_by_charges() ) {
-            item shear_item( roll.result, calendar::turn, roll.amount );
+            item shear_item( roll.result, calendar::now( who.world() ), roll.amount );
             mp.add_item_or_charges( who.pos_bub(), shear_item );
             add_msg_if_player_sees( who, shear_item.display_name() );
         } else {
-            item shear_item( roll.result, calendar::turn );
+            item shear_item( roll.result, calendar::now( who.world() ) );
             for( int i = 0; i < roll.amount; ++i ) {
                 mp.add_item_or_charges( who.pos_bub(), shear_item );
             }

@@ -296,6 +296,7 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     float skill = comp->get_skill_level( skill_survival );
     if( rng( 1, 20 ) + skill > 17 ) {
         recruit = make_shared_fast<npc>();
+        recruit->bind_world( world() );
         recruit->normalize();
         recruit->randomize();
         ccb::sim::prompts::notify_gameplay_popup(

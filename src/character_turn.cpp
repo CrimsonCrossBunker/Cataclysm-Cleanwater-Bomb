@@ -61,15 +61,16 @@ void character_turn_driver::update_body()
         actor.update_body();
         return;
     }
-    if( calendar::turn == impl_->last_body ) {
+    const time_point now = calendar::now( actor.world() );
+    if( now == impl_->last_body ) {
         return;
     }
-    if( impl_->last_body != calendar::before_time_starts && calendar::turn > impl_->last_body ) {
-        actor.update_body( impl_->last_body, calendar::turn );
+    if( impl_->last_body != calendar::before_time_starts && now > impl_->last_body ) {
+        actor.update_body( impl_->last_body, now );
     } else {
         actor.update_body();
     }
-    impl_->last_body = calendar::turn;
+    impl_->last_body = now;
 }
 
 void character_turn_driver::process_turn()
@@ -84,12 +85,13 @@ void character_turn_driver::process_turn()
     }
     const int moves = actor.get_moves();
     int elapsed = 0;
+    const time_point now = calendar::now( actor.world() );
     if( impl_->last_effects == calendar::before_time_starts ) {
         elapsed = 1;
-    } else if( calendar::turn > impl_->last_effects ) {
-        elapsed = to_turns<int>( calendar::turn - impl_->last_effects );
+    } else if( now > impl_->last_effects ) {
+        elapsed = to_turns<int>( now - impl_->last_effects );
     }
-    impl_->last_effects = calendar::turn;
+    impl_->last_effects = now;
     // Preserve the existing bounded client catch-up policy. Changing the cap
     // or replaying each intermediate calendar requires separate rule migration.
     constexpr int max_catchup = 100;

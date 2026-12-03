@@ -310,14 +310,15 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
     }
 
     item cig;
+    const time_point now = calendar::now( p->world() );
     if( it->typeId() == itype_cig || it->typeId() == itype_handrolled_cig ) {
-        cig = item( itype_cig_lit, calendar::turn );
+        cig = item( itype_cig_lit, now );
         cig.item_counter = to_turns<int>( 4_minutes );
     } else if( it->typeId() == itype_cigar ) {
-        cig = item( itype_cigar_lit, calendar::turn );
+        cig = item( itype_cigar_lit, now );
         cig.item_counter = to_turns<int>( 12_minutes );
     } else if( it->typeId() == itype_joint ) {
-        cig = item( itype_joint_lit, calendar::turn );
+        cig = item( itype_joint_lit, now );
         cig.item_counter = to_turns<int>( 4_minutes );
         p->add_effect( effect_weed_high, 5_minutes );
         p->vitamin_mod( vitamin_cannabis, 2 );
@@ -358,7 +359,7 @@ std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
             p->add_msg_if_player( m_neutral,
                                   _( "You inhale some vapor from your advanced electronic cigarette." ) );
             p->use_charges( itype_nicotine_liquid, 1 );
-            item dummy_ecig = item( itype_ecig, calendar::turn );
+            item dummy_ecig = item( itype_ecig, calendar::now( p->world() ) );
             ccb::domains::character::consume_effects( *(p),  dummy_ecig );
         } else {
             p->add_msg_if_player( m_info, _( "You don't have any nicotine liquid!" ) );

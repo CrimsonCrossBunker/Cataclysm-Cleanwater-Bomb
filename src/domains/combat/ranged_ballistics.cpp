@@ -291,7 +291,7 @@ bool unload_ready_ranged_ammo( Character &who, item &gun )
     if( !gun.has_flag( flag_RELOAD_AND_SHOOT ) || !gun.ammo_remaining() ) {
         return false;
     }
-    item ammo( gun.ammo_current(), calendar::turn, gun.ammo_remaining() );
+    item ammo( gun.ammo_current(), calendar::now( who.world() ), gun.ammo_remaining() );
     if( gun.is_filthy() ) {
         ammo.set_flag( flag_FILTHY );
     }
@@ -354,7 +354,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
     // some magazines also eject disintegrating linkages
     const item *mag = ccb::domains::items::magazine_current( weap );
     if( mag && mag->type->magazine->linkage ) {
-        item linkage( *mag->type->magazine->linkage, calendar::turn, 1 );
+        item linkage( *mag->type->magazine->linkage, calendar::now( here->world() ), 1 );
         if( !( brass_catcher &&
                brass_catcher->put_in( linkage, pocket_type::CONTAINER ).success() ) ) {
             if( ovp_cargo ) {

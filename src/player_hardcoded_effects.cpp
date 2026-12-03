@@ -203,7 +203,8 @@ static void eff_fun_antifungal( Character &u, effect & )
 }
 static void eff_fun_fake_common_cold( Character &u, effect & )
 {
-    if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+    if( calendar::once_every( u.world(), time_duration::from_seconds( rng( 30, 300 ) ) ) &&
+        one_in( 2 ) ) {
         ccb::domains::character::cough( u,  true );
     }
 
@@ -214,7 +215,8 @@ static void eff_fun_fake_common_cold( Character &u, effect & )
 }
 static void eff_fun_fake_flu( Character &u, effect & )
 {
-    if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+    if( calendar::once_every( u.world(), time_duration::from_seconds( rng( 30, 300 ) ) ) &&
+        one_in( 2 ) ) {
         ccb::domains::character::cough( u,  true );
     }
 
@@ -862,7 +864,7 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
     // from your system to replenish blood quantity
     int intense = it.get_intensity();
 
-    if( calendar::once_every( -u.vitamin_rate( vitamin_blood ) ) && one_in( 5 ) &&
+    if( calendar::once_every( u.world(), -u.vitamin_rate( vitamin_blood ) ) && one_in( 5 ) &&
         u.get_thirst() <= 240 ) {
         u.mod_thirst( rng( 0, intense ) );
     }
@@ -1090,7 +1092,7 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
 
 static void sleep_outdoor_trait_effects( Character &u, map &here )
 {
-    if( !calendar::once_every( 10_minutes ) ||
+    if( !calendar::once_every( u.world(), 10_minutes ) ||
         !( u.has_trait( trait_CHLOROMORPH ) || u.has_trait( trait_M_SKIN3 ) ||
            u.has_trait( trait_WATERSLEEP ) ) ||
         !here.is_outside( u.pos_bub() ) ) {
@@ -1098,7 +1100,7 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
     }
     if( u.has_trait( trait_CHLOROMORPH ) ) {
         if( incident_sun_irradiance( ( u.world() != nullptr ? u.world() :
-                                       &g->runtime() )->weather()->weather_id, calendar::turn ) > irradiance::low ) {
+                                       &g->runtime() )->weather()->weather_id, calendar::now( u.world() ) ) > irradiance::low ) {
             if( u.has_active_mutation( trait_CHLOROMORPH ) && u.get_sleepiness() <= 25 ) {
                 u.set_sleepiness( 25 );
             }
@@ -1118,7 +1120,7 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
         if( u.get_sleepiness() >= 0 ) {
             u.mod_sleepiness( -5 );
         }
-        if( calendar::once_every( 1_hours ) ) {
+        if( calendar::once_every( u.world(), 1_hours ) ) {
             ccb::domains::character::spores( u );
         }
     }
@@ -1139,8 +1141,8 @@ static void sleep_try_dream( Character &u, int &current_sleepiness )
     const int strength = ccb::sim::effects::PeriodicEffectMath::compute_dream_strength(
                              u.crossed_threshold(), cat_strength );
 
-    if( calendar::once_every( 1_hours ) && strength != 0 &&
-        calendar::once_every( 6_hours / strength ) && one_in( 6 ) ) {
+    if( calendar::once_every( u.world(), 1_hours ) && strength != 0 &&
+        calendar::once_every( u.world(), 6_hours / strength ) && one_in( 6 ) ) {
         const std::string dream = ccb::domains::character::get_category_dream( u, cat, strength );
         if( !dream.empty() ) {
             u.add_msg_if_player( dream );
@@ -1158,7 +1160,7 @@ static void sleep_try_dream( Character &u, int &current_sleepiness )
 static bool sleep_check_light_wake( Character &u, effect &it, map &here,
                                     const int current_sleepiness, const int tiredness_val )
 {
-    if( !calendar::once_every( 465_seconds ) ||
+    if( !calendar::once_every( u.world(), 465_seconds ) ||
         current_sleepiness >= sleepiness_levels::MASSIVE_SLEEPINESS ||
         u.is_blind() || u.has_active_mutation( trait_CHLOROMORPH ) ||
         u.has_bionic( bio_sleep_shutdown ) ) {
@@ -1188,7 +1190,7 @@ static bool sleep_check_light_wake( Character &u, effect &it, map &here,
 static bool sleep_check_temp_and_thirst_wake( Character &u, effect &it,
         const int current_sleepiness )
 {
-    if( !calendar::once_every( 180_seconds ) ||
+    if( !calendar::once_every( u.world(), 180_seconds ) ||
         ccb::domains::character::has_active_bionic( u, bio_sleep_shutdown ) ) {
         return false;
     }
@@ -1248,7 +1250,7 @@ static void eff_fun_sleep( Character &u, effect &it )
     int current_sleepiness = u.get_sleepiness();
     const bool anesthetized = u.has_effect( effect_narcosis );
     const bool melatonin_sleep = u.get_effect_dur( effect_melatonin_sleep ) > 0_turns &&
-                                 calendar::turn - it.get_start_time() < 30_minutes;
+                                 calendar::now( u.world() ) - it.get_start_time() < 30_minutes;
 
     if( anesthetized && u.get_sleepiness() <= 25 ) {
         u.set_sleepiness( 25 );
@@ -1491,7 +1493,7 @@ void eff_fun_tetanus( Character &char_self, effect & )
 
 void eff_fun_anemia( Character &char_self, effect &it )
 {
-    if( calendar::once_every( char_self.vitamin_rate( vitamin_redcells ) ) ) {
+    if( calendar::once_every( char_self.world(), char_self.vitamin_rate( vitamin_redcells ) ) ) {
         char_self.vitamin_mod( vitamin_redcells, -rng( 0, it.get_intensity() ) );
     }
 }
@@ -1520,11 +1522,11 @@ void advance_antibiotic_duration( const Character &char_self, effect &it )
     if( char_self.has_effect( effect_strong_antibiotic ) ) {
         it.mod_duration( -1_turns );
     } else if( char_self.has_effect( effect_antibiotic ) ) {
-        if( calendar::once_every( 8_turns ) ) {
+        if( calendar::once_every( char_self.world(), 8_turns ) ) {
             it.mod_duration( 1_turns );
         }
     } else if( char_self.has_effect( effect_weak_antibiotic ) ) {
-        if( calendar::once_every( 2_turns ) ) {
+        if( calendar::once_every( char_self.world(), 2_turns ) ) {
             it.mod_duration( 1_turns );
         }
     } else {

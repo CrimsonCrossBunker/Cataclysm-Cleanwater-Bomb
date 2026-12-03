@@ -413,15 +413,15 @@ std::optional<int> iuse::anticonvulsant( Character *p, item *, const tripoint_bu
 
 std::optional<int> iuse::flu_vaccine( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inject the vaccine, but the %s injector is stuck." ),
                               it->tname() );
         return std::nullopt;
     }
 
     p->add_msg_if_player( _( "You inject the vaccine." ) );
-    time_point expiration_date = ccb::domains::items::birthday( *(it) ) + 24_weeks;
-    time_duration remaining_time = expiration_date - calendar::turn;
+    time_point expiration_date = ccb::domains::items::birthday( *( it ) ) + 24_weeks;
+    time_duration remaining_time = expiration_date - calendar::now( p->world() );
     // FIXME Removing feedback and visible status would be more realistic
     if( remaining_time > 0_turns ) {
         p->add_msg_if_player( m_good, _( "You no longer need to fear the flu, at least for some time." ) );
@@ -544,7 +544,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
         return std::nullopt;
     }
 
-    item blood( itype_blood, calendar::turn );
+    item blood( itype_blood, calendar::now( p->world() ) );
     bool drew_blood = false;
     bool acid_blood = false;
     bool vampire = false;
@@ -574,7 +574,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     }
 
     if( acid_blood ) {
-        item acid( itype_blood_acid, calendar::turn );
+        item acid( itype_blood_acid, calendar::now( p->world() ) );
         ccb::domains::items::set_item_temperature( acid,  blood_temp );
         it->put_in( acid, pocket_type::CONTAINER );
         if( one_in( 3 ) ) {

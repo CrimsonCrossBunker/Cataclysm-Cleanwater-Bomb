@@ -268,13 +268,13 @@ namespace
 
 void handle_activity_auto_consume( player_activity &act, Character &you )
 {
-    if( calendar::once_every( 30_minutes ) ) {
+    if( calendar::once_every( you.world(), 30_minutes ) ) {
         act.no_food_nearby_for_auto_consume = false;
         act.no_drink_nearby_for_auto_consume = false;
     }
     // Only do once every two minutes to loosely simulate consume times,
     // the exact amount of time is added correctly below, here we just want to prevent eating something every second
-    if( calendar::once_every( 2_minutes ) && act && ( you.world() != nullptr &&
+    if( calendar::once_every( you.world(), 2_minutes ) && act && ( you.world() != nullptr &&
             you.world()->controls() != nullptr ? you.world()->controls()->controlled(
                 you ) : you.has_native_player_control() ) ) {
         if( act.id()->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
@@ -717,7 +717,7 @@ std::map<distraction_type, std::string> player_activity::get_distractions() cons
     avatar &u = g->runtime().u();
     if( uistate.distraction_hunger && !is_distraction_ignored( distraction_type::hunger ) ) {
         // Starvation value of 5300 equates to about 5kCal.
-        if( calendar::once_every( 2_hours ) &&
+        if( calendar::once_every( u.world(), 2_hours ) &&
             u.get_hunger() >= 300 &&
             u.get_starvation() > 5300 ) {
             res.emplace( distraction_type::hunger, _( "You are at risk of starving!" ) );

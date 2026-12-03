@@ -1528,13 +1528,14 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
     const gun_mode firing_mode = ccb::domains::items::gun_current_mode( gun );
     const bool full_auto = !throwing && firing_mode.full_auto();
     std::string firing_turn_key;
-    const double second = to_seconds<double>( calendar::turn - calendar::turn_zero );
+    const time_point now = calendar::now( z.world() );
+    const double second = to_seconds<double>( now - calendar::turn_zero );
     if( full_auto ) {
         // The gun is a temporary item for each attack. Store its cadence on the monster.
         firing_turn_key = "gun_rpm_fired_turn:" + mig_gun_type.str();
         const diag_value *previous = z.maybe_get_value( firing_turn_key );
         if( ( previous && previous->dbl() == second ) ||
-            firing_mode.shots_available( calendar::turn ) == 0 ) {
+            firing_mode.shots_available( now ) == 0 ) {
             return false;
         }
     }
@@ -1596,7 +1597,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
                            skill_gun ) ) );
 
     if( throwing ) {
-        tmp.throw_item( target, item( ammo, calendar::turn, 1 ) );
+        tmp.throw_item( target, item( ammo, calendar::now( z.world() ), 1 ) );
         z.ammo[ammo_type]--;
     } else {
         if( full_auto ) {

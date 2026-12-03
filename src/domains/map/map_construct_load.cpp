@@ -188,7 +188,7 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
     }
 
     std::vector<int64_t> seen;
-    auto reconcile_one = [&wakeups, &index, &seen]( item_location loc ) {
+    auto reconcile_one = [this, &wakeups, &index, &seen]( item_location loc ) {
         item *it = loc.get_item();
         if( it == nullptr ) {
             return;
@@ -196,19 +196,20 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
         if( it->is_craft() ) {
             // On the token as well as the live step: the stale branch keeps the token and
             // clears passive_started_at, and that record still needs cleaning.
-            const bool live = ccb::domains::items::get_passive_started_at( *(it) ) != calendar::before_time_starts;
-            const int64_t token = ccb::domains::items::peek_reservation_owner_token( *(it) );
+            const bool live = ccb::domains::items::get_passive_started_at( *( it ) ) !=
+                              calendar::before_time_starts;
+            const int64_t token = ccb::domains::items::peek_reservation_owner_token( *( it ) );
             if( live || token != 0 ) {
                 // A pre-feature save was stamped before reservations existed, so nothing
                 // would ever call acquisition and the step would run unreserved to
                 // completion.  The wakeup rebuild below picks up the cursor set here.
                 if( live && token == 0 &&
-                    ccb::domains::items::get_env_check_at( *(it) ) == calendar::before_time_starts ) {
-                    ccb::domains::items::set_env_check_at( *(it),  calendar::turn );
+                    ccb::domains::items::get_env_check_at( *( it ) ) == calendar::before_time_starts ) {
+                    ccb::domains::items::set_env_check_at( *( it ),  calendar::now( world() ) );
                 }
                 index.rebuild_for_craft( loc );
-                if( ccb::domains::items::peek_reservation_owner_token( *(it) ) != 0 ) {
-                    seen.push_back( ccb::domains::items::peek_reservation_owner_token( *(it) ) );
+                if( ccb::domains::items::peek_reservation_owner_token( *( it ) ) != 0 ) {
+                    seen.push_back( ccb::domains::items::peek_reservation_owner_token( *( it ) ) );
                 }
             }
         }
@@ -323,7 +324,7 @@ void map::saven( const tripoint_bub_sm &grid )
 
     dbg( D_INFO ) << "map::saven abs: " << abs
                   << "  gridn: " << gridn;
-    submap_to_save->last_touched = calendar::turn;
+    submap_to_save->last_touched = calendar::now( world() );
     submaps().add_submap( abs, submap_to_save );
 }
 
@@ -375,7 +376,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         smallmap tmp_map( world() );
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );
-        tmp_map.generate( grid_abs_omt, calendar::turn, true );
+        tmp_map.generate( grid_abs_omt, calendar::now( world() ), true );
         cache_state_._main_requires_cleanup |= main_inbounds && tmp_map.is_main_cleanup_queued();
 
         for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {

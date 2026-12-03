@@ -214,7 +214,7 @@ void roll_non_mint_vehicle_variety( vehicle &veh, int init_veh_fuel, vehicle_ini
 {
     //Leave engine running in some vehicles, if the engine has not been destroyed
     //chance decays from 1 in 4 vehicles on day 0 to 1 in (day + 4) in the future.
-    int current_day = std::max( to_days<int>( calendar::turn - calendar::turn_zero ), 0 );
+    int current_day = std::max( to_days<int>( calendar::now( veh.world() ) - calendar::turn_zero ), 0 );
     if( init_veh_fuel != 0 && !veh.engines.empty() &&
         one_in( current_day + 4 ) && !flags.destroy_engine && !flags.has_no_key &&
         ccb::domains::vehicles::fuel::has_engine_type_not( veh, fuel_type_muscle, true ) ) {
@@ -349,7 +349,8 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
                                const vehicle_init_flags &flags )
 {
     std::map<itype_id, double> fuels; // lets tanks of same fuel type have even contents
-    const auto rng_fuel_amount = [&fuels, init_veh_fuel]( vehicle_part & vp,
+    const time_point now = calendar::now( veh.world() != nullptr ? veh.world() : placed_on.world() );
+    const auto rng_fuel_amount = [&fuels, init_veh_fuel, now]( vehicle_part & vp,
     const itype_id & fuel ) {
         if( !fuel ) {
             vp.ammo_unset(); // clear if no valid fuel
@@ -359,13 +360,13 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
         if( init_veh_fuel < 0 ) {
             // map.emplace(...).first returns iterator to the new or existing element
             const double roll = fuels.emplace( fuel, normal_roll( 0.3, 0.15 ) ).first->second;
-            vp.ammo_set( fuel, max * std::clamp( roll, 0.05, 0.95 ) );
+            vp.ammo_set( fuel, max * std::clamp( roll, 0.05, 0.95 ), now );
         } else if( init_veh_fuel == 0 ) {
             vp.ammo_unset();
         } else if( init_veh_fuel > 0 && init_veh_fuel < 100 ) {
-            vp.ammo_set( fuel, max * init_veh_fuel / 100 );
+            vp.ammo_set( fuel, max * init_veh_fuel / 100, now );
         } else { // init_veh_fuel >= 100
-            vp.ammo_set( fuel, max );
+            vp.ammo_set( fuel, max, now );
         }
     };
 

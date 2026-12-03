@@ -18,6 +18,11 @@ class Creature;
 class JsonObject;
 class JsonOut;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace Messages
 {
 
@@ -41,6 +46,7 @@ void display_messages();
 std::vector<display_message_snapshot> take_display_messages_snapshot( bool &out_log_from_top );
 void serialize( JsonOut &json );
 void deserialize( const JsonObject &json );
+void bind_world( const ccb::sim::WorldRuntime *world ) noexcept;
 
 } // namespace Messages
 

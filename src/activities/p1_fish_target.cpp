@@ -95,7 +95,7 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
     map &here = target_map( who );
     constexpr auto caught_corpse = []( Character & who, map & here, const mtype & corpse_type ) {
         item corpse = item::make_corpse( corpse_type.id,
-                                         calendar::turn + rng( 0_turns,
+                                         calendar::now( who.world() != nullptr ? who.world() : here.world() ) + rng( 0_turns,
                                              3_hours ) );
         activity_helpers::mark_activity_item( corpse, who );
         item_location loc = here.add_item_or_charges_ret_loc( who.pos_bub(), corpse );
@@ -164,7 +164,7 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
         who.add_msg_if_player( m_good, _( "You feel a tug on your line!" ) );
         rod_fish( who, fishables );
     }
-    if( calendar::once_every( 60_minutes ) ) {
+    if( calendar::once_every( who.world(), 60_minutes ) ) {
         who.practice( skill_survival, rng( 1, 3 ) );
     }
 }

@@ -194,14 +194,17 @@ recipe_subset ccb::domains::character::get_available_recipes( const Character &c
     return res;
 }
 
-recipe_subset &ccb::domains::character::get_group_available_recipes( const Character &char_self,  temp_crafting_inventory *inventory_override )
+recipe_subset &ccb::domains::character::get_group_available_recipes( const Character &char_self,
+        temp_crafting_inventory *inventory_override )
 
 {
-    if( !test_mode && calendar::turn == char_self.inventory_state().cached_recipe_turn && char_self.inventory_state().cached_recipe_subset->size() > 0 ) {
+    const time_point now = calendar::now( char_self.world() );
+    if( !test_mode && now == char_self.inventory_state().cached_recipe_turn &&
+        char_self.inventory_state().cached_recipe_subset->size() > 0 ) {
         return *char_self.inventory_state().cached_recipe_subset;
     }
 
-    char_self.inventory_state().cached_recipe_turn = calendar::turn;
+    char_self.inventory_state().cached_recipe_turn = now;
     char_self.inventory_state().cached_recipe_subset->clear();
 
     if( inventory_override ) {

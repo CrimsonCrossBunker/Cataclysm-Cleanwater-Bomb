@@ -3501,7 +3501,7 @@ TEST_CASE( "auto_whitelist", "[item][pocket][item_spawn]" )
         restore_on_out_of_scope restore_temp(
             get_weather().forced_temperature );
         get_weather().forced_temperature = units::from_celsius( 21 );
-        ccb::domains::items::set_relative_rot( spawned_w_modifier->only_item(),  10 );
+        ccb::domains::items::set_relative_rot( spawned_w_modifier->only_item(),  10, calendar::turn );
         REQUIRE( ccb::domains::items::has_rotten_away( spawned_w_modifier->only_item() ) );
         ccb::domains::items::set_last_temp_check( spawned_w_modifier->only_item(),  calendar::turn_zero );
         calendar::turn += 15_minutes;

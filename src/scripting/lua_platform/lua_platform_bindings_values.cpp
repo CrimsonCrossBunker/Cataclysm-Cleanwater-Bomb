@@ -471,7 +471,8 @@ void register_units_service_table(
 }
 
 void register_time_service_table(
-    sol::state &lua, sol::table &services, const std::function<void()> &require_values )
+    sol::state &lua, sol::table &services, const std::function<void()> &require_values,
+    const std::function<::time_point()> &current_time )
 {
     sol::table time = lua.create_table();
     time.set_function(
@@ -494,9 +495,10 @@ void register_time_service_table(
         require_values();
         return script_time_point::from_turn( turn );
     } );
-    time.set_function( "now", [require_values]() {
+    time.set_function( "now", [require_values, current_time]() {
         require_values();
-        return script_time_point::from_native( calendar::turn );
+        return script_time_point::from_native(
+                   current_time ? current_time() : calendar::turn_zero );
     } );
     time.set_function( "turn_zero", [require_values]() {
         require_values();
@@ -595,7 +597,8 @@ bool is_supported_game_id_kind( const std::string_view kind )
 }
 
 void install_value_type_api(
-    sol::state &lua, sol::table &services, std::function<void()> require_values )
+    sol::state &lua, sol::table &services, std::function<void()> require_values,
+    std::function<::time_point()> current_time )
 {
     lua.new_usertype<script_null_value>(
         "NullValue", sol::no_constructor,
@@ -672,7 +675,7 @@ void install_value_type_api(
         sol::meta_function::subtraction,
         sol::overload( &time_point_difference, &time_point_subtract ) );
 
-    register_time_service_table( lua, services, require_values );
+    register_time_service_table( lua, services, require_values, current_time );
 
     install_enum_value_api( lua, services, require_values );
     install_coordinate_value_api( lua, services, require_values );

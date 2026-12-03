@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_sol.h"
 
@@ -157,7 +158,8 @@ void install_item_api(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_write_fn );
+    const std::function<void()> &require_write_fn,
+    const std::function<time_point()> &current_time );
 
 } // namespace cata::lua_platform
 

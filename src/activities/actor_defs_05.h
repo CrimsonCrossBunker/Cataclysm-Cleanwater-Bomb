@@ -222,10 +222,7 @@ class workout_activity_actor : public activity_actor
             return act_id;
         }
 
-        bool can_resume_with_internal( const activity_actor &other, const Character & ) const override {
-            const workout_activity_actor &w_actor = static_cast<const workout_activity_actor &>( other );
-            return ( location == w_actor.location && calendar::turn - stop_time <= 10_minutes );
-        }
+        bool can_resume_with_internal( const activity_actor &other, const Character &who ) const override;
 
         void start( player_activity &act, Character &who ) override;
         void do_turn( player_activity &act, Character &who ) override;

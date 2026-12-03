@@ -5,6 +5,7 @@
 #include <functional>
 
 #include "lua_platform_sol.h"
+#include "calendar.h"
 
 namespace cata::lua_platform
 {
@@ -13,7 +14,8 @@ namespace cata::lua_platform
 void install_achievement_api(
     sol::table &services,
     std::function<void()> require_read,
-    std::function<void()> require_write );
+    std::function<void()> require_write,
+    std::function<time_point()> current_time );
 
 } // namespace cata::lua_platform
 

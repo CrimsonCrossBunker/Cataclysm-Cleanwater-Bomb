@@ -151,7 +151,8 @@ std::unique_ptr<iuse_actor> salvage_actor::clone() const
     return std::make_unique<salvage_actor>( *this );
 }
 
-bool salvage_actor::valid_activation_choices( const item_activation_choices &choices ) const
+bool salvage_actor::valid_activation_choices( const item_activation_choices &choices,
+        const time_point & ) const
 {
     return !choices.lumber && ( choices.salvage.has_value() != !choices.salvage_batch.empty() ) &&
            !choices.timer_seconds && !choices.radio &&
@@ -465,7 +466,8 @@ static std::optional<recipe> find_uncraft_recipe( const item &x )
     return std::nullopt;
 }
 
-std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, double efficiency )
+std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, double efficiency,
+        const time_point &now )
 {
     if( efficiency > 1.0 ) {
         debugmsg( "Salvaging for more materials than exists in item.  Salvage eff %f%% item %s",
@@ -490,7 +492,7 @@ for( const auto &type : x.made_of() )
     // efficiency is decreased every time the ingredients of a recipe have more mass than the output
     // num_adjusted represents the number of items and efficiency in one value
     std::function<void( item, float )> cut_up_component =
-        [&salvage, &mat_set, &distribute_uniformly, &cut_up_component]
+        [&salvage, &mat_set, &distribute_uniformly, &cut_up_component, now]
     ( const item & curr, float num_adjusted ) -> void {
 
         // If it is one of the basic components, add it into the list
@@ -546,7 +548,7 @@ for( const auto &type : x.made_of() )
             // Find default components set from recipe
             for( const auto &altercomps : requirements.get_components() ) {
                 const item_comp &comp = altercomps.front();
-                item next = item( comp.type, calendar::turn );
+                item next = item( comp.type, now );
                 if( next.count_by_charges() ) {
                     next.charges = 1;
                 }
@@ -611,7 +613,8 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     if( !unchanged() ) {
         return false;
     }
-    const std::map<itype_id, int> salvage = salvage_results( cut, efficiency );
+    const std::map<itype_id, int> salvage = salvage_results( cut, efficiency,
+                                            calendar::now( p.world() ) );
     const item_location::type cut_type = cut.where();
     const tripoint_bub_ms position = cut.pos_bub( here );
     const bool filthy = original.is_filthy();
@@ -623,7 +626,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     // beside the source rather than destroying it or generating it twice.
     std::vector<item_location> products;
     for( const auto &[type, count] : salvage ) {
-        item result( type, calendar::turn );
+        item result( type, calendar::now( p.world() ) );
         int amount = count;
         if( amount <= 0 ) {
             p.add_msg_if_player( m_bad, _( "Could not salvage a %s." ), result.display_name() );

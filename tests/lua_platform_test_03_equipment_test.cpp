@@ -35,6 +35,7 @@
 
 #include "bionics.h"
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "npc.h"
 
@@ -87,6 +88,9 @@ struct platform_equipment_fixture {
         []() {},
         [this]() {
             write_called = true;
+        },
+        []() {
+            return calendar::turn;
         } );
     }
 

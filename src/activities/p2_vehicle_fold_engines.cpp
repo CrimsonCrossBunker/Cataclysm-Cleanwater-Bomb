@@ -240,7 +240,7 @@ void vehicle_folding_activity_actor::start( player_activity &act, Character &p )
 void vehicle_folding_activity_actor::do_turn( player_activity &act, Character &p )
 {
     if( !resolve_target( p ) ||
-        ( calendar::once_every( 30_seconds ) && !fold_vehicle( p, true ) ) ) {
+        ( calendar::once_every( p.world(), 30_seconds ) && !fold_vehicle( p, true ) ) ) {
         act.set_to_null();
     }
 }
@@ -400,7 +400,7 @@ void vehicle_unfolding_activity_actor::start( player_activity &act, Character &p
 void vehicle_unfolding_activity_actor::do_turn( player_activity &act, Character &p )
 {
     if( !bind_operator( p ) ||
-        ( calendar::once_every( 30_seconds ) && !unfold_vehicle( p, true ) ) ) {
+        ( calendar::once_every( p.world(), 30_seconds ) && !unfold_vehicle( p, true ) ) ) {
         act.canceled( p );
     }
 }

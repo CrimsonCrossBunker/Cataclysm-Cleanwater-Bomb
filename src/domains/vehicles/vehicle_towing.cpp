@@ -485,7 +485,7 @@ void ccb::domains::vehicles::topology::unlink_cables( vehicle &veh_self,  map &h
 
         if( unlink_items && part.has_flag( vp_flag::linked_flag ) ) {
             part.remove_flag( vp_flag::linked_flag );
-            part.last_disconnected = calendar::turn;
+            part.last_disconnected = calendar::now( veh_self.world() );
             veh_self.linked_item_epower_this_turn = 0_W;
             remover.add_msg_if_player( _( "You detach items connected to the %s." ), part.name( false ) );
         }

@@ -263,20 +263,30 @@ double armor_eval( const_dialogue const & d, char scope, std::vector<diag_value>
     return d.const_actor( is_beta( scope ) )->armor_at( dt, bp );
 }
 
-double charge_count_eval( const_dialogue const & d, char scope,
-                          std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
+double charge_count_eval( const_dialogue const &d, char scope,
+                          std::vector<diag_value> const &params, diag_kwargs const & /* kwargs */ )
 {
     return d.const_actor( is_beta( scope ) )->charges_of( itype_id( params[0].str( d ) ) );
 }
 
-double coverage_eval( const_dialogue const & d, char scope, std::vector<diag_value> const & params,
+double coverage_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &params,
                       diag_kwargs const & /* kwargs */ )
 {
     bodypart_id bp( params[0].str( d ) );
     return d.const_actor( is_beta( scope ) )->coverage_at( bp );
 }
 
-itype_id resolve_eats_like( const itype_id & id )
+const ccb::sim::WorldRuntime *diag_world( const_dialogue const &d )
+{
+    return d.world() != nullptr ? d.world() : ( g != nullptr ? &g->runtime() : nullptr );
+}
+
+ccb::sim::WorldRuntime *diag_mut_world( dialogue &d )
+{
+    return d.world() != nullptr ? d.world() : ( g != nullptr ? &g->runtime() : nullptr );
+}
+
+itype_id resolve_eats_like( const itype_id &id )
 {
     if( id->comestible && !id->comestible->eats_like.is_empty() ) {
         return id->comestible->eats_like;
@@ -298,9 +308,10 @@ double consumption_count_eval( const_dialogue const & d, char scope,
     const time_duration window = hours_val.is_empty()
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
+    const time_point now = calendar::now( diag_world( d ) );
     int count = 0;
     for( const consumption_event &event : ch->metabolism().consumption_history ) {
-        if( event.time > calendar::turn - window &&
+        if( event.time > now - window &&
             resolve_eats_like( event.type_id ) == canonical ) {
             ++count;
         }
@@ -320,9 +331,10 @@ double consumption_count_total_eval( const_dialogue const & d, char scope,
     const time_duration window = hours_val.is_empty()
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
+    const time_point now = calendar::now( diag_world( d ) );
     int count = 0;
     for( const consumption_event &event : ch->metabolism().consumption_history ) {
-        if( event.time > calendar::turn - window ) {
+        if( event.time > now - window ) {
             ++count;
         }
     }
@@ -1124,55 +1136,55 @@ double _monsters_nearby_eval( const_dialogue const & d, char scope,
     return static_cast<double>( targets.size() );
 }
 
-double monsters_nearby_eval( const_dialogue const & d, char scope,
-                             std::vector<diag_value> const & params, diag_kwargs const & kwargs )
+double monsters_nearby_eval( const_dialogue const &d, char scope,
+                             std::vector<diag_value> const &params, diag_kwargs const &kwargs )
 {
     return _monsters_nearby_eval( d, scope, params, kwargs, mon_check_id );
 }
 
-double monster_species_nearby_eval( const_dialogue const & d, char scope,
-                                    std::vector<diag_value> const & params,
-                                    diag_kwargs const & kwargs )
+double monster_species_nearby_eval( const_dialogue const &d, char scope,
+                                    std::vector<diag_value> const &params,
+                                    diag_kwargs const &kwargs )
 {
     return _monsters_nearby_eval( d, scope, params, kwargs, mon_check_species );
 }
 
-double monster_groups_nearby_eval( const_dialogue const & d, char scope,
-                                   std::vector<diag_value> const & params,
-                                   diag_kwargs const & kwargs )
+double monster_groups_nearby_eval( const_dialogue const &d, char scope,
+                                   std::vector<diag_value> const &params,
+                                   diag_kwargs const &kwargs )
 {
     return _monsters_nearby_eval( d, scope, params, kwargs, mon_check_group );
 }
 
-double moon_phase_eval( const_dialogue const & /* d */, char /* scope */,
+double moon_phase_eval( const_dialogue const &d, char /* scope */,
                         std::vector<diag_value> const & /* params */,
                         diag_kwargs const & /* kwargs */ )
 {
-    return static_cast<int>( get_moon_phase( calendar::turn ) );
+    return static_cast<int>( get_moon_phase( calendar::now( diag_world( d ) ) ) );
 }
 
-double oxygen_eval( const_dialogue const & d, char scope, std::vector<diag_value> const &/*params*/,
+double oxygen_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &/*params*/,
                     diag_kwargs const & /* kwargs */ )
 {
     return d.const_actor( is_beta( scope ) )->get_oxygen();
 }
 
-void oxygen_ass( double val, dialogue & d, char scope, std::vector<diag_value> const &/*params*/,
+void oxygen_ass( double val, dialogue &d, char scope, std::vector<diag_value> const &/*params*/,
                  diag_kwargs const & /* kwargs */ )
 {
     d.actor( is_beta( scope ) )->set_oxygen( val );
 }
 
-double oxygen_max_eval( const_dialogue const & d, char scope,
+double oxygen_max_eval( const_dialogue const &d, char scope,
                         std::vector<diag_value> const &/*params*/,
                         diag_kwargs const & /* kwargs */ )
 {
     return d.const_actor( is_beta( scope ) )->get_oxygen_max();
 }
 
-double pain_eval( const_dialogue const & d, char scope,
+double pain_eval( const_dialogue const &d, char scope,
                   std::vector<diag_value> const & /* params */,
-                  diag_kwargs const & kwargs )
+                  diag_kwargs const &kwargs )
 {
     diag_value format_value = kwargs.kwarg_or( "type", "raw" );
 
@@ -1507,9 +1519,10 @@ double time_eval( const_dialogue const & d, char /* scope */,
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
     std::string const &val_str = params[0].str( d );
+    const time_point now = calendar::now( diag_world( d ) );
     double ret{};
     if( val_str == "now" ) {
-        ret = to_turns<double>( calendar::turn - calendar::turn_zero );
+        ret = to_turns<double>( now - calendar::turn_zero );
     } else if( val_str == "cataclysm" ) {
         ret = to_turns<double>( calendar::start_of_cataclysm - calendar::turn_zero );
     } else {
@@ -1519,13 +1532,15 @@ double time_eval( const_dialogue const & d, char /* scope */,
     return _time_in_unit( ret, unit_val.str( d ) );
 }
 
-void time_ass( double val, dialogue & /* d */, char /* scope */,
-               std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
+void time_ass( double val, dialogue &d, char /* scope */,
+               std::vector<diag_value> const &params, diag_kwargs const & /* kwargs */ )
 {
     // intentionally duplicate check for str to avoid the `Expected str, got ...` error and get the
     // nicer one below
     if( params[0].is_str() && params[0].str() == "now" ) {
-        calendar::turn = calendar::turn_zero + time_duration::from_turns<double>( val );
+        if( ccb::sim::WorldRuntime *rt = diag_mut_world( d ) ) {
+            calendar::set_now( *rt, calendar::turn_zero + time_duration::from_turns<double>( val ) );
+        }
     } else {
         throw math::syntax_error( "Only time('now') is a valid time() assignment target" );
     }
@@ -1536,6 +1551,7 @@ double time_since_eval( const_dialogue const & d, char /* scope */,
 {
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
+    const time_point now = calendar::now( diag_world( d ) );
     double ret{};
     diag_value const &val = params[0];
     if( val.is_empty() ) {
@@ -1545,16 +1561,16 @@ double time_since_eval( const_dialogue const & d, char /* scope */,
     if( val.is_str() ) {
         std::string const &val_str = val.str( d );
         if( val_str == "cataclysm" ) {
-            ret = to_turns<double>( calendar::turn - calendar::start_of_cataclysm );
+            ret = to_turns<double>( now - calendar::start_of_cataclysm );
         } else if( val_str == "midnight" ) {
-            ret = to_turns<double>( time_past_midnight( calendar::turn ) );
+            ret = to_turns<double>( time_past_midnight( now ) );
         } else if( val_str == "noon" ) {
-            ret = to_turns<double>( calendar::turn - noon( calendar::turn ) );
+            ret = to_turns<double>( now - noon( now ) );
         } else {
             throw math::runtime_error( R"(Unknown time point "%s")", val_str );
         }
     } else {
-        ret = to_turn<double>( calendar::turn ) - val.dbl( d );
+        ret = to_turn<double>( now ) - val.dbl( d );
     }
     return _time_in_unit( ret, unit_val.str( d ) );
 }
@@ -1564,6 +1580,7 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
 {
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
+    const time_point now = calendar::now( diag_world( d ) );
     double ret{};
     diag_value const &val = params[0];
     if( val.is_empty() ) {
@@ -1572,15 +1589,15 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
     if( val.is_str() ) {
         std::string const &val_str = val.str( d );
         if( val_str == "night_time" ) {
-            ret = to_turns<double>( night_time( calendar::turn ) - calendar::turn );
+            ret = to_turns<double>( night_time( now ) - now );
         } else if( val_str == "daylight_time" ) {
-            ret = to_turns<double>( daylight_time( calendar::turn ) - calendar::turn );
+            ret = to_turns<double>( daylight_time( now ) - now );
         } else if( val_str == "sunset" ) {
-            ret = to_turns<double>( sunset( calendar::turn ) - calendar::turn );
+            ret = to_turns<double>( sunset( now ) - now );
         } else if( val_str == "sunrise" ) {
-            ret = to_turns<double>( sunrise( calendar::turn ) - calendar::turn );
+            ret = to_turns<double>( sunrise( now ) - now );
         } else if( val_str == "noon" ) {
-            ret = to_turns<double>( calendar::turn - noon( calendar::turn ) );
+            ret = to_turns<double>( now - noon( now ) );
         } else {
             throw math::runtime_error( R"(Unknown time point "%s")", val_str );
         }
@@ -1589,7 +1606,7 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
             ret += to_turns<double>( 1_days );
         }
     } else {
-        ret = val.dbl( d ) - to_turn<double>( calendar::turn );
+        ret = val.dbl( d ) - to_turn<double>( now );
     }
 
     return _time_in_unit( ret, unit_val.str( d ) );
@@ -1667,7 +1684,7 @@ void item_rot_ass( double val, dialogue & d, char scope, std::vector<diag_value>
             }
             ccb::domains::items::set_rot( obj,  time_duration::from_turns<double>( turns ) );
         } else if( format == "relative" ) {
-            ccb::domains::items::set_relative_rot( obj,  val );
+            ccb::domains::items::set_relative_rot( obj,  val, calendar::now( d.world() ) );
         }
     }
 }
@@ -2129,23 +2146,21 @@ void weather_ass( double val, dialogue & d, char /* scope */,
                   diag_kwargs const & /* kwargs */ )
 {
     std::string const &aspect = params[0].str( d );
+    weather_manager &wm = *diag_mut_world( d )->weather();
     if( aspect == "temperature" ) {
-        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->temperature =
-            units::from_kelvin( val );
-        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).temperature =
-            units::from_kelvin( val );
+        wm.weather_precise->temperature = units::from_kelvin( val );
+        wm.temperature = units::from_kelvin( val );
     } else if( aspect == "windpower" ) {
-        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->windpower =
-            val;
+        wm.weather_precise->windpower = val;
     } else if( aspect == "humidity" ) {
-        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->humidity = val;
+        wm.weather_precise->humidity = val;
     } else if( aspect == "pressure" ) {
-        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->pressure = val;
+        wm.weather_precise->pressure = val;
     } else {
         throw math::syntax_error( "Unknown weather aspect %s", params[0].str( d ) );
     }
 
-    ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).clear_temp_cache();
+    wm.clear_temp_cache();
 }
 
 double climate_control_str_heat_eval( const_dialogue const & d, char scope,

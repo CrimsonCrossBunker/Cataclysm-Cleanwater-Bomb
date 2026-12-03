@@ -169,8 +169,15 @@ class faction_template
         // Sorted list of nutrients and when they expire
         // The time_point == 0 mod 1_days, and calendar::turn_zero is non-perishable food
         cata::list<std::pair<time_point, nutrients>> _food_supply; //Total nutritional value held
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 
     public:
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
         bool consumes_food; //Whether this faction actually draws down the food_supply when eating from it
         int wealth;  //Total trade currency
         bool lone_wolf_faction; // is this a faction for just one person?
@@ -236,6 +243,9 @@ class faction_manager
 
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
+            for( auto &elem : factions ) {
+                elem.second.bind_world( w );
+            }
         }
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();

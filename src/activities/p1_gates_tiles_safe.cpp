@@ -491,7 +491,7 @@ void safecracking_activity_actor::do_turn( player_activity &act, Character &who 
         return;
     }
 
-    if( calendar::once_every( 5_minutes ) ) {
+    if( calendar::once_every( who.world(), 5_minutes ) ) {
         add_msg_debug( debugmode::DF_ACT_SAFECRACKING, "safecracking time left = %s",
                        to_string_writable( time_duration::from_moves( act.moves_left ) ) );
     }

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h"
 #include "item_load_context.h"
 #include "type_id.h"
 #include "value_ptr.h"
@@ -50,7 +51,7 @@ class item_components
         item get_and_remove_random_entry();
 
         // used to distribute the components of a finished craft to the resulting items
-        item_components split( int batch_size, size_t offset, bool is_cooked = false );
+        item_components split( int batch_size, size_t offset, bool is_cooked, const time_point &now );
 
         void serialize( JsonOut &jsout ) const;
         void deserialize( const JsonValue &jv,

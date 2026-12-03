@@ -64,7 +64,7 @@ struct weldrig_hack {
         }
 
         itype_id tool_id( rig_tool_id );
-        pseudo = item( tool_id, calendar::turn );
+        pseudo = item( tool_id, calendar::now( here.world() ) );
         part = vp->part_with_tool( here, tool_id );
         return part.has_value();
     }

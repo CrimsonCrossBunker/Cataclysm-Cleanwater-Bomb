@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "color.h"
@@ -12,6 +13,7 @@
 #include "item.h"
 #include "iteminfo_query.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "mapdata.h"
 #include "mod_manager.h"
@@ -74,13 +76,15 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
     SECTION( "terrain_and_furniture_descriptions" ) {
         REQUIRE_FALSE( ter_t_grass->src.empty() );
         const std::string terrain_origin = get_origin( ter_t_grass->src );
-        const std::vector<std::string> terrain_info = ter_t_grass->ter_t::extended_description();
+        const std::vector<std::string> terrain_info = ter_t_grass->ter_t::extended_description(
+                    calendar::turn );
         CHECK( ( std::find( terrain_info.begin(), terrain_info.end(), terrain_origin ) !=
                  terrain_info.end() ) == enabled );
 
         REQUIRE_FALSE( furn_f_chair->src.empty() );
         const std::string furniture_origin = get_origin( furn_f_chair->src );
-        const std::vector<std::string> furniture_info = furn_f_chair->furn_t::extended_description();
+        const std::vector<std::string> furniture_info = furn_f_chair->furn_t::extended_description(
+                    calendar::turn );
         CHECK( ( std::find( furniture_info.begin(), furniture_info.end(), furniture_origin ) !=
                  furniture_info.end() ) == enabled );
     }

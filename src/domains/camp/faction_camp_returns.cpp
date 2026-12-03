@@ -69,7 +69,7 @@ npc_ptr basecamp::companion_choose_return( const mission_id &miss_id,
         time_duration min_duration )
 {
     return talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
-            calendar::turn - min_duration );
+            calendar::now( world() ) - min_duration );
 }
 
 npc_ptr basecamp::companion_crafting_choose_return( const mission_id &miss_id )
@@ -80,7 +80,7 @@ npc_ptr basecamp::companion_crafting_choose_return( const mission_id &miss_id )
     const std::string bldg = recipe_group::get_building_of_recipe( miss_id.parameters );
 
     for( const npc_ptr &comp : lists[bldg] ) {
-        if( comp->companion_mission_time_ret < calendar::turn ) {
+        if( comp->companion_mission_time_ret < calendar::now( world() ) ) {
             npc_list.emplace_back( comp );
         }
     }
@@ -98,7 +98,7 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
     time_duration reserve_time = comp.companion_mission_time_ret - comp.companion_mission_time;
     time_duration mission_time = reserve_time;
     if( !fixed_time ) {
-        mission_time = calendar::turn - comp.companion_mission_time;
+        mission_time = calendar::now( world() ) - comp.companion_mission_time;
     }
     if( !cancel ) {
         talk_function::companion_skill_trainer( comp, skill, mission_time, difficulty );
@@ -172,7 +172,7 @@ npc_ptr basecamp::crafting_mission_return( const mission_id &miss_id, const std:
 npc_ptr basecamp::emergency_recall( const mission_id &miss_id )
 {
     npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
-        calendar::turn - 24_hours, false );
+                   calendar::now( world() ) - 24_hours, false );
     if( comp != nullptr ) {
 
         //  Special handing for camp upgrades. If multiple companions are assigned, the remaining time
@@ -184,14 +184,14 @@ npc_ptr basecamp::emergency_recall( const mission_id &miss_id )
             comp_list npc_list = get_mission_workers( comp->get_companion_mission().miss_id );
 
             if( npc_list.size() > 1 ) {
-                time_duration remaining_time = comp->companion_mission_time_ret - calendar::turn;
+                time_duration remaining_time = comp->companion_mission_time_ret - calendar::now( world() );
                 if( remaining_time > time_duration::from_turns( 0 ) ) {
                     remaining_time = remaining_time * npc_list.size() / ( npc_list.size() - 1 );
                 }
 
                 for( npc_ptr &worker : npc_list ) {
                     if( worker != comp ) {
-                        worker->companion_mission_time_ret = calendar::turn + remaining_time;
+                        worker->companion_mission_time_ret = calendar::now( world() ) + remaining_time;
                     }
                 }
             }
@@ -335,7 +335,7 @@ bool basecamp::gathering_return( const mission_id &miss_id, time_duration min_ti
         checks_per_cycle = 2;
     }
 
-    time_duration mission_time = calendar::turn - comp->companion_mission_time;
+    time_duration mission_time = calendar::now( world() ) - comp->companion_mission_time;
     if( one_in( danger ) && !survive_random_encounter( *comp, task_description, favor, threat ) ) {
         return false;
     }
@@ -349,7 +349,7 @@ bool basecamp::gathering_return( const mission_id &miss_id, time_duration min_ti
     } else if( miss_id.id == Camp_Gather_Materials ) {
         itemlist = Item_spawn_data_forest;
     } else if( miss_id.id == Camp_Foraging ) {
-        switch( season_of_year( calendar::turn ) ) {
+        switch( season_of_year( calendar::now( world() ) ) ) {
             case SPRING:
                 itemlist = Item_spawn_data_foraging_faction_camp_spring;
                 break;
@@ -382,7 +382,7 @@ void basecamp::search_results( int skill, const item_group_id &group_id, int att
 {
     for( int i = 0; i < attempts; i++ ) {
         if( skill > rng( 0, difficulty ) ) {
-            item result = item_group::item_from( group_id, calendar::turn );
+            item result = item_group::item_from( group_id, calendar::now( world() ) );
             if( !result.is_null() ) {
                 place_results( result );
             }
@@ -445,7 +445,7 @@ void basecamp::make_corpse_from_group( const std::vector<MonsterGroupResult> &gr
         if( target == mtype_id::NULL_ID() ) {
             continue;
         }
-        item result = item::make_corpse( target, calendar::turn, "" );
+        item result = item::make_corpse( target, calendar::now( world() ), "" );
         if( !result.is_null() ) {
             int num_to_spawn = monster.pack_size;
             do {

@@ -3,6 +3,7 @@
 #include <calendar.h>
 #include <type_id.h>
 #include <algorithm>
+#include <iterator>
 
 #include "action.h"
 #include "bionics.h"
@@ -239,12 +240,10 @@ void character_martial_arts::serialize( JsonOut &json ) const
     json.member( "technique_cooldowns" );
     json.start_array();
     for( const auto &entry : technique_cooldowns ) {
-        if( entry.second > calendar::turn ) {
-            json.start_object();
-            json.member( "technique", entry.first );
-            json.member( "ready_at", entry.second );
-            json.end_object();
-        }
+        json.start_object();
+        json.member( "technique", entry.first );
+        json.member( "ready_at", entry.second );
+        json.end_object();
     }
     json.end_array();
     json.end_object();
@@ -265,25 +264,29 @@ void character_martial_arts::deserialize( const JsonObject &data )
         time_point ready_at = calendar::turn_zero;
         entry.read( "technique", technique );
         entry.read( "ready_at", ready_at );
-        if( technique.is_valid() && ready_at > calendar::turn ) {
+        if( technique.is_valid() ) {
             technique_cooldowns.emplace( technique, ready_at );
         }
     }
 }
 
 time_duration character_martial_arts::technique_cooldown_remaining(
-    const matec_id &technique ) const
+    const matec_id &technique, const time_point &now ) const
 {
     const auto found = technique_cooldowns.find( technique );
     return found == technique_cooldowns.end() ? 0_turns :
-           std::max( 0_turns, found->second - calendar::turn );
+           std::max( 0_turns, found->second - now );
 }
 
 void character_martial_arts::start_technique_cooldown(
-    const matec_id &technique, const time_duration duration )
+    const matec_id &technique, const time_duration duration, const time_point &now )
 {
+    // Expired cooldowns are no longer filtered at (de)serialization time; prune them here.
+    for( auto it = technique_cooldowns.begin(); it != technique_cooldowns.end(); ) {
+        it = it->second <= now ? technique_cooldowns.erase( it ) : std::next( it );
+    }
     if( duration > 0_turns ) {
-        const time_point ready_at = calendar::turn + std::min( duration, 1_days );
+        const time_point ready_at = now + std::min( duration, 1_days );
         const auto found = technique_cooldowns.find( technique );
         if( found == technique_cooldowns.end() ) {
             technique_cooldowns.emplace( technique, ready_at );

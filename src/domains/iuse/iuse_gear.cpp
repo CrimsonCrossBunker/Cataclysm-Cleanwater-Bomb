@@ -440,7 +440,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
         return 0;
     }
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
         sounds::sound( pos, 10, sounds::sound_t::alarm, _( "a police siren, whoop WHOOP" ), true,
                        "environment", "police_siren" );
     }
@@ -522,9 +522,9 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
     }
 }
 
-std::optional<int> iuse::foodperson_voice( Character *, item *, const tripoint_bub_ms &pos )
+std::optional<int> iuse::foodperson_voice( Character *p, item *, const tripoint_bub_ms &pos )
 {
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
         const SpeechBubble &speech = get_speech( "foodperson_mask" );
         sounds::sound( pos, speech.volume, sounds::sound_t::alarm, speech.text.translated(), true, "speech",
                        "foodperson_mask" );

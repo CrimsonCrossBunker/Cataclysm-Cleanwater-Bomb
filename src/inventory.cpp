@@ -449,12 +449,12 @@ item *inventory::provide_pseudo_item( const item &tool )
     return res;
 }
 
-item *inventory::provide_pseudo_item( const itype_id &tool_type )
+item *inventory::provide_pseudo_item( const itype_id &tool_type, const time_point &now )
 {
     if( !tool_type.is_valid() ) {
         return nullptr;
     }
-    return provide_pseudo_item( item( tool_type, calendar::turn ) );
+    return provide_pseudo_item( item( tool_type, now ) );
 }
 
 book_proficiency_bonuses inventory::get_book_proficiency_bonuses() const

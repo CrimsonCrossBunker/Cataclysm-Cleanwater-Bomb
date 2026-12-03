@@ -281,15 +281,16 @@ void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
         it.remove_item();
     }
 
+    const time_point now = calendar::now( here.world() );
     if( premium_count > 0 ) {
-        here.spawn_item( examp, itype_iso_material_disc_quality, premium_count, 0, calendar::turn );
+        here.spawn_item( examp, itype_iso_material_disc_quality, premium_count, 0, now );
     }
     if( basic_count > 0 ) {
-        here.spawn_item( examp, itype_iso_material_disc_basic, basic_count, 0, calendar::turn );
+        here.spawn_item( examp, itype_iso_material_disc_basic, basic_count, 0, now );
     }
     if( ammo_mass / itype_iso_material_disc_ammo->weight > 1 ) {
         here.spawn_item( examp, itype_iso_material_disc_ammo,
-                         ammo_mass / itype_iso_material_disc_ammo->weight, 0, calendar::turn );
+                         ammo_mass / itype_iso_material_disc_ammo->weight, 0, now );
     }
 
 }

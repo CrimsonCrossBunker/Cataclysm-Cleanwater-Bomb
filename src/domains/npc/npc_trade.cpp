@@ -182,7 +182,7 @@ int npc::max_willing_to_owe( const npc_opinion &opinion ) const
 void npc::shop_restock()
 {
     // Shops restock once every restock_interval
-    time_duration elapsed = calendar::turn - restock;
+    time_duration elapsed = calendar::now( world() ) - restock;
     if( restock != calendar::turn_zero &&
         elapsed < myclass->get_shop_restock_interval() ) {
         return;
@@ -191,7 +191,7 @@ void npc::shop_restock()
     if( is_player_ally() || !is_shopkeeper() ) {
         return;
     }
-    restock = calendar::turn;
+    restock = calendar::now( world() );
 
     std::vector<item_group_id> rigid_groups;
     std::vector<item_group_id> value_groups;
@@ -224,7 +224,7 @@ void npc::shop_restock()
     // First, populate trade goods using rigid groups.
     // Rigid groups are always processed a single time, regardless of the shopkeeper's inventory size or desired total value of goods.
     for( const item_group_id &rg : rigid_groups ) {
-        item_group::ItemList rigid_items = item_group::items_from( rg, calendar::turn );
+        item_group::ItemList rigid_items = item_group::items_from( rg, calendar::now( world() ) );
         if( !rigid_items.empty() ) {
             for( item &tmpit : rigid_items ) {
                 if( !tmpit.is_null() ) {
@@ -241,7 +241,7 @@ void npc::shop_restock()
         int count = 0;
         bool last_item = false;
         while( shop_value > 0 && !last_item ) {
-            item tmpit = item_group::item_from( random_entry( value_groups ), calendar::turn );
+            item tmpit = item_group::item_from( random_entry( value_groups ), calendar::now( world() ) );
             if( !tmpit.is_null() ) {
                 tmpit.set_owner( *this );
                 ret.push_back( tmpit );
@@ -274,7 +274,7 @@ time_point npc::restock_time() const
 std::string npc::get_restock_interval() const
 {
     time_duration const restock_remaining =
-        restock + myclass->get_shop_restock_interval() - calendar::turn;
+        restock + myclass->get_shop_restock_interval() - calendar::now( world() );
     std::string restock_rem = to_string( restock_remaining );
     return restock_rem;
 }
@@ -326,7 +326,7 @@ void npc::reconcile_schedule()
     if( shift_start == 0 && shift_end == 24 ) {
         return;
     }
-    const int hour = to_hours<int>( time_past_midnight( calendar::turn ) );
+    const int hour = to_hours<int>( time_past_midnight( calendar::now( world() ) ) );
     const bool on_shift = is_within_work_hours( hour, shift_start, shift_end );
 
     if( on_shift && in_sleep_state() ) {
@@ -360,8 +360,8 @@ void npc::reconcile_schedule_on_load()
     if( shift_start == 0 && shift_end == 24 ) {
         return;
     }
-    const int hour = to_hours<int>( time_past_midnight( calendar::turn ) );
-    const int minute = to_minutes<int>( time_past_midnight( calendar::turn ) ) % 60;
+    const int hour = to_hours<int>( time_past_midnight( calendar::now( world() ) ) );
+    const int minute = to_minutes<int>( time_past_midnight( calendar::now( world() ) ) ) % 60;
     const int now_mins = hour * 60 + minute;
     const int start_mins = shift_start * 60;
     const int end_mins = shift_end * 60;

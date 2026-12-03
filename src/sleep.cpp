@@ -134,7 +134,7 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
         const time_duration duration = choice.target == "duration" &&
                                        valid_fixed_wait( choice.duration, choice.alarm, watch ) ?
                                        choice.duration : time_of_day_available ?
-                                       wait_time_until( choice.target, calendar::turn ) : 0_turns;
+                                       wait_time_until( choice.target, calendar::now( who.world() ) ) : 0_turns;
         if( !cancel_alarm && duration <= 0_turns ) {
             return false;
         }
@@ -592,7 +592,8 @@ bool comfort_data::are_conditions_true( const Character &guy, const tripoint_bub
     return !conditions_or;
 }
 
-comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p ) const
+comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p,
+        const time_point &now ) const
 {
     response result;
     result.data = this;
@@ -609,7 +610,7 @@ comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p ) 
         result.sleep_aid = sleep_aid.tname();
     }
     result.last_position = p;
-    result.last_time = calendar::turn;
+    result.last_time = now;
     return result;
 }
 

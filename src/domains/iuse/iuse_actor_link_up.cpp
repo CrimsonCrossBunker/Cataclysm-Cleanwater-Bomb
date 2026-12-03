@@ -563,13 +563,15 @@ std::optional<int> link_up_actor::attach_supply( Character &who, item &cable, ma
         device->set_var( "cable", "plugged_in" );
         device.on_contents_changed();
     }
-    ccb::domains::items::update_link_traits( cable );
+    ccb::domains::items::update_link_traits( cable,
+            calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
     ccb::domains::items::process( cable,  here, &who, who.pos_bub( here ) );
     who.mod_moves( -move_cost );
     return 0;
 }
 
-bool link_up_actor::valid_activation_choices( const item_activation_choices &choices ) const
+bool link_up_actor::valid_activation_choices( const item_activation_choices &choices,
+        const time_point & ) const
 {
     if( !choices.cable_link ) {
         return false;

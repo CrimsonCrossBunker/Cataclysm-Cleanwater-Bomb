@@ -492,7 +492,7 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
         !( you.world() != nullptr && you.world()->controls() != nullptr ?
            you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
         npc_you->job.fetch_history.count( what_we_need.str() ) != 0 &&
-        npc_you->job.fetch_history.at( what_we_need.str() ) == calendar::turn ) {
+        npc_you->job.fetch_history.at( what_we_need.str() ) == calendar::now( you.world() ) ) {
         // this may be a failed fetch already. Quit task to avoid infinite loop.
         you.mind().activity = player_activity();
         you.mind().backlog.clear();
@@ -542,7 +542,7 @@ void fetch_required_activity_actor::set_npc_fetch_history( Character &you )
         !( you.world() != nullptr && you.world()->controls() != nullptr ?
            you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         if( npc *npc_you = you.as_npc() ) {
-            npc_you->job.fetch_history[fetch_requirements.str()] = calendar::turn;
+            npc_you->job.fetch_history[fetch_requirements.str()] = calendar::now( you.world() );
         }
     }
 }

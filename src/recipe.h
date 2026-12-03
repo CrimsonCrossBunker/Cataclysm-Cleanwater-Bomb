@@ -428,12 +428,15 @@ class recipe
         // Contain charges multiplier
     private:
         std::vector<item> create_result( bool set_components, bool is_food,
-                                         item_components *used = nullptr ) const;
+                                         item_components *used = nullptr,
+                                         time_point turn = calendar::turn_zero ) const;
     public:
-        std::vector<item> create_results( int batch = 1, item_components *used = nullptr ) const;
+        std::vector<item> create_results( int batch = 1, item_components *used = nullptr,
+                                          time_point turn = calendar::turn_zero ) const;
 
         // Create byproduct instances as if the recipe was just finished
-        std::vector<item> create_byproducts( int batch = 1 ) const;
+        std::vector<item> create_byproducts( int batch = 1,
+                                             time_point turn = calendar::turn_zero ) const;
         std::map<itype_id, int> get_byproducts() const;
         bool in_byproducts( const itype_id &it ) const;
         bool has_byproducts() const;

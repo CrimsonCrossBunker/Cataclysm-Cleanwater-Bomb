@@ -82,7 +82,7 @@ bool place_appliance( map &here, const tripoint_bub_ms &p, const vpart_id &vpart
     }
     veh->name = vpart->name();
 
-    veh->last_update = calendar::turn;
+    veh->last_update = calendar::now( here.world() );
 
     if( vpinfo.base_item == itype_wall_wiring ) {
         veh->add_tag( flag_WIRING );

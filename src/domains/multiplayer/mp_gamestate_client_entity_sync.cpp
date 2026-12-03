@@ -118,6 +118,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
 
     if( !mp_session().client_host_spawned ) {
         shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
+        host_npc->bind_world( m.world() );
         host_npc->normalize();
         ccb::domains::character::setID( *(host_npc),  g->assign_npc_id() );
         host_npc->set_value( "mp_proxy", std::string( "1" ) );
@@ -364,6 +365,7 @@ monster *adopt_or_spawn_monster_mirror( JsonObject &mo, uint32_t nid, int server
             const mtype_id mid( id_str );
             const tripoint_bub_ms bub = m.get_bub( target );
             auto new_mon = make_shared_fast<monster>( mid, bub );
+            new_mon->bind_world( m.world() );
             new_mon->set_hp( server_hp );
             best = g->place_critter_at( new_mon, bub );
             if( best != nullptr && !mirrors.bind( nid, *best ) ) {

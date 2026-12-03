@@ -22,8 +22,8 @@ static const mtype_id zombie( "zombie" );
 
 TEST_CASE( "construct_event", "[event]" )
 {
-    cata::event e = cata::event::make<event_type::character_kills_monster>(
-                        character_id( 7 ), zombie, 100 );
+    cata::event e = cata::event::make_at<event_type::character_kills_monster>(
+                        calendar::turn, character_id( 7 ), zombie, 100 );
     CHECK( e.type() == event_type::character_kills_monster );
     CHECK( e.time() == calendar::turn );
     CHECK( e.get<cata_variant_type::character_id>( "killer" ) == character_id( 7 ) );

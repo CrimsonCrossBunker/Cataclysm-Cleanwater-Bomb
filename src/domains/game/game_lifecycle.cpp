@@ -553,7 +553,7 @@ void game::start_calendar()
 {
     calendar::start_of_cataclysm = sim_world().scen->start_of_cataclysm();
     calendar::start_of_game = sim_world().scen->start_of_game();
-    calendar::turn = calendar::start_of_game;
+    calendar::set_now( runtime(), calendar::start_of_game );
     calendar::initial_season = static_cast<season_type>( ( to_days<int>( calendar::start_of_game -
         calendar::turn_zero ) / options_manager::get_option<int>( runtime().options(),
             "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );

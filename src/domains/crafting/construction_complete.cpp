@@ -373,7 +373,8 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
         if( !f.base_item.is_null() ) {
             here.spawn_item( p, f.base_item );
         } else {
-            drop = here.spawn_items( p, item_group::items_from( f.deconstruct->drop_group, calendar::turn ) );
+            drop = here.spawn_items( p, item_group::items_from( f.deconstruct->drop_group,
+                                     calendar::now( here.world() ) ) );
         }
 
         if( f.deconstruct && f.deconstruct->skill.has_value() ) {
@@ -418,7 +419,8 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
         if( !t.base_item.is_null() ) {
             here.spawn_item( p, t.base_item );
         } else {
-            here.spawn_items( p, item_group::items_from( t.deconstruct->drop_group, calendar::turn ) );
+            here.spawn_items( p, item_group::items_from( t.deconstruct->drop_group,
+                              calendar::now( here.world() ) ) );
         }
 
         if( t.deconstruct->skill.has_value() ) {
@@ -516,9 +518,9 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
         here.furn_set( p, furn_f_coffin_c );
     }
     std::vector<item *> dropped =
-        here.place_items( Item_spawn_data_allclothes, 50, p, p, false, calendar::turn );
-    here.place_items( Item_spawn_data_grave, 25, p, p, false, calendar::turn );
-    here.place_items( Item_spawn_data_jewelry_front, 20, p, p, false, calendar::turn );
+        here.place_items( Item_spawn_data_allclothes, 50, p, p, false, calendar::now( here.world() ) );
+    here.place_items( Item_spawn_data_grave, 25, p, p, false, calendar::now( here.world() ) );
+    here.place_items( Item_spawn_data_jewelry_front, 20, p, p, false, calendar::now( here.world() ) );
     for( item * const &it : dropped ) {
         if( it->is_armor() ) {
             it->set_flag( json_flag_FILTHY );

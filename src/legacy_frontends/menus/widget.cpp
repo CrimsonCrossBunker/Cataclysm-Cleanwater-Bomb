@@ -771,7 +771,7 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             break;
             break;
         case widget_var::date_text:
-            desc.first = display::date_string();
+            desc.first = display::date_string( calendar::turn );
             break;
         case widget_var::env_temp_text:
             desc.first = display::get_temp( ava );

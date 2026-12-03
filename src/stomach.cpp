@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "debug.h"
@@ -395,12 +396,12 @@ units::volume stomach_contents::contains() const
     return contents + water;
 }
 
-void stomach_contents::ingest( const food_summary &ingested )
+void stomach_contents::ingest( const food_summary &ingested, const time_point &now )
 {
     contents += ingested.solids;
     water += ingested.water;
     nutr += ingested.nutr;
-    ate();
+    ate( now );
 }
 
 food_summary stomach_contents::digest( const Character &owner, const needs_rates &metabolic_rates,
@@ -561,14 +562,14 @@ units::volume stomach_contents::get_water() const
     return water;
 }
 
-void stomach_contents::ate()
+void stomach_contents::ate( const time_point &now )
 {
-    last_ate = calendar::turn;
+    last_ate = now;
 }
 
-time_duration stomach_contents::time_since_ate() const
+time_duration stomach_contents::time_since_ate( const time_point &now ) const
 {
-    return calendar::turn - last_ate;
+    return now - last_ate;
 }
 
 // sets default stomach contents when starting the game

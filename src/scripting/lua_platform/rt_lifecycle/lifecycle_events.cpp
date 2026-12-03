@@ -337,7 +337,7 @@ void runtime_process_character_recurring( Character &character )
     if( !lifetime ) {
         return;
     }
-    const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
+    const std::int64_t now = to_turn<std::int64_t>( calendar::now( character.world() ) );
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner || !owner->world_is_ready ) {
             continue;
@@ -543,7 +543,7 @@ void ensure_avatar_turn_task( time_point due, std::string_view mod, std::string_
 
 void process_character_turn_tasks( Character &actor )
 {
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( actor.world() );
     const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
     if( actor_alive && actor.script_actor_kind() == "avatar" && g ) {
         process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *g ), actor, now );

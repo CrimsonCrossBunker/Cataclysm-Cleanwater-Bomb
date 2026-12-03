@@ -555,15 +555,15 @@ bool ccb::domains::character::add_faction_warning( const Character &char_self,  
     const auto it = char_self.identity().warning_record.find( id );
     if( it != char_self.identity().warning_record.end() ) {
         it->second.first += 1;
-        if( it->second.second - calendar::turn > 5_minutes ) {
+        if( it->second.second - calendar::now( char_self.world() ) > 5_minutes ) {
             it->second.first -= 1;
         }
-        it->second.second = calendar::turn;
+        it->second.second = calendar::now( char_self.world() );
         if( it->second.first > 3 ) {
             return true;
         }
     } else {
-        char_self.identity().warning_record[id] = std::make_pair( 1, calendar::turn );
+        char_self.identity().warning_record[id] = std::make_pair( 1, calendar::now( char_self.world() ) );
     }
     faction *fac = g->sim_world().faction_manager_ptr->get( id );
     if( fac != nullptr &&
@@ -580,7 +580,7 @@ int ccb::domains::character::current_warnings_fac( Character &char_self,  const 
 {
     const auto it = char_self.identity().warning_record.find( id );
     if( it != char_self.identity().warning_record.end() ) {
-        if( it->second.second - calendar::turn > 5_minutes ) {
+        if( it->second.second - calendar::now( char_self.world() ) > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );
         }
@@ -593,7 +593,7 @@ bool ccb::domains::character::beyond_final_warning( Character &char_self,  const
 {
     const auto it = char_self.identity().warning_record.find( id );
     if( it != char_self.identity().warning_record.end() ) {
-        if( it->second.second - calendar::turn > 5_minutes ) {
+        if( it->second.second - calendar::now( char_self.world() ) > 5_minutes ) {
             it->second.first = std::max( 0,
                                          it->second.first - 1 );
         }

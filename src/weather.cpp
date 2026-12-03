@@ -141,13 +141,14 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
 
     time_duration dur = 0_turns;
     const efftype_id *effect = nullptr;
-    season_type season = season_of_year( calendar::turn );
+    const time_point now = calendar::now( player_character.world() );
+    season_type season = season_of_year( now );
     if( season == WINTER &&
-        incident_sun_irradiance( w, calendar::turn ) > irradiance::moderate ) {
+        incident_sun_irradiance( w, now ) > irradiance::moderate ) {
         // Winter snow glare happens at lower irradiance
         effect = &effect_snow_glare;
         dur = player_character.has_effect( *effect ) ? 10_turns : 20_turns;
-    } else if( incident_sun_irradiance( w, calendar::turn ) > irradiance::high ) {
+    } else if( incident_sun_irradiance( w, now ) > irradiance::high ) {
         effect = &effect_glare;
         dur = player_character.has_effect( *effect ) ? 10_turns : 20_turns;
     }
@@ -231,6 +232,11 @@ static std::optional<double> regional_precipitation_rate( const weather_type_id 
     return std::nullopt;
 }
 
+weather_type_id current_weather( const weather_manager &weather, const tripoint_abs_ms &location )
+{
+    return current_weather( weather, location, calendar::now( weather.world() ) );
+}
+
 weather_type_id current_weather( const weather_manager &weather, const tripoint_abs_ms &location,
                                  const time_point &t )
 {
@@ -299,7 +305,7 @@ void retroactively_fill_from_funnel( const weather_manager &weather, item &it, c
     // Technically 0.0 division is OK, but it will be cleaner without it
     if( data.rain_amount > 0 ) {
         const int rain = roll_remainder( 1.0 / tr.funnel_turns_per_charge( data.rain_amount ) );
-        ccb::domains::items::add_rain_to_container( it,  rain );
+        ccb::domains::items::add_rain_to_container( it,  rain, end );
         // add_msg_debug( "Retroactively adding %d water from turn %d to %d", rain, startturn, endturn);
     }
 }
@@ -307,12 +313,12 @@ void retroactively_fill_from_funnel( const weather_manager &weather, item &it, c
 /**
  * Add charge(s) of rain to given container, possibly contaminating it.
  */
-void ccb::domains::items::add_rain_to_container( item &item_self,  int charges )
+void ccb::domains::items::add_rain_to_container( item &item_self,  int charges, time_point turn )
 {
     if( charges <= 0 ) {
         return;
     }
-    item ret( itype_water, calendar::turn );
+    item ret( itype_water, turn );
     const int capa = ccb::domains::items::get_remaining_capacity_for_liquid( item_self,  ret, true );
     ret.charges = std::min( charges, capa );
     if( item_self.get_contents().can_contain( ret ).success() ) {
@@ -407,14 +413,14 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
             auto container = items.end();
             for( auto candidate_container = items.begin(); candidate_container != items.end();
                  ++candidate_container ) {
-                if( ccb::domains::items::is_funnel_container( *(candidate_container),  maxcontains ) ) {
+                if( ccb::domains::items::is_funnel_container( *( candidate_container ),  maxcontains ) ) {
                     container = candidate_container;
                 }
             }
 
             if( container != items.end() ) {
-                ccb::domains::items::add_rain_to_container( *(container),  1 );
-                ccb::domains::items::set_age( *(container),  0_turns );
+                ccb::domains::items::add_rain_to_container( *( container ),  1, calendar::now( here.world() ) );
+                ccb::domains::items::set_age( *( container ),  0_turns, calendar::now( here.world() ) );
             }
         }
     }
@@ -456,7 +462,7 @@ void wet_character( Character &target, int amount )
         return;
     }
     // Coarse correction to get us back to previously intended soaking rate.
-    if( !calendar::once_every( 6_seconds ) ) {
+    if( !calendar::once_every( target.world(), 6_seconds ) ) {
         return;
     }
     std::map<bodypart_id, int> warmth_bp = target.inventory_state().worn.warmth( target );
@@ -535,7 +541,8 @@ static void apply_rain_to_map( map &terrain, const weather_type_id &w,
 static void apply_weather_to_player( map &terrain, const weather_type_id &w, Character &target )
 {
     // Vertical precipitation is blocked by roofs, not walls.
-    if( w->rains && w->precip != precip_class::none && calendar::once_every( 6_seconds ) &&
+    if( w->rains && w->precip != precip_class::none &&
+        calendar::once_every( terrain.world(), 6_seconds ) &&
         !ccb::domains::maps::is_roofed( terrain,  target.pos_bub( terrain ) ) ) {
         const int wetness = w->precip == precip_class::very_light ? 5 :
                             w->precip == precip_class::light ? 30 :
@@ -652,7 +659,8 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
     weather_report += string_format(
                           //~ %1$s: time of day, %2$s: hour of day, %3$s: city name, %4$s: weather name, %5$s: temperature value
                           _( "The current time is %1$s Eastern Standard Time.  At %2$s in %3$s, it was %4$s.  The temperature was %5$s. " ),
-                          to_string_time_of_day( calendar::turn ), print_time_just_hour( calendar::turn ),
+                          to_string_time_of_day( calendar::now( weather.world() ) ),
+                          print_time_just_hour( calendar::now( weather.world() ) ),
                           city_name,
                           weather.weather_id->name, print_temperature( weather.temperature )
                       );
@@ -676,7 +684,8 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
     const tripoint_abs_ms abs_ms_pos( project_to<coords::ms>( abs_sm_pos ), 0 );
     w_point weatherPoint = *weather.weather_precise;
     // TODO: wind direction and speed
-    const time_point last_hour = calendar::turn - ( calendar::turn - calendar::turn_zero ) %
+    const time_point last_hour = calendar::now( weather.world() ) - ( calendar::now(
+                                     weather.world() ) - calendar::turn_zero ) %
                                  1_hours;
     for( int d = 0; d < 6; d++ ) {
         weather_type_id forecast = WEATHER_NULL;
@@ -1086,7 +1095,7 @@ ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoi
     // we will iterate a copy of the weather into the future to see if they'll be plantable then as well.
     const weather_generator weather_gen = weather.get_cur_weather_gen();
     // initialize the first...
-    time_point check_date = calendar::turn;
+    time_point check_date = calendar::now( weather.world() );
     planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen );
     for( const auto &pair : growth_stages ) {
         // TODO: Replace epoch checks with data from a farmer's almanac
@@ -1136,11 +1145,11 @@ void weather_manager::on_game_start()
             ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) != "normal" ) {
         weather_override = static_cast<weather_type_id>
                            ( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
-                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) );
-        set_nextweather( calendar::turn );
+                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) );
+        set_nextweather( calendar::now( world() ) );
     } else {
         weather_override = WEATHER_NULL;
-        set_nextweather( calendar::turn );
+        set_nextweather( calendar::now( world() ) );
     }
 }
 
@@ -1161,25 +1170,25 @@ void weather_manager::update_weather()
 {
     CATA_PROFILE_SCOPE();
     Character &player_character = g->runtime().player();
-    if( last_weather_turn && ( calendar::turn < *last_weather_turn ||
-                               calendar::turn - *last_weather_turn > 1_hours ) ) {
-        if( calendar::turn < *last_weather_turn ) {
+    if( last_weather_turn && ( calendar::now( world() ) < *last_weather_turn ||
+                               calendar::now( world() ) - *last_weather_turn > 1_hours ) ) {
+        if( calendar::now( world() ) < *last_weather_turn ) {
             snow_depth_map.clear();
         }
         clear_plant_climate_cache();
         clear_temp_cache();
         indoor_reference_time.reset();
-        nextweather = calendar::turn;
+        nextweather = calendar::now( world() );
     }
-    last_weather_turn = calendar::turn;
+    last_weather_turn = calendar::now( world() );
     update_solar_location();
     weather_changed = false;
-    if( weather_id == WEATHER_NULL || calendar::turn >= nextweather ) {
+    if( weather_id == WEATHER_NULL || calendar::now( world() ) >= nextweather ) {
         w_point &w = *weather_precise;
         const weather_generator &weather_gen = get_cur_weather_gen();
         regional_climate::set_calendar_location( weather_gen.climate_location(
                     player_character.pos_abs() ) );
-        w = weather_gen.sample_weather( player_character.pos_abs(), calendar::turn,
+        w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( world() ),
                                         g->get_seed() );
         weather_type_id old_weather = weather_id;
         climate_precipitation_mm_per_hour.reset();
@@ -1204,14 +1213,14 @@ void weather_manager::update_weather()
         winddirection = wind_direction_override ? *wind_direction_override : w.winddirection;
         windspeed = windspeed_override ? *windspeed_override : w.windpower;
         lightning_active = false;
-        nextweather = calendar::turn + rng( weather_id->duration_min, weather_id->duration_max );
+        nextweather = calendar::now( world() ) + rng( weather_id->duration_min, weather_id->duration_max );
         if( w.climate_precipitation_mm_per_hour && eternal_weather_option == "normal" &&
             weather_override == WEATHER_NULL ) {
             // Climate events start and end on hourly boundaries.
-            const time_duration into_hour = ( time_past_midnight( calendar::turn ) % 1_hours +
+            const time_duration into_hour = ( time_past_midnight( calendar::now( world() ) ) % 1_hours +
                                               1_hours ) % 1_hours;
             const time_duration until_hour = 1_hours - into_hour;
-            nextweather = std::min( nextweather, calendar::turn + until_hour );
+            nextweather = std::min( nextweather, calendar::now( world() ) + until_hour );
         }
         map &here = g->runtime().current_map();
         if( uistate.distraction_weather_change &&
@@ -1352,12 +1361,12 @@ void advance_snowpack( omt_snow_state &pack, double water_rate, double temperatu
 
 void weather_manager::update_snow_depth()
 {
-    if( !calendar::once_every( 1_minutes ) || weather_id == WEATHER_NULL ) {
+    if( !calendar::once_every( world(), 1_minutes ) || weather_id == WEATHER_NULL ) {
         return;
     }
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( world(), 1_days ) ) {
         for( auto it = snow_depth_map.begin(); it != snow_depth_map.end(); ) {
-            if( calendar::turn - it->second.last_update > snow_history ) {
+            if( calendar::now( world() ) - it->second.last_update > snow_history ) {
                 it = snow_depth_map.erase( it );
             } else {
                 ++it;
@@ -1372,12 +1381,12 @@ void weather_manager::update_snow_depth()
         return;
     }
     omt_snow_state &pack = existing->second;
-    const time_duration elapsed = calendar::turn - pack.last_update;
+    const time_duration elapsed = calendar::now( world() ) - pack.last_update;
     if( elapsed <= 0_turns ) {
         return;
     }
     if( elapsed > 1_hours ) {
-        catch_up_snow( pack, cell, *this, calendar::turn );
+        catch_up_snow( pack, cell, *this, calendar::now( world() ) );
         return;
     }
     const double precipitation = climate_precipitation_mm_per_hour.value_or(
@@ -1385,7 +1394,7 @@ void weather_manager::update_snow_depth()
     advance_snowpack( pack, precipitation,
                       units::to_celsius( forced_temperature.value_or( temperature ) ),
                       weather_precise->humidity, windspeed, to_hours<double>( elapsed ) );
-    pack.last_update = calendar::turn;
+    pack.last_update = calendar::now( world() );
 }
 
 double weather_manager::get_snow_depth_mm( const tripoint_abs_omt &location ) const
@@ -1396,10 +1405,10 @@ double weather_manager::get_snow_depth_mm( const tripoint_abs_omt &location ) co
     const tripoint_abs_omt cell = snow_climate_cell( location );
     auto [it, inserted] = snow_depth_map.try_emplace( cell );
     if( inserted ) {
-        it->second.last_update = calendar::turn - snow_history;
+        it->second.last_update = calendar::now( world() ) - snow_history;
     }
-    if( calendar::turn - it->second.last_update >= 1_hours ) {
-        catch_up_snow( it->second, cell, *this, calendar::turn );
+    if( calendar::now( world() ) - it->second.last_update >= 1_hours ) {
+        catch_up_snow( it->second, cell, *this, calendar::now( world() ) );
     }
     return it->second.depth_mm;
 }
@@ -1502,17 +1511,17 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
             std::abs( location.z() - player.z() ) <= 1 &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 &&
             ( !here.is_outside( location ) || ccb::domains::maps::is_roofed( here,  location ) ) ) {
-            if( !indoor_reference_time || calendar::turn < *indoor_reference_time ||
-                calendar::turn - *indoor_reference_time >= 30_minutes ) {
+            if( !indoor_reference_time || calendar::now( world() ) < *indoor_reference_time ||
+                calendar::now( world() ) - *indoor_reference_time >= 30_minutes ) {
                 const auto &generator = get_cur_weather_gen();
                 const tripoint_abs_ms origin = here.get_abs( player );
                 double mean_c = 0;
                 for( int hours = 2; hours < 24; hours += 4 ) {
                     mean_c += units::to_celsius( generator.get_weather_temperature(
-                                                     origin, calendar::turn - hours * 1_hours, g->get_seed() ) ) / 6;
+                                                     origin, calendar::now( world() ) - hours * 1_hours, g->get_seed() ) ) / 6;
                 }
                 indoor_reference_temperature = units::from_celsius( mean_c );
-                indoor_reference_time = calendar::turn;
+                indoor_reference_time = calendar::now( world() );
             }
             const double retention = room_heat_retention( here, location, windspeed );
             temp = units::from_celsius( units::to_celsius( temp ) * ( 1 - retention ) +
@@ -1546,7 +1555,7 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
     auto entry = ground_temperature_cache.find( location );
     if( entry == ground_temperature_cache.end() ) {
         entry = ground_temperature_cache.emplace( location, generator.get_ground_temperature(
-                project_to<coords::ms>( location ), calendar::turn, g->get_seed() ) ).first;
+                    project_to<coords::ms>( location ), calendar::now( world() ), g->get_seed() ) ).first;
     }
     return entry->second;
 }

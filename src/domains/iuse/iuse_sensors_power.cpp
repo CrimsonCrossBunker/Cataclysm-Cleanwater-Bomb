@@ -422,7 +422,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
 
     /* Possibly used twice. Worth spending the time to precalculate. */
     const units::temperature player_local_temp = weather.get_temperature( p->pos_bub() );
-    const float sun_irrad = sun_irradiance( calendar::turn );
+    const float sun_irrad = sun_irradiance( calendar::now( p->world() ) );
 
     if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "The %s doesn't seem to work.  Try again." ),
@@ -439,8 +439,9 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         if( here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p->pos_bub() ) ||
             here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p->pos_bub() ) ) {
             temperature_str = print_temperature( ( *( p->world() != nullptr &&
-                p->world()->weather() != nullptr ? p->world()->weather() :
-                g->runtime().weather() ) ).get_cur_weather_gen().get_water_temperature() );
+                                                   p->world()->weather() != nullptr ? p->world()->weather() :
+                                                   g->runtime().weather() ) ).get_cur_weather_gen().get_water_temperature(
+                                                           calendar::now( p->world() != nullptr ? p->world() : here.world() ) ) );
         } else {
             temperature_str = print_temperature( player_local_temp );
         }
@@ -515,10 +516,11 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( calendar::turn );
+    const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( calendar::now(
+                p->world() ) );
     const float altitude = to_degrees( sun_position.second );
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s gets stuck, so you try to address that." ), it->tname() );
         return std::nullopt;
     }
@@ -550,16 +552,16 @@ std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub
 {
     map &here = target_map( p );
     const float incident_light = incident_sunlight( current_weather( *( here.world() != nullptr &&
-        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
-        here.get_abs( pos ) ),
-        calendar::turn );
+                                 here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+                                 here.get_abs( pos ) ),
+                                 calendar::now( p->world() ) );
     const float nat_light = g->natural_light_level( pos.z() );
-    const float sunlight = sun_light_at( calendar::turn );
-    const float sun_irrad = sun_irradiance( calendar::turn );
+    const float sunlight = sun_light_at( calendar::now( p->world() ) );
+    const float sun_irrad = sun_irradiance( calendar::now( p->world() ) );
     const float incident_irrad = incident_sun_irradiance( current_weather( *( here.world() != nullptr &&
-        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
-        here.get_abs( pos ) ),
-        calendar::turn );
+                                 here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+                                 here.get_abs( pos ) ),
+                                 calendar::now( p->world() ) );
     p->add_msg_if_player( m_neutral,
                           _( "Incident light: %.1f\nNatural light: %.1f\nSunlight: %.1f\nSun irradiance: %.1f\nIncident irradiance %.1f" ),
                           incident_light, nat_light, sunlight, sun_irrad, incident_irrad );

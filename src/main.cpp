@@ -58,6 +58,7 @@
 #include "debug.h"
 #include "dev_bridge.h"
 #include "do_turn.h"
+#include "sim/world/world_runtime.h"
 #include "event.h"
 #include "event_bus.h"
 #include "filesystem.h"
@@ -1105,8 +1106,9 @@ struct replay_run_result {
 
 void run_replay_turns( replay_run_result &result )
 {
+    ccb::sim::WorldRuntime &rt = g->runtime();
     result.started = true;
-    result.start_turn = to_turn<int>( calendar::turn );
+    result.start_turn = to_turn<int>( calendar::now( rt ) );
     const tripoint_abs_ms initial = get_avatar().pos_abs();
     result.initial_position = {{ initial.x(), initial.y(), initial.z() }};
     result.initial_monsters = get_creature_tracker().size();
@@ -1118,12 +1120,12 @@ void run_replay_turns( replay_run_result &result )
         const bool ended = g->do_turn();
         const long long elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                       std::chrono::steady_clock::now() - started ).count();
-        result.end_turn = to_turn<int>( calendar::turn );
+        result.end_turn = to_turn<int>( calendar::now( rt ) );
         const tripoint_abs_ms position = get_avatar().pos_abs();
         result.final_position = {{ position.x(), position.y(), position.z() }};
         if( ended ) {
             result.completion_wall_ns = elapsed;
-            result.quit_saved = g->sim_world().uquit == QUIT_SAVED;
+            result.quit_saved = rt.sim_world()->uquit == QUIT_SAVED;
             return;
         }
         result.final_monsters = get_creature_tracker().size();
@@ -1358,8 +1360,10 @@ int main( int argc, const char *argv[] )
     DynamicDataLoader::get_instance().bind_options( &get_options() );
     world_generator = std::make_unique<worldfactory>();
     world_generator->bind_options( &get_options() );
-    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get(),
-                                &get_zone_manager(), &get_options() );
+    std::unique_ptr<game> initial_game = std::make_unique<game>( &MAPBUFFER, &overmap_buffer,
+                                         world_generator.get(), &get_zone_manager(), &get_options() );
+    bind_legacy_world_clock( initial_game->runtime() );
+    g = std::move( initial_game );
 
     // Multiplayer mode setup
 #ifdef MP_ENABLED

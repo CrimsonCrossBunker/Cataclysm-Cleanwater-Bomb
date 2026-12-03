@@ -670,7 +670,7 @@ bool ccb::domains::character::can_sleep( Character &char_self )
     //
     // Also if player debug menu'd time backwards this breaks, just do the
     // check anyway, this will reset the timer if 'dur' is negative.
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( char_self.world() );
     const time_duration dur = now - char_self.metabolism().last_sleep_check;
     if( dur >= 0_turns && dur < 30_minutes ) {
         return false;
@@ -735,10 +735,14 @@ const comfort_data &ccb::domains::character::get_comfort_data_for( const Charact
     return worst == nullptr ? comfort_data::human() : *worst;
 }
 
-const comfort_data::response &ccb::domains::character::get_comfort_at( Character &char_self,  const tripoint_bub_ms &p )
+const comfort_data::response &ccb::domains::character::get_comfort_at( Character &char_self,
+        const tripoint_bub_ms &p )
 {
-    if( char_self.metabolism().comfort_cache.last_time == calendar::turn && char_self.metabolism().comfort_cache.last_position == p ) {
+    if( char_self.metabolism().comfort_cache.last_time == calendar::now( char_self.world() ) &&
+        char_self.metabolism().comfort_cache.last_position == p ) {
         return char_self.metabolism().comfort_cache;
     }
-    return char_self.metabolism().comfort_cache = ccb::domains::character::get_comfort_data_for( char_self,  p ).get_comfort_at( p );
+    return char_self.metabolism().comfort_cache = ccb::domains::character::get_comfort_data_for(
+                char_self,  p ).get_comfort_at( p,
+                        calendar::now( char_self.world() ) );
 }

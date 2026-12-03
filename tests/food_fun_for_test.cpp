@@ -10,6 +10,7 @@
 #include "flag.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "type_id.h"
 #include "units.h"
@@ -99,7 +100,7 @@ TEST_CASE( "fun_for_rotten_food", "[fun_for][food][rotten]" )
         item nuts( itype_pine_nuts );
         REQUIRE( nuts.is_comestible() );
         // food rot > 1.0 is rotten
-        ccb::domains::items::set_relative_rot( nuts,  1.5 );
+        ccb::domains::items::set_relative_rot( nuts,  1.5, calendar::turn );
         REQUIRE( ccb::domains::items::rotten( nuts ) );
 
         WHEN( "character has normal tastes" ) {

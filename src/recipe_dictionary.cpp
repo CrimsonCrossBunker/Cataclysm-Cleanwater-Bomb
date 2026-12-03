@@ -209,12 +209,12 @@ std::vector<const recipe *> recipe_subset::recent() const
 
 // Cache for the search function
 static std::map<const itype_id, std::string> item_info_cache;
-static time_point cache_valid_turn;
+static time_point cache_valid_turn = calendar::before_time_starts;
 
-static std::string cached_item_info( const itype_id &item_type )
+static std::string cached_item_info( const itype_id &item_type, const time_point &now )
 {
-    if( cache_valid_turn != calendar::turn ) {
-        cache_valid_turn = calendar::turn;
+    if( cache_valid_turn != now ) {
+        cache_valid_turn = now;
         item_info_cache.clear();
     }
     if( item_info_cache.count( item_type ) > 0 ) {
@@ -417,7 +417,8 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
                 return lcmatch( r->description.translated(), txt );
             }
             // Info is always rendered for avatar anyway, no need to cache per Character then.
-            return lcmatch( remove_color_tags( cached_item_info( r->result() ) ), txt );
+            return lcmatch( remove_color_tags( cached_item_info( r->result(),
+                                               crafter != nullptr ? calendar::now( crafter->world() ) : calendar::turn_zero ) ), txt );
 
         case recipe_subset::search_type::proficiency:
             return lcmatch( r->recipe_proficiencies_string(), txt );

@@ -291,7 +291,7 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
  * @ref islot_seed::byproducts) are included.
  */
 std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_count,
-        const int seed_count, const bool byproducts )
+        const int seed_count, const bool byproducts, const time_point &now )
 {
     std::list<item> result;
     if( !type.seed ) {
@@ -303,7 +303,7 @@ std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_
     const itype_id &seed_type = type.get_id();
 
     const auto add = [&]( const itype_id & id, const int count ) {
-        item new_item( id, calendar::turn );
+        item new_item( id, now );
         if( count > 0 ) {
             result.insert( result.begin(), count, new_item );
         }
@@ -472,11 +472,14 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     // Materialize the entire native yield before any callback. A callback that
     // removes the farmer or changes their activity cannot lose the remaining yield.
     std::vector<item_location> products;
-    for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true ) ) {
+    const time_point harvest_now = calendar::now( you.world() != nullptr ? you.world() : here.world() );
+    for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true,
+                                          harvest_now ) ) {
         if( from_activity ) {
             activity_helpers::mark_activity_item( value, you );
         }
-        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
+        item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
+                       std::move( value ) );
         if( !stored.is_null() ) {
             products.emplace_back( map_cursor( origin ), &stored );
             if( from_activity ) {

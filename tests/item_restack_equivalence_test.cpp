@@ -7,6 +7,7 @@
 #include "cata_catch.h"
 #include "item.h"
 #include "item_pocket.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "rng.h"
 #include "type_id.h"
 #include "units.h"
@@ -171,7 +172,7 @@ TEST_CASE( "restack_charge_items_preserves_liquid_state", "[item][stacking][char
     for( int i = 0; i < 3; ++i ) {
         item liquid( type, calendar::turn, 10 + i );
         ccb::domains::items::set_item_temperature( liquid,  units::from_celsius( 20 + i ) );
-        ccb::domains::items::set_relative_rot( liquid,  0.1 * i );
+        ccb::domains::items::set_relative_rot( liquid,  0.1 * i, calendar::turn );
         liquid.item_counter = 10 * i;
         if( i == ( owned_first ? 0 : 2 ) ) {
             liquid.set_owner( faction_your_followers );

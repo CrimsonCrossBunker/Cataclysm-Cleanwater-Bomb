@@ -277,7 +277,8 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
                         } else {
                             dat.m.furn_set( p, f.deconstruct->furn_set );
                         }
-                        dat.m.spawn_items( p, item_group::items_from( f.deconstruct->drop_group, calendar::turn ) );
+                        dat.m.spawn_items( p, item_group::items_from( f.deconstruct->drop_group,
+                                           calendar::now( dat.m.world() ) ) );
                     } else {
                         const std::optional<map_furn_bash_info> &furn_bash = f.bash;
                         if( furn_bash ) {

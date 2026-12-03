@@ -353,7 +353,7 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
     }
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
     const auto scatter_parts = [&]( const vehicle_part & pt ) {
-        for( const item &piece : pt.pieces_for_broken_part() ) {
+        for( const item &piece : pt.pieces_for_broken_part( calendar::now( here.world() ) ) ) {
             // inside the loop, so each piece goes to a different place
             // TODO: this may spawn items behind a wall
             const tripoint_bub_ms where = random_entry( here.points_in_radius( pos, SCATTER_DISTANCE ) );
@@ -618,7 +618,8 @@ void ccb::domains::vehicles::fuel::leak_fuel( const vehicle &veh_self,  map &her
         int qty = pt.ammo_consume( rng( 0, std::max( pt.ammo_remaining( ) / 3, 1 ) ),
                                    &here, veh_self.bub_part_pos( here, pt ) );
         if( qty > 0 ) {
-            here.add_item_or_charges( random_entry( tiles ), item( fuel, calendar::turn, qty ) );
+            here.add_item_or_charges( random_entry( tiles ), item( fuel, calendar::now( veh_self.world() ),
+                                      qty ) );
         }
     }
 

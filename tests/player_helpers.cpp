@@ -91,6 +91,9 @@ bool character_has_item_with_var_val( const Character &they, const std::string &
 void clear_character( Character &dummy, bool skip_nutrition )
 {
     map &here = get_map();
+    if( g != nullptr ) {
+        dummy.bind_world( &g->runtime() );
+    }
     dummy.identity().lua_character_state = {};
 
     dummy.set_body();

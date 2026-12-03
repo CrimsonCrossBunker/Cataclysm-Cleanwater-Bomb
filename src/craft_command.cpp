@@ -301,27 +301,32 @@ item craft_command::preview_start() const
         return item();
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const auto components = ccb::domains::character::preview_crafting_components( *(crafter),  item_selections, batch_size,
+    const auto components = ccb::domains::character::preview_crafting_components( *( crafter ),
+                            item_selections, batch_size,
                             rec->get_component_filter( flags ) );
-    return components ? item( rec, batch_size, *components, std::vector<item_comp> {}, false ) : item();
+    const time_point now = calendar::now( crafter != nullptr ? crafter->world() : nullptr );
+    return components ? item( rec, batch_size, *components, std::vector<item_comp> {}, false,
+                              now ) : item();
 }
 
 const char *craft_command::spoilage_warning( const item &preview ) const
 {
-    if( !ccb::domains::items::goes_bad( preview ) || rec->get_rot_inherit() == rot_inherit_mode::FRESH ) {
+    if( !ccb::domains::items::goes_bad( preview ) ||
+        rec->get_rot_inherit() == rot_inherit_mode::FRESH ) {
         return nullptr;
     }
     const time_duration duration = time_duration::from_moves(
                                        ccb::domains::character::expected_time_to_craft( *( crafter ),  *rec, batch_size ) );
     const double rot = ccb::domains::items::get_relative_rot_after( preview,
-        ( *( crafter->world() != nullptr &&
-             crafter->world()->weather() != nullptr ? crafter->world()->weather() :
-             g->runtime().weather() ) ).get_temperature( crafter->pos_bub() ), 1.0f, duration );
+                       ( *( crafter->world() != nullptr &&
+                            crafter->world()->weather() != nullptr ? crafter->world()->weather() :
+                            g->runtime().weather() ) ).get_temperature( crafter->pos_bub() ), 1.0f, duration );
     if( rot >= 1.0 ) {
         return _( "The selected ingredients may be rotten before this craft "
                   "finishes.\nStart crafting anyway?" );
     }
-    if( ccb::domains::items::get_shelf_life( preview ) - ccb::domains::items::get_shelf_life( preview ) * rot <= 3_hours ) {
+    if( ccb::domains::items::get_shelf_life( preview ) - ccb::domains::items::get_shelf_life(
+            preview ) * rot <= 3_hours ) {
         return _( "The finished item may only have one to three hour or less of shelf life "
                   "left.\nStart crafting anyway?" );
     }
@@ -892,13 +897,17 @@ std::optional<std::vector<attention_plan>> read_craft_plans( const Character &wh
                 !( who.has_watch() || who.has_alarm_clock() ) || !plan.alarm_offset ) {
                 return std::nullopt;
             }
-            const bool inflight = current && static_cast<int>( index ) == ccb::domains::items::get_current_step( *(current) ) &&
-                                  ccb::domains::items::get_passive_started_at( *(current) ) != calendar::before_time_starts;
+            const bool inflight = current &&
+                                  static_cast<int>( index ) == ccb::domains::items::get_current_step( *( current ) ) &&
+                                  ccb::domains::items::get_passive_started_at( *( current ) ) != calendar::before_time_starts;
             if( inflight ) {
-                const bool paused = ccb::domains::items::get_saved_ready_at( *(current) ) != calendar::before_time_starts;
-                const auto allowed = compute_inflight_alarm_choices( ccb::domains::items::get_passive_started_at( *(current) ),
-                                     paused ? ccb::domains::items::get_saved_ready_at( *(current) ) : ccb::domains::items::get_ready_at( *(current) ),
-                                     paused ? ccb::domains::items::get_pause_started_at( *(current) ) : calendar::turn );
+                const bool paused = ccb::domains::items::get_saved_ready_at( *( current ) ) !=
+                                    calendar::before_time_starts;
+                const auto allowed = compute_inflight_alarm_choices( ccb::domains::items::get_passive_started_at( *
+                                     ( current ) ),
+                                     paused ? ccb::domains::items::get_saved_ready_at( *( current ) ) :
+                                     ccb::domains::items::get_ready_at( *( current ) ),
+                                     paused ? ccb::domains::items::get_pause_started_at( *( current ) ) : calendar::now( who.world() ) );
                 if( plan.alarm_offset != allowed.finish_offset &&
                     plan.alarm_offset != allowed.five_before_offset ) {
                     return std::nullopt;
@@ -1258,7 +1267,7 @@ item craft_command::create_in_progress_craft()
     item_components used;
     std::vector<item_comp> comps_used;
     if( crafter->has_trait( trait_DEBUG_HS ) ) {
-        return item( rec, batch_size, used, comps_used, false );
+        return item( rec, batch_size, used, comps_used, false, calendar::now( crafter->world() ) );
     }
 
     if( empty() ) {

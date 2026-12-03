@@ -50,9 +50,12 @@ bool is_money( const item &item_self, const std::set<ammotype> &ammo );
 bool is_browsed( const item &item_self );
 void set_browsed( item &item_self, bool browsed );
 const item_category &get_category_shallow( const item &item_self );
-const item_category &get_category_of_contents( const item &item_self, int depth = 0, int maxdepth = 2 );
+const item_category &get_category_of_contents( const item &item_self, int depth = 0,
+        int maxdepth = 2,
+        const time_point &now = calendar::turn_zero );
 int price( const item &item_self, bool practical );
-int price_no_contents( const item &item_self, bool practical, std::optional<int> price_override = std::nullopt );
+int price_no_contents( const item &item_self, bool practical,
+                       std::optional<int> price_override = std::nullopt );
 units::volume base_volume( const item &item_self );
 int damage_melee( const item &item_self, const damage_type_id &dt );
 bool is_two_handed( const item &item_self, const Character &guy );
@@ -67,7 +70,7 @@ void preserve_location( item &item_self, const tripoint_abs_ms &location );
 int get_comestible_fun( const item &item_self );
 bool goes_bad( const item &item_self );
 double get_relative_rot( const item &item_self );
-void set_relative_rot( item &item_self, double val );
+void set_relative_rot( item &item_self, double val, const time_point &now );
 void set_rot( item &item_self, time_duration val );
 bool is_fresh( const item &item_self );
 bool is_going_bad( const item &item_self );

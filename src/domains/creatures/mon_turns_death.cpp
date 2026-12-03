@@ -106,7 +106,7 @@ void monster::process_turn()
     map &here = target_map( *this );
     if( !is_hallucination() ) {
         for( const std::pair<const emit_id, time_duration> &e : type->emit_fields ) {
-            if( !calendar::once_every( e.second ) ) {
+            if( !calendar::once_every( world() != nullptr ? world() : here.world(), e.second ) ) {
                 continue;
             }
             const emit_id emid = e.first;
@@ -162,7 +162,7 @@ void monster::process_turn()
     // We update electrical fields here since they act every turn.
     if( has_flag( mon_flag_ELECTRIC_FIELD ) && !is_hallucination() ) {
         if( has_effect( effect_emp ) ) {
-            if( calendar::once_every( 10_turns ) ) {
+            if( calendar::once_every( world() != nullptr ? world() : here.world(), 10_turns ) ) {
                 sounds::sound( pos_bub(), 5, sounds::sound_t::combat, _( "hummmmm." ), false, "humming",
                                "electric" );
             }
@@ -209,7 +209,8 @@ void monster::process_turn()
                     player_character.add_effect( effect_blind, rng( 1_minutes, 2_minutes ) );
                 }
                 add_effect( effect_supercharged, 12_hours );
-            } else if( has_effect( effect_supercharged ) && calendar::once_every( 5_turns ) ) {
+            } else if( has_effect( effect_supercharged ) &&
+                       calendar::once_every( world() != nullptr ? world() : here.world(), 5_turns ) ) {
                 sounds::sound( pos_bub(), 20, sounds::sound_t::combat, _( "VMMMMMMMMM!" ), false, "humming",
                                "electric" );
             }
@@ -449,7 +450,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
         spawn_flags::use_spawn_rate );
 
     for( item &e : new_items ) {
-        ccb::domains::items::randomize_rot( e );
+        ccb::domains::items::randomize_rot( e, calendar::now( here != nullptr ? here->world() : world() ) );
         ccb::domains::items::preserve_location( e,  pos_abs() );
     }
 
@@ -518,8 +519,8 @@ void monster::spawn_dissectables_on_death( item *corpse ) const
 
     for( const harvest_entry &entry : *type->dissect ) {
         std::vector<item> dissectables = item_group::items_from( item_group_id( entry.drop ),
-            calendar::turn,
-            spawn_flags::use_spawn_rate );
+                                         calendar::now( world() ),
+                                         spawn_flags::use_spawn_rate );
         for( item &dissectable : dissectables ) {
             if( !entry.type.is_null() || dissectable.runtime_state().corpse_data_ ) {
                 dissectable.runtime_state().ensure_corpse_data().dropped_from = entry.type;

@@ -65,7 +65,7 @@ void vehicle_part::deserialize( const JsonObject &data )
 
     if( migration != nullptr ) { // migration overrides the base item
         data.get_member( "base" ); // mark member as visited
-        base = item( migration->part_id_new->base_item, calendar::turn );
+        base = item( migration->part_id_new->base_item, calendar::turn_zero );
     } else {
         data.read( "base", base );
     }
@@ -128,7 +128,7 @@ void vehicle_part::deserialize( const JsonObject &data )
 
     if( migration != nullptr ) {
         for( const itype_id &it : migration->add_veh_tools ) {
-            tools.emplace_back( it, calendar::turn );
+            tools.emplace_back( it, calendar::turn_zero );
         }
     }
 }

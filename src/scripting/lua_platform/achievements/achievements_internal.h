@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "lua_platform_sol.h"
+#include "calendar.h"
 #include "type_id.h"
 
 class achievement;
@@ -36,14 +37,16 @@ struct achievement_list_options {
 };
 
 const achievement &resolve_achievement( const script_game_id &id, const std::string &api_name );
-sol::table snapshot_achievement_definition( sol::state_view lua, const achievement &entry );
+sol::table snapshot_achievement_definition( sol::state_view lua, const achievement &entry,
+        const time_point &now );
 achievement_list_options read_list_options( const sol::optional<sol::table> &requested,
         const std::string &api_name );
 std::vector<const achievement *> matching_achievements( const achievement_list_options &options,
         bool include_live_filters, const std::unordered_set<achievement_id> &valid_ids );
 sol::table list_achievement_definitions( sol::this_state lua,
-        const sol::optional<sol::table> &requested );
-sol::table get_achievement_definition( sol::this_state lua, const script_game_id &id );
+        const sol::optional<sol::table> &requested, const time_point &now );
+sol::table get_achievement_definition( sol::this_state lua, const script_game_id &id,
+                                       const time_point &now );
 #endif
 } // namespace achievements_detail
 } // namespace cata::lua_platform

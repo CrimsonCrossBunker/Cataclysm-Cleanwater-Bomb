@@ -585,7 +585,8 @@ void spill_disassembly_contents( item &value, std::vector < disassembly_extra > 
 
 // Operates only on a detached item or during the callback-free source debit.
 // Pocket filtering is the same as native spill_contents, including no_unload.
-void strip_disassembly_contents( item &value, std::vector < disassembly_extra > *extras )
+void strip_disassembly_contents( item &value, std::vector < disassembly_extra > *extras,
+                                 const time_point &now )
 {
     auto removed = value.remove_items_with( []( const item & part ) {
         return !ccb::domains::items::is_irremovable( part ) && ( part.is_gunmod() || ccb::domains::items::is_toolmod( part ) ||
@@ -599,7 +600,7 @@ void strip_disassembly_contents( item &value, std::vector < disassembly_extra > 
     if( !value.has_flag( flag_NO_UNLOAD ) && ( value.is_gun() || value.is_tool() ) &&
         value.charges > 0 && !value.ammo_current().is_null() ) {
         if( extras ) {
-            item ammo( value.ammo_current(), calendar::turn );
+            item ammo( value.ammo_current(), now );
             ammo.charges = value.charges;
             if( value.is_tool() && value.ammo_current() == itype_plut_cell ) {
                 ammo.charges /= PLUTONIUM_CHARGES;

@@ -138,8 +138,8 @@ void scent_map::update( const tripoint_bub_ms &center, map &m )
     // Once wind is added, need to reset this on wind shifts as well.
     if( !player_last_position || center != *player_last_position ) {
         player_last_position = center;
-        player_last_moved = calendar::turn;
-    } else if( player_last_moved + 1000_turns < calendar::turn ) {
+        player_last_moved = calendar::now( world() );
+    } else if( player_last_moved + 1000_turns < calendar::now( world() ) ) {
         return;
     }
 

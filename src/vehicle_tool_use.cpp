@@ -317,7 +317,7 @@ std::optional<mounted_tool_plan> prepare_mounted_turn( Character &who, map &here
     }
     // This is a resource view, not an item spawned in the simulated world.
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    mounted_tool_plan result{ item( itype_id( source.tool.tool ), calendar::turn ), itype_id::NULL_ID(), 0, {} };
+    mounted_tool_plan result{ item( itype_id( source.tool.tool ), calendar::now( who.world() ) ), itype_id::NULL_ID(), 0, {} };
     if( ccb::domains::items::uses_firing_requirements( result.tool ) ) {
         result.tool.set_flag( flag_PSEUDO );
         result.bindings = vehicle::prepare_multimag_pockets( *target, here, result.tool );

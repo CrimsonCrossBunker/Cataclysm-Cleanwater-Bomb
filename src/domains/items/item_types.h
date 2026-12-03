@@ -175,7 +175,7 @@ struct ItemLinkData {
     int64_t t_part_uid = 0;
     int64_t s_item_uid = 0;
     tripoint_bub_ms s_bub_pos = tripoint_bub_ms::invalid; // NOLINT(cata-serialize)
-    time_point last_processed = calendar::turn;
+    time_point last_processed = calendar::turn_zero;
     int length = 0;
     int max_length = 2;
     int charge_rate = 0;

@@ -21,9 +21,9 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
     }
 
     const float crop_growth_speed = options_manager::get_option<float>( ( map_self.world() != nullptr ?
-        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "CROP_GROWTH_SPEED" );
-    const time_duration elapsed = calendar::turn - state->fertilized_at;
+                                    map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                    "CROP_GROWTH_SPEED" );
+    const time_duration elapsed = calendar::now( map_self.world() ) - state->fertilized_at;
     const time_duration effective_elapsed = elapsed * terrain.terrain_growth->growth_multiplier *
                                             crop_growth_speed;
     if( effective_elapsed >= terrain.terrain_growth->growth_time ) {
@@ -73,7 +73,8 @@ time_duration estimate_initial_effective_growth(
     float crop_growth_speed )
 {
     time_duration effective_growth_time =
-        ccb::domains::items::age( seed ) * initial_furn.plant->growth_multiplier * crop_growth_speed;
+        ccb::domains::items::age( seed,
+                                  calendar::now( map_self.world() ) ) * initial_furn.plant->growth_multiplier * crop_growth_speed;
     const int current_stage_idx = iexamine::get_plant_current_stage_idx( map_self, p, growth_stages );
     const time_duration min_effective_for_stage =
         iexamine::get_plant_stage_threshold( *seed.type->seed, current_stage_idx );
@@ -94,12 +95,12 @@ time_duration simulate_irrigated_plant_growth(
         const time_duration effective_growth_time = estimate_initial_effective_growth(
                     map_self, p, seed, initial_furn, growth_stages, crop_growth_speed );
         iexamine::set_plant_water( seed, 0 );
-        iexamine::set_plant_last_water_check( seed, calendar::turn );
+        iexamine::set_plant_last_water_check( seed, calendar::now( map_self.world() ) );
         iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( effective_growth_time ) );
         return effective_growth_time;
     }
 
-    const time_duration elapsed = calendar::turn - last_check;
+    const time_duration elapsed = calendar::now( map_self.world() ) - last_check;
     const int elapsed_days = to_days<int>( elapsed );
     time_duration effective_growth_time = time_duration::from_turns(
             iexamine::get_plant_effective_growth_turns( seed ) );
@@ -169,7 +170,8 @@ time_duration compute_plant_effective_growth(
     }
     const time_point last_check = iexamine::get_plant_last_water_check( seed );
     const time_duration elapsed = last_check == time_point::from_turn( 0 )
-                                  ? ccb::domains::items::age( seed ) : calendar::turn - last_check;
+                                  ? ccb::domains::items::age( seed,
+                                          calendar::now( map_self.world() ) ) : calendar::now( map_self.world() ) - last_check;
     time_duration effective_growth_time = 0_seconds;
     if( seed.has_var( "seed_effective_growth_turns" ) ) {
         effective_growth_time = time_duration::from_turns(
@@ -179,7 +181,7 @@ time_duration compute_plant_effective_growth(
         effective_growth_time = estimate_initial_effective_growth(
                                     map_self, p, seed, initial_furn, growth_stages, crop_growth_speed );
     }
-    iexamine::set_plant_last_water_check( seed, calendar::turn );
+    iexamine::set_plant_last_water_check( seed, calendar::now( map_self.world() ) );
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( effective_growth_time ) );
     return effective_growth_time;
 }
@@ -342,7 +344,8 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
                    "Checking growth on a %s, aged %s. Current stage: %s. Target stage: %s. Advancing %d stages.",
                    // Human readable time please. '7863287 s' from to_string_writable() is not a reasonable output.
                    //NOLINTNEXTLINE(cata-translations-in-debug-messages)
-                   seed->tname(), to_string( ccb::domains::items::age( *( seed ) ) ), current_stage.c_str(), target_stage.c_str(),
+                   seed->tname(), to_string( ccb::domains::items::age( *( seed ),
+                           calendar::now( map_self.world() ) ) ), current_stage.c_str(), target_stage.c_str(),
                    stages_to_advance );
 
     if( stages_to_advance <= 0 ) {
@@ -362,11 +365,14 @@ void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &
     }
     if( ter.fruit_climate && has_local_fruit_climate( map_self.get_abs( p ) ) ) {
         const auto ripe = local_fruit_ripe_day( *ter.fruit_climate, map_self.get_abs( p ) );
-        if( ripe && local_fruit_is_ripe( *ter.fruit_climate, map_self.get_abs( p ), calendar::turn ) ) {
+        if( ripe &&
+            local_fruit_is_ripe( *ter.fruit_climate, map_self.get_abs( p ),
+                                 calendar::now( map_self.world() ) ) ) {
             const time_duration year = calendar::year_length();
             const double days = regional_climate::model_year_days;
             const time_duration opening = year * ( *ripe / days );
-            const time_duration since_opening = ( time_past_new_year( calendar::turn ) - opening +
+            const time_duration since_opening = ( time_past_new_year( calendar::now(
+                    map_self.world() ) ) - opening +
                                                   2 * year ) % year;
             if( time_since_last_actualize > since_opening ) {
                 map_self.ter_set( p, ter.transforms_into );
@@ -375,8 +381,8 @@ void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &
         return;
     }
     // Make it harvestable again if the last actualization was during a different season or year.
-    const time_point last_touched = calendar::turn - time_since_last_actualize;
-    if( season_of_year( calendar::turn ) != season_of_year( last_touched ) ||
+    const time_point last_touched = calendar::now( map_self.world() ) - time_since_last_actualize;
+    if( season_of_year( calendar::now( map_self.world() ) ) != season_of_year( last_touched ) ||
         time_since_last_actualize >= calendar::season_length() ) {
         map_self.ter_set( p, ter.transforms_into );
     }
@@ -411,11 +417,11 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
         const time_duration early_spring_end = 0.5f * calendar::season_length();
         const time_duration late_winter_start = 3.75f * calendar::season_length();
 
-        const time_point last_actualize = calendar::turn - time_since_last_actualize;
+        const time_point last_actualize = calendar::now( map_self.world() ) - time_since_last_actualize;
         const time_duration last_actualize_tof = time_past_new_year( last_actualize );
         bool last_producing = last_actualize_tof >= late_winter_start ||
                               last_actualize_tof < early_spring_end;
-        const time_duration current_tof = time_past_new_year( calendar::turn );
+        const time_duration current_tof = time_past_new_year( calendar::now( map_self.world() ) );
         bool current_producing = current_tof >= late_winter_start ||
                                  current_tof < early_spring_end;
 
@@ -454,7 +460,7 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
         return;
     }
 
-    item sap( itype_maple_sap, calendar::turn );
+    item sap( itype_maple_sap, calendar::now( map_self.world() ) );
 
     ccb::domains::items::set_item_temperature( sap,
             ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).weather() ).get_temperature(
@@ -536,7 +542,8 @@ void ccb::domains::maps::cut_down_tree( map &map_self,  tripoint_bub_ms p, point
             }
             // safety: trunk might not have bash data! It does right now, but maybe we remove that in the future(??)
             if( ter_t_trunk->bash ) {
-                map_self.spawn_items( elem, item_group::items_from( ter_t_trunk->bash->drop_group, calendar::turn ) );
+                map_self.spawn_items( elem, item_group::items_from( ter_t_trunk->bash->drop_group,
+                                      calendar::now( map_self.world() ) ) );
             }
         }
     }

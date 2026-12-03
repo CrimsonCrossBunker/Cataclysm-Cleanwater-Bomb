@@ -14,12 +14,13 @@ static time_point cache_valid_turn;
 // Craftability changes within a turn, which the turn stamp alone cannot see.
 static uint64_t cache_valid_reservation_generation = 0;
 
-static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv )
+static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv,
+                              const time_point &now )
 {
     const uint64_t reservation_generation = get_craft_reservations().generation();
-    if( cache_valid_turn != calendar::turn ||
+    if( cache_valid_turn != now ||
         cache_valid_reservation_generation != reservation_generation ) {
-        cache_valid_turn = calendar::turn;
+        cache_valid_turn = now;
         cache_valid_reservation_generation = reservation_generation;
         can_craft_recipe_cache.clear();
     }
@@ -196,14 +197,14 @@ void append_armor_container_info( const item &item_self, std::vector<iteminfo> &
 }
 
 void append_transform_and_notes_info( const item &item_self, std::vector<iteminfo> &info,
-                                      const iteminfo_query *parts )
+                                      const iteminfo_query *parts, const time_point &now )
 {
     if( parts->test( iteminfo_parts::DESCRIPTION_ACTIVATABLE_TRANSFORMATION ) ) {
         insert_separation_line( info );
         for( const auto &u : item_self.type->use_methods ) {
             const std::optional<int> time_to_do =
                 u.second.get_actor_ptr() ?
-                u.second.get_actor_ptr()->delayed_transform_turns_remaining( item_self ) :
+                u.second.get_actor_ptr()->delayed_transform_turns_remaining( item_self, now ) :
                 std::nullopt;
             if( !time_to_do ) {
                 continue;
@@ -266,7 +267,8 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
                     player_character.world()->player() : g->runtime().player() ).crafting_inventory() );
             crafts.reserve( item_recipes.size() );
             for( const recipe *r : item_recipes ) {
-                const bool can_make = can_craft_recipe( r, crafting_inv );
+                const bool can_make = can_craft_recipe( r, crafting_inv,
+                                                        calendar::now( player_character.world() ) );
                 // Endarken recipes that can't be crafted with the survivor's inventory
                 const std::string name = r->result_name( /* decorated = */ true );
                 crafts.emplace_back( can_make ? name : string_format( "<dark>%s</dark>", name ) );
@@ -380,7 +382,8 @@ void ccb::domains::items::final_info( const item &item_self, std::vector<iteminf
     }
 
     append_armor_container_info( item_self, info, parts, player_character );
-    append_transform_and_notes_info( item_self, info, parts );
+    append_transform_and_notes_info( item_self, info, parts,
+                                     calendar::now( player_character.world() ) );
 
     // Price and barter value
     const int price_preapoc = ccb::domains::items::price( item_self, false ) * batch;

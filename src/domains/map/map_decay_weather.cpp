@@ -39,7 +39,7 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
     int decayed_weight_grams = to_gram( dead_monster->weight ); // corpse might have stuff in it!
     decayed_weight_grams += std::round( decayed_weight_grams * rng_float( -0.1, 0.1 ) );
     bool notify_player = false;
-    if( calendar::once_every( 30_minutes ) ) {
+    if( calendar::once_every( map_self.world(), 30_minutes ) ) {
         //one corpse max in 30 minutes will notify if seen, for *all* the items it left
         notify_player = true;
     }
@@ -136,7 +136,7 @@ void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p,
     if( biggest_container != items.end() ) {
         retroactively_fill_from_funnel( *( map_self.world() != nullptr ? *map_self.world() :
                                            g->runtime() ).weather(),
-                                        *biggest_container, tr, since, calendar::turn, map_self.get_abs( p ) );
+                                        *biggest_container, tr, since, calendar::now( map_self.world() ), map_self.get_abs( p ) );
     }
 }
 

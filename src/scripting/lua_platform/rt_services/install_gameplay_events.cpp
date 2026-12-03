@@ -317,9 +317,10 @@ void install_environment_dimensions( sol::table &environment,
                    state, sol::make_object(
                        state, std::move( value ) ) );
     } );
-    environment.set_function( "is_night", [require_read]() {
+    environment.set_function( "is_night", [weak = ctx.weak, require_read]() {
         require_read();
-        return ::is_night( calendar::turn );
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return ::is_night( calendar::now( owner ? owner->world_runtime : nullptr ) );
     } );
 }
 
@@ -632,11 +633,12 @@ void install_native_events( sol::state &lua, sol::table &services,
         if( cata::event::get_fields( *type ).size() != args.size() ) {
             return false;
         }
-        cata::event event = cata::event::make_dyn( *type, args );
+        ccb::sim::WorldRuntime &rt = g->runtime();
+        cata::event event = cata::event::make_dyn( *type, args, calendar::now( rt ) );
         if( event.type() == event_type::num_event_types ) {
             return false;
         }
-        ( *g->runtime().events() ).send( event );
+        ( *rt.events() ).send( event );
         return true;
     } );
     services["native_events"] = std::move( native_events );

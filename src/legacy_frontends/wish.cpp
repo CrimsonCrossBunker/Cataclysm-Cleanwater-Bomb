@@ -542,7 +542,7 @@ void debug_menu::wisheffect( Creature &p )
 
         if( eff.get_effect_type()->use_desc_ints( false ) )
         {
-            descstr << eff.disp_desc( false ) << '\n';
+            descstr << eff.disp_desc( false, calendar::turn ) << '\n';
         }
         descstr << eff.disp_mod_source_info() << '\n';
 
@@ -1452,7 +1452,7 @@ void debug_menu::wishskill( Character *you, bool change_theory )
                     skmenu.entries[skill_id + skoffset].txt = string_format( _( "@ %d: %s  " ),
                             get_level( skill ), skill.name() );
 
-                    you->get_skill_level_object( skill.ident() ).practice();
+                    you->get_skill_level_object( skill.ident() ).practice( calendar::turn );
                     skmenu.entries[skill_id + skoffset].text_color =
                         get_level( skill ) == origskills[skill_id] ? skmenu.text_color : c_yellow;
                 }

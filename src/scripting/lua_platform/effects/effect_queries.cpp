@@ -94,14 +94,14 @@ std::optional<bodypart_id> effect_body_part(
 }
 
 sol::table snapshot_effect(
-    sol::state_view lua, const effect &entry )
+    sol::state_view lua, const effect &entry, const time_point &now )
 {
     const effect snapshot = entry;
     sol::table result = lua.create_table();
     result["id"] = script_game_id(
                        "effect", snapshot.get_id().str() );
     result["name"] = snapshot.disp_name();
-    result["description"] = snapshot.disp_desc();
+    result["description"] = snapshot.disp_desc( false, now );
     result["short_description"] = snapshot.disp_short_desc();
     result["mod_source"] = snapshot.disp_mod_source_info();
     result["uses_body_part_description"] =
@@ -210,9 +210,10 @@ sol::table list_effects(
     }
     sol::table items = state.create_table(
                            static_cast<int>( returned ), 0 );
+    const time_point now = calendar::now( creature->world() );
     for( std::size_t index = 0; index < returned; ++index ) {
         items[index + 1] =
-            snapshot_effect( state, snapshots[index] );
+            snapshot_effect( state, snapshots[index], now );
     }
     sol::table value = state.create_table();
     value["items"] = std::move( items );
@@ -296,7 +297,7 @@ sol::table get_effect(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, snapshot_effect( state, *entry ) ) );
+                   state, snapshot_effect( state, *entry, calendar::now( creature->world() ) ) ) );
 }
 
 

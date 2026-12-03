@@ -482,7 +482,7 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
             return res;
         }
         for( int i = 0; i < count; ++i ) {
-            here->add_item_or_charges( center, item( iid, calendar::turn ) );
+            here->add_item_or_charges( center, item( iid, calendar::now( here->world() ) ) );
         }
         res.ok = true;
         return res;
@@ -700,16 +700,17 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
         return fail_st( core::status_code::invalid_argument,
                         "Invalid weather_id: " + cmd.weather_id );
     }
+    ccb::sim::WorldRuntime &rt = g->runtime();
     if( cmd.turn_delta.has_value() ) {
-        calendar::turn = std::max(
-                             calendar::turn_zero, calendar::turn + time_duration::from_turns( *cmd.turn_delta ) );
+        calendar::set_now( rt, std::max(
+                               calendar::turn_zero, calendar::now( rt ) + time_duration::from_turns( *cmd.turn_delta ) ) );
     }
     if( !cmd.weather_id.empty() ) {
-        weather_manager &weather = ( *g->runtime().weather() );
+        weather_manager &weather = ( *rt.weather() );
         weather.weather_override =
             ( cmd.weather_id == "auto" || cmd.weather_id == "clear_override" )
             ? WEATHER_NULL : weather_type_id( cmd.weather_id );
-        weather.set_nextweather( calendar::turn );
+        weather.set_nextweather( calendar::now( rt ) );
     }
     return core::status::success();
 }
@@ -720,7 +721,7 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
     const int r = std::clamp( radius, 1, 20 );
     live_world_adapter world;
     protocol::world_view_snapshot snap;
-    snap.turn = to_turn<std::int64_t>( calendar::turn );
+    snap.turn = world.current_turn();
     snap.origin = ctrl.effective_view_center( world );
     snap.radius = r;
     snap.mode = ctrl.mode();

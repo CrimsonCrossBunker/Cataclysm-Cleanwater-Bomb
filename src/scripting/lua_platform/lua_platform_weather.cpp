@@ -260,8 +260,9 @@ sol::table override_light(
         throw std::invalid_argument(
             "services.weather.override_light key exceeds 256 bytes" );
     }
+    ccb::sim::WorldRuntime &rt = g->runtime();
     const std::int64_t requested_when_turn =
-        to_turn<std::int64_t>( calendar::turn ) +
+        to_turn<std::int64_t>( calendar::now( rt ) ) +
         to_turns<std::int64_t>( duration );
     if( requested_when_turn < std::numeric_limits<int>::min() ||
         requested_when_turn > std::numeric_limits<int>::max() ) {
@@ -278,7 +279,7 @@ sol::table override_light(
     const time_point expires_at = time_point::from_turn(
                                       static_cast<int>( expires_at_turn ) );
     timed_event_manager &timed_events =
-        ( *g->runtime().timed_events() );
+        ( *rt.timed_events() );
     bool replaced = false;
     if( !key.empty() ) {
         if( timed_event *event = timed_events.get(
@@ -332,8 +333,9 @@ sol::table append_light_event(
     require_active_game( api_name );
     const time_duration duration =
         requested_duration.to_native();
+    ccb::sim::WorldRuntime &rt = g->runtime();
     const std::int64_t requested_when_turn =
-        to_turn<std::int64_t>( calendar::turn ) +
+        to_turn<std::int64_t>( calendar::now( rt ) ) +
         to_turns<std::int64_t>( duration );
     if( requested_when_turn < std::numeric_limits<int>::min() ||
         requested_when_turn > std::numeric_limits<int>::max() ) {
@@ -355,7 +357,7 @@ sol::table append_light_event(
     // Match f_custom_light_level: every call appends an event, even when its
     // key matches an existing event.  Natural-light lookup consumes the first
     // queued event of this type, so keyed replacement would change behavior.
-    ( *g->runtime().timed_events() ).add(
+    ( *rt.timed_events() ).add(
         timed_event_type::CUSTOM_LIGHT_LEVEL,
         expires_at, -1, level, key );
 
@@ -547,7 +549,8 @@ void install_weather_event_writes(
     weather.set_function( "request_update", [require_write]() {
         require_write();
         require_active_game( "services.weather.request_update" );
-        ( *g->runtime().weather() ).set_nextweather( calendar::turn );
+        ccb::sim::WorldRuntime &rt = g->runtime();
+        ( *rt.weather() ).set_nextweather( calendar::now( rt ) );
     } );
     weather.set_function(
         "activate_lightning",

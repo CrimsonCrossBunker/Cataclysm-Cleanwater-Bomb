@@ -131,7 +131,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
     if( rates.recovery > 0.0f ) {
         int recovered = roll_remainder( rates.recovery * rate_multiplier );
         const bool melatonin_sleep = char_self.get_effect_dur( effect_melatonin_sleep ) > 0_turns &&
-                                     calendar::turn - sleep.get_start_time() < 30_minutes;
+                                     calendar::now( char_self.world() ) - sleep.get_start_time() < 30_minutes;
         if( char_self.get_sleepiness() - recovered < 0 && !melatonin_sleep ) {
             // Should be wake up, but that could prevent some retroactive regeneration
             sleep.set_duration( 1_turns );
@@ -212,7 +212,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
             char_self.mod_sleep_deprivation( -roll_remainder( rest_modifier * ( recovered * 2 ) ) );
         }
     }
-    if( calendar::once_every( 10_minutes ) &&
+    if( calendar::once_every( char_self.world(), 10_minutes ) &&
         ( char_self.has_trait( trait_WATERSLEEP ) || char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) ) {
         char_self.mod_sleepiness( -3 ); // Fish sleep less in water
     }
@@ -276,7 +276,7 @@ void check_overdose_and_starvation_extremes( Character &char_self )
             ( *( char_self.world() != nullptr ? *char_self.world() :
                  g->runtime() ).events() ).send<event_type::dies_of_starvation>( char_self.getID() );
             char_self.set_part_hp_cur( body_part_torso, 0 );
-        } else if( calendar::once_every( 12_hours ) ) {
+        } else if( calendar::once_every( char_self.world(), 12_hours ) ) {
             std::string category;
             if( char_self.metabolism().stomach.contains() <=
                 char_self.metabolism().stomach.capacity( char_self ) / 4 ) {
@@ -316,11 +316,13 @@ void check_overdose_and_starvation_extremes( Character &char_self )
             ( *( char_self.world() != nullptr ? *char_self.world() :
                  g->runtime() ).events() ).send<event_type::dies_of_thirst>( char_self.getID() );
             char_self.set_part_hp_cur( body_part_torso, 0 );
-        } else if( char_self.get_thirst() >= 1000 && calendar::once_every( 30_minutes ) ) {
+        } else if( char_self.get_thirst() >= 1000 &&
+                   calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "Even your eyes feel dry…" ) );
-        } else if( char_self.get_thirst() >= 800 && calendar::once_every( 30_minutes ) ) {
+        } else if( char_self.get_thirst() >= 800 &&
+                   calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "You are THIRSTY!" ) );
-        } else if( calendar::once_every( 30_minutes ) ) {
+        } else if( calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "Your mouth feels so dry…" ) );
         }
     }
@@ -333,7 +335,7 @@ void check_sleep_deprivation_extremes( Character &char_self )
     float sleep_deprivation_pct = sleep_deprivation / static_cast<float>( SLEEP_DEPRIVATION_MASSIVE );
 
     if( sleep_deprivation < SLEEP_DEPRIVATION_HARMLESS || char_self.in_sleep_state() ||
-        !calendar::once_every( 60_minutes ) ) {
+        !calendar::once_every( char_self.world(), 60_minutes ) ) {
         return;
     }
 
@@ -379,7 +381,7 @@ void check_sleep_deprivation_extremes( Character &char_self )
                           sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) &&
                         !char_self.has_flag( json_flag_CANNOT_SLEEP );
 
-    if( can_pass_out && calendar::once_every( 10_minutes ) ) {
+    if( can_pass_out && calendar::once_every( char_self.world(), 10_minutes ) ) {
         /** @EFFECT_PER slightly increases resilience against passing out from sleep deprivation */
         if( one_in( static_cast<int>( ( 1 - sleep_deprivation_pct ) * 100 ) + char_self.get_per() ) ||
             sleep_deprivation >= SLEEP_DEPRIVATION_MASSIVE ) {
@@ -602,9 +604,10 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
                  g->runtime() ).events() ).send<event_type::falls_asleep_from_exhaustion>( char_self.getID() );
             char_self.mod_sleepiness( -10 );
             char_self.fall_asleep();
-        } else if( char_self.get_sleepiness() >= 800 && calendar::once_every( 30_minutes ) ) {
+        } else if( char_self.get_sleepiness() >= 800 &&
+                   calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "Anywhere would be a good place to sleep…" ) );
-        } else if( calendar::once_every( 30_minutes ) ) {
+        } else if( calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "You feel like you haven't slept in days." ) );
         }
     }
@@ -613,7 +616,7 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
     // Penalties start at Dead Tired and go from there
     if( char_self.get_sleepiness() >= sleepiness_levels::DEAD_TIRED && !char_self.in_sleep_state() ) {
         if( char_self.get_sleepiness() >= 700 ) {
-            if( calendar::once_every( 30_minutes ) ) {
+            if( calendar::once_every( char_self.world(), 30_minutes ) ) {
                 char_self.add_msg_if_player( m_warning, _( "You're too physically tired to stop yawning." ) );
                 char_self.add_effect( effect_lack_sleep, 30_minutes + 1_turns );
             }
@@ -623,7 +626,7 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
                 char_self.fall_asleep( 30_seconds );
             }
         } else if( char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED ) {
-            if( calendar::once_every( 30_minutes ) ) {
+            if( calendar::once_every( char_self.world(), 30_minutes ) ) {
                 char_self.add_msg_if_player( m_warning, _( "How much longer until bedtime?" ) );
                 char_self.add_effect( effect_lack_sleep, 30_minutes + 1_turns );
             }
@@ -632,7 +635,7 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
                 char_self.fall_asleep( 30_seconds );
             }
         } else if( char_self.get_sleepiness() >= sleepiness_levels::DEAD_TIRED &&
-                   calendar::once_every( 30_minutes ) ) {
+                   calendar::once_every( char_self.world(), 30_minutes ) ) {
             char_self.add_msg_if_player( m_warning, _( "*yawn* You should really get some sleep." ) );
             char_self.add_effect( effect_lack_sleep, 30_minutes + 1_turns );
         }

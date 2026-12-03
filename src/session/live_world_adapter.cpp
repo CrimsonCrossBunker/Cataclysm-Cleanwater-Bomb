@@ -23,6 +23,11 @@ namespace
 
 constexpr int submap_edge_tiles = 12;
 
+ccb::sim::WorldRuntime &live_runtime()
+{
+    return g->runtime();
+}
+
 protocol::world_coord to_world_coord( const tripoint_abs_ms &pos ) noexcept
 {
     return protocol::world_coord{ pos.x(), pos.y(), pos.z() };
@@ -54,7 +59,7 @@ bool to_character_id( const protocol::actor_handle handle, character_id &out ) n
 
 std::int64_t live_world_adapter::current_turn() const
 {
-    return to_turn<std::int64_t>( calendar::turn );
+    return to_turn<std::int64_t>( calendar::now( live_runtime() ) );
 }
 
 bool live_world_adapter::actor_exists( const protocol::actor_handle handle ) const
@@ -63,11 +68,11 @@ bool live_world_adapter::actor_exists( const protocol::actor_handle handle ) con
     if( g == nullptr || !to_character_id( handle, cid ) ) {
         return false;
     }
-    const avatar &you = g->runtime().u();
+    const avatar &you = live_runtime().u();
     if( you.getID() == cid ) {
         return !you.is_dead_state();
     }
-    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
+    const shared_ptr_fast<npc> guy = live_runtime().overmaps()->find_npc( cid );
     return guy != nullptr && !guy->is_dead();
 }
 
@@ -78,14 +83,14 @@ std::optional<protocol::world_coord> live_world_adapter::actor_position(
     if( g == nullptr || !to_character_id( handle, cid ) ) {
         return std::nullopt;
     }
-    const avatar &you = g->runtime().u();
+    const avatar &you = live_runtime().u();
     if( you.getID() == cid ) {
         if( you.is_dead_state() ) {
             return std::nullopt;
         }
         return to_world_coord( you.pos_abs() );
     }
-    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
+    const shared_ptr_fast<npc> guy = live_runtime().overmaps()->find_npc( cid );
     if( !guy || guy->is_dead() ) {
         return std::nullopt;
     }
@@ -101,7 +106,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     }
 
     const int clamped_radius = std::max( 0, radius );
-    const avatar &you = g->runtime().u();
+    const avatar &you = live_runtime().u();
     const character_id avatar_id = you.getID();
     if( avatar_id.is_valid() ) {
         const protocol::world_coord avatar_pos = to_world_coord( you.pos_abs() );
@@ -120,7 +125,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     const tripoint_abs_sm origin_sm = project_to<coords::sm>( origin_ms );
     const int sm_radius = ( clamped_radius / submap_edge_tiles ) + 2;
     for( const shared_ptr_fast<npc> &guy :
-         g->runtime().overmaps()->get_npcs_near( origin_sm, sm_radius ) ) {
+         live_runtime().overmaps()->get_npcs_near( origin_sm, sm_radius ) ) {
         if( !guy || !guy->getID().is_valid() || guy->getID() == avatar_id || guy->is_dead() ) {
             continue;
         }
@@ -156,7 +161,7 @@ void sync_active_controller_with_world( const live_world_adapter &world )
     if( g == nullptr ) {
         return;
     }
-    const avatar &you = g->runtime().u();
+    const avatar &you = live_runtime().u();
     const character_id avatar_id = you.getID();
     if( !avatar_id.is_valid() ) {
         return;

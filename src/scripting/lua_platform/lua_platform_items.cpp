@@ -12,7 +12,8 @@ void install_item_api(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_write_fn )
+    const std::function<void()> &require_write_fn,
+    const std::function<time_point()> &current_time )
 {
     sol::state_view lua( services.lua_state() );
     const auto require_item_write = [require_write_fn]() {
@@ -20,7 +21,7 @@ void install_item_api(
     };
     items_service_detail::register_item_services(
         services, lua, current_runtime_generation, current_world_generation,
-        require_read, require_item_write );
+        require_read, require_item_write, current_time );
     items_service_detail::register_inventory_services(
         services, lua, current_runtime_generation, current_world_generation,
         require_read, require_item_write );

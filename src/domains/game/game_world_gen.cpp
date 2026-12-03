@@ -455,7 +455,7 @@ bool game::start_game()
 
     sim_world().new_game = true;
     start_calendar();
-    sim_world().weather.nextweather = calendar::turn;
+    sim_world().weather.nextweather = calendar::now( runtime() );
     sim_world().safe_mode = options_manager::get_option<bool>( g != nullptr ? g->runtime().options() :
         nullptr,  "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
     sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.

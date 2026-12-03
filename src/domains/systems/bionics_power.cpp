@@ -247,8 +247,8 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
                                !connected_solar.empty();
     if( energy_gain == 0_J && solar_powered && !g->is_sheltered( ch.pos_bub() ) ) {
         const weather_type_id &wtype = current_weather( *( ch.world() != nullptr &&
-            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ), ch.pos_abs() );
-        float intensity = incident_sun_irradiance( wtype, calendar::turn ); // W/m2
+                                       ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ), ch.pos_abs() );
+        float intensity = incident_sun_irradiance( wtype, calendar::now( ch.world() ) ); // W/m2
         if( !connected_solar.empty() ) {
             intensity *= connected_solar.front()->type->solar_efficiency;
         }
@@ -478,7 +478,7 @@ void process_bionic_nanobots( Character &ch, const safe_reference<Creature> &cha
             break;
         }
     }
-    if( calendar::once_every( 60_turns ) ) {
+    if( calendar::once_every( ch.world(), 60_turns ) ) {
         if( ch.get_stored_kcal() >= 5 && !damaged_hp_parts.empty() ) {
             const bodypart_id part_to_heal = damaged_hp_parts[ rng( 0, damaged_hp_parts.size() - 1 ) ];
             ch.heal( part_to_heal, 1 );
@@ -515,7 +515,7 @@ void process_bionic_evaporator( Character &ch, const safe_reference<Creature> &c
         }
     }
 
-    if( calendar::once_every( 5_minutes ) ) {
+    if( calendar::once_every( ch.world(), 5_minutes ) ) {
         const w_point weatherPoint = *( *( ch.world() != nullptr &&
                                            ch.world()->weather() != nullptr ? ch.world()->weather() :
                                            g->runtime().weather() ) ).weather_precise;

@@ -197,6 +197,11 @@ sol::table snapshot_point(
     return result;
 }
 
+ccb::sim::WorldRuntime *active_world()
+{
+    return g == nullptr ? nullptr : &g->runtime();
+}
+
 sol::table calendar_snapshot(
     sol::this_state lua )
 {
@@ -205,7 +210,7 @@ sol::table calendar_snapshot(
         state.create_table();
     result["now"] =
         snapshot_point(
-            state, calendar::turn );
+            state, calendar::now( active_world() ) );
     result["turn_zero"] =
         script_time_point::from_native(
             calendar::turn_zero );
@@ -292,7 +297,7 @@ sol::table set_now(
     require_snapshot_point(
         target, api_name );
     const time_point previous =
-        calendar::turn;
+        calendar::now( active_world() );
 
     sol::state_view state( lua );
     if( expected &&
@@ -304,7 +309,7 @@ sol::table set_now(
         } );
     }
 
-    calendar::turn = target;
+    calendar::set_now( *active_world(), target );
     sol::table value =
         state.create_table();
     value["previous"] =
@@ -312,7 +317,7 @@ sol::table set_now(
             state, previous );
     value["current"] =
         snapshot_point(
-            state, calendar::turn );
+            state, calendar::now( active_world() ) );
     value["delta"] =
         script_time_duration::from(
             turn_number( target ) -
@@ -335,7 +340,7 @@ sol::table advance(
         "services.time.advance";
     require_active_game( api_name );
     const std::int64_t current =
-        turn_number( calendar::turn );
+        turn_number( calendar::now( active_world() ) );
     const std::int64_t delta =
         duration.turns();
     const std::int64_t minimum =
@@ -373,12 +378,12 @@ sol::table reschedule_events(
             "services.time.reschedule duration must be within +/-31536000 turns" );
     }
     const std::size_t matched = static_cast<std::size_t>( std::count_if(
-            ( *g->runtime().timed_events() ).get_all().begin(),
-            ( *g->runtime().timed_events() ).get_all().end(),
+                                    ( *active_world()->timed_events() ).get_all().begin(),
+                                    ( *active_world()->timed_events() ).get_all().end(),
     [&key]( const timed_event & event ) {
         return event.key == key;
     } ) );
-    ( *g->runtime().timed_events() ).set_all( key, duration.to_native() );
+    ( *active_world()->timed_events() ).set_all( key, duration.to_native() );
 
     sol::state_view state( lua );
     sol::table value = state.create_table();
@@ -401,7 +406,7 @@ void install_time_api(
         services["time"];
     time.set_function( "now", [require_read]() {
         require_read();
-        return script_time_point::from_native( calendar::turn );
+        return script_time_point::from_native( calendar::now( active_world() ) );
     } );
     time.set_function(
         "snapshot",
@@ -414,7 +419,7 @@ void install_time_api(
                    state,
                    point ?
                    point->to_native() :
-                   calendar::turn );
+                   calendar::now( active_world() ) );
     } );
     time.set_function(
         "calendar",

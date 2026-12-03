@@ -91,7 +91,7 @@ struct field_effect {
     std::string get_message_npc() const {
         return message_npc.translated();
     }
-    effect get_effect( const time_point &start_time = calendar::turn ) const {
+    effect get_effect( const time_point &start_time ) const {
         return effect( effect_source::empty(), &id.obj(), get_duration(), bp, false, intensity,
                        start_time );
     }

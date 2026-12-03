@@ -243,7 +243,7 @@ bool start( Character &who, map &here, const tripoint_bub_ms &tile, const comman
         return ejected;
     }
 
-    item clock( clock_type, calendar::turn );
+    item clock( clock_type, calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
     clock.item_counter = to_turns<int>( duration );
     clock.activate();
     item &placed = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( clock ) );
@@ -297,7 +297,8 @@ void finish_recipe( map &here, const tripoint_bub_ms &tile, const milling_recipe
             break;
         }
     }
-    std::vector<item> products = milling.definition->create_results( batches, &components );
+    std::vector<item> products = milling.definition->create_results( batches, &components,
+                                 calendar::now( here.world() ) );
     if( products.empty() ) {
         return;
     }

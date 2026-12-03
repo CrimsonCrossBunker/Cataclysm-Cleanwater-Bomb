@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "calendar.h"
 #include "item_location.h"
 #include "type_id.h"
 #include "requirements.h"
@@ -231,7 +232,8 @@ struct disassembly_extra {
     bool inventory = false;
 };
 void spill_disassembly_contents( item &value, std::vector<disassembly_extra> *extras );
-void strip_disassembly_contents( item &value, std::vector<disassembly_extra> *extras );
+void strip_disassembly_contents( item &value, std::vector<disassembly_extra> *extras,
+                                 const time_point &now = calendar::turn_zero );
 item_location place_disassembly_result( Character &who, map &here, item_location source,
                                         const tripoint_bub_ms &position );
 void deliver_immediate_disassembly_liquids( Character &who, std::vector<item_location> &liquids );

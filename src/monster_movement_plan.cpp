@@ -40,7 +40,7 @@ monster_movement_plan::monster_movement_plan( monster &source, map &here,
     proposal_( proposal ), source_position_( source.pos_abs() ), origin_( here.get_abs_sub() ),
     previous_goal_( current_goal( source ) ), terrain_( here.ter( here.get_bub( proposal.step ) ) ),
     furniture_( here.furn( here.get_bub( proposal.step ) ) ), source_type_( source.type ),
-    turn_( calendar::turn ), moves_( source.get_moves() ), anger_( source.anger ),
+    turn_( calendar::now( here.world() ) ), moves_( source.get_moves() ), anger_( source.anger ),
     morale_( source.morale ), friendly_( source.friendly ), hp_( source.get_hp() ),
     hallucination_( source.is_hallucination() ),
     effect_pacified_( source.has_effect( effect_pacified ) )
@@ -72,7 +72,8 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
                     ? here.world()->current_map()
                     : g->runtime().current_map() ) ||
         origin_ != here.get_abs_sub() ||
-        turn_ != calendar::turn || proposal.step != proposal_.step || proposal.goal != proposal_.goal ||
+        turn_ != calendar::now( here.world() ) || proposal.step != proposal_.step ||
+        proposal.goal != proposal_.goal ||
         proposal.pacified != proposal_.pacified || proposal.can_open_doors != proposal_.can_open_doors ) {
         return monster_movement_result::stale;
     }

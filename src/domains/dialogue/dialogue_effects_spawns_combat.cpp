@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "calendar.h"
 #include "recipe_categories.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
@@ -203,9 +204,11 @@ talk_effect_fun_t::func f_ranged_attack( bool is_npc )
             tripoint_bub_ms target_pos = c->pos_bub();
             item_location wielded = attacker->get_wielded_item();
             if( wielded && wielded->is_gun() ) {
-                const gun_mode mode = ccb::domains::items::gun_current_mode( *(wielded) );
-                const int available = mode.shots_available( calendar::turn );
-                if( available > 0 && ccb::domains::items::ammo_sufficient( *(wielded),  attacker, available * 2 ) ) {
+                const gun_mode mode = ccb::domains::items::gun_current_mode( *( wielded ) );
+                const int available = mode.shots_available( calendar::now( attacker->world() != nullptr ?
+                                      attacker->world() : d.world() ) );
+                if( available > 0 &&
+                    ccb::domains::items::ammo_sufficient( *( wielded ),  attacker, available * 2 ) ) {
                     attacker->fire_gun( target_map( d, is_npc ), target_pos, mode );
                 }
             }
@@ -713,8 +716,8 @@ talk_effect_fun_t::func f_trigger_event( const JsonObject &jo, std::string_view 
         std::back_inserter( args_str ), [&d]( diag_value_or_var const & sov ) {
             return sov.evaluate( d ).to_string();
         } );
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->events()->send( cata::event::make_dyn( type,
-                args_str ) );
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        rt->events()->send( cata::event::make_dyn( type, args_str, calendar::now( rt ) ) );
     };
 }
 

@@ -176,7 +176,7 @@ bool start_ground_food( Character &who, map &here, const ground_food_target *sel
         return true;
     }
 
-    const item food( food_type, calendar::turn, 1 );
+    const item food( food_type, calendar::now( who.world() ), 1 );
     if( selection ) {
         const auto edibility = allow_consequences ? ccb::domains::character::can_eat( who,  food ) : ccb::domains::character::will_eat( who,  food, false );
         if( !edibility.success() ) {
@@ -229,7 +229,8 @@ bool select_client_ground_food( Character &who, map &here )
     const bool preview = !food_type.is_null() && !who.has_effect( effect_hunger_engorged );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const bool accepted = !preview ||
-                          ccb::domains::character::will_eat( who,  item( food_type, calendar::turn, 1 ), true ).success();
+                          ccb::domains::character::will_eat( who,  item( food_type, calendar::now( who.world() ), 1 ),
+                                  true ).success();
     if( accepted && actor && context ) {
         cata_mp::client_start_consume_ground( target, preview );
     }

@@ -294,7 +294,8 @@ std::optional<int> iuse::purify_water( Character *p, item *purifier, item_locati
 
     for( item *water : liquids ) {
         water->convert( itype_water_purifying_active, p ).poison = 0;
-        ccb::domains::items::set_birthday( *(water),  calendar::turn );
+        ccb::domains::items::set_birthday( *( water ),
+                                           calendar::now( p != nullptr ? p->world() : nullptr ) );
     }
     // We've already consumed the tablets, so don't try to consume them again
     return std::nullopt;

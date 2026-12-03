@@ -340,7 +340,7 @@ void npc::assess_danger()
     if( sees_leader ) {
         last_player_seen_pos = leader->pos_abs();
         last_seen_player_turn = to_turns<int>( 5_minutes );
-        autonomy.leader_seen = calendar::turn;
+        autonomy.leader_seen = calendar::now( world() );
         autonomy.search_origin.reset();
         autonomy.search_goal.reset();
         autonomy.searched_positions.clear();

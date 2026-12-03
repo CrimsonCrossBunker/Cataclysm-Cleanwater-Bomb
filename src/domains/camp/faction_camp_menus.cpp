@@ -68,17 +68,19 @@ static const translation expansion_string = to_translation( " Expansion" );
 static bool update_time_left( std::string &entry, const comp_list &npc_list )
 {
     bool avail = false;
-    Character &player_character = ( !npc_list.empty() && npc_list.front() != nullptr &&
-                                    npc_list.front()->world() != nullptr ) ?
-                                  npc_list.front()->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime &rt = ( !npc_list.empty() && npc_list.front() != nullptr &&
+                                         npc_list.front()->world() != nullptr ) ?
+                                       *npc_list.front()->world() : g->runtime();
+    Character &player_character = rt.player();
+    const time_point now = calendar::now( rt );
     for( const auto &comp : npc_list ) {
         entry += comp->get_name();
-        if( comp->companion_mission_time_ret < calendar::turn ) {
+        if( comp->companion_mission_time_ret < now ) {
             entry +=  _( " [DONE]\n" );
             avail = true;
         } else {
             entry += " [" +
-                     to_string( comp->companion_mission_time_ret - calendar::turn ) +
+                     to_string( comp->companion_mission_time_ret - now ) +
                      _( " left]\n" );
             avail = player_character.has_trait( trait_DEBUG_HS );
         }
@@ -90,11 +92,11 @@ static bool update_time_left( std::string &entry, const comp_list &npc_list )
 }
 
 static bool update_time_fixed( std::string &entry, const comp_list &npc_list,
-                               const time_duration &duration )
+                               const time_duration &duration, const time_point &now )
 {
     bool avail = false;
     for( const auto &comp : npc_list ) {
-        const time_duration elapsed = calendar::turn - comp->companion_mission_time;
+        const time_duration elapsed = now - comp->companion_mission_time;
         entry += "\n  " +  comp->get_name() + " [" + to_string( elapsed ) + " / " +
                  to_string( duration ) + "]";
         avail |= elapsed >= duration;
@@ -106,11 +108,11 @@ static bool update_time_fixed( std::string &entry, const comp_list &npc_list,
 }
 
 static bool update_emergency_recall( std::string &entry, const comp_list &npc_list,
-                                     const time_duration &duration )
+                                     const time_duration &duration, const time_point &now )
 {
     bool avail = false;
     for( const auto &comp : npc_list ) {
-        const time_duration elapsed = calendar::turn - comp->companion_mission_time;
+        const time_duration elapsed = now - comp->companion_mission_time;
         const mission_id miss_id = comp->get_companion_mission().miss_id;
 
         entry += "\n  " + comp->get_name() + " [" + to_string( elapsed ) + " / " +
@@ -206,7 +208,8 @@ void add_standard_dir_mission( basecamp &camp, mission_data &mission_key,
                            entry, npc_list.size() < fmission->positions );
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = fixed_duration ? update_time_fixed( entry, npc_list, *fixed_duration )
+        bool avail = fixed_duration ? update_time_fixed( entry, npc_list, *fixed_duration,
+                     calendar::now( camp.world() ) )
                      : update_time_left( entry, npc_list );
         mission_key.add_return( miss_id, dir_abbr + recover_label, entry, avail );
     }
@@ -298,14 +301,14 @@ void add_crafting_and_visibility_dir_missions( basecamp &camp, mission_data &mis
             }
 
             for( npc_ptr &comp : npcs.second ) {
-                const bool done = comp->companion_mission_time_ret < calendar::turn;
+                const bool done = comp->companion_mission_time_ret < calendar::now( camp.world() );
                 avail |= done;
                 entry += comp->get_name() + " ";
                 if( done ) {
                     entry += _( "[DONE]\n" );
                 } else {
                     entry += " [" +
-                             to_string( comp->companion_mission_time_ret - calendar::turn ) +
+                             to_string( comp->companion_mission_time_ret - calendar::now( camp.world() ) ) +
                              _( " left] " ) + action_of( miss_id.id );
                 }
             }
@@ -561,7 +564,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
                                entry, npc_list.size() < faction_mission_camp_gathering->positions );
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_fixed( entry, npc_list, 3_hours );
+            bool avail = update_time_fixed( entry, npc_list, 3_hours, calendar::now( world() ) );
             mission_key.add_return( miss_id, dir_abbr + _( " Recover Ally from Gathering" ),
                                     entry, avail );
         }
@@ -644,7 +647,7 @@ void basecamp::get_available_missions( mission_data &mission_key, map &here )
                                               "companion who cannot otherwise be recovered.\n\n"
                                               "Companions must be on missions for at least 24 hours before "
                                               "emergency recall becomes available." ) );
-        bool avail = update_emergency_recall( entry, camp_workers, 24_hours );
+        bool avail = update_emergency_recall( entry, camp_workers, 24_hours, calendar::now( world() ) );
         mission_key.add_return( miss_id, _( "Emergency Recall" ),
                                 entry, avail );
     }

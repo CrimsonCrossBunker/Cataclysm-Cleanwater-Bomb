@@ -1291,10 +1291,10 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
     for( int i = 0; i < count; i++ ) {
         if( sp.has_flag( spell_flag::SPAWN_GROUP ) ) {
             std::vector<item> group_items = item_group::items_from( item_group_id( sp.effect_data() ),
-                calendar::turn );
+                                            calendar::now( caster.world() ) );
             granted.insert( granted.end(), group_items.begin(), group_items.end() );
         } else {
-            granted.emplace_back( itype_id( sp.effect_data() ), calendar::turn );
+            granted.emplace_back( itype_id( sp.effect_data() ), calendar::now( caster.world() ) );
         }
     }
 
@@ -1400,7 +1400,7 @@ void spell_effect::timed_event( const spell &sp, Creature &caster, const tripoin
 
     sp.make_sound( caster.pos_bub(), caster );
     ( *( caster.world() != nullptr ? *caster.world() : g->runtime() ).timed_events() ).add( spell_event,
-            calendar::turn + sp.duration_turns( caster ) );
+            calendar::now( caster.world() ) + sp.duration_turns( caster ) );
 }
 
 static bool is_summon_friendly( const spell &sp )
@@ -1543,7 +1543,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
                 caster.world() != nullptr ? caster.world()->options() : ( g != nullptr ? g->runtime().options() :
                     nullptr ) ),  "CROP_GROWTH_SPEED" );
         const time_duration current_effective = iexamine::get_plant_effective_growth_time(
-                *synced_seed, growth_multiplier );
+                *synced_seed, growth_multiplier, calendar::now( here.world() ) );
 
         // Spell fertilization advances the plant by a fixed percentage of its
         // total growth duration, independent of the world crop growth speed option.

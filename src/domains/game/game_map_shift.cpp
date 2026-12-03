@@ -260,7 +260,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     here.spawn_monsters( true, true );
     // updates the weather, if the weather settings are different in the new world
     sim_world().weather.weather_override = WEATHER_NULL;
-    sim_world().weather.set_nextweather( calendar::turn );
+    sim_world().weather.set_nextweather( calendar::now( runtime() ) );
     update_overmap_seen();
     if( undo_shift ) {
         travel_to_dimension( previous_dimension, npc_travellers, {}, std::nullopt, veh );

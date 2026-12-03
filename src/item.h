@@ -107,14 +107,15 @@ class item : public visitable
         item( const item & );
         item &operator=( item && ) noexcept;
         item &operator=( const item & );
-        explicit item( const itype_id &id, time_point turn = calendar::turn, int qty = -1 );
-        explicit item( const itype *type, time_point turn = calendar::turn, int qty = -1 );
+        explicit item( const itype_id &id, time_point turn = calendar::turn_zero, int qty = -1 );
+        explicit item( const itype *type, time_point turn = calendar::turn_zero, int qty = -1 );
         item( const itype_id &id, time_point turn, default_charges_tag );
         item( const itype *type, time_point turn, default_charges_tag );
         item( const itype_id &id, time_point turn, solitary_tag );
         item( const itype *type, time_point turn, solitary_tag );
-        item( const recipe *rec, int qty, item_components items, std::vector<item_comp> selections, bool should_add_faults = false );
-        item( const recipe *rec, int qty, item &component );
+        item( const recipe *rec, int qty, item_components items, std::vector<item_comp> selections,
+              bool should_add_faults = false, time_point turn = calendar::turn_zero );
+        item( const recipe *rec, int qty, item &component, time_point turn = calendar::turn_zero );
         ~item() override;
         safe_reference<item> get_safe_reference();
         const item_uid &uid() const { return uid_; }
@@ -125,7 +126,8 @@ class item : public visitable
         void set_damage( int qty );
         void set_degradation( int qty );
         item split( int qty );
-        static item make_corpse( const mtype_id &mt = string_id<mtype>::NULL_ID(), time_point turn = calendar::turn, const std::string &name = "", int upgrade_time = -1 );
+        static item make_corpse( const mtype_id &mt = string_id<mtype>::NULL_ID(),
+                                 time_point turn = calendar::turn_zero, const std::string &name = "", int upgrade_time = -1 );
         bool is_corpse() const;
         bool is_cash_card() const;
         nc_color color() const;

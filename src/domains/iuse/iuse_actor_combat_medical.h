@@ -61,7 +61,8 @@ class firestarter_actor : public iuse_actor
         bool supports_owned_activation() const override {
             return true;
         }
-        bool valid_activation_choices( const item_activation_choices &choices ) const override;
+        bool valid_activation_choices( const item_activation_choices &choices,
+                                       const time_point &now = calendar::turn_zero ) const override;
         bool query_fire_choices( Character &who, const item &tool, map &here,
                                  tripoint_bub_ms &position, item_activation_choices &choices ) const override;
         std::optional<int> use_with_choices( Character *who, item &tool, map *here,
@@ -114,15 +115,19 @@ class salvage_actor : public iuse_actor
         * cut - thing to cut up, obviously.
         * efficiency - percent of basic components (by mass) to return, normalized at 1.0. 1.0 == 100% returns.
         */
-        static std::map<itype_id, int> salvage_results( item_location cut, double efficiency );
+        static std::map<itype_id, int> salvage_results( item_location cut, double efficiency,
+                const time_point &now );
 
         explicit salvage_actor( const std::string &type = "salvage" ) : iuse_actor( type ) {}
 
         bool supports_owned_activation() const override {
             return true;
         }
-        const salvage_actor *get_salvage_actor() const override { return this; }
-        bool valid_activation_choices( const item_activation_choices &choices ) const override;
+        const salvage_actor *get_salvage_actor() const override {
+            return this;
+        }
+        bool valid_activation_choices( const item_activation_choices &choices,
+                                       const time_point &now = calendar::turn_zero ) const override;
         bool query_salvage_choices( Character &who, const item &tool,
                                     item_activation_choices &choices ) const override;
         bool confirm_salvage_choices( Character &who, const item &tool,

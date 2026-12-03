@@ -253,7 +253,7 @@ std::string craft( item const &it, unsigned int /* quantity */,
             // keep ticking up.
             const time_point pause_start = ccb::domains::items::get_pause_started_at( it );
             const time_point eff_now = pause_start != calendar::before_time_starts
-                                       ? pause_start : calendar::turn;
+                                       ? pause_start : ( g != nullptr ? calendar::now( g->runtime() ) : calendar::turn_zero );
             const time_duration step_dur = ready - pstart;
             time_duration elapsed = eff_now - pstart;
             if( elapsed < 0_seconds ) {
@@ -359,12 +359,13 @@ std::string food_traits( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
     if( it.is_food() ) {
+        const avatar &u = g->runtime().u();
         if( it.has_flag( flag_HIDDEN_POISON ) &&
-            ccb::domains::character::get_greater_skill_or_knowledge_level( g->runtime().u(),
+            ccb::domains::character::get_greater_skill_or_knowledge_level( u,
                     skill_survival ) >= 3 ) {
             return _( " (poisonous)" );
         } else if( it.has_flag( flag_HIDDEN_HALLU ) &&
-                   ccb::domains::character::get_greater_skill_or_knowledge_level( g->runtime().u(),
+                   ccb::domains::character::get_greater_skill_or_knowledge_level( u,
                            skill_survival ) >= 5 ) {
             return _( " (hallucinogenic)" );
         }
@@ -402,8 +403,11 @@ std::string location_closest_city( item const &it, unsigned int /* quantity */,
         if( !map_pos_ms.is_invalid() ) {
             const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
             const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
-            if( g != nullptr && g->runtime().overmaps() != nullptr ) {
-                closest_city = g->runtime().overmaps()->closest_city( map_pos );
+            if( g != nullptr ) {
+                const ccb::sim::WorldRuntime &rt = g->runtime();
+                if( rt.overmaps() != nullptr ) {
+                    closest_city = rt.overmaps()->closest_city( map_pos );
+                }
             }
         }
         if( closest_city.city != nullptr ) {

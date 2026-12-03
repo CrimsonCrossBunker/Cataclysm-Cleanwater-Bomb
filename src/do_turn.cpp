@@ -389,14 +389,14 @@ void update_character_environment( Character &u )
         ccb::domains::character::apply_wetness_morale( u,  weather.temperature );
     }
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( u.world(), 1_minutes ) ) {
         ccb::domains::character::update_morale( u );
     }
 }
 
 void finish_character_turn( Character &u )
 {
-    if( calendar::once_every( 9_turns ) ) {
+    if( calendar::once_every( u.world(), 9_turns ) ) {
         u.check_and_recover_morale();
     }
 
@@ -503,7 +503,7 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
     }
 
     ccb::domains::maps::creature_in_field( m, critter );
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( critter.world(), 1_days ) ) {
         if( critter.has_flag( mon_flag_MILKABLE ) ) {
             critter.refill_udders();
         }
@@ -773,7 +773,8 @@ void overmap_npc_move( game &g_inst, const avatar &u )
                 npcs_need_reload = true;
             }
         }
-        if( !elem->has_omt_destination() && calendar::once_every( 1_hours ) && one_in( 3 ) ) {
+        if( !elem->has_omt_destination() && calendar::once_every( &g_inst.runtime(), 1_hours ) &&
+            one_in( 3 ) ) {
             // travelling destination is reached/not set, try different one
             elem->set_omt_destination();
         }
@@ -850,9 +851,9 @@ void game::handle_progress_ui()
         }();
         if( ff_redraw_due ||
             ( !ff_active && ( first_redraw_since_waiting_started ||
-                              calendar::once_every( std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
+                              calendar::once_every( runtime(), std::min( 1_minutes, wait_refresh_rate ) ) ) ) ) {
             if( ff_redraw_due || first_redraw_since_waiting_started ||
-                calendar::once_every( wait_refresh_rate ) ) {
+                calendar::once_every( runtime(), wait_refresh_rate ) ) {
                 ccb::sim::prompts::redraw_gameplay_ui();
             }
 
@@ -1000,7 +1001,7 @@ void game::simulate_turn_prefix()
         sim_world().gamemode->per_turn();
         // Only the authority advances the calendar; clients observe host time.
         if( cata_mp::should_advance_calendar() ) {
-            calendar::turn += 1_turns;
+            calendar::advance( runtime(), 1_turns );
         }
     }
     if constexpr( cata::lua_platform::is_enabled() ) {
@@ -1021,17 +1022,18 @@ void game::simulate_turn_prefix()
 
     timed_event_manager &timed_events = *runtime().timed_events();
     timed_events.process();
-    runtime().item_wakeups()->process( calendar::turn );
-    if( calendar::once_every( 1_hours ) ) {
+    runtime().item_wakeups()->process( calendar::now( runtime() ) );
+    if( calendar::once_every( runtime(), 1_hours ) ) {
+        get_craft_reservations().bind_world( &runtime() );
         get_craft_reservations().sweep_expired_records();
     }
     runtime().missions()->process_all();
     map &m = runtime().current_map();
-    if( calendar::once_every( 1_days ) && !sim_world().u.in_sleep_state() ) {
+    if( calendar::once_every( runtime(), 1_days ) && !sim_world().u.in_sleep_state() ) {
         ccb::domains::character::maybe_gain_insensitivity( sim_world().u );
     }
     // If controlling a vehicle that is owned by someone else
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( runtime(), 1_minutes ) ) {
         if( sim_world().u.body_state().in_vehicle && sim_world().u.body_state().controlling_vehicle ) {
             vehicle *veh = veh_pointer_or_null( m.veh_at( sim_world().u.pos_bub() ) );
             if( veh && !veh->handle_potential_theft( sim_world().u, true ) ) {
@@ -1053,18 +1055,18 @@ void game::simulate_turn_prefix()
         ccb::domains::character::check_mount_is_spooked( sim_world().u );
     }
     overmapbuffer &omb = *runtime().overmaps();
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( runtime(), 1_days ) ) {
         omb.process_mongroups();
     }
 
     // Move hordes every turn, move_hordes has its own rate limiting
     omb.move_hordes();
     if( !cata_mp::is_client_mode() &&
-        calendar::once_every( time_duration::from_minutes( 2.5 ) ) ) {
+        calendar::once_every( runtime(), time_duration::from_minutes( 2.5 ) ) ) {
         omb.move_nemesis();
     }
 
-    debug_hour_timer.print_time();
+    debug_hour_timer.print_time( &runtime() );
 
     local_player_controller().update_body();
 
@@ -1073,10 +1075,11 @@ void game::simulate_turn_prefix()
     if( !cata_mp::is_client_mode() &&
         options_manager::get_option<bool>( runtime().options(),  "AUTOSAVE" ) &&
         !sim_world().u.is_dead_state() ) {
-        if( calendar::once_every( 1_turns * options_manager::get_option<int>( runtime().options(),
-                "AUTOSAVE_TURNS" ) ) ) {
+        if( calendar::once_every( runtime(),
+                                  1_turns * options_manager::get_option<int>( runtime().options(),
+                                          "AUTOSAVE_TURNS" ) ) ) {
             autosave();
-        } else if( calendar::once_every( 1_minutes ) ) {
+        } else if( calendar::once_every( runtime(), 1_minutes ) ) {
             std::size_t resident_capacity = 0;
             multiplayer_session().visit_resident_maps( m, [&]( const map & terrain ) {
                 const std::size_t width = terrain.getmapsize();
@@ -1155,7 +1158,8 @@ bool game::do_avatar_action_loop()
                 explosion_handler::process_explosions();
                 sounds::process_sound_markers( &sim_world().u );
                 if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
-                    && ( !ccb::domains::character::has_distant_destination( sim_world().u ) || calendar::once_every( 10_seconds ) ) ) {
+                    && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
+                         calendar::once_every( runtime(), 10_seconds ) ) ) {
                     render_mid_step( sim_world().u, m, last_memorized_pos );
                 }
 
@@ -1363,7 +1367,7 @@ void game::simulate_turn_suffix()
     }
     monmove( *this, sim_world().u );
 
-    if( calendar::once_every( time_between_npc_OM_moves ) ) {
+    if( calendar::once_every( runtime(), time_between_npc_OM_moves ) ) {
         overmap_npc_move( *this, sim_world().u );
     }
     if( session.has_regions() ) {
@@ -1393,7 +1397,7 @@ void game::simulate_turn_suffix()
     m.invalidate_visibility_cache();
 
     update_character_environment( sim_world().u );
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( runtime(), 1_minutes ) ) {
         for( npc &guy : all_npcs() ) {
             if( guy.has_native_player_control() ) {
                 continue; // Already advanced with the owned character above.

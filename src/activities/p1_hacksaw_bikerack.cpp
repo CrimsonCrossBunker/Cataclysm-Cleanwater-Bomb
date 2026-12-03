@@ -153,7 +153,7 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
     }
     moves_left = act.moves_left;
     sfx::play_activity_sound( "tool", "hacksaw", sfx::get_heard_volume( target ) );
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a metal sawing tool at work!
         sounds::sound( target, 15, sounds::sound_t::destructive_activity, _( "grnd grnd grnd" ) );
     }
@@ -219,10 +219,10 @@ void hacksaw_activity_actor::finish( player_activity &act, Character &who )
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
-            item byproduct_item( byproduct.item, calendar::turn, amount );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ), amount );
             here.add_item_or_charges( target, byproduct_item );
         } else {
-            item byproduct_item( byproduct.item, calendar::turn );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ) );
             for( int i = 0; i < amount; ++i ) {
                 here.add_item_or_charges( target, byproduct_item );
             }

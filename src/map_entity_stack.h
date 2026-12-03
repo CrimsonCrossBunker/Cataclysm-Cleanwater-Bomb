@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "calendar.h"
 #include "color.h"
 #include "coordinates.h"
 #include "enums.h"
@@ -34,7 +35,7 @@ class map_entity_stack
         int selected_index = 0;
         void make_name_cache();
         void make_distance_string_cache();
-        void make_color_cache();
+        void make_color_cache( const time_point &now );
     public:
         std::vector<entity_group> entities;
         int totalcount;
@@ -45,7 +46,7 @@ class map_entity_stack
         std::string get_selected_name();
         std::string get_selected_distance_string();
         int get_selected_index() const;
-        nc_color get_selected_color();
+        nc_color get_selected_color( const time_point &now );
 
         void select_next();
         void select_prev();

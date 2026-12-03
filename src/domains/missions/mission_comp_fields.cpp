@@ -166,7 +166,8 @@ void talk_function::field_plant( npc &p, const std::string &place )
             } else {
                 used_seed = player_character.use_amount( seed_id, 1 );
             }
-            ccb::domains::items::set_age( used_seed.front(),  0_turns );
+            ccb::domains::items::set_age( used_seed.front(),  0_turns,
+                                          calendar::now( player_character.world() ) );
             bay.add_item_or_charges( plot, used_seed.front() );
             bay.set( plot, north_america::planted_soil( bay.ter( plot ) ), furn_f_plant_seed );
             limiting_number--;
@@ -201,7 +202,7 @@ void collect_harvestable_plants( tinymap &bay, std::vector<itype_id> &plant_type
 
             if( seed != items.end() ) {
                 const islot_seed &seed_data = *seed->type->seed;
-                item tmp( seed_data.fruit_id, calendar::turn );
+                item tmp( seed_data.fruit_id, calendar::now( bay.world() ) );
                 bool check = false;
                 for( const std::string &elem : plant_names ) {
                     if( elem == tmp.type_name( 3 ) ) {
@@ -233,8 +234,8 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
             } );
             if( seed != items.end() ) {
                 const islot_seed &seed_data = *seed->type->seed;
-                const item item_seed = item( seed->type, calendar::turn );
-                item tmp( seed_data.fruit_id, calendar::turn );
+                const item item_seed = item( seed->type, calendar::now( p.world() ) );
+                item tmp( seed_data.fruit_id, calendar::now( p.world() ) );
                 if( tmp.typeId() == selected_plant ) {
                     number_plots++;
 
@@ -330,7 +331,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
     harvest_selected_crop_plots( p, bay, plant_types[plant_index], skillLevel,
                                  number_plots, number_plants, number_seeds );
     bay.save();
-    item tmp( plant_types[plant_index], calendar::turn );
+    item tmp( plant_types[plant_index], calendar::now( p.world() ) );
     int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,
                                       true ) / 250 ) - number_plots );
     bool liquidate = false;
@@ -361,7 +362,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
         player_character.i_add_or_drop( tmp, number_plants );
         add_msg( _( "You receive %d %s…" ), number_plants, plant_names[plant_index] );
     }
-    tmp = item( seed_types[plant_index], calendar::turn );
+    tmp = item( seed_types[plant_index], calendar::now( p.world() ) );
     const islot_seed &seed_data = *tmp.type->seed;
     if( seed_data.spawn_seeds ) {
         if( tmp.count_by_charges() ) {

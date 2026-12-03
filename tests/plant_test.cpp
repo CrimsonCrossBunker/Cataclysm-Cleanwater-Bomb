@@ -646,7 +646,7 @@ TEST_CASE( "plant_vehicle_operations", "[plant][vehicle]" )
         // The reaper decides harvestability from effective growth time, so give
         // the seed enough age to match the harvest furniture.
         item harvest_seed( itype_test_seed_eoc );
-        ccb::domains::items::set_age( harvest_seed,  4_hours );
+        ccb::domains::items::set_age( harvest_seed,  4_hours, calendar::turn );
         here.add_item( *reaper_pos, harvest_seed );
         here.furn_set( *reaper_pos, furn_test_f_plant_harvest );
 
@@ -1006,7 +1006,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_ter_transform",
     // The transform should synchronize to the mature threshold in base time.
     const time_duration expected_effective = mature_threshold;
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, growth_multiplier );
+            *synced_seed, growth_multiplier, calendar::turn );
     CHECK( actual_effective == expected_effective );
     CHECK( ccb::domains::items::birthday( *(synced_seed) ) == calendar::turn - mature_threshold /
            ( growth_multiplier * 2.0f ) );
@@ -1093,7 +1093,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
     REQUIRE( seed != nullptr );
     const float growth_multiplier = here.furn( plot )->plant->growth_multiplier;
     const time_duration before_effective = iexamine::get_plant_effective_growth_time( *seed,
-        growth_multiplier );
+                                           growth_multiplier, calendar::turn );
 
     const spell sp( spell_test_spell_fertilize_plant );
     spell_effect::fertilize_plant( sp, u, plot );
@@ -1101,12 +1101,12 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
     seed = iexamine::get_seed_at( here, plot );
     REQUIRE( seed != nullptr );
     const time_duration after_effective = iexamine::get_plant_effective_growth_time( *seed,
-        growth_multiplier );
+                                          growth_multiplier, calendar::turn );
 
     // The spell should advance the plant by 25% of its total growth duration,
     // regardless of world speed.
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-        seed->type->seed->get_growth_stages();
+                seed->type->seed->get_growth_stages();
     time_duration total_growth_time = 0_seconds;
     for( const auto &stage : growth_stages ) {
         total_growth_time += stage.second;
@@ -1151,7 +1151,7 @@ TEST_CASE( "old_save_crop_actualization_scales_with_speed", "[plant][world_optio
     const float growth_multiplier = here.furn( plot )->plant->growth_multiplier;
     const time_duration expected_effective = 5_seconds * growth_multiplier * 2.0f;
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, growth_multiplier );
+            *synced_seed, growth_multiplier, calendar::turn );
     CHECK( actual_effective == expected_effective );
 }
 
@@ -1195,7 +1195,7 @@ TEST_CASE( "mapgen_crop_actualization_scales_with_speed", "[plant][world_option]
     const float growth_multiplier = here.furn( plot )->plant->growth_multiplier;
     const time_duration expected_effective = 1_seconds * growth_multiplier * 4.0f;
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, growth_multiplier );
+            *synced_seed, growth_multiplier, calendar::turn );
     CHECK( actual_effective == expected_effective );
 }
 
@@ -1245,7 +1245,7 @@ TEST_CASE( "old_save_slow_speed_does_not_regress_stage", "[plant][world_option]"
     // Effective time must be at least the mature threshold to match the visible stage,
     // even though the real age is much smaller.
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, growth_multiplier );
+            *synced_seed, growth_multiplier, calendar::turn );
     CHECK( actual_effective >= mature_threshold );
 }
 
@@ -1644,7 +1644,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     // The migration path deliberately preserves the original birthday (real planting time),
     // so we only check that a valid effective time was created.
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, here.furn( plot )->plant->growth_multiplier );
+            *synced_seed, here.furn( plot )->plant->growth_multiplier, calendar::turn );
     CHECK( actual_effective >= 0_seconds );
 
     // Now test the mature-stage clamp by jumping the furniture forward and migrating again.
@@ -1655,7 +1655,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     synced_seed = iexamine::get_seed_at( here, plot );
     REQUIRE( synced_seed != nullptr );
     const time_duration mature_effective = iexamine::get_plant_effective_growth_time(
-            *synced_seed, here.furn( plot )->plant->growth_multiplier );
+            *synced_seed, here.furn( plot )->plant->growth_multiplier, calendar::turn );
     CHECK( mature_effective >= mature_threshold );
 }
 
@@ -1982,7 +1982,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     supply.charges = 5;
     REQUIRE( machine->add_item( here, machine->part( planter ), supply ) );
     item crop( itype_test_seed_eoc );
-    ccb::domains::items::set_age( crop,  4_hours );
+    ccb::domains::items::set_age( crop,  4_hours, calendar::turn );
     here.add_item( harvesting, crop );
     here.furn_set( harvesting, furn_test_f_plant_harvest );
     plant_event_subscriber sub;
@@ -2153,7 +2153,7 @@ TEST_CASE( "remote_reaper_collects_its_yield_without_using_the_operators_walking
     const tripoint_bub_ms plot = machine->bub_part_pos( here, machine->part( reaper ) );
     REQUIRE( rl_dist( remote.pos_bub(), plot ) > 1 );
     item seed( itype_test_seed_eoc );
-    ccb::domains::items::set_age( seed,  4_hours );
+    ccb::domains::items::set_age( seed,  4_hours, calendar::turn );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_harvest );
     plant_event_subscriber sub;

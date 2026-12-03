@@ -444,7 +444,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     std::string desc = "music";
     /** @EFFECT_PER increases morale bonus when playing an instrument */
     const int morale_effect = fun + fun_bonus * p->get_per();
-    if( morale_effect >= 0 && calendar::once_every( description_frequency ) ) {
+    if( morale_effect >= 0 && calendar::once_every( p->world(), description_frequency ) ) {
         if( !player_descriptions.empty() &&
             p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
             desc = random_entry( player_descriptions ).translated();
@@ -454,7 +454,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
             desc = string_format( pgettext( "play music", "%1$s %2$s" ), p->disp_name( false ),
                                   random_entry( npc_descriptions ) );
         }
-    } else if( morale_effect < 0 && calendar::once_every( 1_minutes ) ) {
+    } else if( morale_effect < 0 && calendar::once_every( p->world(), 1_minutes ) ) {
         // No musical skills = possible morale penalty
         if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
             desc = _( "You produce an annoying sound." );

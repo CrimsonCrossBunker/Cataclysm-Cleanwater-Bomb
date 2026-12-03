@@ -207,15 +207,15 @@ sol::table receive_inventory_items(
     };
     if( group ) {
         item_group::ItemList generated = item_group::items_from( item_group_id( type.value() ),
-            calendar::turn );
+                                         calendar::now( character->world() ) );
         for( item &created : generated ) {
             deliver( created );
         }
     } else {
-        item created( itype_id( type.value() ), calendar::turn );
+        item created( itype_id( type.value() ), calendar::now( character->world() ) );
         if( container_id ) {
             preserve_spawn_location( created );
-            item container( *container_id, calendar::turn );
+            item container( *container_id, calendar::now( character->world() ) );
             created.charges = static_cast<int>( quantity );
             container.put_in( created, pocket_type::CONTAINER );
             deliver( container, false );
@@ -271,7 +271,7 @@ sol::table give_inventory_items(
     }
 
     const itype_id native( type.value() );
-    const item prototype( native, calendar::turn );
+    const item prototype( native, calendar::now( character->world() ) );
     const bool counted_by_charges =
         prototype.count_by_charges();
     if( !counted_by_charges && !options.container &&
@@ -288,16 +288,16 @@ sol::table give_inventory_items(
     for( int index = 0; index < attempts; ++index ) {
         item created;
         if( options.container ) {
-            item contents( native, calendar::turn );
+            item contents( native, calendar::now( character->world() ) );
             contents.charges = static_cast<int>( quantity );
             configure_spawned_inventory_item(
                 contents, options, character->pos_abs() );
-            created = item( *options.container, calendar::turn );
+            created = item( *options.container, calendar::now( character->world() ) );
             created.put_in(
                 contents, pocket_type::CONTAINER );
         } else {
             created = item(
-                          native, calendar::turn,
+                          native, calendar::now( character->world() ),
                           counted_by_charges ?
                           static_cast<int>( quantity ) : -1 );
             configure_spawned_inventory_item(
@@ -360,7 +360,7 @@ sol::table give_inventory_item_group(
     }
     item_group::ItemList generated = item_group::items_from(
                                          item_group_id( group.value() ),
-                                         calendar::turn );
+                                         calendar::now( character->world() ) );
     if( generated.size() > maximum_inventory_group_items ) {
         return make_game_error_result( state, {
             "result_limit",

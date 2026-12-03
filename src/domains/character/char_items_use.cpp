@@ -416,7 +416,8 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     if( !lifetime || !used ||
         ( ( choices || mind_.activity.execution() == activity_execution::authoritative ) &&
           !valid_item_activation_choices( *used, method,
-                                          choices ? *choices : item_activation_choices{} ) ) ) {
+                                          choices ? *choices : item_activation_choices{},
+                                          calendar::now( world() ) ) ) ) {
         return false;
     }
 

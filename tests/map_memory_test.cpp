@@ -727,9 +727,9 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
     REQUIRE( ter_t_grass->connect_to_groups.none() );
     REQUIRE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) );
     REQUIRE( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) );
-    const char32_t grass_symbol = ter_t_grass->symbol();
+    const char32_t grass_symbol = ter_t_grass->symbol( calendar::turn );
     REQUIRE( grass_symbol != 0 );
-    const char32_t chair_symbol = furn_f_chair->symbol();
+    const char32_t chair_symbol = furn_f_chair->symbol( calendar::turn );
     REQUIRE( grass_symbol != chair_symbol );
 
     you.prepare_map_memory_region( abs_p, abs_p );

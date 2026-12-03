@@ -89,8 +89,8 @@ class field_entry
             return is_field_alive() && type.obj().phase == phase_id::GAS && type.obj().percent_spread > 0;
         }
 
-        void initialize_decay();
-        void do_decay();
+        void initialize_decay( const time_point &now );
+        void do_decay( const time_point &now );
 
         std::vector<field_effect> field_effects() const;
 

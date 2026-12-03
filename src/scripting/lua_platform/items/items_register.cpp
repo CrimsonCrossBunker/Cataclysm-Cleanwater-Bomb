@@ -15,7 +15,8 @@ void register_item_core_and_query_services(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_item_write )
+    const std::function<void()> &require_item_write,
+    const std::function<time_point()> &current_time )
 {
     items.set_function(
         "snapshot",
@@ -81,14 +82,15 @@ void register_item_core_and_query_services(
     } );
     items.set_function(
         "update",
-        [current_runtime_generation, current_world_generation, require_item_write](
+        [current_runtime_generation, current_world_generation, require_item_write, current_time](
             sol::this_state lua_state, const game_handle & handle,
     const sol::table & updates ) {
         require_item_write();
         return update_item(
                    lua_state, handle, updates,
                    current_runtime_generation(),
-                   current_world_generation() );
+                   current_world_generation(),
+                   current_time() );
     } );
     items.set_function(
         "modify_battery_charges",
@@ -384,12 +386,13 @@ void register_item_services(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_item_write )
+    const std::function<void()> &require_item_write,
+    const std::function<time_point()> &current_time )
 {
     sol::table items = lua.create_table();
     register_item_core_and_query_services(
         items, current_runtime_generation, current_world_generation,
-        require_read, require_item_write );
+        require_read, require_item_write, current_time );
     register_item_property_and_var_services(
         items, current_runtime_generation, current_world_generation,
         require_read, require_item_write );

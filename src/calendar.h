@@ -18,6 +18,11 @@ class JsonValue;
 struct rl_vec2d;
 class time_duration;
 class time_point;
+namespace ccb::sim
+{
+class TurnClock;
+class WorldRuntime;
+} // namespace ccb::sim
 template<typename T> struct enum_traits;
 
 /** Real world seasons */
@@ -87,8 +92,8 @@ namespace calendar
 {
 /**
  * Predicate to handle rate-limiting. Returns `true` after every @p event_frequency duration.
+ * The clock/world/time_point overloads are declared after time_point is defined below.
  */
-bool once_every( const time_duration &event_frequency );
 
 /**
  * A number that represents the longest possible action.
@@ -139,7 +144,6 @@ std::string name_season( season_type s );
 
 extern time_point start_of_cataclysm;
 extern time_point start_of_game;
-extern time_point turn;
 extern season_type initial_season;
 
 } // namespace calendar
@@ -571,6 +575,20 @@ constexpr time_point turn_zero = time_point::from_turn( 0 );
  * Largest possible time point. About 69 years after turn_zero
  */
 constexpr time_point turn_max = time_point::from_turn( INT_MAX );
+
+/** Current simulation time of an explicit turn clock / world runtime. */
+time_point now( const ccb::sim::TurnClock &clock ) noexcept;
+time_point now( const ccb::sim::WorldRuntime &rt ) noexcept;
+time_point now( const ccb::sim::WorldRuntime *rt ) noexcept;
+void set_now( ccb::sim::TurnClock &clock, const time_point &tp ) noexcept;
+void set_now( ccb::sim::WorldRuntime &rt, const time_point &tp ) noexcept;
+void advance( ccb::sim::WorldRuntime &rt, const time_duration &delta ) noexcept;
+
+/** Rate-limiting predicates against an explicit time source. */
+bool once_every( const time_point &current, const time_duration &event_frequency );
+bool once_every( const ccb::sim::TurnClock &clock, const time_duration &event_frequency );
+bool once_every( const ccb::sim::WorldRuntime &rt, const time_duration &event_frequency );
+bool once_every( const ccb::sim::WorldRuntime *rt, const time_duration &event_frequency );
 
 } // namespace calendar
 

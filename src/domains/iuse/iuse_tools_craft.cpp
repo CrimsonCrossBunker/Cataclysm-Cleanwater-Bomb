@@ -697,7 +697,7 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
     if( !it ) {
         return std::nullopt;
     }
-    craft_resolve_overdue_passive( *it, calendar::turn, craft_loc );
+    craft_resolve_overdue_passive( *it, calendar::now( p->world() ), craft_loc );
     if( !craft_loc || !craft_loc.get_item() ) {
         return std::nullopt;
     }

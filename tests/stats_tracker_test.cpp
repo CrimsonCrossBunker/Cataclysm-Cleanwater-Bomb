@@ -968,7 +968,7 @@ TEST_CASE( "achievements_tracker_in_game", "[stats]" )
 
     const cata::event avatar_zombie_kill =
         dynamic_event
-        ? cata::event::make_dyn( event_type::character_kills_monster, args )
+        ? cata::event::make_dyn( event_type::character_kills_monster, args, calendar::turn )
         : cata::event::make<event_type::character_kills_monster>( u_id, mon_zombie, 0 );
     get_event_bus().send_with_talker( get_player_character().as_character(), dummy_monster.as_monster(),
                                       avatar_zombie_kill );

@@ -54,6 +54,13 @@ static const activity_id ACT_WORKOUT_LIGHT( "ACT_WORKOUT_LIGHT" );
 static const activity_id ACT_WORKOUT_MODERATE( "ACT_WORKOUT_MODERATE" );
 static const morale_type morale_feeling_good( "morale_feeling_good" );
 
+bool workout_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const workout_activity_actor &w_actor = static_cast<const workout_activity_actor &>( other );
+    return ( location == w_actor.location && calendar::now( who.world() ) - stop_time <= 10_minutes );
+}
+
 void workout_activity_actor::start( player_activity &act, Character &who )
 {
     if( who.get_sleepiness() > sleepiness_levels::DEAD_TIRED ) {
@@ -191,18 +198,18 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
             who.mod_sleepiness( 1 );
             who.mod_thirst( 1 );
         }
-        if( calendar::once_every( 16_minutes / intensity_modifier ) ) {
+        if( calendar::once_every( who.world(), 16_minutes / intensity_modifier ) ) {
             //~ heavy breathing when exercising
             std::string huff = _( "yourself huffing and puffing!" );
             sounds::sound( location + tripoint::east, 2 * intensity_modifier, sounds::sound_t::speech, huff,
                            true );
         }
         // morale bonus kicks in gradually after 5 minutes of exercise
-        if( calendar::once_every( 2_minutes ) &&
+        if( calendar::once_every( who.world(), 2_minutes ) &&
             ( ( elapsed + act.moves_total - act.moves_left ) * 1_turns / 100 ) > 5_minutes ) {
             who.add_morale( morale_feeling_good, intensity_modifier, 20, 6_hours, 30_minutes );
         }
-        if( calendar::once_every( 2_minutes ) ) {
+        if( calendar::once_every( who.world(), 2_minutes ) ) {
             add_msg_debug_if( who.world() != nullptr ? &who == &who.world()->player() :
                               ( g != nullptr && &who == &g->runtime().player() ),
                               debugmode::DF_ACT_WORKOUT, ccb::domains::character::activity_level_str( who ) );
@@ -227,9 +234,9 @@ void workout_activity_actor::finish( player_activity &act, Character &who )
     }
 }
 
-void workout_activity_actor::canceled( player_activity &/*act*/, Character &/*who*/ )
+void workout_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
-    stop_time = calendar::turn;
+    stop_time = calendar::now( who.world() );
 }
 
 bool workout_activity_actor::query_keep_training( player_activity &act, Character &who )

@@ -471,11 +471,11 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
 
 void runtime_process_tasks()
 {
-    const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( !owner || !owner->world_is_ready ) {
             continue;
         }
+        const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
         retire_invalid_tasks( *owner );
         // Snapshot this pass, but keep unstarted tasks cancellable and visible
         // to queries until immediately before their own dispatch.

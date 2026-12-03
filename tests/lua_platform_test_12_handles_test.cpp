@@ -1,6 +1,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
+#include <calendar.h>
 #include <character.h>
 #include <character_id.h>
 #include <condition.h>
@@ -440,7 +441,9 @@ TEST_CASE( "lua_platform_vehicle_cargo_requires_part_handle_not_index",
         return runtime;
     }, []() {
         return std::size_t( 1 );
-    }, []() {}, []() {} );
+    }, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const sol::table item_services = services["items"];
     REQUIRE( item_services.valid() );
@@ -599,7 +602,10 @@ TEST_CASE( "lua_platform_item_page_is_the_only_public_traversal_entry",
         return std::size_t( 1 );
     },
     []() {},
-    []() {} );
+    []() {},
+    []() {
+        return calendar::turn;
+    } );
 
     const sol::table items = services["items"];
     REQUIRE( items.valid() );
@@ -751,6 +757,8 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     cata::lua_platform::install_item_api(
     services, current_runtime, current_world, []() {}, [&]() {
         ++write_gate_calls;
+    }, []() {
+        return calendar::turn;
     } );
 
     const sol::protected_function remove_type =
@@ -877,6 +885,8 @@ TEST_CASE( "lua_platform_inventory_consume_by_type_matches_native_talker_search"
     cata::lua_platform::install_item_api(
     services, current_runtime, current_world, []() {}, [&]() {
         ++write_gate_calls;
+    }, []() {
+        return calendar::turn;
     } );
     const sol::protected_function consume =
         services["inventory"]["consume_by_type"];
@@ -1040,7 +1050,9 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const sol::table holder = lua.create_table_with(
                                   "kind", "character",
@@ -1291,7 +1303,9 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const sol::protected_function has_items_sum =
         services["inventory"]["has_items_sum"];
 
@@ -1673,7 +1687,9 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     using item_amount_row = std::pair<const char *, double>;
     const auto run_native_effect = [&]( const std::string & selector,
@@ -2000,7 +2016,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     cata::lua_platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     cata::lua_platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const sol::protected_function has_items =
         services["inventory"]["has_items"];
     const sol::protected_function category_count =

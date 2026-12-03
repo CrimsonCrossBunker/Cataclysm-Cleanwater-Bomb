@@ -356,7 +356,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
                                  u, {}, recipe_time_flag::ignore_proficiencies );
             time_to_disassemble_once += time * stack.second;
             if( stack.first->typeId() == itype_disassembly ) {
-                item test( uncraft_recipe.result(), calendar::turn, 1 );
+                item test( uncraft_recipe.result(), calendar::now( u.world() ), 1 );
                 time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves(
                                                      test, u ) * stack.second;
             } else {

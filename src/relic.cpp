@@ -546,26 +546,28 @@ bool relic::has_recharge() const
 
 // checks if the relic is in the appropriate location to be able to recharge from the weather.
 // does not check the weather type, that job is relegated to the switch in relic::try_recharge()
-static bool can_recharge_solar( const item &it, Character *carrier, const tripoint_bub_ms &pos )
+static bool can_recharge_solar( const item &it, Character *carrier, const tripoint_bub_ms &pos,
+                                const time_point &now )
 {
     const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
                         carrier->world()->active_map_context() != nullptr )
                       ? carrier->world()->current_map()
                       : g->runtime().current_map();
-    return here.is_outside( pos ) && is_day( calendar::turn ) &&
+    return here.is_outside( pos ) && is_day( now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
 
 // checks if the relic is in the appropriate location to be able to recharge from the weather.
 // does not check the weather type, that job is relegated to the switch in relic::try_recharge()
-static bool can_recharge_lunar( const item &it, Character *carrier, const tripoint_bub_ms &pos )
+static bool can_recharge_lunar( const item &it, Character *carrier, const tripoint_bub_ms &pos,
+                                const time_point &now )
 {
     const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
                         carrier->world()->active_map_context() != nullptr )
                       ? carrier->world()->current_map()
                       : g->runtime().current_map();
-    return here.is_outside( pos ) && is_night( calendar::turn ) &&
+    return here.is_outside( pos ) && is_night( now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
@@ -585,7 +587,8 @@ static bool can_recharge_forest( Character *carrier, const tripoint_bub_ms &pos 
            !omb.is_in_city( omt_were_at );
 }
 
-void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_ms &pos )
+void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_ms &pos,
+                          const time_point &now )
 {
     if( charge.regenerate_ammo && item_can_not_load_ammo( parent ) ) {
         return;
@@ -606,7 +609,7 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::SOLAR_SUNNY: {
-            if( can_recharge_solar( parent, carrier, pos ) &&
+            if( can_recharge_solar( parent, carrier, pos, now ) &&
                 ( carrier != nullptr &&
                   carrier->world() != nullptr ? carrier->world() :
                   &g->runtime() )->weather()->weather_id->light_modifier >= 0 ) {
@@ -615,29 +618,29 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::LUNAR : {
-            if( can_recharge_lunar( parent, carrier, pos ) &&
-                get_moon_phase( calendar::turn ) >= MOON_NEW &&
-                get_moon_phase( calendar::turn ) <= MOON_WANING_CRESCENT ) {
+            if( can_recharge_lunar( parent, carrier, pos, now ) &&
+                get_moon_phase( now ) >= MOON_NEW &&
+                get_moon_phase( now ) <= MOON_WANING_CRESCENT ) {
                 charge.accumulate_charge( parent );
             }
             return;
         }
         case relic_recharge_type::FULL_MOON : {
-            if( can_recharge_lunar( parent, carrier, pos ) &&
-                get_moon_phase( calendar::turn ) == MOON_FULL ) {
+            if( can_recharge_lunar( parent, carrier, pos, now ) &&
+                get_moon_phase( now ) == MOON_FULL ) {
                 charge.accumulate_charge( parent );
             }
             return;
         }
         case relic_recharge_type::NEW_MOON : {
-            if( can_recharge_lunar( parent, carrier, pos ) &&
-                get_moon_phase( calendar::turn ) == MOON_NEW ) {
+            if( can_recharge_lunar( parent, carrier, pos, now ) &&
+                get_moon_phase( now ) == MOON_NEW ) {
                 charge.accumulate_charge( parent );
             }
             return;
         }
         case relic_recharge_type::SOLAR_CLOUDY: {
-            if( can_recharge_solar( parent, carrier, pos ) &&
+            if( can_recharge_solar( parent, carrier, pos, now ) &&
                 ( carrier != nullptr &&
                   carrier->world() != nullptr ? carrier->world() :
                   &g->runtime() )->weather()->weather_id->light_modifier < 0 ) {
@@ -771,7 +774,8 @@ int relic_procgen_data::power_level( const fake_spell &sp ) const
     return 0;
 }
 
-item relic_procgen_data::create_item( const relic_procgen_data::generation_rules &rules ) const
+item relic_procgen_data::create_item( const relic_procgen_data::generation_rules &rules,
+                                      const time_point &now ) const
 {
     const itype_id *it_id = item_weights.pick();
     if( it_id == nullptr ) {
@@ -779,7 +783,7 @@ item relic_procgen_data::create_item( const relic_procgen_data::generation_rules
         return null_item_reference();
     }
 
-    item it( *it_id, calendar::turn );
+    item it( *it_id, now );
 
     ccb::domains::items::overwrite_relic( it,  generate( rules, *it_id ) );
 

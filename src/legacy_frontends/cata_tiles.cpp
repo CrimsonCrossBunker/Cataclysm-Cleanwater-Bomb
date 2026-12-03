@@ -3416,15 +3416,15 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
             const furn_str_id fid( found_id );
             if( fid.is_valid() ) {
                 const furn_t &f = fid.obj();
-                sym = f.symbol();
-                col = f.color();
+                sym = f.symbol( calendar::turn );
+                col = f.color( calendar::turn );
             }
         } else if( category == TILE_CATEGORY::TERRAIN ) {
             const ter_str_id tid( found_id );
             if( tid.is_valid() ) {
                 const ter_t &t = tid.obj();
-                sym = t.symbol();
-                col = t.color();
+                sym = t.symbol( calendar::turn );
+                col = t.color( calendar::turn );
             }
         } else if( category == TILE_CATEGORY::MONSTER ) {
             const mtype_id mid( found_id );

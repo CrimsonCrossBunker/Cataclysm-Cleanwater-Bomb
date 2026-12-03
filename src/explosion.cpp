@@ -660,7 +660,7 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
             tiles.resize( std::min( static_cast<int>( tiles.size() ), qty ) );
 
             for( const tripoint_bub_ms &e : tiles ) {
-                m->add_item_or_charges( e, item( shr.drop, calendar::turn, item::solitary_tag{} ) );
+                m->add_item_or_charges( e, item( shr.drop, calendar::now( m->world() ), item::solitary_tag{} ) );
             }
         }
     }
@@ -823,7 +823,7 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
             here.add_item_or_charges( p, critter.to_item() );
             for( auto &ammodef : critter.ammo ) {
                 if( ammodef.second > 0 ) {
-                    here.spawn_item( p, ammodef.first, 1, ammodef.second, calendar::turn );
+                    here.spawn_item( p, ammodef.first, 1, ammodef.second, calendar::now( here.world() ) );
                 }
             }
             g->remove_zombie( critter );

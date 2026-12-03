@@ -123,14 +123,14 @@ static constexpr double COOK_SALVAGE_THRESHOLD = 0.5;
 static constexpr double COOK_ROT_MITIGATION = 0.85;
 
 static void set_temp_rot( item &newit, const double relative_rot, const bool should_heat,
-                          const double rot_mitigation )
+                          const double rot_mitigation, const time_point &now )
 {
     if( ccb::domains::items::has_temperature( newit ) ) {
         if( ccb::domains::items::goes_bad( newit ) ) {
             if( rot_mitigation < 1.0 && !newit.has_flag( flag_PROCESSING_RESULT ) ) {
-                ccb::domains::items::set_relative_rot( newit,  relative_rot * rot_mitigation );
+                ccb::domains::items::set_relative_rot( newit,  relative_rot * rot_mitigation, now );
             } else {
-                ccb::domains::items::set_relative_rot( newit,  relative_rot );
+                ccb::domains::items::set_relative_rot( newit,  relative_rot, now );
             }
         }
         if( should_heat ) {
@@ -154,10 +154,11 @@ static void prepare_craft_results( Character &guy, std::vector < item > &results
         // todo: set this up recursively, who knows what kinda crafts will need it
         if( !it.empty() ) {
             for( item *new_content : it.all_items_top() ) {
-                set_temp_rot( *new_content, relative_rot, should_heat, rot_mitigation );
+                set_temp_rot( *new_content, relative_rot, should_heat, rot_mitigation,
+                              calendar::now( guy.world() ) );
             }
         }
-        set_temp_rot( it, relative_rot, should_heat, rot_mitigation );
+        set_temp_rot( it, relative_rot, should_heat, rot_mitigation, calendar::now( guy.world() ) );
         it.set_owner( guy.get_faction()->id );
     }
 
@@ -395,7 +396,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
             add_msg( _( "You finish practicing %s." ), making.result_name() );
             // practice recipes don't produce a result item
         } else if( !making.result().is_null() ) {
-            newits = making.create_results( batch_size, &used );
+            newits = making.create_results( batch_size, &used, calendar::now( char_self.world() ) );
             if( add_faults_to_results ) {
                 for( item &craft_result : newits ) {
                     ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
@@ -494,7 +495,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
         }
 
         if( making.has_byproducts() ) {
-            completion.pending = making.create_byproducts( batch_size );
+            completion.pending = making.create_byproducts( batch_size, calendar::now( char_self.world() ) );
             prepare_craft_results( char_self, completion.pending, relative_rot, should_heat, rot_mitigation );
         }
         completion.allow_wield = false;

@@ -277,7 +277,7 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
     auto [new_goal, new_score] = decision_tree.tick_full( &oracle );
     const auto failed_goal = who.autonomy.failed_actions.find( new_goal );
     if( who.is_player_ally() && failed_goal != who.autonomy.failed_actions.end() &&
-        failed_goal->second > calendar::turn ) {
+        failed_goal->second > calendar::now( who.world() ) ) {
         if( ai_cache.committed_goal == new_goal ) {
             who.clear_committed_goal();
         }
@@ -306,7 +306,7 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
             action = npc_pause;
         }
     } else if( new_goal == "camp_work" ) {
-        who.last_job_scan = calendar::turn;
+        who.last_job_scan = calendar::now( who.world() );
         action = who.find_job_to_perform() ? npc_player_activity : npc_worker_downtime;
     } else if( new_goal == "return_to_camp" ) {
         if( who.assigned_camp ) {
@@ -423,7 +423,8 @@ static bool select_npc_idle_or_loot_action( npc &who, const Character &player_ch
     }
     if( who.assigned_camp && who.mission != NPC_MISSION_CAMP_RESIDENT &&
         !who.guard_pos && who.get_attitude() != NPCATT_ACTIVITY ) {
-        if( who.has_job() && calendar::once_every( 10_minutes ) && who.find_job_to_perform() ) {
+        if( who.has_job() && calendar::once_every( who.world(), 10_minutes ) &&
+            who.find_job_to_perform() ) {
             action = npc_player_activity;
         } else {
             action = npc_worker_downtime;

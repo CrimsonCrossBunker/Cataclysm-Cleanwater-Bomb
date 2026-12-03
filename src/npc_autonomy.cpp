@@ -8,6 +8,7 @@
 #include "avatar.h"
 #include "activity_type.h"
 #include "bodypart.h"
+#include "calendar.h"
 #include "character_attire.h"
 #include "craft_reservation.h"
 #include "game.h"
@@ -65,14 +66,14 @@ double npc::autonomous_decision_score( const std::string &action, double urgency
                                        int move_cost, double risk ) const
 {
     const auto failed = autonomy.failed_actions.find( action );
-    if( failed != autonomy.failed_actions.end() && calendar::turn < failed->second ) {
+    if( failed != autonomy.failed_actions.end() && calendar::now( world() ) < failed->second ) {
         return -1.0;
     }
     const auto serviced = autonomy.serviced_actions.find( action );
     const int waiting = serviced == autonomy.serviced_actions.end() ? 30 :
-                        to_seconds<int>( calendar::turn - serviced->second );
+                        to_seconds<int>( calendar::now( world() ) - serviced->second );
     return npc_autonomy::action_score( urgency, move_cost, risk,
-                                       autonomy.decision == action && calendar::turn < autonomy.decision_until,
+                                       autonomy.decision == action && calendar::now( world() ) < autonomy.decision_until,
                                        waiting );
 }
 
@@ -80,11 +81,11 @@ void npc::autonomous_decision_result( const std::string &action, bool succeeded 
 {
     if( succeeded ) {
         autonomy.failed_actions.erase( action );
-        autonomy.serviced_actions[action] = calendar::turn;
+        autonomy.serviced_actions[action] = calendar::now( world() );
         autonomy.decision = action;
-        autonomy.decision_until = calendar::turn + 3_seconds;
+        autonomy.decision_until = calendar::now( world() ) + 3_seconds;
     } else {
-        autonomy.failed_actions[action] = calendar::turn + 3_seconds;
+        autonomy.failed_actions[action] = calendar::now( world() ) + 3_seconds;
         if( autonomy.decision == action ) {
             autonomy.decision.clear();
         }
@@ -103,9 +104,9 @@ int npc::autonomous_reserved_damage( const Creature &target ) const
         const auto person = weak.lock();
         const npc *other = person ? dynamic_cast<const npc *>( person.get() ) : nullptr;
         if( !other || other == this || !is_autonomy_teammate( *other ) || other->is_dead_state() ||
-            other->in_sleep_state() || other->autonomy.attack_until <= calendar::turn ||
-            other->autonomy.recovering_until > calendar::turn ||
-            other->autonomy.withdrawing_until > calendar::turn ) {
+            other->in_sleep_state() || other->autonomy.attack_until <= calendar::now( world() ) ||
+            other->autonomy.recovering_until > calendar::now( world() ) ||
+            other->autonomy.withdrawing_until > calendar::now( world() ) ) {
             continue;
         }
         const auto reserved = other->autonomy.attack_target.lock();
@@ -123,7 +124,7 @@ void npc::autonomous_reserve_attack( const Creature &target, int damage )
 {
     autonomy.attack_target = g->shared_from<Creature>( target );
     autonomy.committed_damage = std::max( 0, damage );
-    autonomy.attack_until = calendar::turn + 1_seconds;
+    autonomy.attack_until = calendar::now( world() ) + 1_seconds;
 }
 
 bool npc::autonomous_position_reserved( const tripoint_abs_ms &position, bool seat ) const
@@ -140,7 +141,7 @@ bool npc::autonomous_position_reserved( const tripoint_abs_ms &position, bool se
         }
         const auto &goal = seat ? other.autonomy.seat_goal : other.autonomy.tactical_goal;
         const time_point until = seat ? other.autonomy.seat_until : other.autonomy.position_until;
-        if( goal && *goal == position && until > calendar::turn && sees( here, other ) ) {
+        if( goal && *goal == position && until > calendar::now( world() ) && sees( here, other ) ) {
             return true;
         }
     }
@@ -150,12 +151,12 @@ bool npc::autonomous_position_reserved( const tripoint_abs_ms &position, bool se
 void npc::refresh_autonomous_inventory( bool force )
 {
     if( !force && autonomy.inventory_checked != calendar::before_time_starts &&
-        calendar::turn >= autonomy.inventory_checked &&
-        calendar::turn - autonomy.inventory_checked <
+        calendar::now( world() ) >= autonomy.inventory_checked &&
+        calendar::now( world() ) - autonomy.inventory_checked <
         npc_autonomy::cadence( 30_seconds, getID().get_value() ) ) {
         return;
     }
-    autonomy.inventory_checked = calendar::turn;
+    autonomy.inventory_checked = calendar::now( world() );
     autonomy.quantities.clear();
     autonomy.tool_qualities.clear();
     autonomy.ammunition.clear();
@@ -427,7 +428,7 @@ bool npc::autonomous_patient_reserved( const Character &patient ) const
         if( &other != this && !other.is_dead_state() && is_autonomy_teammate( other ) &&
             other.autonomy.rescue_patient &&
             *other.autonomy.rescue_patient == patient.getID() && sees( here, other ) &&
-            ( calendar::turn < other.autonomy.rescue_until ||
+            ( calendar::now( world() ) < other.autonomy.rescue_until ||
               other.Character::has_activity( firstaid ) ) ) {
             return true;
         }
@@ -490,7 +491,7 @@ bool npc::autonomous_target_reserved( const item &it ) const
     for( const npc &other : g->all_npcs() ) {
         if( &other != this && !other.is_dead() && is_autonomy_teammate( other ) &&
             ( ( other.fetching_item && other.wanted_item && &*other.wanted_item == &it ) ||
-              ( calendar::turn < other.autonomy.weapon_goal_until &&
+              ( calendar::now( world() ) < other.autonomy.weapon_goal_until &&
                 other.autonomy.weapon_goal && &*other.autonomy.weapon_goal == &it ) ) &&
             sees( here, other ) ) {
             return true;
@@ -617,7 +618,8 @@ bool score_autonomous_weapon_candidate( npc &guy, const map &here, const tripoin
         return true;
     }
     item_location location( map_cursor( p ), &candidate );
-    if( calendar::turn < guy.autonomy.failed_weapon_until && location == guy.autonomy.failed_weapon ) {
+    if( calendar::now( here.world() ) < guy.autonomy.failed_weapon_until &&
+        location == guy.autonomy.failed_weapon ) {
         return true;
     }
     if( ++scored_weapons > max_scored_weapons ) {
@@ -652,7 +654,8 @@ bool score_autonomous_weapon_candidate( npc &guy, const map &here, const tripoin
     } else if( !npc_autonomy::worthwhile_upgrade( current, value ) ) {
         return true;
     }
-    if( calendar::turn < guy.autonomy.weapon_goal_until && location == guy.autonomy.weapon_goal ) {
+    if( calendar::now( here.world() ) < guy.autonomy.weapon_goal_until &&
+        location == guy.autonomy.weapon_goal ) {
         score *= 1.05;
     }
     if( score > best_score ) {
@@ -669,7 +672,7 @@ bool execute_autonomous_weapon_pickup( npc &guy, const map &here, item_location 
 {
     const auto failed = [&]() {
         guy.autonomy.failed_weapon = best;
-        guy.autonomy.failed_weapon_until = calendar::turn + 3_seconds;
+        guy.autonomy.failed_weapon_until = calendar::now( here.world() ) + 3_seconds;
         guy.autonomy.weapon_goal = {};
         return false;
     };
@@ -693,7 +696,7 @@ bool execute_autonomous_weapon_pickup( npc &guy, const map &here, item_location 
             return failed();
         }
         guy.autonomy.weapon_goal = best;
-        guy.autonomy.weapon_goal_until = calendar::turn + 3_seconds;
+        guy.autonomy.weapon_goal_until = calendar::now( here.world() ) + 3_seconds;
         guy.autonomy.reason = _( "正在靠近能应对当前敌人的武器。" );
         guy.autonomous_announce( "weapon", _( "我去拿那把武器，掩护我一下。" ) );
         guy.move_to_next();
@@ -890,13 +893,13 @@ bool npc::autonomous_announce( const std::string &action, const std::string &lin
     const time_duration spacing = urgent ? 2_seconds : 10_seconds;
     const auto previous = autonomy.announced_actions.find( action );
     if( ( autonomy.announcement_checked != calendar::before_time_starts &&
-          calendar::turn - autonomy.announcement_checked < spacing ) ||
+          calendar::now( world() ) - autonomy.announcement_checked < spacing ) ||
         ( previous != autonomy.announced_actions.end() &&
-          calendar::turn - previous->second < 1_minutes ) ) {
+          calendar::now( world() ) - previous->second < 1_minutes ) ) {
         return false;
     }
-    autonomy.announcement_checked = calendar::turn;
-    autonomy.announced_actions[action] = calendar::turn;
+    autonomy.announcement_checked = calendar::now( world() );
+    autonomy.announced_actions[action] = calendar::now( world() );
     say( line );
     return true;
 }
@@ -932,10 +935,10 @@ bool npc::autonomous_follow_maintenance()
         fetching_item = false;
         wanted_item = {};
     }
-    if( calendar::turn - autonomy.maintenance_checked < 2_seconds ) {
+    if( calendar::now( world() ) - autonomy.maintenance_checked < 2_seconds ) {
         return false;
     }
-    autonomy.maintenance_checked = calendar::turn;
+    autonomy.maintenance_checked = calendar::now( world() );
     refresh_autonomous_inventory();
     const item_location weapon = get_wielded_item();
     // Restore the ability to fight before optional housekeeping, even when separated.
@@ -965,7 +968,7 @@ bool npc::autonomous_follow_maintenance()
         if( ( task == 2 || task == 4 ) && !together ) {
             continue;
         }
-        autonomy.serviced_actions.try_emplace( actions[task], calendar::turn - 30_seconds );
+        autonomy.serviced_actions.try_emplace( actions[task], calendar::now( world() ) - 30_seconds );
         choices.push_back( { actions[task], task,
                              autonomous_decision_score( actions[task], priorities[task],
                                      task == 0 ? 300 : 100 ) } );
@@ -980,9 +983,9 @@ bool npc::autonomous_follow_maintenance()
         bool acted = false;
         switch( choice.task ) {
             case 0:
-                if( has_new_items || calendar::turn - autonomy.equipment_checked >=
+                if( has_new_items || calendar::now( world() ) - autonomy.equipment_checked >=
                     npc_autonomy::cadence( 30_seconds, getID().get_value() ) ) {
-                    autonomy.equipment_checked = calendar::turn;
+                    autonomy.equipment_checked = calendar::now( world() );
                     has_new_items = false;
                     acted = autonomous_equipment_step() || wield_better_weapon();
                     has_new_items = acted;
@@ -999,9 +1002,9 @@ bool npc::autonomous_follow_maintenance()
                 break;
             case 4:
                 if( rules.has_flag( ally_rule::allow_pick_up ) &&
-                    calendar::turn - autonomy.loot_checked >=
+                    calendar::now( world() ) - autonomy.loot_checked >=
                     npc_autonomy::cadence( 2_seconds, getID().get_value() ) ) {
-                    autonomy.loot_checked = calendar::turn;
+                    autonomy.loot_checked = calendar::now( world() );
                     find_item();
                     if( fetching_item ) {
                         autonomy.reason = _( "Collecting useful supplies nearby." );
@@ -1051,7 +1054,7 @@ tripoint_bub_ms npc::autonomous_follow_position()
                std::find( reserved_positions.begin(), reserved_positions.end(), p ) ==
                reserved_positions.end();
     };
-    if( autonomy.follow_goal && calendar::turn - autonomy.follow_checked < 2_seconds ) {
+    if( autonomy.follow_goal && calendar::now( world() ) - autonomy.follow_checked < 2_seconds ) {
         const tripoint_bub_ms cached = here.get_bub( *autonomy.follow_goal );
         if( available( cached ) ) {
             if( cached == pos_bub() ) {
@@ -1070,7 +1073,7 @@ tripoint_bub_ms npc::autonomous_follow_position()
             }
         }
     }
-    autonomy.follow_checked = calendar::turn;
+    autonomy.follow_checked = calendar::now( world() );
     for( const tripoint_bub_ms &p : here.points_in_radius( leader, distance ) ) {
         if( !available( p ) ) {
             continue;

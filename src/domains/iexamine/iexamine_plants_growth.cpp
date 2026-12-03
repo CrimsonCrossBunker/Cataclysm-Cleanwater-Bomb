@@ -252,12 +252,14 @@ void iexamine::set_plant_effective_growth_turns( item &seed, int turns )
 }
 
 void iexamine::set_plant_effective_growth_time( item &seed, time_duration effective,
-        float growth_multiplier, float crop_growth_speed )
+        float growth_multiplier, float crop_growth_speed,
+        const ccb::sim::WorldRuntime *rt )
 {
     effective = std::max( 0_seconds, effective );
     set_plant_effective_growth_turns( seed, to_turns<int>( effective ) );
     if( growth_multiplier > 0.0f && crop_growth_speed > 0.0f ) {
-        ccb::domains::items::set_birthday( seed,  calendar::turn - effective / ( growth_multiplier * crop_growth_speed ) );
+        ccb::domains::items::set_birthday( seed,
+                                           calendar::now( rt ) - effective / ( growth_multiplier * crop_growth_speed ) );
     }
 }
 
@@ -305,7 +307,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     if( !watered->has_var( "seed_last_water_check" ) ) {
-        set_plant_last_water_check( *watered, calendar::turn );
+        set_plant_last_water_check( *watered, calendar::now( you.world() ) );
     }
     set_plant_water( *watered, std::min( max_water,
                                          get_plant_water( *watered ) + irrigation::WATER_PER_POUR ) );
@@ -389,16 +391,17 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
         const float consumption_mult = get_plant_water_consumption_multiplier( furn );
         const float crop_water_consumption = ::options_manager::get_option<float>( (
                 here.world() != nullptr ? here.world()->options() : ( g != nullptr ? g->runtime().options() :
-                    nullptr ) ),  "CROP_WATER_CONSUMPTION" );
+                        nullptr ) ),  "CROP_WATER_CONSUMPTION" );
         const int consumption = std::max( 1,
                                           static_cast<int>( base_consumption * consumption_mult *
-                                              crop_water_consumption ) );
+                                                  crop_water_consumption ) );
         std::string desc = string_format(
                                _( "Water: <color_cyan>%d</color>/<color_cyan>%d</color>\n"
                                   "Daily consumption: <color_cyan>%d</color>\n"
                                   "%s" ),
                                current_water, max_water, consumption,
-                               plant_age_description( *seed, furn.plant->growth_multiplier ).c_str() );
+                               plant_age_description( *seed, furn.plant->growth_multiplier,
+                                       calendar::now( here.world() ) ).c_str() );
         if( current_water >= consumption ) {
             desc += string_format( _( "\n<color_green>Moisture sufficient for accelerated growth.</color>" ) );
         } else if( current_water > 0 ) {
@@ -457,26 +460,28 @@ time_duration iexamine::get_plant_stage_threshold( const islot_seed &seed_data, 
     return thresholds.empty() ? 0_seconds : thresholds.back();
 }
 
-time_duration iexamine::get_plant_effective_growth_time( const item &seed, float growth_multiplier )
+time_duration iexamine::get_plant_effective_growth_time( const item &seed, float growth_multiplier,
+        const time_point &now )
 {
     if( seed.has_var( "seed_effective_growth_turns" ) ) {
         return time_duration::from_turns( get_plant_effective_growth_turns( seed ) );
     }
-    return ccb::domains::items::age( seed ) * growth_multiplier;
+    return ccb::domains::items::age( seed, now ) * growth_multiplier;
 }
 
-std::string iexamine::plant_age_description( const item &seed, float growth_multiplier )
+std::string iexamine::plant_age_description( const item &seed, float growth_multiplier,
+        const time_point &now )
 {
     time_duration effective_age;
     if( seed.has_var( "seed_effective_growth_turns" ) ) {
         // Effective growth time is stored in base growth units.  Divide by the
         // furniture's growth multiplier to show an equivalent "default-speed" age
         // that matches the growth stage computed from seed_effective_growth_turns.
-        effective_age = get_plant_effective_growth_time( seed, growth_multiplier ) /
+        effective_age = get_plant_effective_growth_time( seed, growth_multiplier, now ) /
                         growth_multiplier;
     } else {
         // Old saves: show real age as a fallback.
-        effective_age = ccb::domains::items::age( seed );
+        effective_age = ccb::domains::items::age( seed, now );
     }
     return string_format( _( "Effective age: <color_cyan>%s</color>" ),
                           to_string( effective_age ) );
@@ -505,7 +510,7 @@ int iexamine::get_plant_current_stage_idx_from_effective( map &here, const tripo
         return -1;
     }
     const time_duration effective_time = get_plant_effective_growth_time( *seed,
-        furn.plant->growth_multiplier );
+                                         furn.plant->growth_multiplier, calendar::now( here.world() ) );
     return get_plant_stage_idx_from_effective_time( *seed->type->seed, effective_time );
 }
 

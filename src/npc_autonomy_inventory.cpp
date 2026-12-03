@@ -304,7 +304,7 @@ bool npc::autonomous_plan_equipment( item_location candidate, item_location prev
     autonomy.plan.target = previous;
     autonomy.plan.target_required = static_cast<bool>( previous );
     autonomy.plan.work_required = std::max( 1, cost );
-    autonomy.plan.expires = calendar::turn + 5_minutes;
+    autonomy.plan.expires = calendar::now( world() ) + 5_minutes;
     autonomy.reason = _( "Preparing a safe equipment and pocket change." );
     return autonomous_continue_plan();
 }
@@ -441,7 +441,7 @@ bool npc::autonomous_continue_plan()
     if( plan.task == npc_autonomy_task::none ) {
         return false;
     }
-    if( calendar::turn > plan.expires || !accessible_source( *this, plan.source ) ||
+    if( calendar::now( world() ) > plan.expires || !accessible_source( *this, plan.source ) ||
         ( plan.target_required && ( !plan.target || !plan.target.held_by( *this ) ) ) ||
         is_dead_state() || !autonomous_maintenance_allowed() ) {
         plan = {};
@@ -645,7 +645,7 @@ bool npc::autonomous_carried_weapon_step()
     double best_score = current * 1.15;
     for( const auto &entry : locations ) {
         const item_location &loc = entry.second;
-        if( loc == held || ( calendar::turn < autonomy.failed_weapon_until &&
+        if( loc == held || ( calendar::now( world() ) < autonomy.failed_weapon_until &&
                              loc == autonomy.failed_weapon ) ||
             !loc->is_gun() || !ccb::domains::items::ammo_sufficient( *(loc),  this ) ||
             !accessible_source( *this, loc ) || !can_wield( *loc ).success() ||
@@ -669,7 +669,7 @@ bool npc::autonomous_carried_weapon_step()
     }
     if( !wield( best ) ) {
         autonomy.failed_weapon = best;
-        autonomy.failed_weapon_until = calendar::turn + 3_seconds;
+        autonomy.failed_weapon_until = calendar::now( world() ) + 3_seconds;
         return false;
     }
     autonomy.weapon_goal = {};
@@ -786,11 +786,11 @@ bool npc::autonomous_reload_step()
 
 bool npc::autonomous_organize_step()
 {
-    if( calendar::turn - autonomy.pockets_checked <
+    if( calendar::now( world() ) - autonomy.pockets_checked <
         npc_autonomy::cadence( 1_minutes, getID().get_value() ) ) {
         return false;
     }
-    autonomy.pockets_checked = calendar::turn;
+    autonomy.pockets_checked = calendar::now( world() );
     const auto locations = bounded_locations( *this );
     int examined = 0;
     visit_items( [this, &examined, &locations]( item * node, item * ) {
@@ -827,8 +827,9 @@ bool npc::autonomous_organize_step()
         autonomy.plan.source = source;
         autonomy.plan.target = target.first;
         autonomy.plan.target_required = true;
-        autonomy.plan.work_required = std::max( 1, old_cost + ccb::domains::items::insert_cost( *(target.first),  *node ) );
-        autonomy.plan.expires = calendar::turn + 5_minutes;
+        autonomy.plan.work_required = std::max( 1,
+                                                old_cost + ccb::domains::items::insert_cost( *( target.first ),  *node ) );
+        autonomy.plan.expires = calendar::now( world() ) + 5_minutes;
         return VisitResponse::ABORT;
     } );
     return autonomous_continue_plan();
@@ -838,11 +839,11 @@ bool npc::autonomous_supply_step()
 {
     if( !is_player_ally() || attitude != NPCATT_FOLLOW || !is_safe() || body_state_.in_vehicle ||
         mind_.activity || in_sleep_state() || sees_dangerous_field( pos_bub() ) ||
-        calendar::turn - autonomy.supplies_checked <
+        calendar::now( world() ) - autonomy.supplies_checked <
         npc_autonomy::cadence( 10_seconds, getID().get_value() ) ) {
         return false;
     }
-    autonomy.supplies_checked = calendar::turn;
+    autonomy.supplies_checked = calendar::now( world() );
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     std::vector<npc *> recipients;
@@ -915,8 +916,8 @@ bool npc::autonomous_supply_step()
             autonomy.plan.recipient = other->getID();
             autonomy.plan.quantity = need;
             autonomy.plan.work_required = std::max( 1, source.obtain_cost( *this, need ) +
-                                                    ccb::domains::character::item_handling_cost( *(other),  transfer ) );
-            autonomy.plan.expires = calendar::turn + 1_minutes;
+                                                    ccb::domains::character::item_handling_cost( *( other ),  transfer ) );
+            autonomy.plan.expires = calendar::now( world() ) + 1_minutes;
             return VisitResponse::ABORT;
         }
         const int deposit_quantity = spare_quantity( *this, *node );
@@ -944,7 +945,7 @@ bool npc::autonomous_supply_step()
             autonomy.plan.quantity = deposit_quantity;
             autonomy.plan.work_required = std::max( 1, source.obtain_cost( *this, deposit_quantity ) +
                                                     ccb::domains::character::item_handling_cost( *this,  part ) );
-            autonomy.plan.expires = calendar::turn + 1_minutes;
+            autonomy.plan.expires = calendar::now( world() ) + 1_minutes;
             return VisitResponse::ABORT;
         }
         return VisitResponse::NEXT;

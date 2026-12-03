@@ -564,9 +564,10 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
     return 0;
 }
 
-std::optional<int> iuse::firecracker_pack_act( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::firecracker_pack_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    int seconds_left = to_seconds<int>( it->countdown_point - calendar::turn );
+    const time_point now = calendar::now( p != nullptr ? p->world() : nullptr );
+    int seconds_left = to_seconds<int>( it->countdown_point - now );
 
     // Two seconds of lit fuse burning
     // Followed by random number of explosions (4-6) per turn until 25 epxlosions have happened
@@ -614,7 +615,7 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
          p->world()->events() != nullptr ? p->world()->events() :
          g->runtime().events() ) ).send<event_type::activates_mininuke>( p->getID() );
     it->convert( itype_mininuke_act, p );
-    it->countdown_point = calendar::turn + time_duration::from_seconds( time );
+    it->countdown_point = calendar::now( p->world() ) + time_duration::from_seconds( time );
     it->active = true;
     return 1;
 }

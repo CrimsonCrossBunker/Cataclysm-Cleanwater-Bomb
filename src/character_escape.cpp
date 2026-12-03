@@ -182,14 +182,14 @@ void ccb::domains::character::try_remove_heavysnare( Character &char_self )
         if( ccb::domains::character::can_escape_trap( char_self,  32 - char_self.get_dex(), true ) ) {
             char_self.remove_effect( effect_heavysnare );
             char_self.add_msg_player_or_npc( m_good, _( "You free yourself from the heavy snare!" ),
-                                   _( "<npcname> frees themselves from the heavy snare!" ) );
-            item rope( itype_rope_6, calendar::turn );
-            item snare( itype_snare_trigger, calendar::turn );
+                                             _( "<npcname> frees themselves from the heavy snare!" ) );
+            item rope( itype_rope_6, calendar::now( char_self.world() ) );
+            item snare( itype_snare_trigger, calendar::now( char_self.world() ) );
             here.add_item_or_charges( char_self.pos_bub(), rope );
             here.add_item_or_charges( char_self.pos_bub(), snare );
         } else {
             char_self.add_msg_if_player( m_bad,
-                               _( "You try to free yourself from the heavy snare, but can't get loose!" ) );
+                                         _( "You try to free yourself from the heavy snare, but can't get loose!" ) );
         }
     }
 }

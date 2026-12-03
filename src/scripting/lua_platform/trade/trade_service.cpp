@@ -528,6 +528,7 @@ sol::table quote_trade(
     auto snapshot = std::make_shared<trade_quote_token::state>();
     snapshot->runtime = runtime;
     snapshot->world_generation = world_generation;
+    snapshot->world_runtime = buyer->world() != nullptr ? buyer->world() : seller->world();
     snapshot->seller = seller_handle;
     snapshot->buyer = buyer_handle;
     snapshot->seller_identity_generation = seller_handle.identity_generation();
@@ -537,7 +538,7 @@ sol::table quote_trade(
     snapshot->currency = options.currency;
     snapshot->allowance = options.allowance;
     snapshot->allowance_offer_price = options.allowance_offer_price;
-    snapshot->issued_turn = to_turn<std::int64_t>( calendar::turn );
+    snapshot->issued_turn = to_turn<std::int64_t>( calendar::now( snapshot->world_runtime ) );
     snapshot->expires_turn = snapshot->issued_turn + options.expiry_turns;
     snapshot->tax = 0;
     snapshot->available_settlement_modes.emplace_back( "cash" );
@@ -727,7 +728,8 @@ sol::table order_price( sol::this_state lua, const game_handle &seller_handle,
             "same_participant", "Order buyer and seller must be different Characters"
         } );
     }
-    const item prototype( itype_id( id.value() ), calendar::turn );
+    const item prototype( itype_id( id.value() ),
+                          calendar::now( buyer->world() != nullptr ? buyer->world() : seller->world() ) );
     const int price = npc_trading::trading_price_for_order( *buyer, *seller, prototype, count );
     if( price <= 0 || price == std::numeric_limits<int>::max() ) {
         return make_game_error_result( state, {

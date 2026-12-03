@@ -270,7 +270,7 @@ std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
 {
     map &here = g->runtime().current_map();
     const ter_id &ter = here.ter( point );
-    std::string name = colorize( ter->name(), ter->color() );
+    std::string name = colorize( ter->name(), ter->color( calendar::now( here.world() ) ) );
     const std::string &graffiti_message = ccb::domains::maps::graffiti_at( here,  point );
 
     if( !graffiti_message.empty() ) {

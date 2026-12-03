@@ -1,3 +1,4 @@
+#include "calendar.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -169,7 +170,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
                    bool add_talker,
                    const tripoint_abs_ms &p, bool force_equip )
 {
-    item new_item = item( item_id, calendar::turn );
+    item new_item = item( item_id, calendar::now( d.world() ) );
     if( new_item.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
         ccb::domains::items::preserve_location( new_item,  p );
     }
@@ -211,7 +212,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
             }
         }
     } else {
-        item container( container_id, calendar::turn );
+        item container( container_id, calendar::now( d.world() ) );
         new_item.charges = count;
         container.put_in( new_item,
                           pocket_type::CONTAINER );
@@ -234,7 +235,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
                          const tripoint_abs_ms &p, bool force_equip )
 {
     item_group::ItemList new_items;
-    new_items = item_group::items_from( group_id, calendar::turn );
+    new_items = item_group::items_from( group_id, calendar::now( d.world() ) );
     std::string popup_message;
     for( item &new_item : new_items ) {
         for( const std::string &flag : flags ) {

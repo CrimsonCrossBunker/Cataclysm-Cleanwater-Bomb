@@ -235,7 +235,7 @@ bool craft_reservation_index::any_claims() const
 bool craft_reservation_index::incumbent_is_live( const int64_t owner_token ) const
 {
     const auto it = by_uid_.find( owner_token );
-    return it != by_uid_.end() && it->second.live( calendar::turn );
+    return it != by_uid_.end() && it->second.live( calendar::now( world_ ) );
 }
 
 void craft_reservation_index::unindex( const record &rec )
@@ -279,7 +279,7 @@ void craft_reservation_index::unindex( const record &rec )
 void craft_reservation_index::index( const record &rec )
 {
     // Stored but never indexed, so load order cannot decide ownership.
-    if( !rec.live( calendar::turn ) ) {
+    if( !rec.live( calendar::now( world_ ) ) ) {
         return;
     }
 
@@ -337,8 +337,8 @@ void craft_reservation_index::set( const record &rec )
         return;
     }
 
-    const bool was_live = existing->second.live( calendar::turn );
-    const bool now_live = rec.live( calendar::turn );
+    const bool was_live = existing->second.live( calendar::now( world_ ) );
+    const bool now_live = rec.live( calendar::now( world_ ) );
 
     // Validation runs once per craft per minute; bumping on a refresh would invalidate
     // every character's crafting inventory that often.
@@ -386,7 +386,7 @@ const craft_reservation_index::record *craft_reservation_index::record_for_item_
     }
     const record *rec = find( it->second );
     // An expired owner reads as unreserved even while its mapping survives.
-    return rec != nullptr && rec->live( calendar::turn ) ? rec : nullptr;
+    return rec != nullptr && rec->live( calendar::now( world_ ) ) ? rec : nullptr;
 }
 
 bool craft_reservation_index::craft_site_reserved( const tripoint_abs_ms &tile ) const
@@ -512,6 +512,11 @@ void craft_reservation_index::rebuild_for_craft( const item_location &loc )
     set( rec );
 }
 
+void craft_reservation_index::bind_world( const ccb::sim::WorldRuntime *rt )
+{
+    world_ = rt;
+}
+
 void craft_reservation_index::clear()
 {
     by_uid_.clear();
@@ -555,7 +560,7 @@ void craft_reservation_index::sweep_expired_records()
     // move.
     const uint64_t saved_generation = generation_;
     for( auto it = by_uid_.begin(); it != by_uid_.end(); ) {
-        if( it->second.live( calendar::turn ) ) {
+        if( it->second.live( calendar::now( world_ ) ) ) {
             ++it;
             continue;
         }

@@ -179,7 +179,7 @@ void computer_session::use_loop()
         ctx.computer_name = comp.name;
         ctx.access_denied_msg = comp.access_denied;
         ctx.security = comp.security;
-        ctx.attempt_blocked = calendar::turn < comp.next_attempt;
+        ctx.attempt_blocked = calendar::now( here.world() ) < comp.next_attempt;
         ctx.has_failures = !comp.failures.empty();
         ctx.alerts = comp.alerts;
         ctx.options.reserve( comp.options.size() );
@@ -546,12 +546,12 @@ void computer_session::action_unlock( map &here, avatar &you )
 //Toll is required for the church/school computer/mechanism to function
 void computer_session::action_toll( map & /*here*/, avatar &you )
 {
-    if( calendar::turn < comp.next_attempt ) {
+    if( calendar::now( you.world() ) < comp.next_attempt ) {
         print_error( _( "[Bellsystem 1.2] is currently in use." ) );
         query_any( _( "Please wait for at least one minute." ) );
         reset_terminal();
     } else {
-        comp.next_attempt = calendar::turn + 1_minutes;
+        comp.next_attempt = calendar::now( you.world() ) + 1_minutes;
         sounds::sound( you.pos_bub(), 120, sounds::sound_t::alarm,
                        //~ the sound of a church bell ringing
                        _( "Bohm…  Bohm…  Bohm…" ), true, "environment", "church_bells" );
@@ -572,7 +572,7 @@ void computer_session::action_sample( map &here, avatar &you )
                 continue;
             }
             bool found_item = false;
-            item sewage( itype_sewage, calendar::turn );
+            item sewage( itype_sewage, calendar::now( here.world() ) );
             for( item &elem : here.i_at( n ) ) {
                 int capa = ccb::domains::items::get_remaining_capacity_for_liquid( elem,  sewage );
                 if( capa <= 0 ) {
@@ -963,7 +963,7 @@ void computer_session::action_elevator_on( map &here, avatar & /*you*/ )
 void computer_session::action_amigara_log( map &here, avatar &you )
 {
     ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA_WHISPERS, calendar::turn + 5_minutes );
+        timed_event_type::AMIGARA_WHISPERS, calendar::now( here.world() ) + 5_minutes );
 
     tripoint_abs_sm abs_loc = here.get_abs_sub();
     point_abs_sm abs_sub = abs_loc.xy();
@@ -1009,7 +1009,7 @@ void computer_session::action_amigara_log( map &here, avatar &you )
 void computer_session::action_amigara_start( map &here, avatar & /*you*/ )
 {
     ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA, calendar::turn + 10_seconds );
+        timed_event_type::AMIGARA, calendar::now( here.world() ) + 10_seconds );
     // Disable this action to prevent further amigara events, which would lead to
     // further amigara monster, which would lead to further artifacts.
     comp.remove_option( COMPACT_AMIGARA_START );
@@ -1108,7 +1108,7 @@ void computer_session::action_data_anal( map &here, avatar &you )
             } else { // Success!
                 if( items.only_item().typeId() == itype_black_box ) {
                     print_line( _( "Memory Bank: Military Hexron Encryption\nPrinting Transcript\n" ) );
-                    item transcript( itype_black_box_transcript, calendar::turn );
+                    item transcript( itype_black_box_transcript, calendar::now( here.world() ) );
                     here.add_item_or_charges( you.pos_bub(), transcript );
                 } else {
                     print_line( _( "Memory Bank: Unencrypted\nNothing of interest.\n" ) );
@@ -1551,7 +1551,7 @@ void computer_session::action_deactivate_shock_vent( map &here, avatar &you )
 
 void computer_session::activate_random_failure( map &here, avatar &you )
 {
-    comp.next_attempt = calendar::turn + 45_minutes;
+    comp.next_attempt = calendar::now( here.world() ) + 45_minutes;
     static const computer_failure default_failure( COMPFAIL_SHUTDOWN );
     const computer_failure &fail = random_entry( comp.failures, default_failure );
     activate_failure( fail.type, here, you );
@@ -1685,7 +1685,7 @@ void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
 void computer_session::failure_amigara( map &here, avatar &you )
 {
     ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA, calendar::turn + 30_seconds );
+        timed_event_type::AMIGARA, calendar::now( here.world() ) + 30_seconds );
     you.add_effect( effect_amigara, 2_minutes );
     explosion_handler::explosion( &you,
                                   tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,

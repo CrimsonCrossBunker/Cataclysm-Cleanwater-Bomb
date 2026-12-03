@@ -281,7 +281,7 @@ std::optional<bool> invoke_weather_type_handler(
         payload["wind_description"] = sample.wind_desc;
         payload["wind_direction"] = sample.winddirection;
         payload["turn"] = to_turn<std::int64_t>( sample.time.t );
-        payload["daylight"] = !is_night( calendar::turn );
+        payload["daylight"] = !is_night( calendar::now( owner->world_runtime ) );
         payload["dimension"] = g->get_dimension_prefix().str();
         if( climate_match ) {
             payload["climate_match"] = *climate_match;

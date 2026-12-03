@@ -51,11 +51,11 @@ std::vector<std::pair<int64_t, int>> identity( const std::vector<item *> &batch 
     return result;
 }
 
-time_duration time_remaining( const std::vector<item *> &batch )
+time_duration time_remaining( const std::vector<item *> &batch, const time_point &now )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, firing_time - ccb::domains::items::age( *(entry) ) );
+        remaining = std::max( remaining, firing_time - ccb::domains::items::age( *( entry ), now ) );
     }
     return remaining;
 }
@@ -83,7 +83,7 @@ bool inspect( Character &who, map &here, const tripoint_bub_ms &tile, completion
         return false;
     }
     const std::vector<item *> batch = contents( here, tile );
-    const time_duration remaining = time_remaining( batch );
+    const time_duration remaining = time_remaining( batch, calendar::now( here.world() ) );
     if( remaining > 0_turns ) {
         who.add_msg_if_player( _( "The arc furnace will finish burning in %s." ), to_string( remaining ) );
         return false;
@@ -109,7 +109,8 @@ bool finish( Character &who, map &here, const completion &choice )
         return false;
     }
     const std::vector<item *> batch = contents( here, tile );
-    if( identity( batch ) != choice.batch || time_remaining( batch ) > 0_turns ) {
+    if( identity( batch ) != choice.batch ||
+        time_remaining( batch, calendar::now( here.world() ) ) > 0_turns ) {
         return false;
     }
     if( batch.empty() ) {
@@ -130,7 +131,8 @@ bool finish( Character &who, map &here, const completion &choice )
     if( charges <= 0 ) {
         return false;
     }
-    item result( carbide, calendar::turn, charges );
+    item result( carbide, calendar::now( who.world() != nullptr ? who.world() : here.world() ),
+                 charges );
     item &placed = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( result ) );
     if( placed.is_null() ) {
         return false;

@@ -273,7 +273,7 @@ class vehicle
         bool is_old_owner( const Character &c, bool available_to_take = false ) const;
         std::string get_owner_name() const;
         void set_old_owner( const faction_id &temp_owner ) {
-            theft_time = calendar::turn;
+            theft_time = calendar::now( world() );
             old_owner = temp_owner;
         }
         void remove_old_owner() {
@@ -450,8 +450,10 @@ class vehicle
         void add_tag( const std::string &tag );
         bool has_tag( const std::string &tag ) const;
         static bool is_auto_cookable( const item &it );
-        static void finish_auto_cooked_item( item &it, const islot_comestible &comest );
-        static bool advance_auto_cooker_item_once( item &it, int energy_per_turn_kj );
+        static void finish_auto_cooked_item( item &it, const islot_comestible &comest,
+                                             const time_point &now );
+        static bool advance_auto_cooker_item_once( item &it, int energy_per_turn_kj,
+                const time_point &now );
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
         }

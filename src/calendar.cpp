@@ -36,7 +36,6 @@ static lat_long location = { 42.36_degrees, -71.06_degrees };
 
 time_point calendar::start_of_cataclysm = calendar::turn_zero;
 time_point calendar::start_of_game = calendar::turn_zero;
-time_point calendar::turn = calendar::turn_zero;
 season_type calendar::initial_season = SPRING;
 
 // The solar altitudes at which light changes in various ways
@@ -757,9 +756,55 @@ float calendar::season_from_default_ratio()
     return to_days<float>( season_length() ) / default_season_length;
 }
 
-bool calendar::once_every( const time_duration &event_frequency )
+time_point calendar::now( const ccb::sim::TurnClock &clock ) noexcept
 {
-    return ( calendar::turn - calendar::turn_zero ) % event_frequency == 0_turns;
+    return time_point::from_turn( static_cast<int>( clock.current_turn() ) );
+}
+
+time_point calendar::now( const ccb::sim::WorldRuntime &rt ) noexcept
+{
+    return now( rt.clock() );
+}
+
+time_point calendar::now( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    return rt != nullptr ? now( *rt ) : calendar::turn_zero;
+}
+
+void calendar::set_now( ccb::sim::TurnClock &clock, const time_point &tp ) noexcept
+{
+    clock.set_turn( to_turn<int>( tp ) );
+}
+
+void calendar::set_now( ccb::sim::WorldRuntime &rt, const time_point &tp ) noexcept
+{
+    set_now( rt.clock(), tp );
+}
+
+void calendar::advance( ccb::sim::WorldRuntime &rt, const time_duration &delta ) noexcept
+{
+    rt.clock().advance( to_turns<int>( delta ) );
+}
+
+bool calendar::once_every( const time_point &current, const time_duration &event_frequency )
+{
+    return ( current - calendar::turn_zero ) % event_frequency == 0_turns;
+}
+
+bool calendar::once_every( const ccb::sim::TurnClock &clock, const time_duration &event_frequency )
+{
+    return once_every( now( clock ), event_frequency );
+}
+
+bool calendar::once_every( const ccb::sim::WorldRuntime &rt, const time_duration &event_frequency )
+{
+    return once_every( now( rt ), event_frequency );
+}
+
+bool calendar::once_every( const ccb::sim::WorldRuntime *const rt,
+                           const time_duration &event_frequency )
+{
+    return once_every( now( rt ), event_frequency );
 }
 
 std::string calendar::name_season( season_type s )

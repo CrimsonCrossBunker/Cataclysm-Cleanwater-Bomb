@@ -27,6 +27,9 @@
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
+#include "character.h"
+#include "map.h"
+#include "sim/world/world_runtime.h"
 #include "catacharset.h"
 #include "chopping_activity.h"
 #include "color.h"
@@ -129,7 +132,8 @@ class iuse_function_wrapper : public iuse_actor
                    cpp_function == &iuse::lumber || cpp_function == &iuse::makemound;
         }
 
-        bool valid_activation_choices( const item_activation_choices &choices ) const override {
+        bool valid_activation_choices( const item_activation_choices &choices,
+                                       const time_point &now = calendar::turn_zero ) const override {
             if( cpp_function == &iuse::lumber ) {
                 item_activation_choices remaining = choices;
                 remaining.lumber.reset();
@@ -142,14 +146,17 @@ class iuse_function_wrapper : public iuse_actor
                        choices.salvage_batch.empty();
             }
             return cpp_function == &iuse::remoteveh ? valid_remote_vehicle_choices( choices ) :
-                   iuse_actor::valid_activation_choices( choices );
+                   iuse_actor::valid_activation_choices( choices, now );
         }
 
         std::optional<int> use_with_choices( Character *who, item &source, map *here,
                                              const tripoint_bub_ms &position,
                                              const item_activation_choices &choices ) const override {
+            const time_point now = calendar::now(
+                                       who != nullptr && who->world() != nullptr ? who->world() :
+                                       ( here != nullptr ? here->world() : nullptr ) );
             if( cpp_function == &iuse::lumber ) {
-                return who && valid_activation_choices( choices ) &&
+                return who && valid_activation_choices( choices, now ) &&
                        start_plank_work( *who, locate_cutting_tool( *who, source ), *choices.lumber ) ?
                        std::optional<int>( 1 ) : std::nullopt;
             }
@@ -157,7 +164,7 @@ class iuse_function_wrapper : public iuse_actor
                 return who ? begin_remote_vehicle_access( *who, source, choices ) : std::nullopt;
             }
             if( cpp_function == &iuse::radiocontrol ) {
-                return valid_activation_choices( choices ) ?
+                return valid_activation_choices( choices, now ) ?
                        iuse::radiocontrol_action( who, &source, *choices.radio ) : std::nullopt;
             }
             return iuse_actor::use_with_choices( who, source, here, position, choices );

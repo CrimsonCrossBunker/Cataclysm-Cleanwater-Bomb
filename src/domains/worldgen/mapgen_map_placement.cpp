@@ -161,7 +161,8 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
         }
     }
     if( lootable &&
-        !one_in( std::max( to_days<int>( calendar::turn - calendar::start_of_cataclysm ), 0 ) + 4 ) ) {
+        !one_in( std::max( to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm ),
+                           0 ) + 4 ) ) {
         ccb::domains::maps::bash( *this,  p, 9999 );
         for( const tripoint_bub_ms &loc : points_in_radius( p, 1 ) ) {
             if( one_in( 4 ) ) {
@@ -176,6 +177,7 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
 character_id map::place_npc( const point_bub_ms &p, const string_id<npc_template> &type )
 {
     shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+    temp->bind_world( world() );
     temp->normalize();
     temp->load_npc_template( type );
     temp->spawn_at_precise( get_abs( { p, abs_sub.z() } ) );
@@ -304,14 +306,15 @@ std::vector<item *> map::place_items(
             }
         }
 
-        ccb::domains::items::randomize_rot( *(e) );
-        ccb::domains::items::preserve_location( *(e),  project_to<coords::ms>( get_abs_sub() ) );
+        ccb::domains::items::randomize_rot( *( e ), turn );
+        ccb::domains::items::preserve_location( *( e ),  project_to<coords::ms>( get_abs_sub() ) );
         e->set_owner( faction_id( faction ) );
     }
     return res;
 }
 
-std::vector<item *> ccb::domains::maps::put_items_from_loc( map &map_self,  const item_group_id &group_id,
+std::vector<item *> ccb::domains::maps::put_items_from_loc( map &map_self,
+        const item_group_id &group_id,
         const tripoint_bub_ms &p,
         const time_point &turn )
 {
@@ -375,6 +378,7 @@ vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
     }
 
     std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( type );
+    veh->bind_world( world() );
     tripoint_bub_ms p_ms( p );
     tripoint_bub_sm quotient;
     point_sm_ms remainder;

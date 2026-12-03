@@ -142,7 +142,8 @@ bool mattack::kamikaze( monster *z )
         if( z->get_effect( effect_countdown ).get_duration() == 1_turns ) {
             z->die( &here, nullptr );
             // Timer is out, detonate
-            item i_explodes( act_bomb_type, calendar::turn );
+            item i_explodes( act_bomb_type,
+                             calendar::now( z->world() != nullptr ? z->world() : here.world() ) );
             i_explodes.active = true;
             i_explodes.countdown_point = calendar::turn_zero;
             ccb::domains::items::process( i_explodes,  here, nullptr, z->pos_bub() );

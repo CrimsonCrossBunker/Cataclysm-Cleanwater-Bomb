@@ -89,7 +89,7 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
     // can't have more items in a pile than total items
     pile_size = std::min( chunk_amt, pile_size );
     distance = std::abs( distance );
-    const item chunk( chunk_name, calendar::turn );
+    const item chunk( chunk_name, calendar::now( z.world() ) );
     int placed_chunks = 0;
     while( placed_chunks < chunk_amt ) {
         bool drop_chunks = true;
@@ -190,7 +190,8 @@ item_location mdeath::splatter( map *here, monster &z )
                             chunk_amount / ( gib_distance + 1 ) );
         }
         // add corpse with gib flag
-        item corpse = item::make_corpse( z.type->id, calendar::turn, z.unique_name, z.get_upgrade_time() );
+        item corpse = item::make_corpse( z.type->id, calendar::now( z.world() ), z.unique_name,
+                                         z.get_upgrade_time() );
         if( corpse.is_null() ) {
             return {};
         }
@@ -232,7 +233,7 @@ void mdeath::broken( map *here, monster &z )
         // make "broken_manhack", or "broken_eyebot", ...
         item_id.insert( 0, "broken_" );
     }
-    item broken_mon( itype_id( item_id ), calendar::turn );
+    item broken_mon( itype_id( item_id ), calendar::now( z.world() ) );
     const int max_hp = std::max( z.get_hp_max(), 1 );
     const float overflow_damage = std::max( -z.get_hp(), 0 );
     const float corpse_damage = 2.5 * overflow_damage / max_hp;
@@ -284,7 +285,7 @@ void mdeath::broken( map *here, monster &z )
                 }
                 if( !spawned ) {
                     here->spawn_item( z.pos_bub( *here ), ammo_entry.first, ammo_entry.second, 1,
-                                      calendar::turn );
+                                      calendar::now( z.world() ) );
                 }
             }
         }
@@ -300,7 +301,8 @@ void mdeath::broken( map *here, monster &z )
 
 item_location make_mon_corpse( map *here, monster &z, int damageLvl )
 {
-    item corpse = item::make_corpse( z.type->id, calendar::turn, z.unique_name, z.get_upgrade_time() );
+    item corpse = item::make_corpse( z.type->id, calendar::now( z.world() ), z.unique_name,
+                                     z.get_upgrade_time() );
     // All corpses are at 37 C at time of death
     // This may not be true but anything better would be way too complicated
     if( z.is_warm() ) {

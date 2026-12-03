@@ -218,15 +218,20 @@ std::optional<std::string> resolve_simple_dialogue_tag(
                               to_string_time_of_day( trader->restock_time() ) );
     }
     if( tag.find( "<city>" ) == 0 ) {
-        const map &here = g->runtime().current_map();
+        const ccb::sim::WorldRuntime &rt = g->runtime();
+        const map &here = rt.current_map();
         overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                              ? *here.world()->overmaps()
-                             : *g->runtime().overmaps();
+                             : *rt.overmaps();
         const city *c = omb.closest_city( here.get_abs_sub() ).city;
         return c != nullptr ? c->name : std::string( "nowhere" );
     }
     if( tag.find( "<time_survived>" ) == 0 ) {
-        return to_string( calendar::turn - calendar::start_of_game, true );
+        const Character *speaker = u.get_const_character();
+        const ccb::sim::WorldRuntime *const rt =
+            ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world() :
+            ( g != nullptr ? &g->runtime() : nullptr );
+        return to_string( calendar::now( rt ) - calendar::start_of_game, true );
     }
     if( tag.find( "<total_kills>" ) == 0 ) {
         const Character *speaker = u.get_const_character();

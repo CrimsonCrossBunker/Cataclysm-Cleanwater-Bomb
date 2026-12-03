@@ -102,7 +102,7 @@ tripoint_abs_ms require_forecast_position(
 }
 
 struct forecast_options {
-    time_point start = calendar::turn;
+    time_point start = calendar::turn_zero;
     tripoint_abs_ms position;
     time_duration step = 1_hours;
     int limit = default_forecast_limit;
@@ -114,9 +114,11 @@ forecast_options read_forecast_options(
 {
     require_active_game(
         "services.weather.forecast" );
+    const ccb::sim::WorldRuntime &rt = g->runtime();
     forecast_options result;
+    result.start = calendar::now( rt );
     result.position =
-        g->runtime().u().pos_abs();
+        rt.u().pos_abs();
     if( !requested ) {
         return result;
     }
@@ -380,7 +382,7 @@ sol::table snapshot_current_weather(
             state,
             *weather.weather_precise,
             weather.weather_id,
-            calendar::turn );
+            calendar::now( weather.world() ) );
     return result;
 }
 
@@ -539,7 +541,7 @@ sol::table refreshed_weather_result(
     weather_manager &weather )
 {
     weather.set_nextweather(
-        calendar::turn );
+        calendar::now( weather.world() ) );
     sol::state_view state( lua );
     return make_game_value_result(
                state,

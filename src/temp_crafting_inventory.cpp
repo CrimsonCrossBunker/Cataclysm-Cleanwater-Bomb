@@ -317,9 +317,9 @@ bool tile_has_sufficient_sunlight( const map &m, const tripoint_bub_ms &p )
         return false;
     }
     const weather_type_id wtype = current_weather( *( m.world() != nullptr &&
-        m.world()->weather() != nullptr ? m.world()->weather() : g->runtime().weather() ), m.get_abs( p ),
-        calendar::turn );
-    return incident_sun_irradiance( wtype, calendar::turn ) > irradiance::high;
+                                  m.world()->weather() != nullptr ? m.world()->weather() : g->runtime().weather() ), m.get_abs( p ),
+                                  calendar::now( m.world() ) );
+    return incident_sun_irradiance( wtype, calendar::now( m.world() ) ) > irradiance::high;
 }
 
 void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms> pts,
@@ -368,7 +368,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
                             amount = count_charges_in_list( ammo, m.i_at( p ) );
                         }
                         if( amount > 0 ) {
-                            item furn_ammo( ammo_id, calendar::turn, amount );
+                            item furn_ammo( ammo_id, calendar::now( m.world() ), amount );
                             ccb::domains::items::force_insert_item( furn_item,  furn_ammo, pocket_type::MAGAZINE );
                         }
                     }

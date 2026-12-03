@@ -175,7 +175,7 @@ class SkillLevel
 {
         int _level = 0;
         int _exercise = 0;
-        time_point _lastPracticed = calendar::turn;
+        time_point _lastPracticed = calendar::turn_zero;
         int _knowledgeLevel = 0;
         int _knowledgeExperience = 0;
         int _rustAccumulator = 0;
@@ -231,15 +231,15 @@ class SkillLevel
         }
 
         void train( int amount, float catchup_modifier, float knowledge_modifier,
-                    bool allow_multilevel = false );
+                    const time_point &now, bool allow_multilevel = false );
         void knowledge_train( int amount, int npc_knowledge = 0 );
         bool isRusty() const;
-        bool rust( int rust_resist, float rust_multiplier = 1 );
-        void practice();
+        bool rust( const time_point &now, int rust_resist, float rust_multiplier = 1 );
+        void practice( const time_point &now );
         bool can_train() const;
         void set_exercise( int value, bool raw = false );
 
-        void readBook( int minimumGain, int maximumGain, int maximumLevel = -1 );
+        void readBook( int minimumGain, int maximumGain, const time_point &now, int maximumLevel = -1 );
 
         bool operator==( const SkillLevel &b ) const {
             return this->level() == b.level() && this->_exercise == b._exercise;

@@ -479,7 +479,7 @@ item monster::to_item() const
         return item();
     }
     // Birthday is wrong, but the item created here does not use it anyway (I hope).
-    item result( type->revert_to_itype, calendar::turn );
+    item result( type->revert_to_itype, calendar::now( world() ) );
     const int damfac = std::max( 1, ( result.max_damage() + 1 ) * hp / type->hp );
     result.set_damage( std::max( 0, ( result.max_damage() + 1 ) - damfac ) );
     return result;

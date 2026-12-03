@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "mp_gamestate.h"
+#include "calendar.h"
 #include "output.h"
 #include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -169,13 +170,14 @@ void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const trap &curr_trap = curr_maptile.get_trap().obj();
     const field &curr_field = curr_maptile.get_field();
 
+    const time_point now = calendar::now( here.world() );
     int sym = curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL )
               ? ccb::domains::maps::determine_wall_corner( here, p )
-              : curr_ter.symbol();
+              : curr_ter.symbol( now );
     int memory_sym = sym;
 
     if( curr_furn->id ) {
-        sym = curr_furn->symbol();
+        sym = curr_furn->symbol( now );
         if( !vehicle_ladder_furn &&
             !( you.get_grab_type() == object_type::FURNITURE &&
                p == you.pos_bub() + you.body_state().grab_point ) ) {

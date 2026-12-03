@@ -219,7 +219,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
         if( !has_owner() ||
             // if there is a marker for having been stolen, but 15 minutes have passed, then
             // officially transfer ownership
-            ( theft_time && calendar::turn - *theft_time > 15_minutes ) ) {
+            ( theft_time && calendar::now( world() ) - *theft_time > 15_minutes ) ) {
             set_owner( you.get_faction()->id );
             remove_old_owner();
         }

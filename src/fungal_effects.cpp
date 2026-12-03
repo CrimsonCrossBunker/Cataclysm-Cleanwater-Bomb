@@ -291,7 +291,7 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
                 DebugLog( D_ERROR, DC_ALL ) << "No seed item in the PLANT terrain at position " <<
                                             p.to_string_writable();
             } else {
-                *seed = item( itype_fungal_seeds, calendar::turn );
+                *seed = item( itype_fungal_seeds, calendar::now( here.world() ) );
             }
         }
     }

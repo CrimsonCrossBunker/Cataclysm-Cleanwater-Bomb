@@ -368,7 +368,7 @@ ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
         ccb::domains::items::link( item_self ).t_part_uid = port >= 0 ? veh.part( port ).get_base().uid().get_value() : 0;
         ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min; // Forces the item to check the length during process_link.
 
-        ccb::domains::items::update_link_traits( item_self );
+        ccb::domains::items::update_link_traits( item_self, calendar::now( here.world() ) );
         return ret_val<void>::make_success();
     }
 
@@ -376,7 +376,7 @@ ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
     return connect_two_vehicles_with_cable( item_self, here, veh, mount, link_type );
 }
 
-void ccb::domains::items::update_link_traits( item &item_self )
+void ccb::domains::items::update_link_traits( item &item_self, const time_point &now )
 {
     if( !item_self.can_link_up() ) {
         return;
@@ -389,7 +389,7 @@ void ccb::domains::items::update_link_traits( item &item_self )
                         0.0f : it_actor->efficiency;
     // Reset s_bub_pos to force the item to check the length during process_link.
     ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min;
-    ccb::domains::items::link( item_self ).last_processed = calendar::turn;
+    ccb::domains::items::link( item_self ).last_processed = now;
 
     for( const item *cable : ccb::domains::items::cables( item_self ) ) {
         if( !cable->can_link_up() ) {
@@ -591,10 +591,12 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
         return early_ret;
     }
 
-    const bool last_t_abs_pos_is_oob = !here.inbounds( ccb::domains::items::link( item_self ).t_abs_pos );
-    const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+    const bool last_t_abs_pos_is_oob = !here.inbounds( ccb::domains::items::link(
+                                           item_self ).t_abs_pos );
+    const int current_turn = to_turns<int>( calendar::now( here.world() ) - calendar::turn_zero );
     const bool has_eoc_relocation = item_self.has_var( EOC_CABLE_RELOCATION_TURN_VAR );
-    int eoc_relocation_turn = static_cast<int>( item_self.get_var( EOC_CABLE_RELOCATION_TURN_VAR, -1 ) );
+    int eoc_relocation_turn = static_cast<int>( item_self.get_var( EOC_CABLE_RELOCATION_TURN_VAR,
+                              -1 ) );
     if( has_eoc_relocation && eoc_relocation_turn < 0 ) {
         eoc_relocation_turn = current_turn + EOC_CABLE_RELOCATION_TURNS;
         item_self.set_var( EOC_CABLE_RELOCATION_TURN_VAR, eoc_relocation_turn );
@@ -683,8 +685,9 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
     }
     linked_part.set_flag( vp_flag::linked_flag );
 
-    int turns_elapsed = to_turns<int>( calendar::turn - ccb::domains::items::link( item_self ).last_processed );
-    ccb::domains::items::link( item_self ).last_processed = calendar::turn;
+    const time_point now = calendar::now( here.world() );
+    int turns_elapsed = to_turns<int>( now - ccb::domains::items::link( item_self ).last_processed );
+    ccb::domains::items::link( item_self ).last_processed = now;
 
     // Set the new absolute position to the vehicle's origin.
     tripoint_abs_ms new_t_abs_pos = t_veh->pos_abs();

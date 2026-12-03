@@ -21,7 +21,8 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
                                       const iteminfo_query *parts, int batch,
                                       bool /* debug */ )
 {
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    if( options_manager::get_option<bool>( ( rt != nullptr ? rt->options() : nullptr ),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) &&
         parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         info.emplace_back( "BASE", get_origin( item_self.type->src ) );
@@ -75,7 +76,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             info.emplace_back( "DESCRIPTION", snippet.value().translated() );
 
             // only ever do the effect for a snippet the first time you see it
-            avatar &player_character = g->runtime().u();
+            avatar &player_character = rt->u();
             if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
                 // Lua-first snippets dispatch their named policy directly and
                 // never store an EOC.  Legacy snippets retain their old path.
@@ -130,7 +131,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
                 min_str += mod->type->gunmod->min_str_required_mod_if_prone;
             }
-            if( min_str != 0 && !g->runtime().player().is_prone() ) {
+            if( min_str != 0 && !rt->player().is_prone() ) {
                 req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), ccb::domains::items::get_min_str( item_self ),
                                               ccb::domains::items::get_min_str( item_self ) + min_str, _( "if prone" ) ) );
             } else {
@@ -167,6 +168,7 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
 {
     if( debug && parts->test( iteminfo_parts::BASE_DEBUG ) ) {
         if( g != nullptr ) {
+            const time_point now = calendar::now( g->runtime() );
             info.emplace_back( "BASE", string_format( "itype_id: %s",
                     item_self.typeId().str() ) );
             if( !item_self.runtime_state().old_owner.is_null() ) {
@@ -174,7 +176,7 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
                         ccb::domains::items::get_old_owner_name( item_self ) ) );
             }
             info.emplace_back( "BASE", _( "age (hours): " ), "", iteminfo::lower_is_better,
-                               to_hours<int>( ccb::domains::items::age( item_self ) ) );
+                               to_hours<int>( ccb::domains::items::age( item_self, now ) ) );
             info.emplace_back( "BASE", _( "charges: " ), "", iteminfo::lower_is_better,
                                item_self.charges );
             info.emplace_back( "BASE", _( "damage: " ), "", iteminfo::lower_is_better,
@@ -189,7 +191,7 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
                                item_self.item_counter );
             if( item_self.countdown_point != calendar::turn_max ) {
                 info.emplace_back( "BASE", _( "countdown: " ), "", iteminfo::lower_is_better,
-                                   to_seconds<int>( item_self.countdown_point - calendar::turn ) );
+                                   to_seconds<int>( item_self.countdown_point - now ) );
             }
 
             const std::string tags_listed = enumerate_as_string( item_self.tags_state().item_tags,
@@ -218,7 +220,7 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
             if( ccb::domains::items::goes_bad( item_self ) ) {
                 info.emplace_back( "BASE", _( "age (turns): " ),
                                    "", iteminfo::lower_is_better,
-                                   to_turns<int>( ccb::domains::items::age( item_self ) ) );
+                                   to_turns<int>( ccb::domains::items::age( item_self, now ) ) );
                 info.emplace_back( "BASE", _( "rot (turns): " ),
                                    "", iteminfo::lower_is_better,
                                    to_turns<int>( item_self.runtime_state().rot ) );

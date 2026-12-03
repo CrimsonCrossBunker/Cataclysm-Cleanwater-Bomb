@@ -198,7 +198,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
             rl_dist( who.pos_abs(), source.position ) > 1 || !hardware_present( *target, source ) ) {
             return std::nullopt;
         }
-        result.proxy = std::make_unique<item>( type, calendar::turn );
+        result.proxy = std::make_unique<item>( type, calendar::now( who.world() ) );
         result.tool = result.proxy.get();
         if( ccb::domains::items::uses_firing_requirements( *(result.tool) ) ) {
             result.tool->set_flag( flag_PSEUDO );

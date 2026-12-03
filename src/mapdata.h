@@ -695,17 +695,17 @@ struct map_data_common_t {
             return ( connect_groups & test_connect_group ).any();
         }
 
-        int symbol() const;
-        nc_color color() const;
+        int symbol( const time_point &now ) const;
+        nc_color color( const time_point &now ) const;
 
-        const harvest_id &get_harvest() const;
+        const harvest_id &get_harvest( const time_point &now ) const;
         /**
          * Returns a set of names of the items that would be dropped.
          * Used for NPC whitelist checking.
          */
-        const std::set<std::string> &get_harvest_names() const;
+        const std::set<std::string> &get_harvest_names( const time_point &now ) const;
 
-        virtual std::vector<std::string> extended_description() const;
+        virtual std::vector<std::string> extended_description( const time_point &now ) const;
 
         bool was_loaded = false;
         virtual bool is_smashable() const {
@@ -784,7 +784,7 @@ struct ter_t : map_data_common_t {
     bool is_null() const;
     bool is_terrain() const override;
 
-    std::vector<std::string> extended_description() const override;
+    std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 
     void load( const JsonObject &jo, const std::string &src ) override;
@@ -847,7 +847,7 @@ struct furn_t : map_data_common_t {
 
     bool is_movable() const;
 
-    std::vector<std::string> extended_description() const override;
+    std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 
     void load( const JsonObject &jo, const std::string &src ) override;

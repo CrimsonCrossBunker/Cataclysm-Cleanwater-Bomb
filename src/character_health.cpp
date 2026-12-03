@@ -362,7 +362,7 @@ void Character::die( map *, Creature *nkiller )
     g->set_critter_died();
     set_all_parts_hp_cur( 0 );
     set_killer( nkiller );
-    ccb::domains::character::set_time_died( *this,  calendar::turn );
+    ccb::domains::character::set_time_died( *this,  calendar::now( world() ) );
 
     if( has_effect( effect_heavysnare ) ) {
         inventory_.inv->add_item( item( itype_rope_6, calendar::turn_zero ) );
@@ -412,9 +412,10 @@ std::pair<int, int> Character::climate_control_strength() const
     }
 
     bool regulated_area = false;
-    if( calendar::turn >= body_state_.next_climate_control_check ) {
+    const time_point now = calendar::now( world() );
+    if( now >= body_state_.next_climate_control_check ) {
         // save CPU and simulate acclimation.
-        body_state_.next_climate_control_check = calendar::turn + 20_turns;
+        body_state_.next_climate_control_check = now + 20_turns;
         if( const optional_vpart_position vp = here.veh_at( pos_bub() ) ) {
             // TODO: (?) Force player to scrounge together an AC unit
             regulated_area = (

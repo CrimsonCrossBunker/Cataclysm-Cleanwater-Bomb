@@ -18,6 +18,7 @@ extern "C" {
 #include <vector>
 
 #include "achievement.h"
+#include "calendar.h"
 #include "enum_conversions.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
@@ -53,11 +54,11 @@ sol::table snapshot_achievement_state(
     const std::unordered_set <
     achievement_id > &valid_ids )
 {
-    sol::table result =
-        snapshot_achievement_definition(
-            lua, entry );
     achievements_tracker &tracker =
         ( *g->runtime().achievements() );
+    sol::table result =
+        snapshot_achievement_definition(
+            lua, entry, calendar::now( tracker.world() ) );
     const bool valid =
         valid_ids.count( entry.id ) != 0;
     const achievement_completion completion =
@@ -328,7 +329,8 @@ sol::table reset_manual_achievement(
 void install_achievement_api(
     sol::table &services,
     std::function<void()> require_read,
-    std::function<void()> require_write )
+    std::function<void()> require_write,
+    std::function<time_point()> current_time )
 {
     sol::state_view lua(
         services.lua_state() );
@@ -336,19 +338,19 @@ void install_achievement_api(
         lua.create_table();
     achievements.set_function(
         "definitions",
-        [require_read]( sol::this_state state,
+        [require_read, current_time]( sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_achievement_definitions(
-                   state, options );
+                   state, options, current_time ? current_time() : calendar::turn_zero );
     } );
     achievements.set_function(
         "definition",
-        [require_read]( sol::this_state state,
+        [require_read, current_time]( sol::this_state state,
     const script_game_id & id ) {
         require_read();
         return get_achievement_definition(
-                   state, id );
+                   state, id, current_time ? current_time() : calendar::turn_zero );
     } );
     achievements.set_function(
         "list",

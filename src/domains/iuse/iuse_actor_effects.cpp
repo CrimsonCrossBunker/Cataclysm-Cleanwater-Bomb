@@ -315,8 +315,9 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
                                                convert_weight( max_weight ), weight_units() );
         add_msg( m_info, "%s", msg );
     } else {
-        p->set_value( "last_weighting_weight_kg", units::to_kilogram( ccb::domains::character::bodyweight_with_bionic( *(p) ) ) );
-        p->set_value( "last_weighting_time", to_turn<int>( calendar::turn ) );
+        p->set_value( "last_weighting_weight_kg",
+                      units::to_kilogram( ccb::domains::character::bodyweight_with_bionic( *( p ) ) ) );
+        p->set_value( "last_weighting_time", to_turn<int>( calendar::now( p->world() ) ) );
 
         const std::string msg = string_format( "%.0f %s", weight, weight_units() );
         add_msg( m_info, "%s", msg );

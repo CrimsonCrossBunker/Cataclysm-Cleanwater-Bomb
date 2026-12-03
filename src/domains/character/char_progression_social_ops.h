@@ -187,7 +187,8 @@ bool use_charges_if_avail( Character &char_self, const itype_id &it, int quantit
 void initialize_stomach_contents( Character &char_self );
 void reset_chargen_attributes( Character &char_self );
 void set_base_age( Character &char_self, int age );
-std::string age_string( const Character &char_self, time_point when = calendar::turn );
+std::string age_string( const Character &char_self );
+std::string age_string( const Character &char_self, time_point when );
 void mod_base_height( Character &char_self, int mod );
 std::string height_string( const Character &char_self );
 void randomize_height( Character &char_self );

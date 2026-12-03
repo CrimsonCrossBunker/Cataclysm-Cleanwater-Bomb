@@ -21,7 +21,7 @@ int activity_tracker::weariness() const
 
 // Called every 5 minutes, when activity level is logged
 void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
-        float sleepiness_regen_mod )
+        float sleepiness_regen_mod, const time_point &now )
 {
     const float recovery_mult = options_manager::get_option<float>( ( g != nullptr ?
         g->runtime().options() : nullptr ),  "WEARY_RECOVERY_MULT" );
@@ -30,13 +30,15 @@ void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
     if( sleepiness_mod <= 0.0f ) {
         sleepiness_mod = 0.01f;
     }
-    if( average_activity() < LIGHT_EXERCISE ) {
+    if( average_activity( now ) < LIGHT_EXERCISE ) {
         // cata_assert( sleepiness_mod > 0.0f );
         low_activity_ticks += std::min( 1.0f,
-                                        ( ( LIGHT_EXERCISE - average_activity() ) / ( LIGHT_EXERCISE - NO_EXERCISE ) ) ) / sleepiness_mod;
+                                        ( ( LIGHT_EXERCISE - average_activity( now ) ) / ( LIGHT_EXERCISE - NO_EXERCISE ) ) ) /
+                              sleepiness_mod;
         // Recover (by default) twice as fast while sleeping
-        if( average_activity() < NO_EXERCISE ) {
-            low_activity_ticks += ( ( NO_EXERCISE - average_activity() ) / ( NO_EXERCISE - SLEEP_EXERCISE ) ) *
+        if( average_activity( now ) < NO_EXERCISE ) {
+            low_activity_ticks += ( ( NO_EXERCISE - average_activity( now ) ) / ( NO_EXERCISE -
+                                    SLEEP_EXERCISE ) ) *
                                   sleepiness_regen_mod;
         }
     }
@@ -102,9 +104,9 @@ void activity_tracker::calorie_adjust( int ncal )
     }
 }
 
-float activity_tracker::activity( bool sleeping ) const
+float activity_tracker::activity( const time_point &now, bool sleeping ) const
 {
-    if( current_turn == calendar::turn ) {
+    if( current_turn == now ) {
         return current_activity;
     } else if( sleeping ) {
         return SLEEP_EXERCISE;
@@ -113,17 +115,17 @@ float activity_tracker::activity( bool sleeping ) const
     }
 }
 
-float activity_tracker::average_activity() const
+float activity_tracker::average_activity( const time_point &now ) const
 {
-    if( activity_reset && current_turn != calendar::turn ) {
+    if( activity_reset && current_turn != now ) {
         return previous_activity / num_events;
     }
     return ( accumulated_activity + current_activity ) / num_events;
 }
 
-float activity_tracker::instantaneous_activity_level() const
+float activity_tracker::instantaneous_activity_level( const time_point &now ) const
 {
-    if( current_turn == calendar::turn ) {
+    if( current_turn == now ) {
         return current_activity;
     }
     return previous_turn_activity;
@@ -133,13 +135,13 @@ float activity_tracker::instantaneous_activity_level() const
 // and log_activity() handles sorting them out, it records the largest magnitude for a given turn,
 // and then rolls the previous turn's value into the accumulator once a new activity is logged.
 // After a reset, we have to pretend the previous values weren't logged.
-void activity_tracker::log_activity( float new_level )
+void activity_tracker::log_activity( const time_point &now, float new_level )
 {
     current_activity = std::max( current_activity, new_level );
-    current_turn = calendar::turn;
+    current_turn = now;
 }
 
-void activity_tracker::new_turn( bool sleeping )
+void activity_tracker::new_turn( const time_point &now, bool sleeping )
 {
     float base_activity_level = sleeping ? SLEEP_EXERCISE : NO_EXERCISE;
 
@@ -153,7 +155,7 @@ void activity_tracker::new_turn( bool sleeping )
         // This is for the last turn that had activity logged.
         accumulated_activity += current_activity;
         // Then handle the interventing turns that had no activity logged.
-        int num_turns = to_turns<int>( calendar::turn - current_turn );
+        int num_turns = to_turns<int>( now - current_turn );
         if( num_turns > 1 ) {
             accumulated_activity += ( num_turns - 1 ) * std::min( NO_EXERCISE, current_activity );
             num_events += num_turns - 1;

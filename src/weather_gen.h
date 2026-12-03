@@ -77,8 +77,8 @@ class weather_generator
         weather_type_id get_weather_conditions( const w_point & ) const;
         int get_wind_direction( season_type ) const;
         int convert_winddir( int ) const;
-        units::temperature get_water_temperature() const;
-        void test_weather( unsigned seed ) const;
+        units::temperature get_water_temperature( const time_point &now = calendar::turn_zero ) const;
+        void test_weather( unsigned seed, const time_point &now = calendar::turn_zero ) const;
         void sort_weather();
         units::temperature get_weather_temperature( const tripoint_abs_ms &, const time_point &,
                 unsigned, const std::optional<regional_climate::normals> *known_climate = nullptr ) const;

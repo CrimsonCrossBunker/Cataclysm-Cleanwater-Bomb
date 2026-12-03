@@ -35,9 +35,9 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
     SECTION( "counts matching items in history" ) {
         guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
-        guy.metabolism().consumption_history.emplace_back( butter );
-        guy.metabolism().consumption_history.emplace_back( butter );
-        guy.metabolism().consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
         CHECK( testexp.eval( d ) == Approx( 3 ) );
@@ -52,10 +52,10 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
         item butter( itype_butter );
 
         // Add a recent event (current turn)
-        guy.metabolism().consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
         // Add an old event (10 hours ago)
-        consumption_event old_event( butter );
+        consumption_event old_event( butter, calendar::turn );
         old_event.time = calendar::turn - 10_hours;
         guy.metabolism().consumption_history.push_back( old_event );
 
@@ -78,9 +78,9 @@ TEST_CASE( "consumption_count_math_function", "[math_parser][consumption]" )
         item ghee( itype_ghee );
         item raw_butter( itype_raw_butter );
 
-        guy.metabolism().consumption_history.emplace_back( butter );
-        guy.metabolism().consumption_history.emplace_back( ghee );
-        guy.metabolism().consumption_history.emplace_back( raw_butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( ghee, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( raw_butter, calendar::turn );
 
         // All three should count when querying butter (ghee and raw_butter have eats_like: butter)
         REQUIRE( testexp.parse( "u_consumption_count('butter')" ) );
@@ -110,9 +110,9 @@ TEST_CASE( "consumption_count_total_math_function", "[math_parser][consumption]"
         guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
         item ghee( itype_ghee );
-        guy.metabolism().consumption_history.emplace_back( butter );
-        guy.metabolism().consumption_history.emplace_back( butter );
-        guy.metabolism().consumption_history.emplace_back( ghee );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
+        guy.metabolism().consumption_history.emplace_back( ghee, calendar::turn );
 
         REQUIRE( testexp.parse( "u_consumption_count_total()" ) );
         CHECK( testexp.eval( d ) == Approx( 3 ) );
@@ -122,9 +122,9 @@ TEST_CASE( "consumption_count_total_math_function", "[math_parser][consumption]"
         guy.metabolism().consumption_history.clear();
         item butter( itype_butter );
 
-        guy.metabolism().consumption_history.emplace_back( butter );
+        guy.metabolism().consumption_history.emplace_back( butter, calendar::turn );
 
-        consumption_event old_event( butter );
+        consumption_event old_event( butter, calendar::turn );
         old_event.time = calendar::turn - 10_hours;
         guy.metabolism().consumption_history.push_back( old_event );
 

@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "calendar.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -129,7 +130,7 @@ npc::npc()
     , companion_mission_time_ret( calendar::before_time_starts )
 {
     platform_identity_generation_ = allocate_platform_npc_identity_generation();
-    last_updated = calendar::turn;
+    last_updated = calendar::now( world() );
     last_player_seen_pos = std::nullopt;
     last_seen_player_turn = 999;
     wanted_item_pos = tripoint_bub_ms::invalid;
@@ -515,9 +516,9 @@ void npc::update_bodytemp_and_wetness()
 // A throtled version of player::update_body since npc's don't need to-the-turn updates.
 void npc::npc_update_body()
 {
-    if( calendar::once_every( 10_seconds ) ) {
-        update_body( last_updated, calendar::turn );
-        last_updated = calendar::turn;
+    if( calendar::once_every( world(), 10_seconds ) ) {
+        update_body( last_updated, calendar::now( world() ) );
+        last_updated = calendar::now( world() );
         update_bodytemp_and_wetness();
         reconcile_schedule();
     }
@@ -600,23 +601,24 @@ void npc::on_load( map *here )
             static_cast<int>( focus_ratio * mind_.focus_pool + ( 1 - focus_ratio ) * equilibrium );
     };
 
-    const time_duration dt = std::min( calendar::turn - last_updated, 2_days );
-    last_updated = calendar::turn;
-    time_point cur = calendar::turn - dt;
+    const time_point now = calendar::now( world() );
+    const time_duration dt = std::min( now - last_updated, 2_days );
+    last_updated = now;
+    time_point cur = now - dt;
     add_msg_debug( debugmode::DF_NPC, "on_load() by %s, dt=%d turns, activity=%s, has_dest=%s",
                    get_name(), to_turns<int>( dt ), mind_.activity ? "yes" : "no",
                    has_destination() ? "yes" : "no" );
-    for( ; cur < calendar::turn - 30_minutes; cur += 30_minutes + 1_turns ) {
+    for( ; cur < now - 30_minutes; cur += 30_minutes + 1_turns ) {
         update_body( cur, cur + 30_minutes );
         advance_effects( 30_minutes );
         advance_focus( 30 );
     }
-    for( ; cur < calendar::turn - 5_minutes; cur += 5_minutes + 1_turns ) {
+    for( ; cur < now - 5_minutes; cur += 5_minutes + 1_turns ) {
         update_body( cur, cur + 5_minutes );
         advance_effects( 5_minutes );
         advance_focus( 5 );
     }
-    for( ; cur < calendar::turn; cur += 1_turns ) {
+    for( ; cur < now; cur += 1_turns ) {
         update_body( cur, cur + 1_turns );
         process_effects();
         if( ( cur - calendar::turn_zero ) % 1_minutes == 0_turns ) {

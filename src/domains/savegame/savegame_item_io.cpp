@@ -372,7 +372,7 @@ void finalize_loaded_item_phase_and_charges( item &it, int cur_phase )
         it.active = true;
     }
     if( it.active && it.type->countdown_action && it.countdown_point == calendar::turn_max ) {
-        it.countdown_point = calendar::turn + time_duration::from_seconds( it.charges ) +
+        it.countdown_point = calendar::turn_zero + time_duration::from_seconds( it.charges ) +
                              time_duration::from_seconds( it.item_counter );
         it.charges = 0;
         it.item_counter = 0;

@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "calendar.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -40,7 +41,7 @@ static void execute_npc_do_attack( npc &who, npc_short_term_cache &ai_cache, map
                     const auto sweep = find_firearm_sweep(
                                            who, here, ai_cache.current_attack_evaluation.target(),
                                            turret.range(), mode.rpm,
-                                           mode.shots_available( calendar::turn ) );
+                                           mode.shots_available( calendar::now( who.world() ) ) );
                     const int moves_before_fire = who.get_moves();
                     if( sweep ) {
                         turret.fire( who, &here, sweep->start, &*sweep, true );
@@ -138,7 +139,7 @@ static void execute_npc_heal_player( npc &who, npc_short_term_cache &ai_cache )
     Character *patient = dynamic_cast<Character *>( who.current_ally() );
     if( !patient || patient->is_dead_state() ) {
         who.autonomy.rescue_patient.reset();
-        who.autonomy.rescue_until = calendar::turn;
+        who.autonomy.rescue_until = calendar::now( who.world() );
         who.move_pause();
         return;
     }
@@ -148,11 +149,11 @@ static void execute_npc_heal_player( npc &who, npc_short_term_cache &ai_cache )
             return;
         }
         who.autonomy.rescue_patient = patient->getID();
-        who.autonomy.rescue_until = calendar::turn + 5_seconds;
+        who.autonomy.rescue_until = calendar::now( who.world() ) + 5_seconds;
         ai_cache.can_heal = who.has_healing_options( who.patient_assessment( *patient ) );
         if( !ai_cache.can_heal.any_true() || !who.autonomous_patient_route( *patient ) ) {
             who.autonomy.rescue_patient.reset();
-            who.autonomy.rescue_until = calendar::turn;
+            who.autonomy.rescue_until = calendar::now( who.world() );
             who.autonomous_decision_result( "treat_injury", false );
             who.move_pause();
             return;
@@ -219,7 +220,7 @@ static void execute_npc_follow_embarked( npc &who, const map &here,
         if( passenger != &who &&
             ( who.autonomous_position_reserved( absolute_seat, true ) ||
               ( pt.crew() && pt.crew()->getID() != who.getID() ) ||
-              ( failed != who.autonomy.failed_seats.end() && failed->second > calendar::turn ) ) ) {
+              ( failed != who.autonomy.failed_seats.end() && failed->second > calendar::now( who.world() ) ) ) ) {
             continue;
         }
         const bool avail_seat = pt.is_seat() && could_move_fn( target_bub ) &&
@@ -262,7 +263,7 @@ static void execute_npc_follow_embarked( npc &who, const map &here,
         who.update_path( pp, true );
         if( !who.path.empty() ) {
             who.autonomy.seat_goal = here.get_abs( pp );
-            who.autonomy.seat_until = calendar::turn + 3_seconds;
+            who.autonomy.seat_until = calendar::now( who.world() ) + 3_seconds;
             who.autonomous_announce( "board", _( "I'll take an available seat." ) );
             who.move_to_next();
             boarding = true;
@@ -271,7 +272,7 @@ static void execute_npc_follow_embarked( npc &who, const map &here,
         if( who.autonomy.failed_seats.size() >= 64 ) {
             who.autonomy.failed_seats.clear();
         }
-        who.autonomy.failed_seats[here.get_abs( pp )] = calendar::turn + 10_seconds;
+        who.autonomy.failed_seats[here.get_abs( pp )] = calendar::now( who.world() ) + 10_seconds;
     }
     if( !boarding ) {
         who.autonomy.seat_goal.reset();

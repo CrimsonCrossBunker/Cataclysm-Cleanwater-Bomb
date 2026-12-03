@@ -21,6 +21,7 @@
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 #include "translations.h"
 #include "veh_type.h"
 #include "vpart_position.h"
@@ -529,14 +530,14 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     collect_vehicle_service_removal_side_outputs( here, *target, part_index, false,
             outputs, affected_parts );
     if( broken || smash_remove ) {
-        item_group::ItemList pieces = part.pieces_for_broken_part();
+        item_group::ItemList pieces = part.pieces_for_broken_part( calendar::now( here.world() ) );
         outputs.insert( outputs.end(), pieces.begin(), pieces.end() );
     } else {
         outputs.push_back( ccb::domains::vehicles::topology::removed_part( *(target),  here, part ) );
         const double component_success_chance = std::pow( 0.8, part.damage_level() );
         const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
         const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
-        for( item salvage : part.get_salvageable() ) {
+        for( item salvage : part.get_salvageable( calendar::now( here.world() ) ) ) {
             if( salvage.count_by_charges() ) {
                 salvage.charges *= rng_float( charges_min, charges_max );
                 if( salvage.charges > 0 ) {

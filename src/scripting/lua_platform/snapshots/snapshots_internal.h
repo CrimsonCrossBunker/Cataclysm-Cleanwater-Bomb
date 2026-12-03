@@ -9,6 +9,7 @@
 #include "lua_platform_sol.h"
 
 class Character;
+class time_point;
 
 namespace cata::lua_platform
 {
@@ -21,7 +22,7 @@ int bounded_limit( const sol::optional<int> &requested, int fallback, int maximu
                    const std::string &api_name );
 sol::table character_snapshot( sol::this_state lua, const Character &player );
 sol::table movement_modes_snapshot( sol::this_state lua, const Character &player );
-sol::table time_snapshot( sol::this_state lua );
+sol::table time_snapshot( sol::this_state lua, const ::time_point &now );
 sol::table weather_snapshot( sol::this_state lua );
 sol::table inventory_snapshot( sol::this_state lua, const Character &player,
                                sol::optional<int> requested_limit );

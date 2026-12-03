@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "coords_fwd.h"
+#include "calendar.h"
 #include "tool_activity_target.h"
 #include "vehicle_power_connection.h"
 
@@ -52,7 +53,8 @@ struct item_activation_choices {
 bool query_item_activation_choices( const item_location &location, const std::string &method,
                                     item_activation_choices &choices );
 bool valid_item_activation_choices( const item &source, const std::string &method,
-                                    const item_activation_choices &choices );
+                                    const item_activation_choices &choices,
+                                    const time_point &now = calendar::turn_zero );
 
 // True only when the method can execute on the supplied actor/target without
 // collecting another local UI choice during execution. Choices are supplied

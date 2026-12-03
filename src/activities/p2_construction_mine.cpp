@@ -131,7 +131,8 @@ void tent_deconstruct_activity_actor::finish( player_activity &act, Character &w
     for( const tripoint_bub_ms &pt : here.points_in_radius( target, radius ) ) {
         here.furn_set( pt, furn_str_id::NULL_ID() );
     }
-    here.add_item_or_charges( target, item( tent, calendar::turn ) );
+    here.add_item_or_charges( target, item( tent,
+                                            calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) );
     act.set_to_null();
 }
 
@@ -392,7 +393,7 @@ void pickaxe_activity_actor::do_turn( player_activity &act, Character &who )
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
     sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
     // each turn is too much
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
         sounds::sound( pos, 30, sounds::sound_t::destructive_activity, _( "CHNK!  CHNK!  CHNK!" ) );
     }
@@ -406,7 +407,7 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
     sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
     // each turn is too much
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
         sounds::sound( pos, 30, sounds::sound_t::destructive_activity, _( "CHNK!  CHNK!  CHNK!" ) );
     }

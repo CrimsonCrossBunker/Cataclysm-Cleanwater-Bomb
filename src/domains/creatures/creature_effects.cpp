@@ -128,7 +128,8 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
         // Now we can make the new effect for application
 
         time_duration duration = permanent ? std::max( dur, 1_seconds ) : dur;
-        effect e( effect_source( source ), &type, duration, bp.id(), permanent, intensity, calendar::turn );
+        effect e( effect_source( source ), &type, duration, bp.id(), permanent, intensity,
+                  calendar::now( world() ) );
 
         ( *effects )[eff_id][bp] = e;
         on_effect_added_events( eff_id, bp, intensity, true );
@@ -424,8 +425,9 @@ void Creature::process_effects()
             effect &e = _it.second;
             const int prev_int = e.get_intensity();
             // Run decay effects, marking effects for removal as necessary.
-            e.decay( rem_ids, rem_bps, calendar::turn, g != nullptr &&
-                     this == &( world() != nullptr ? world() : &g->runtime() )->u(), *effects );
+            const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                    ( g != nullptr ? &g->runtime() : nullptr );
+            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == &rt->u(), *effects );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
                 on_effect_int_change( e.get_id(), e.get_intensity(), e.get_bp() );
@@ -599,6 +601,6 @@ void Character::send_effect_death_event( const event_type event ) const
 {
     std::map<std::string, cata_variant> event_data;
     event_data.emplace( "character", cata_variant::make<cata_variant_type::character_id>( getID() ) );
-    cata::event sent( event, calendar::turn, std::move( event_data ) );
+    cata::event sent( event, calendar::now( world() ), std::move( event_data ) );
     ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send( sent );
 }

@@ -137,7 +137,8 @@ void grant_remote_turn( remote_player_session &recipient )
     if( recipient.turn.granted_this_turn ) {
         recipient.turn.grant_seq = ++mp_session().grant_sequence;
     }
-    const player_activity &ha = g->runtime().u().mind().activity;
+    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const player_activity &ha = rt.u().mind().activity;
     // turn= is the shared game clock (the client logs calendar_turn in its state
     // packets) — use it to align the host and client logs by game turn, immune to
     // wall-clock skew.  Safe to read here: grant_client_turn runs on the game
@@ -145,7 +146,7 @@ void grant_remote_turn( remote_player_session &recipient )
     mp_log( "[cdda-mp] grant_client_turn: remote_moves=" + std::to_string(
                 recipient.turn.remote_moves ) +
             " seq=" + std::to_string( recipient.turn.grant_seq ) +
-            " turn=" + std::to_string( to_turn<int>( calendar::turn ) ) +
+            " turn=" + std::to_string( to_turn<int>( calendar::now( rt ) ) ) +
             " host_act=" + ( ha ? ha.id().str() : "none" ) );
     // The owned-character world phase regenerates stamina once, independently
     // of grant delivery or AP debt; do not regenerate it again here.

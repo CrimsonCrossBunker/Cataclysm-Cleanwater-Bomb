@@ -52,7 +52,7 @@ void set_mtype( item &item_self, const mtype *m );
 std::string degradation_symbol( const item &item_self );
 nc_color get_fault_color( const item &item_self, nc_color base_color );
 float simulate_burn( const item &item_self, fire_data &frd );
-bool burn( item &item_self, fire_data &frd );
+bool burn( item &item_self, fire_data &frd, const time_point &now );
 bool display_stacked_with( const item &item_self, const item &rhs, bool check_components = false );
 #ifndef CATA_ITEM_SAME_FOR_RLE_DECLARED
 #define CATA_ITEM_SAME_FOR_RLE_DECLARED
@@ -67,7 +67,7 @@ void calc_rot_while_processing( item &item_self, time_duration processing_durati
 bool process_temperature_rot( item &item_self, float insulation, const tripoint_bub_ms &pos, map &here, Character *carrier, temperature_flag flag = temperature_flag::NORMAL, float spoil_modifier = 1.0f, bool watertight_container = false );
 time_duration get_shelf_life( const item &item_self );
 double max_components_relative_rot( const item &item_self );
-void randomize_rot( item &item_self );
+void randomize_rot( item &item_self, const time_point &now );
 int spoilage_sort_order( const item &item_self, float base_spoil_multiplier = 1.0f );
 bool has_rotten_away( const item &item_self );
 void apply_freezerburn( item &item_self );
@@ -121,8 +121,8 @@ void generate_recipes( item &item_self );
 std::vector<std::pair<const recipe *, int>> get_available_recipes( const item &item_self, const Character &u );
 std::vector<const item *> softwares( const item &item_self );
 std::vector<const item *> ebooks( const item &item_self );
-time_duration age( const item &item_self );
-void set_age( item &item_self, const time_duration &age );
+time_duration age( const item &item_self, const time_point &now );
+void set_age( item &item_self, const time_duration &age, const time_point &now );
 void set_birthday( item &item_self, const time_point &bday );
 void handle_pickup_ownership( item &item_self, Character &c );
 void validate_ownership( const item &item_self );

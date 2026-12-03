@@ -153,7 +153,7 @@ void ccb::domains::maps::create_burnproducts( map &map_self,  const tripoint_bub
             if( n <= 0 ) {
                 continue;
             }
-            map_self.spawn_item( p, id, n, 1, calendar::turn );
+            map_self.spawn_item( p, id, n, 1, calendar::now( map_self.world() ) );
         }
     }
 }
@@ -400,7 +400,7 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
 
 void ccb::domains::maps::furniture_terrain_emit_fields( map &map_self,  const map_simulation_regions *regions )
 {
-    if( !calendar::once_every( 10_seconds ) ) {
+    if( !calendar::once_every( map_self.world(), 10_seconds ) ) {
         return;
     }
     const auto emit_at = [&]( const std::vector<tripoint_bub_ms> &indexed, const auto & emissions ) {
@@ -530,8 +530,9 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                 }
 
                 // Don't process "newborn" fields. This gives the player time to run if they need to.
+                const time_point now = calendar::now( map_self.world() );
                 if( cur.get_field_age() == 0_turns ) {
-                    cur.do_decay();
+                    cur.do_decay( now );
                     if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
                         ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                     }
@@ -543,7 +544,7 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                     proc( p, cur, pd );
                 }
 
-                cur.do_decay();
+                cur.do_decay( now );
                 if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
                     ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                 }
@@ -555,13 +556,13 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
 }
 
 static void field_processor_upgrade_intensity( const tripoint_bub_ms &, field_entry &cur,
-        field_proc_data & )
+        field_proc_data &pd )
 {
     // Upgrade field intensity
     const field_intensity_level &int_level = cur.get_intensity_level();
     if( int_level.intensity_upgrade_chance > 0 &&
         int_level.intensity_upgrade_duration > 0_turns &&
-        calendar::once_every( int_level.intensity_upgrade_duration ) &&
+        calendar::once_every( pd.here.world(), int_level.intensity_upgrade_duration ) &&
         one_in( int_level.intensity_upgrade_chance ) ) {
         cur.mod_field_intensity( 1 );
     }
@@ -850,7 +851,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
                                      &g->runtime() )->creatures();
     for( auto pushee = items.begin(); pushee != items.end(); ) {
         if( pushee->typeId() != itype_rock ||
-            ccb::domains::items::age( *(pushee) ) < 1_turns ) {
+            ccb::domains::items::age( *( pushee ), calendar::now( pd.here.world() ) ) < 1_turns ) {
             pushee++;
         } else {
             std::vector<tripoint_bub_ms> valid;
@@ -861,7 +862,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
             }
             if( !valid.empty() ) {
                 item tmp = *pushee;
-                ccb::domains::items::set_age( tmp,  0_turns );
+                ccb::domains::items::set_age( tmp,  0_turns, calendar::now( pd.here.world() ) );
                 pushee = items.erase( pushee );
                 tripoint_bub_ms newp = random_entry( valid );
                 pd.here.add_item_or_charges( newp, tmp );
@@ -1006,7 +1007,7 @@ static void field_processor_fire_reactions( const tripoint_bub_ms &p, field_entr
             pd.here.remove_field( p, entry.first );
         } else if( reaction.degrade_at > 0 && reaction.interval > 0_turns &&
                    fire_intensity >= reaction.degrade_at &&
-                   calendar::once_every( reaction.interval ) ) {
+                   calendar::once_every( pd.here.world(), reaction.interval ) ) {
             ccb::domains::maps::mod_field_intensity( pd.here,  p, entry.first, -1 );
         }
     }
@@ -1035,7 +1036,7 @@ static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const 
 
     for( auto fuel = items_here.begin(); fuel != items_here.end() && consumed < max_consume; ) {
         const units::mass old_weight = fuel->weight( false );
-        const bool destroyed = ccb::domains::items::burn( *fuel, frd );
+        const bool destroyed = ccb::domains::items::burn( *fuel, frd, calendar::now( here.world() ) );
         const units::mass new_weight = destroyed ? 0_gram : fuel->weight( false );
         if( old_weight != new_weight ) {
             ccb::domains::maps::create_burnproducts( here, p, *fuel, old_weight - new_weight );
@@ -1998,7 +1999,7 @@ void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,  const s
             continue;
         }
 
-        const effect field_fx = fe.get_effect();
+        const effect field_fx = fe.get_effect( calendar::now( map_self.world() ) );
         if( critter.is_immune_effect( field_fx.get_id() ) ||
             critter.check_immunity_data( fe.immunity_data ) ) {
             continue;

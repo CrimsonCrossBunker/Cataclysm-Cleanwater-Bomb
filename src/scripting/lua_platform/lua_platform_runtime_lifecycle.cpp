@@ -357,7 +357,7 @@ std::int64_t schedule_persistent_task_impl(
             std::numeric_limits<std::int64_t>::max() ) ) {
         throw std::runtime_error( "persistent task id space exhausted" );
     }
-    const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
+    const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
     if( delay_turns > 0 && now > std::numeric_limits<std::int64_t>::max() - delay_turns ) {
         throw std::runtime_error( "persistent task due turn overflows" );
     }
@@ -396,7 +396,7 @@ std::int64_t schedule_persistent_task_impl(
 
 sol::table build_task_snapshot( runtime &owner, const persistent_task &task )
 {
-    const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
+    const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner.world_runtime ) );
     const auto handler = owner.handlers.find( task.handler_id );
     const bool handler_available = handler != owner.handlers.end();
     const bool payload_current = handler_available &&
@@ -478,7 +478,7 @@ void schedule_avatar_turn_impl( const std::weak_ptr<runtime> &weak, const std::i
     if( owner->handlers.find( handler ) == owner->handlers.end() ) {
         throw std::runtime_error( "Avatar turn task references missing handler '" + handler + "'" );
     }
-    const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
+    const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
     if( turns < std::numeric_limits<int>::min() - now ||
         turns > std::numeric_limits<int>::max() - now ) {
         throw std::invalid_argument( "Avatar turn task delay must fit the game calendar" );
@@ -516,7 +516,7 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
         if( owner->handlers.find( handler ) == owner->handlers.end() ) {
             throw std::runtime_error( "Character turn task references missing handler '" + handler + "'" );
         }
-        const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
+        const std::int64_t now = to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
         if( turns < std::numeric_limits<int>::min() - now ||
             turns > std::numeric_limits<int>::max() - now ) {
             throw std::invalid_argument( "Character turn task delay must fit the game calendar" );

@@ -953,14 +953,14 @@ void map_data_common_t::load_symbol_color( const JsonObject &jo, const std::stri
     }
 }
 
-int map_data_common_t::symbol() const
+int map_data_common_t::symbol( const time_point &now ) const
 {
-    return symbol_[season_of_year( calendar::turn )];
+    return symbol_[season_of_year( now )];
 }
 
-nc_color map_data_common_t::color() const
+nc_color map_data_common_t::color( const time_point &now ) const
 {
-    return color_[season_of_year( calendar::turn )];
+    return color_[season_of_year( now )];
 }
 
 static bool has_any_harvest( const std::array<harvest_id, NUM_SEASONS> &harvest_by_season )
@@ -969,19 +969,19 @@ static bool has_any_harvest( const std::array<harvest_id, NUM_SEASONS> &harvest_
     return harvest_by_season != null_harvest_by_season;
 }
 
-const harvest_id &map_data_common_t::get_harvest() const
+const harvest_id &map_data_common_t::get_harvest( const time_point &now ) const
 {
-    return harvest_by_season[season_of_year( calendar::turn )];
+    return harvest_by_season[season_of_year( now )];
 }
 
-const std::set<std::string> &map_data_common_t::get_harvest_names() const
+const std::set<std::string> &map_data_common_t::get_harvest_names( const time_point &now ) const
 {
     static const std::set<std::string> null_names = {};
-    const harvest_id &hid = get_harvest();
+    const harvest_id &hid = get_harvest( now );
     return hid.is_null() ? null_names : hid->names();
 }
 
-std::vector<std::string> ter_t::extended_description() const
+std::vector<std::string> ter_t::extended_description( const time_point &now ) const
 {
     std::vector<std::string> ret;
 
@@ -991,7 +991,7 @@ std::vector<std::string> ter_t::extended_description() const
         ret.emplace_back( "--" );
     }
 
-    std::vector<std::string> tmp = map_data_common_t::extended_description();
+    std::vector<std::string> tmp = map_data_common_t::extended_description( now );
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
 
     if( deconstruct.has_value() ) {
@@ -1012,7 +1012,7 @@ std::vector<std::string> ter_t::extended_description() const
     return ret;
 }
 
-std::vector<std::string> furn_t::extended_description() const
+std::vector<std::string> furn_t::extended_description( const time_point &now ) const
 {
     std::vector<std::string> ret;
 
@@ -1022,7 +1022,7 @@ std::vector<std::string> furn_t::extended_description() const
         ret.emplace_back( "--" );
     }
 
-    std::vector<std::string> tmp = map_data_common_t::extended_description();
+    std::vector<std::string> tmp = map_data_common_t::extended_description( now );
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
 
     // If this furniture has a crafting pseudo item, check for tool qualities and print them
@@ -1061,7 +1061,7 @@ std::vector<std::string> furn_t::extended_description() const
     return ret;
 }
 
-std::vector<std::string> map_data_common_t::extended_description() const
+std::vector<std::string> map_data_common_t::extended_description( const time_point &now ) const
 {
     std::vector<std::string> tmp;
 
@@ -1094,8 +1094,8 @@ std::vector<std::string> map_data_common_t::extended_description() const
 
             // List the seasons first
             std::string seasons = enumerate_as_string( range.first, range.second,
-            []( const std::pair<harvest_id, season_type> &pr ) {
-                if( pr.second == season_of_year( calendar::turn ) ) {
+            [now]( const std::pair<harvest_id, season_type> &pr ) {
+                if( pr.second == season_of_year( now ) ) {
                     return "<good>" + calendar::name_season( pr.second ) + "</good>";
                 }
 

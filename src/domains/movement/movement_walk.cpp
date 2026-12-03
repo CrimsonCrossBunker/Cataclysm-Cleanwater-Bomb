@@ -405,10 +405,11 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
         who.mod_sleepiness( 1 );
     }
     ccb::domains::character::make_footstep_noise( who );
-    if( to_turns<int>( calendar::turn - who.inventory_state().last_pocket_noise ) >
+    const time_point now = calendar::now( who.world() != nullptr ? who.world() : here.world() );
+    if( to_turns<int>( now - who.inventory_state().last_pocket_noise ) >
         std::max( static_cast<int>( 10 - ccb::domains::character::activity_level( who ) ), 1 ) ) {
         ccb::domains::character::make_clatter_sound( who );
-        who.inventory_state().last_pocket_noise = calendar::turn;
+        who.inventory_state().last_pocket_noise = now;
     }
     if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, dest_loc ) ) {
         who.add_msg_if_player( m_good, _( "You are hiding in the %s." ), here.name( dest_loc ) );

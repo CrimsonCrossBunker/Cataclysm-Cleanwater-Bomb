@@ -199,21 +199,24 @@ void ccb::domains::maps::clear_terrain_growth( map &map_self,  const tripoint_bu
 /*
  * Get the results of harvesting this tile's furniture or terrain
  */
-const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,  const tripoint_bub_ms &pos )
+const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
+        const tripoint_bub_ms &pos )
 {
-    const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest();
+    const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest( calendar::now(
+                                         map_self.world() ) );
     if( !furn_harvest.is_null() ) {
         return furn_harvest;
     }
     const ter_t &ground = map_self.ter( pos ).obj();
     if( ground.fruit_climate && has_local_fruit_climate( map_self.get_abs( pos ) ) ) {
         if( !ground.has_flag( ter_furn_flag::TFLAG_HARVESTED ) &&
-            local_fruit_is_ripe( *ground.fruit_climate, map_self.get_abs( pos ), calendar::turn ) ) {
+            local_fruit_is_ripe( *ground.fruit_climate, map_self.get_abs( pos ),
+                                 calendar::now( map_self.world() ) ) ) {
             return ground.fruit_climate->harvest;
         }
         return harvest_id::NULL_ID();
     }
-    return ground.get_harvest();
+    return ground.get_harvest( calendar::now( map_self.world() ) );
 }
 
 
@@ -221,14 +224,14 @@ const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &m
 {
     const furn_id &furn_here = map_self.furn( pos );
     if( furn_here->can_examine( pos ) ) {
-        return furn_here->get_harvest_names();
+        return furn_here->get_harvest_names( calendar::now( map_self.world() ) );
     }
     if( map_self.ter( pos )->fruit_climate ) {
         static const std::set<std::string> unripe;
         const harvest_id &fruit = ccb::domains::maps::get_harvest( map_self,  pos );
         return fruit.is_null() ? unripe : fruit->names();
     }
-    return map_self.ter( pos )->get_harvest_names();
+    return map_self.ter( pos )->get_harvest_names( calendar::now( map_self.world() ) );
 }
 
 

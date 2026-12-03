@@ -458,7 +458,7 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
             item *seed = iexamine::get_seed_at( here, lp );
             if( seed != nullptr ) {
                 const std::string age_desc = iexamine::plant_age_description( *seed,
-                    f->plant->growth_multiplier );
+                                             f->plant->growth_multiplier, calendar::turn );
                 fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
                                 age_desc );
             }
@@ -1057,18 +1057,19 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     bool graf = false;
     bool draw_item_sym = false;
 
+    const time_point now = calendar::turn;
     if( curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ) {
         memory_sym = sym = ccb::domains::maps::determine_wall_corner( here,  p );
-        tercol = curr_ter.color();
+        tercol = curr_ter.color( now );
     } else {
-        memory_sym = sym = curr_ter.symbol();
-        tercol = curr_ter.color();
+        memory_sym = sym = curr_ter.symbol( now );
+        tercol = curr_ter.color( now );
     }
 
     avatar &player_character = get_avatar();
     if( curr_furn->id ) {
-        sym = curr_furn->symbol();
-        tercol = curr_furn->color();
+        sym = curr_furn->symbol( now );
+        tercol = curr_furn->color( now );
         if( !vehicle_ladder_furn && !( player_character.get_grab_type() == object_type::FURNITURE
                                        && p == player_character.pos_bub() + player_character.body_state().grab_point ) ) {
             memory_sym = sym;
@@ -1180,8 +1181,8 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         }
         if( !vd.carried_furn.empty() ) {
             furn_str_id furn( vd.carried_furn );
-            sym = furn->symbol();
-            tercol = furn->color();
+            sym = furn->symbol( now );
+            tercol = furn->color( now );
         }
     }
 
@@ -1247,12 +1248,13 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
                               &curr_tile.get_furn_t();
     int part_below;
     const vehicle *veh;
+    const time_point now = calendar::turn;
     if( curr_furn->has_flag( ter_furn_flag::TFLAG_SEEN_FROM_ABOVE ) ) {
-        sym = curr_furn->symbol();
-        tercol = curr_furn->color();
+        sym = curr_furn->symbol( now );
+        tercol = curr_furn->color( now );
     } else if( curr_furn->movecost < 0 ) {
         sym = '.';
-        tercol = curr_furn->color();
+        tercol = curr_furn->color( now );
     } else if( ( veh = ccb::domains::maps::veh_at_internal( here,  p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
         const vpart_display vd = ccb::domains::vehicles::interaction::get_display_of_tile( *(veh),  vpp.mount_pos3(), true, true, true );
@@ -1265,22 +1267,22 @@ void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
         } else if( curr_ter.has_flag( ter_furn_flag::TFLAG_RAMP ) ) {
             sym = '>';
         } else {
-            sym = curr_ter.symbol();
+            sym = curr_ter.symbol( now );
         }
-        tercol = curr_ter.color();
+        tercol = curr_ter.color( now );
     } else if( curr_ter.movecost == 0 ) {
         sym = '.';
-        tercol = curr_ter.color();
+        tercol = curr_ter.color( now );
     } else if( !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
         sym = '.';
-        if( curr_ter.color() != c_cyan ) {
-            tercol = cyan_background( curr_ter.color() );
+        if( curr_ter.color( now ) != c_cyan ) {
+            tercol = cyan_background( curr_ter.color( now ) );
         } else {
             tercol = c_black_cyan;
         }
     } else {
-        sym = curr_ter.symbol();
-        tercol = curr_ter.color();
+        sym = curr_ter.symbol( now );
+        tercol = curr_ter.color( now );
     }
 
     if( sym == AUTO_WALL_PLACEHOLDER ) {

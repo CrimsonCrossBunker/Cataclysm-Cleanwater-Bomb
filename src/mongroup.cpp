@@ -134,8 +134,14 @@ float mongroup::avg_speed() const
     return avg_speed;
 }
 
+static const ccb::sim::WorldRuntime *mongroup_world()
+{
+    return ::g != nullptr ? &::g->runtime() : nullptr;
+}
+
 static bool is_spawn_valid(
-    const MonsterGroupEntry &entry, const time_point &sunset, const time_point &sunrise,
+    const MonsterGroupEntry &entry, const time_point &now, const time_point &sunset,
+    const time_point &sunrise,
     const season_type season, const bool can_spawn_events )
 {
     // If an event was specified for this entry, check if it matches the current holiday
@@ -145,10 +151,10 @@ static bool is_spawn_valid(
     }
 
     //Insure that the time is not before the spawn first appears or after it stops appearing
-    if( calendar::turn < calendar::start_of_cataclysm + entry.starts ) {
+    if( now < calendar::start_of_cataclysm + entry.starts ) {
         return false;
     }
-    if( !entry.lasts_forever() && calendar::turn >= calendar::start_of_cataclysm + entry.ends ) {
+    if( !entry.lasts_forever() && now >= calendar::start_of_cataclysm + entry.ends ) {
         return false;
     }
 
@@ -190,7 +196,7 @@ static bool is_spawn_valid(
     } else {
         //Otherwise, it's valid if it matches any of the times of day
         for( auto &elem : valid_times_of_day ) {
-            if( calendar::turn > elem.first && calendar::turn < elem.second ) {
+            if( now > elem.first && now < elem.second ) {
                 is_valid_time_of_day = true;
             }
         }
@@ -220,17 +226,19 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
 
     bool monster_found = false;
     // Loop invariant values
-    const time_point sunset = ::sunset( calendar::turn );
-    const time_point sunrise = ::sunrise( calendar::turn );
-    const season_type season = season_of_year( calendar::turn );
-    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
-        ? ::g->runtime().options() :
-        nullptr, "EVENT_SPAWNS" );
+    const ccb::sim::WorldRuntime *world = mongroup_world();
+    const time_point now = calendar::now( world );
+    const time_point sunset = ::sunset( now );
+    const time_point sunrise = ::sunrise( now );
+    const season_type season = season_of_year( now );
+    std::string opt = options_manager::get_option<std::string>( world != nullptr
+                      ? world->options() :
+                      nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     // Step through spawn definitions from the monster group until one is found or
     for( const MonsterGroupEntry &entry : group.monsters ) {
-        if( !is_spawn_valid( entry, sunset, sunrise, season, can_spawn_events ) ) {
+        if( !is_spawn_valid( entry, now, sunset, sunrise, season, can_spawn_events ) ) {
             continue;
         }
 

@@ -266,14 +266,14 @@ void install_services_core( sol::state &lua, sol::table &services,
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "services are only available after world_ready" );
         }
-        return to_turn<std::int64_t>( calendar::turn );
+        return to_turn<std::int64_t>( calendar::now( owner->world_runtime ) );
     } );
     services.set_function( "turn_native_int", [weak]() {
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "services are only available after world_ready" );
         }
-        return to_turn<int>( calendar::turn );
+        return to_turn<int>( calendar::now( owner->world_runtime ) );
     } );
     install_mapgen_and_tileset_services( lua, services, weak );
 }

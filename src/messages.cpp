@@ -57,9 +57,10 @@ struct game_message {
     std::optional<player_id> exclude_forward_to; // NOLINT(cata-serialize)
 
     game_message() = default;
-    game_message( std::string &&msg, game_message_type const t ) :
+    game_message( std::string &&msg, game_message_type const t,
+                  const time_point &when = calendar::turn_zero ) :
         message( std::move( msg ) ),
-        timestamp_in_turns( calendar::turn ),
+        timestamp_in_turns( when ),
         timestamp_in_user_actions( g->get_user_action_counter() ),
         type( t ) {
     }
@@ -129,6 +130,7 @@ class messages_impl
         std::vector<game_message> cooldown_templates; // Message cooldown
         time_point curmes = calendar::turn_zero; // The last-seen message.
         bool active = true;
+        const ccb::sim::WorldRuntime *world = nullptr;
 
         bool has_undisplayed_messages() const {
             return !messages.empty() && messages.back().turn() > curmes;
@@ -145,7 +147,8 @@ class messages_impl
             }
 
             auto &last_msg = messages.back();
-            if( last_msg.turn() + 3_turns < calendar::turn ) {
+            const time_point now = calendar::now( world );
+            if( last_msg.turn() + 3_turns < now ) {
                 return false;
             }
 
@@ -160,12 +163,12 @@ class messages_impl
                 return m.message == am.message;
             } );
             if( cooldown_it != cooldown_templates.end() ) {
-                cooldown_it->timestamp_in_turns = calendar::turn;
+                cooldown_it->timestamp_in_turns = now;
             }
 
             // coalesce messages
             last_msg.count++;
-            last_msg.timestamp_in_turns = calendar::turn;
+            last_msg.timestamp_in_turns = now;
             last_msg.timestamp_in_user_actions = g->get_user_action_counter();
             last_msg.type = m.type;
 
@@ -193,7 +196,7 @@ class messages_impl
 
             modify_msg_with_exclamations( msg, type );
 
-            game_message m = game_message( std::move( msg ), type );
+            game_message m = game_message( std::move( msg ), type, calendar::now( world ) );
             m.exclude_forward_to = exclude;
 
             refresh_cooldown( m, flags );
@@ -411,7 +414,7 @@ class messages_impl
             }
 
             // housekeeping: remove any cooldown message with an expired cooldown time from the cooldown queue.
-            const time_point now = calendar::turn;
+            const time_point now = calendar::now( world );
             for( auto it = cooldown_templates.begin(); it != cooldown_templates.end(); ) {
                 // number of turns elapsed since the cooldown started.
                 const int turns = to_turns<int>( now - it->turn() );
@@ -491,6 +494,11 @@ void Messages::deserialize( const JsonObject &json )
     obj.read( "curmes", player_messages.curmes );
 }
 
+void Messages::bind_world( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    player_messages.world = world;
+}
+
 void Messages::add_msg( std::string msg )
 {
     player_messages.add_msg_string( std::move( msg ) );
@@ -551,6 +559,7 @@ static const std::vector<std::pair<game_message_type, const char *>> &msg_type_a
 
 void Messages::display_messages()
 {
+    const time_point now = calendar::now( player_messages.world );
     std::vector<ccb::sim::prompts::GameplayMessageView> entries;
     const size_t msg_count = size();
     entries.reserve( msg_count );
@@ -559,7 +568,7 @@ void Messages::display_messages()
         ccb::sim::prompts::GameplayMessageView entry;
         entry.text_with_count = msg.get_with_count();
         entry.elapsed_clipped = to_string_clipped(
-                                    calendar::turn - msg.timestamp_in_turns, clipped_align::right );
+                                    now - msg.timestamp_in_turns, clipped_align::right );
         entry.type = static_cast<int>( msg.type );
         entries.push_back( std::move( entry ) );
     }
@@ -568,7 +577,7 @@ void Messages::display_messages()
         msg_types.emplace_back( static_cast<int>( p.first ), p.second );
     }
     ccb::sim::prompts::show_messages_dialog_view( entries, msg_types, log_from_top );
-    player_messages.curmes = calendar::turn;
+    player_messages.curmes = now;
 }
 
 namespace Messages
@@ -581,6 +590,7 @@ std::vector<display_message_snapshot> take_display_messages_snapshot(
         return {};
     }
 
+    const time_point now = calendar::now( player_messages.world );
     std::vector<display_message_snapshot> entries;
     entries.reserve( size() );
     for( int i = static_cast<int>( size() ) - 1; i >= 0; --i ) {
@@ -596,7 +606,7 @@ std::vector<display_message_snapshot> take_display_messages_snapshot(
         entries.push_back( std::move( entry ) );
     }
 
-    player_messages.curmes = calendar::turn;
+    player_messages.curmes = now;
     return entries;
 }
 } // namespace Messages

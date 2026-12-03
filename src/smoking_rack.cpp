@@ -353,7 +353,7 @@ bool ignite( Character &who, map &here, const tripoint_bub_ms &pos )
         return false;
     }
     const furn_str_id &next = is_portable( here.furn( pos ) ) ? portable_active : fixed_active;
-    item embers( smoke_plume, calendar::turn );
+    item embers( smoke_plume, calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
     embers.item_counter = to_turns<int>( smoke_duration );
     embers.activate();
     item &timer = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( embers ) );
@@ -437,7 +437,8 @@ void finish( map &here, const tripoint_bub_ms &examp,
 
                 // Set flag to tell set_relative_rot() to calc from bday not now
                 result.set_flag( flag_PROCESSING_RESULT );
-                ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ) );
+                ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ),
+                                                       calendar::now( here.world() ) );
                 result.unset_flag( flag_PROCESSING_RESULT );
 
                 recipe rec;

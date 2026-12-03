@@ -215,8 +215,8 @@ std::vector<item> ccb::domains::character::crafting_pseudo_items( const Characte
         ret.push_back( *pseudo );
     }
     if( char_self.has_trait( trait_BURROW ) || char_self.has_trait( trait_BURROWLARGE ) ) {
-        ret.emplace_back( itype_pickaxe, calendar::turn );
-        ret.emplace_back( itype_shovel, calendar::turn );
+        ret.emplace_back( itype_pickaxe, calendar::now( char_self.world() ) );
+        ret.emplace_back( itype_shovel, calendar::now( char_self.world() ) );
     }
     return ret;
 }
@@ -267,7 +267,7 @@ std::vector<intrinsic_quality_source> ccb::domains::character::intrinsic_quality
                  itype_pickaxe, itype_shovel
              } ) {
             const int supplied = provider_quality_level(
-                                     item( dig, calendar::turn ), qual, (&char_self), false );
+                                     item( dig, calendar::now( char_self.world() ) ), qual, ( &char_self ), false );
             if( supplied >= level ) {
                 intrinsic_quality_source src;
                 src.owner = intrinsic_quality_source::owner_kind::mutation;

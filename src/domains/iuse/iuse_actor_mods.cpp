@@ -179,7 +179,7 @@ std::optional<int> saw_barrel_actor::use( Character *p, item &it, map *,
 
     item &obj = *loc.obtain( *p );
     p->add_msg_if_player( _( "You saw down the barrel of your %s." ), obj.tname() );
-    obj.put_in( item( itype_barrel_small, calendar::turn ), pocket_type::MOD );
+    obj.put_in( item( itype_barrel_small, calendar::now( p->world() ) ), pocket_type::MOD );
 
     return 0;
 }
@@ -264,7 +264,7 @@ std::optional<int> saw_stock_actor::use( Character *p, item &it, map *,
 
     item &obj = *loc.obtain( *p );
     p->add_msg_if_player( _( "You saw down the stock of your %s." ), obj.tname() );
-    obj.put_in( item( itype_stock_none, calendar::turn ), pocket_type::MOD );
+    obj.put_in( item( itype_stock_none, calendar::now( p->world() ) ), pocket_type::MOD );
 
     return 0;
 }

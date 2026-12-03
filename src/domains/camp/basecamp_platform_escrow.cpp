@@ -453,7 +453,7 @@ bool basecamp::platform_prepare_recipe_completion(
     // preserving the engine's food/uncraft component inheritance semantics.
     const std::vector<item> result_items = making.create_results(
             task_it->recipe_work->batch,
-            &consumed_components );
+            &consumed_components, now );
     if( result_items.empty() || result_items.size() > maximum_platform_recipe_escrow_items ) {
         error = "recipe_work authoritative recipe result is empty or unbounded";
         return false;

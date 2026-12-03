@@ -46,7 +46,7 @@ class event_bus
         void publish_mutation_log( const ccb::sim::WorldMutationLog &log ) const;
         template<event_type Type, typename... Args>
         void send( Args &&... args ) const {
-            send( cata::event::make<Type>( std::forward<Args>( args )... ) );
+            send( cata::event::make_at<Type>( calendar::now( world() ), std::forward<Args>( args )... ) );
         }
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );

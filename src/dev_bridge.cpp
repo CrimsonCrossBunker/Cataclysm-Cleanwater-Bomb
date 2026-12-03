@@ -225,13 +225,14 @@ void write_status_fields( JsonOut &js )
 {
     WORLD *cur = nullptr;
     const bool ready = is_world_ready( &cur );
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     js.member( "ok", true );
     js.member( "pid", current_pid() );
     js.member( "version", getVersionString() );
     js.member( "in_world", ready );
     js.member( "world_name", cur != nullptr ? cur->world_name : "" );
     js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
-    js.member( "turn", ready ? to_turn<int>( calendar::turn ) : 0 );
+    js.member( "turn", ready ? to_turn<int>( calendar::now( rt ) ) : 0 );
     js.member( "mods", cata::lua_platform::loaded_mod_ids() );
     js.member( "debug_error_count", static_cast<std::uint64_t>( debugmsg_count() ) );
     {
@@ -239,7 +240,7 @@ void write_status_fields( JsonOut &js )
         js.member( "unread_errors", static_cast<int>( state().errors.size() ) );
     }
     if( ready ) {
-        const avatar &you = g->runtime().u();
+        const avatar &you = rt->u();
         js.member( "player" );
         js.start_object();
         js.member( "name", you.identity().name );
@@ -660,7 +661,7 @@ std::string handle_snapshot( const JsonObject &params )
     JsonOut js( os );
     js.start_object();
     js.member( "ok", true );
-    js.member( "turn", to_turn<int>( calendar::turn ) );
+    js.member( "turn", to_turn<int>( calendar::now( you.world() ) ) );
     js.member( "world_name", cur != nullptr ? cur->world_name : "" );
     js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
 
@@ -739,7 +740,7 @@ void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, J
     const int charges = params.get_int( "charges", -1 );
     const bool in_container = params.get_bool( "in_container", true );
     for( int i = 0; i < count; ++i ) {
-        item it( iid, calendar::turn );
+        item it( iid, calendar::now( you.world() ) );
         if( charges >= 0 ) {
             it.charges = charges;
         }

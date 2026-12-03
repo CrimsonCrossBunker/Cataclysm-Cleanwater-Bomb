@@ -108,7 +108,7 @@ bool replace_batch( map &here, const tripoint_bub_ms &pos, const furn_str_id &fu
     if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, pos ) ) {
         return false;
     }
-    item product( output, calendar::turn );
+    item product( output, calendar::now( here.world() ) );
     product.charges = charges;
     // Solid charcoal needs no placement processing. Keep the feedstock if the
     // output cannot be inserted, and leave unrelated items on the tile alone.
@@ -167,7 +167,8 @@ bool inspect( Character &who, map &here, const tripoint_bub_ms &pos )
     time_duration remaining = 0_turns;
     for( item &it : here.i_at( pos ) ) {
         if( it.typeId() == unfinished_charcoal ) {
-            remaining = std::max( remaining, firing_time - ccb::domains::items::age( it ) );
+            remaining = std::max( remaining, firing_time - ccb::domains::items::age( it,
+                                  calendar::now( here.world() ) ) );
             inputs.push_back( &it );
             volume += it.volume();
         }

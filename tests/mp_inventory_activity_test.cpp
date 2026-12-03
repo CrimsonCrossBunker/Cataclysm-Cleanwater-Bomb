@@ -1483,7 +1483,7 @@ TEST_CASE( "owned_consumption_validates_actor_food_and_confirmation",
         CHECK_FALSE( who.mind().activity );
     }
     SECTION( "rotten food requires the owner's confirmation" ) {
-        ccb::domains::items::set_relative_rot( *(source),  2.0 );
+        ccb::domains::items::set_relative_rot( *( source ),  2.0, calendar::turn );
         fixture.run( who, consume_request( fixture, who, source ) );
         CHECK_FALSE( who.mind().activity );
         fixture.run( who, consume_request( fixture, who, source, true ) );
@@ -3294,8 +3294,8 @@ TEST_CASE( "item_activation_choices_preserve_delayed_readiness_and_npc_defaults"
     choices.timer_seconds = 23;
     CHECK_FALSE( action.use_with_choices( &remote, explosive, &get_map(), remote.pos_bub(), choices ) );
     CHECK( explosive.typeId() == itype_id( "c4" ) );
-    ccb::domains::items::set_age( explosive,  100_seconds );
-    REQUIRE( action.time_to_do( explosive ) == 0 );
+    ccb::domains::items::set_age( explosive,  100_seconds, calendar::turn );
+    REQUIRE( action.time_to_do( explosive, calendar::turn ) == 0 );
     REQUIRE( action.use_with_choices( &remote, explosive, &get_map(), remote.pos_bub(), choices ) );
     CHECK( explosive.typeId() == itype_id( "c4armed" ) );
     CHECK( explosive.countdown_point == calendar::turn + 23_seconds );
@@ -7795,7 +7795,7 @@ void add_dirty_cargo( vehicle &target, int part, const itype_id &type = itype_id
 {
     item cargo( type, calendar::turn );
     cargo.set_flag( flag_FILTHY );
-    ccb::domains::items::set_age( cargo,  30_minutes );
+    ccb::domains::items::set_age( cargo,  30_minutes, calendar::turn );
     REQUIRE( target.add_item( get_map(), target.part( part ), cargo ) );
 }
 } // namespace
@@ -7830,7 +7830,7 @@ TEST_CASE( "owned_washer_uses_operator_supplies_and_never_duplicates_start_costs
     const auto request = control_request( fixture, who, *query );
     fixture.run( who, request );
     CHECK( target.part( machine ).enabled );
-    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) == 0_turns );
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item(), calendar::turn ) == 0_turns );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == 76 );
     CHECK( who.charges_of( itype_id( "detergent" ) ) == 5 );
     CHECK( get_avatar().charges_of( itype_id( "detergent" ) ) == 20 );
@@ -7930,7 +7930,7 @@ TEST_CASE( "owned_autoclave_preserves_sterilization_preconditions",
     item cbm( itype_id( "bio_power_storage" ), calendar::turn );
     cbm.unset_flag( flag_FILTHY );
     cbm.unset_flag( flag_id( "NO_PACKED" ) );
-    ccb::domains::items::set_age( cbm,  30_minutes );
+    ccb::domains::items::set_age( cbm,  30_minutes, calendar::turn );
     bool valid = true;
     SECTION( "packed CBM" ) {}
     SECTION( "unpacked CBM" ) {
@@ -7945,7 +7945,7 @@ TEST_CASE( "owned_autoclave_preserves_sterilization_preconditions",
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, true ) ) );
     CHECK( target.part( machine ).enabled == valid );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == ( valid ? 92 : 100 ) );
-    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) ==
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item(), calendar::turn ) ==
            ( valid ? 0_turns : 30_minutes ) );
 }
 
@@ -7987,7 +7987,7 @@ TEST_CASE( "owned_weather_station_start_and_cancel_reuse_native_timer",
     REQUIRE( target.get_items( target.part( machine ) ).size() == 1 );
     CHECK( target.get_items( target.part( machine ) ).only_item().typeId() ==
            itype_id( "mws_weather_data_incomplete" ) );
-    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) == 0_turns );
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item(), calendar::turn ) == 0_turns );
     fixture.run( who, start );
     CHECK( target.get_items( target.part( machine ) ).size() == 1 );
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine,
@@ -16255,7 +16255,7 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     unpacked.set_flag( flag_FILTHY );
     fixture.run( who, request( *start ) );
     CHECK( here.furn( tile ) == idle );
-    CHECK( ccb::domains::items::age( packed ) == 1_hours );
+    CHECK( ccb::domains::items::age( packed, calendar::turn ) == 1_hours );
     CHECK( who.charges_of( water ) == 32 );
     CHECK( nearby.charges_of( water ) == 32 );
 
@@ -16266,7 +16266,7 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     fixture.run( who, start_request );
     CHECK( who.charges_of( water ) == 0 );
     CHECK( nearby.charges_of( water ) == 0 );
-    CHECK( ccb::domains::items::age( packed ) == 0_turns );
+    CHECK( ccb::domains::items::age( packed, calendar::turn ) == 0_turns );
 
     const autoclave::command early{ autoclave::operation::finish, who.pos_abs(),
                                     tool_activity_target::capture( here, here.get_abs( tile ) ), start->batch, {}, {}
@@ -16605,16 +16605,16 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
     if( compost && fermentation_time > 31_days ) {
         calendar::turn += 31_days;
         const auto collect = capture( operation::gather_gas );
-        REQUIRE( fermentation_vessel::gas_days_available( here.i_at( target ).only_item() ) == 1 );
+        REQUIRE( fermentation_vessel::gas_days_available( here.i_at( target ).only_item(), calendar::turn ) == 1 );
         submit( collect );
-        CHECK( ccb::domains::items::age( here.i_at( target ).only_item() ) == 31_days );
-        CHECK( fermentation_vessel::gas_days_available( here.i_at( target ).only_item() ) == 0 );
+        CHECK( ccb::domains::items::age( here.i_at( target ).only_item(), calendar::turn ) == 31_days );
+        CHECK( fermentation_vessel::gas_days_available( here.i_at( target ).only_item(), calendar::turn ) == 0 );
         const auto gas_charges = who.charges_of( itype_id( "biogas" ) );
         const auto items_after = here.i_at( who.pos_bub() ).size();
         submit( collect );
         CHECK( who.charges_of( itype_id( "biogas" ) ) == gas_charges );
         CHECK( here.i_at( who.pos_bub() ).size() == items_after );
-        CHECK( fermentation_vessel::gas_days_available( here.i_at( target ).only_item() ) == 0 );
+        CHECK( fermentation_vessel::gas_days_available( here.i_at( target ).only_item(), calendar::turn ) == 0 );
     }
     calendar::turn += fermentation_time;
     submit( finish );
@@ -16962,7 +16962,7 @@ TEST_CASE( "owned_salvage_consumes_only_the_selected_item_and_publishes_yield_on
         original = item_location( vehicle_cursor( *cart, cargo->part_index() ), & **added );
     }
     REQUIRE( original );
-    const auto expected = salvage_actor::salvage_results( original, 1.0 );
+    const auto expected = salvage_actor::salvage_results( original, 1.0, calendar::turn );
     REQUIRE_FALSE( expected.empty() );
     salvage_selection selection;
     selection.target = capture_item_source( who, original );
@@ -17040,7 +17040,7 @@ TEST_CASE( "salvage_yield_survives_a_wield_event_replacing_or_retiring_the_opera
     REQUIRE( tool.held_by( who ) );
     who.set_wielded_item( item( itype_id( "blanket" ) ) );
     const auto original = who.get_wielded_item();
-    const auto expected = salvage_actor::salvage_results( original, 1.0 );
+    const auto expected = salvage_actor::salvage_results( original, 1.0, calendar::turn );
     const auto position = who.pos_bub();
     const bool retire = GENERATE( false, true );
     class on_unwield : public event_subscriber
@@ -17098,7 +17098,7 @@ TEST_CASE( "salvage_drop_callbacks_leave_the_complete_yield_after_replacing_work
     const auto position = who.pos_bub() + tripoint::east;
     item_location original( map_cursor( position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    const auto expected = salvage_actor::salvage_results( original, 1.0 );
+    const auto expected = salvage_actor::salvage_results( original, 1.0, calendar::turn );
     const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
         return entry.second > 0;
     } );
@@ -17185,7 +17185,7 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
             item( itype_id( "blanket" ) ) ) );
     item_location second( map_cursor( position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    const auto expected = salvage_actor::salvage_results( first, 1.0 );
+    const auto expected = salvage_actor::salvage_results( first, 1.0, calendar::turn );
     const std::string start = salvage_batch_request( fixture, who, tool,
     { select_salvage( who, first ), select_salvage( who, second ) } );
     fixture.run( who, start );
@@ -17304,7 +17304,7 @@ TEST_CASE( "bulk_salvage_keeps_remaining_items_when_a_drop_callback_replaces_wor
             item( itype_id( "blanket" ) ) ) );
     item_location second( map_cursor( position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    const auto expected = salvage_actor::salvage_results( first, 1.0 );
+    const auto expected = salvage_actor::salvage_results( first, 1.0, calendar::turn );
     const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
         return entry.second > 0;
     } );

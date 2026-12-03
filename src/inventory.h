@@ -174,7 +174,7 @@ class inventory : public visitable
         item *provide_pseudo_item( const item &tool );
         // provides pseudo tool of type \p tool_type constructed at current turn
         // @returns pointer to tool or nullptr if tool type_id is invalid or already provided
-        item *provide_pseudo_item( const itype_id &tool_type );
+        item *provide_pseudo_item( const itype_id &tool_type, const time_point &now );
 
         /* Check all items for proper stacking, rearranging as needed
          * game pointer is not necessary, but if supplied, will ensure no overlap with

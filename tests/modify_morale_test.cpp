@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "calendar.h"
 #include "cata_catch.h"
 #include "character_attire.h"
 #include "coordinates.h"
@@ -621,8 +622,8 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some rotten chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot > 1.0 is rotten
-            ccb::domains::items::set_relative_rot( *(toastem),  1.5 );
-            REQUIRE( ccb::domains::items::rotten( *(toastem) ) );
+            ccb::domains::items::set_relative_rot( *( toastem ),  1.5, calendar::turn );
+            REQUIRE( ccb::domains::items::rotten( *( toastem ) ) );
 
             THEN( "they enjoy it" ) {
                 ccb::domains::character::modify_morale( dummy,  *toastem );
@@ -633,8 +634,8 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some fresh chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot < 0.1 is fresh
-            ccb::domains::items::set_relative_rot( *(toastem),  0.0 );
-            REQUIRE( ccb::domains::items::is_fresh( *(toastem) ) );
+            ccb::domains::items::set_relative_rot( *( toastem ),  0.0, calendar::turn );
+            REQUIRE( ccb::domains::items::is_fresh( *( toastem ) ) );
 
             THEN( "they get a morale penalty due to indigestion" ) {
                 ccb::domains::character::modify_morale( dummy,  *toastem );

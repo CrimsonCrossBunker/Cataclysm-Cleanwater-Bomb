@@ -642,8 +642,8 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
 bool npc_attack_gun::can_use( const npc &source ) const
 {
     return ( source.is_wielding( gun ) || source.can_wield( gun ).success() ) &&
-           ccb::domains::items::ammo_sufficient( *(gunmode),  &source ) &&
-           ( gunmode.rpm > 0 || gunmode.shots_available( calendar::turn ) > 0 );
+           ccb::domains::items::ammo_sufficient( *( gunmode ),  &source ) &&
+           ( gunmode.rpm > 0 || gunmode.shots_available( calendar::now( source.world() ) ) > 0 );
 }
 
 int npc_attack_gun::base_time_penalty( const npc &source ) const
@@ -781,7 +781,7 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
     const int burst = gunmode.full_auto()
                       ? npc_burst_estimate( source.rules.burst, npc_gun_distance( source, *weapon, distance ) )
                       : 0;
-    const int rounds = burst > 0 ? burst : gunmode.shots_available( calendar::turn );
+    const int rounds = burst > 0 ? burst : gunmode.shots_available( calendar::now( source.world() ) );
     const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *(weapon), here,
                                 &source ) );
     if( shots <= 0 ) {

@@ -96,7 +96,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
     if( group ) {
         comp->companion_mission_time = calendar::before_time_starts;
     } else {
-        comp->companion_mission_time = calendar::turn;
+        comp->companion_mission_time = calendar::now( comp->world() );
     }
     g->reload_npcs();
     g->validate_npc_followers();
@@ -125,7 +125,7 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
         if( elem->companion_mission_time == calendar::before_time_starts ) {
             //Adds a 10% error in estimated travel time
             elem->set_companion_mission( p, id );
-            elem->companion_mission_time = calendar::turn + time * uncertainty_multiplier;
+            elem->companion_mission_time = calendar::now( p.world() ) + time * uncertainty_multiplier;
         }
     }
 }
@@ -145,7 +145,7 @@ int talk_function::caravan_dist( const std::string &dest )
 
 void talk_function::caravan_return( npc &p, const std::string &dest, const mission_id &id )
 {
-    npc_ptr comp = companion_choose_return( p, id, calendar::turn,
+    npc_ptr comp = companion_choose_return( p, id, calendar::now( p.world() ),
                                             true );  //  ignore_parameters = true due to backwards compatibility, changed during 0.F
     if( comp == nullptr ) {
         return;
@@ -167,7 +167,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     const int rand_caravan_size = rng( 1, 3 );
     caravan_party.reserve( npc_list.size() + rand_caravan_size );
     for( int i = 0; i < rand_caravan_size; i++ ) {
-        caravan_party.push_back( temp_npc( npc_template_commune_guard ) );
+        caravan_party.push_back( temp_npc( npc_template_commune_guard, p.world() ) );
     }
     for( auto &elem : npc_list ) {
         if( elem->companion_mission_time == comp->companion_mission_time ) {
@@ -182,8 +182,8 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     const size_t rand_bandit_size = rng( 1, 3 );
     bandit_party.reserve( rand_bandit_size * 2 );
     for( size_t i = 0; i < rand_bandit_size * 2; i++ ) {
-        bandit_party.push_back( temp_npc( npc_template_bandit ) );
-        bandit_party.push_back( temp_npc( npc_template_thug ) );
+        bandit_party.push_back( temp_npc( npc_template_bandit, p.world() ) );
+        bandit_party.push_back( temp_npc( npc_template_thug, p.world() ) );
     }
 
     if( one_in( 3 ) ) {
@@ -456,7 +456,7 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
         if( player_character.has_trait( trait_DEBUG_HS ) ||
             guy->companion_mission_time <= deadline ||
             ( deadline == calendar::before_time_starts &&
-              guy->companion_mission_time_ret <= calendar::turn ) ) {
+              guy->companion_mission_time_ret <= calendar::now( guy->world() ) ) ) {
             available.push_back( guy );
         }
     }

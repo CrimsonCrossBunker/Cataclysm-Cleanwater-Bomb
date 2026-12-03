@@ -50,6 +50,18 @@ const std::string default_separator = ": ";
 
 generic_factory<widget> widget_factory( "widgets" );
 std::map<widget_id, std::vector<bodypart_str_id>> deferred_widget_bps;
+static const trait_id trait_PER_SLIME( "PER_SLIME" );
+
+namespace
+{
+const ccb::sim::WorldRuntime *widget_runtime( const const_dialogue *d )
+{
+    if( d != nullptr && d->world() != nullptr ) {
+        return d->world();
+    }
+    return g != nullptr ? &g->runtime() : nullptr;
+}
+} // namespace
 
 } // namespace
 
@@ -293,8 +305,8 @@ widget::reading widget::make_reading( const std::string &name,
             };
         }
         if( name == "moon_phase" ) {
-            return []( const const_dialogue & ) {
-                return static_cast<int>( get_moon_phase( calendar::turn ) );
+            return []( const const_dialogue & d ) {
+                return static_cast<int>( get_moon_phase( calendar::now( widget_runtime( &d ) ) ) );
             };
         }
         if( name == "bodypart_health" ) {
@@ -394,7 +406,8 @@ widget::reading widget::make_reading( const std::string &name,
         }
         if( name == "terrain_type" ) {
             return [terrain = *argument]( const const_dialogue & d ) {
-                overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+                overmapbuffer *omb = rt != nullptr ? rt->overmaps() : nullptr;
                 if( omb == nullptr ) {
                     return false;
                 }

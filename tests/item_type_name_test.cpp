@@ -3,6 +3,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "type_id.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"

@@ -442,7 +442,7 @@ void ccb::domains::vehicles::kinematics::gain_moves( vehicle &veh_self,  map &he
 
     // Force off-map connected vehicles to load by visiting them every time we gain moves.
     // This is expensive so we allow a slightly stale result
-    if( calendar::once_every( 5_turns ) ) {
+    if( calendar::once_every( veh_self.world(), 5_turns ) ) {
         std::unordered_set < vehicle * > vehs;
         ccb::domains::vehicles::power_grid::get_connected_vehicles( veh_self,  here, vehs );
     }

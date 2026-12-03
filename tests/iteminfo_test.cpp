@@ -3228,7 +3228,7 @@ TEST_CASE( "item_debug_info", "[iteminfo][debug][!mayfail][.]" )
         item nuts( itype_test_pine_nuts );
         calendar::turn += 8_hours;
         // Quick-check a couple expected values for debug info
-        REQUIRE( ccb::domains::items::age( nuts ) == 8_hours );
+        REQUIRE( ccb::domains::items::age( nuts, calendar::turn ) == 8_hours );
         REQUIRE( nuts.charges == 4 );
 
         // Debug info may be enabled with an iteminfo_parts flag

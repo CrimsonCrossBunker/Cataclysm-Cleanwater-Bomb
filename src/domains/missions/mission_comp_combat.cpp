@@ -172,9 +172,11 @@ int talk_function::combat_score( const std::vector< monster * > &group )
     return score;
 }
 
-npc_ptr talk_function::temp_npc( const string_id<npc_template> &type )
+npc_ptr talk_function::temp_npc( const string_id<npc_template> &type,
+                                 ccb::sim::WorldRuntime *const world )
 {
     npc_ptr temp = make_shared_fast<npc>();
+    temp->bind_world( world );
     temp->normalize();
     temp->load_npc_template( type );
     return temp;
@@ -431,8 +433,9 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
             const std::optional <map_ter_bash_info> &bash_again = bay.ter( p ).obj().bash;
             if( bash_again ) {
                 bay.ter_set( p, bash_again->ter_set );
-                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
-                bay.spawn_items( p, item_group::items_from( bash_again->drop_group, calendar::turn ) );
+                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
+                bay.spawn_items( p, item_group::items_from( bash_again->drop_group,
+                                 calendar::now( bay.world() ) ) );
             }
         } else if( t == ter_t_door_metal_c || t == ter_t_door_metal_locked ||
                    t == ter_t_door_metal_pickable ) {
@@ -443,7 +446,7 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
-                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
+                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
                 bay.collapse_at( p, false );
             }
         }
@@ -453,20 +456,20 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
-                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
+                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
             }
         } else if( ( t == ter_t_wall_glass || t == ter_t_wall_glass_alarm ) && one_in( 3 ) ) {
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
-                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
+                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
             }
         } else if( bay.has_furn( p ) && bay.furn( p ).obj().bash && one_in( 10 ) ) {
             const std::optional<map_furn_bash_info> &bash = bay.furn( p ).obj().bash;
             if( bash ) {
                 bay.furn_set( p, bash->furn_set );
                 bay.delete_signage( p );
-                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
+                bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
             }
         }
         //Kill zombies!  Only works against pre-spawned enemies at the moment...

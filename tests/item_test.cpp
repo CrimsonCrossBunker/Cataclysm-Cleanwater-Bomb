@@ -1355,14 +1355,14 @@ TEST_CASE( "item_rotten_contents", "[item]" )
     REQUIRE( ccb::domains::items::get_category_of_contents( wrapper ).id == item_category_container );
 
     item butter_rotten( itype_butter );
-    ccb::domains::items::set_relative_rot( butter_rotten,  1.01 );
+    ccb::domains::items::set_relative_rot( butter_rotten,  1.01, calendar::turn );
     REQUIRE( wrapper.put_in( butter_rotten, pocket_type::CONTAINER ).success() );
     REQUIRE( wrapper.put_in( butter_rotten, pocket_type::CONTAINER ).success() );
     CAPTURE( wrapper.display_name() );
     CHECK( ccb::domains::items::get_category_of_contents( wrapper ).id == item_category_food );
 
     item butter( itype_butter );
-    ccb::domains::items::set_relative_rot( butter,  0.5 );
+    ccb::domains::items::set_relative_rot( butter,  0.5, calendar::turn );
     REQUIRE( wrapper.put_in( butter, pocket_type::CONTAINER ).success() );
     CAPTURE( wrapper.display_name() );
     // wrapper
@@ -1375,7 +1375,7 @@ TEST_CASE( "item_rotten_contents", "[item]" )
 TEST_CASE( "item_relative_rot_after_is_non_mutating", "[item][rot]" )
 {
     item butter( itype_butter );
-    ccb::domains::items::set_relative_rot( butter,  0.5 );
+    ccb::domains::items::set_relative_rot( butter,  0.5, calendar::turn );
     const double initial_rot = ccb::domains::items::get_relative_rot( butter );
 
     const double simulated_rot = ccb::domains::items::get_relative_rot_after( butter,  temperatures::normal, 1.0f,

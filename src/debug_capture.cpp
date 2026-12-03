@@ -61,6 +61,7 @@ struct debug_capture::impl {
 
     event_capture_sub event_sub;
     bool event_sub_attached = false;
+    ccb::sim::WorldRuntime *world = nullptr;
 
     std::ofstream trace_file_stream;
     size_t trace_file_bytes = 0;
@@ -172,7 +173,7 @@ void debug_capture::impl::append_trace_file( const std::string &source,
         return;
     }
     rotate_trace_file_if_needed();
-    const int turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+    const int turn = to_turns<int>( calendar::now( world ) - calendar::turn_zero );
     std::string line;
     if( settings.trace_file.format == capture_format::csv ) {
         line = std::to_string( turn ) + "," +
@@ -240,6 +241,7 @@ void debug_capture::on_game_load( event_bus &bus )
 {
     if( !p->event_sub_attached ) {
         bus.subscribe( &p->event_sub );
+        p->world = bus.world();
         p->event_sub_attached = true;
     }
 }
@@ -247,6 +249,7 @@ void debug_capture::on_game_load( event_bus &bus )
 void debug_capture::on_game_shutdown()
 {
     // event_subscriber dtor auto-unsubscribes from its bus when bus still exists.
+    p->world = nullptr;
     p->event_sub_attached = false;
     if( p->trace_file_stream.is_open() ) {
         p->trace_file_stream.flush();
@@ -263,7 +266,7 @@ void debug_capture::push_debug_log( debugmode::debug_filter type, const std::str
     const bool ring_on = p->settings.add_msg_debug_capture;
     const bool file_on = p->settings.trace_file.wants( "log" );
     if( ring_on ) {
-        const int turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+        const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
         p->log_ring.push_back( { turn, type, msg } );
         p->trim_to_max();
         ++p->feed_gen;
@@ -294,7 +297,7 @@ void debug_capture::push_event( const cata::event &e )
         oneline += kv.first + "=" + kv.second.get_string();
     }
     if( ring_on ) {
-        const int turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+        const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
         p->event_ring.push_back( { turn, static_cast<int>( e.type() ), oneline } );
         p->trim_to_max();
         ++p->feed_gen;
@@ -315,7 +318,7 @@ void debug_capture::push_eoc_trace( const std::string &eoc_id, bool success,
     const bool ring_on = p->settings.eoc_trace_capture;
     const bool file_on = p->settings.trace_file.wants( "eoc" );
     if( ring_on ) {
-        const int turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+        const int turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
         p->eoc_trace_ring.push_back( { eoc_id, static_cast<int64_t>( us.count() ),
                                        turn, depth, success } );
         p->trim_to_max();
@@ -411,7 +414,7 @@ int debug_capture::add_monitor( std::string label,
     e.enabled = true;
     if( e.snapshot ) {
         e.last_snapshot = e.snapshot();
-        e.last_snapshot_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+        e.last_snapshot_turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
     }
     p->monitors.push_back( std::move( e ) );
     return p->monitors.back().id;
@@ -435,7 +438,7 @@ void debug_capture::snapshot_monitor( int id )
             push_debug_log( debugmode::DF_MONITOR,
                             "[" + e.label + "] " + s );
             e.last_snapshot = std::move( s );
-            e.last_snapshot_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+            e.last_snapshot_turn = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
             return;
         }
     }
@@ -451,7 +454,7 @@ void debug_capture::tick_monitors()
     if( !p->settings.main_enabled ) {
         return;
     }
-    const int now = to_turns<int>( calendar::turn - calendar::turn_zero );
+    const int now = to_turns<int>( calendar::now( p->world ) - calendar::turn_zero );
     for( monitor_entry &e : p->monitors ) {
         if( !e.enabled || !e.snapshot || e.mode == monitor_mode::manual ) {
             continue;

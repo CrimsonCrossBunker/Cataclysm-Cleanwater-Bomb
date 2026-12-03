@@ -4,6 +4,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 #include "game.h"
 
 namespace
@@ -111,7 +112,7 @@ talk_effect_fun_t::func f_quote_npc_trade_item( const JsonObject &jo, std::strin
             return;
         }
 
-        item quote_item( item_id, calendar::turn );
+        item quote_item( item_id, calendar::now( d.world() ) );
         if( quote_item.count_by_charges() ) {
             quote_item.charges = current_count;
         }

@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <functional>
 
+class time_point;
+
 #include "lua_platform_sol.h"
 
 namespace cata::lua_platform
@@ -19,7 +21,8 @@ void install_snapshot_api(
     sol::table &services,
     std::function<game_handle_runtime()> current_runtime_generation,
     std::function<std::size_t()> current_world_generation,
-    std::function<void()> require_read );
+    std::function<void()> require_read,
+    std::function<::time_point()> current_time = {} );
 
 } // namespace cata::lua_platform
 

@@ -173,14 +173,15 @@ item *ccb::domains::vehicles::interaction::auto_cooker_current_item( vehicle &ve
     return nullptr;
 }
 
-void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest )
+void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest,
+                                       const time_point &now )
 {
-    item result( comest.cook_result, calendar::turn );
+    item result( comest.cook_result, now );
     if( it.count_by_charges() ) {
         result.charges = it.charges;
     }
 
-    ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ) );
+    ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ), now );
 
     recipe rec;
     ccb::domains::items::inherit_flags( result,  it, rec );
@@ -194,7 +195,8 @@ void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest 
     it = result;
 }
 
-bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj )
+bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj,
+        const time_point &now )
 {
     const islot_comestible &comest = *it.get_comestible();
     const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
@@ -209,7 +211,7 @@ bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj )
 
     const bool finished = energy_done >= target_energy_kj;
     if( finished ) {
-        finish_auto_cooked_item( it, comest );
+        finish_auto_cooked_item( it, comest, now );
     }
     return finished;
 }
@@ -228,11 +230,14 @@ void ccb::domains::vehicles::interaction::process_auto_cooker_part( vehicle &veh
 
     // The part's epower is drained by power_parts(); here we just advance cooking progress.
     const units::power cook_power = -vp.info().epower;
-    const int energy_per_turn_kj = std::max( 1, ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  cook_power, 1_turns ) );
-    vehicle::advance_auto_cooker_item_once( *current, energy_per_turn_kj );
+    const int energy_per_turn_kj = std::max( 1,
+                                   ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  cook_power, 1_turns ) );
+    vehicle::advance_auto_cooker_item_once( *current, energy_per_turn_kj,
+                                            calendar::now( veh_self.world() ) );
 }
 
-void ccb::domains::vehicles::interaction::catch_up_auto_cooker( vehicle &veh_self,  map &here, int p, const time_duration &elapsed )
+void ccb::domains::vehicles::interaction::catch_up_auto_cooker( vehicle &veh_self,  map &here,
+        int p, const time_duration &elapsed )
 {
     vehicle_part &vp = veh_self.parts[p];
     if( !vp.enabled || !vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
@@ -314,7 +319,8 @@ for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
 
         pi.it->set_var( "cook_energy_done", std::to_string( pi.energy_done ) );
         if( pi.energy_done >= pi.target_energy_kj ) {
-            vehicle::finish_auto_cooked_item( *pi.it, *pi.it->get_comestible() );
+            vehicle::finish_auto_cooked_item( *pi.it, *pi.it->get_comestible(),
+                                              calendar::now( veh_self.world() ) );
         }
         if( energy_remaining <= 0 ) {
             break;

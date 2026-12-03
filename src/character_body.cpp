@@ -227,8 +227,8 @@ void ccb::domains::character::update_body_wetness( Character &char_self,  const 
 
 void Character::update_body()
 {
-    update_body( calendar::turn - 1_turns, calendar::turn );
-    last_updated = calendar::turn;
+    update_body( calendar::now( world() ) - 1_turns, calendar::now( world() ) );
+    last_updated = calendar::now( world() );
 }
 
 // Returns the number of multiples of tick_length we would "pass" on our way `from` to `to`
@@ -260,12 +260,12 @@ void update_body_sleep_tracking( Character &ch, const time_point &from, const ti
         }
         ch.reset_continuous_sleep();
     }
-    if( calendar::once_every( 12_hours ) ) {
+    if( calendar::once_every( ch.world(), 12_hours ) ) {
         const int sleep_health_mult = ch.get_value( "sleep_health_mult" ).dbl();
         ch.mod_daily_health( sleep_health_mult * to_hours<int>( ch.get_daily_sleep() ), 10 );
         ch.set_value( "sleep_health_mult", 1 );
     }
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( ch.world(), 1_days ) ) {
         ch.reset_daily_sleep();
     }
     ch.set_value( "was_sleeping", ch.in_sleep_state() ? "true" : "false" );
@@ -322,7 +322,7 @@ void update_body_vitamins( Character &ch, const time_point &from, const time_poi
                 ch.vitamin_mod( v.id, qty );
             }
         }
-        if( calendar::once_every( 24_hours ) && v.type() == vitamin_type::VITAMIN ) {
+        if( calendar::once_every( ch.world(), 24_hours ) && v.type() == vitamin_type::VITAMIN ) {
             const int vit_quantity = ch.get_daily_vitamin( v.id, true );
             const int RDA = ccb::domains::character::vitamin_RDA( ch, v.id, vit_quantity );
             if( RDA >= 50 ) {
@@ -364,8 +364,9 @@ void Character::update_body( const time_point &from, const time_point &to )
     if( five_mins > 0 ) {
         float sleepiness_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS, 1 );
         float sleepiness_regen_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN,
-            1 );
-        metabolism_.activity_history.try_reduce_weariness( ccb::domains::character::base_bmr( *this ), sleepiness_mod, sleepiness_regen_mod );
+                                     1 );
+        metabolism_.activity_history.try_reduce_weariness( ccb::domains::character::base_bmr( *this ),
+                sleepiness_mod, sleepiness_regen_mod, calendar::now( world() ) );
 
         ccb::domains::character::check_needs_extremes( *this );
         ccb::domains::character::update_needs( *this,  five_mins );
@@ -383,9 +384,9 @@ void Character::update_body( const time_point &from, const time_point &to )
     }
     update_body_sleep_tracking( *this, from, to );
 
-    metabolism_.activity_history.new_turn( in_sleep_state() );
+    metabolism_.activity_history.new_turn( calendar::now( world() ), in_sleep_state() );
 
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( world(), 1_days ) ) {
         update_body_daily_cardio_health( *this );
     }
 
@@ -396,7 +397,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         update_health();
     }
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( world(), 1_minutes ) ) {
         ccb::domains::character::update_bloodvol_index( *this );
         ccb::domains::character::update_heartrate_index( *this );
         ccb::domains::character::update_circulation( *this );
@@ -407,7 +408,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         advance_daily_calories();
     }
 
-    if( calendar::once_every( 24_hours ) ) {
+    if( calendar::once_every( world(), 24_hours ) ) {
         ccb::domains::character::do_skill_rust( *this );
     }
 }
@@ -524,14 +525,15 @@ bodytemp_context build_bodytemp_context( Character &char_self )
                                            900 ) / static_cast<float>( sleepiness_levels::EXHAUSTED );
     ctx.sleepiness_warmth = has_sleep ? 0_C_delta : -1.725_C_delta * scaled_sleepiness;
 
+    const time_point now = calendar::now( char_self.world() );
     const float scaled_sun_irradiance = incident_sun_irradiance( weather_man.weather_id,
-        calendar::turn ) / max_sun_irradiance();
+                                        now ) / max_sun_irradiance();
     ctx.sunlight_warmth = !sheltered ? 3_C_delta * scaled_sun_irradiance : 0_C_delta;
     ctx.best_fire = get_best_fire( char_self.pos_bub() );
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
     ctx.water_temperature = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                 g->runtime() ).weather() ).get_cur_weather_gen().get_water_temperature();
+                                 g->runtime() ).weather() ).get_cur_weather_gen().get_water_temperature( now );
 
     ctx.mutation_heat_low = ccb::domains::character::bodytemp_modifier_traits( char_self, true );
     const units::temperature_delta mutation_heat_high =
@@ -673,7 +675,8 @@ void apply_part_bonus_warmth_and_converge( Character &char_self, const bodypart_
         }
 
         if( comfortable_warmth > 0_C_delta &&
-            calendar::once_every( 1_minutes ) && char_self.get_effect_int( effect_cold ) == 0 &&
+            calendar::once_every( char_self.world(), 1_minutes ) &&
+            char_self.get_effect_int( effect_cold ) == 0 &&
             char_self.get_effect_int( effect_hot ) == 0 &&
             char_self.get_part_temp_conv( bp ) > BODYTEMP_COLD &&
             char_self.get_part_temp_conv( bp ) <= BODYTEMP_NORM ) {
@@ -767,7 +770,7 @@ void warn_part_temp_changes( Character &char_self, const bodypart_id &bp,
         const bool new_tier = rec == char_self.body_state().temp_message_record.end() ||
                               rec->second.first != tier_after;
         const bool cooled_down = rec == char_self.body_state().temp_message_record.end() ||
-                                 calendar::turn - rec->second.second >= temp_message_cooldown;
+                                 calendar::now( char_self.world() ) - rec->second.second >= temp_message_cooldown;
         if( is_danger || new_tier || cooled_down ) {
             switch( tier_after ) {
                 case -3:
@@ -803,12 +806,14 @@ void warn_part_temp_changes( Character &char_self, const bodypart_id &bp,
                 default:
                     break;
             }
-            char_self.body_state().temp_message_record[bp] = std::make_pair( tier_after, calendar::turn );
+            char_self.body_state().temp_message_record[bp] = std::make_pair( tier_after,
+                    calendar::now( char_self.world() ) );
         }
     }
 
     if( char_self.in_sleep_state() && !char_self.has_effect( effect_narcosis ) ) {
-        if( bp == body_part_torso && temp_after <= BODYTEMP_COLD && calendar::once_every( 1_hours ) ) {
+        if( bp == body_part_torso && temp_after <= BODYTEMP_COLD &&
+            calendar::once_every( char_self.world(), 1_hours ) ) {
             char_self.add_msg_if_player( m_warning, _( "You feel cold and shiver." ) );
         }
         if( temp_after <= BODYTEMP_VERY_COLD &&
@@ -1005,8 +1010,10 @@ namespace
 
 void update_stomach_hunger_value( Character &char_self, const units::volume &stomach_capacity )
 {
-    if( char_self.metabolism().stomach.time_since_ate() > 10_minutes ) {
-        if( char_self.metabolism().stomach.contains() >= stomach_capacity && char_self.get_hunger() > -61 ) {
+    if( char_self.metabolism().stomach.time_since_ate( calendar::now( char_self.world() ) ) >
+        10_minutes ) {
+        if( char_self.metabolism().stomach.contains() >= stomach_capacity &&
+            char_self.get_hunger() > -61 ) {
             char_self.set_hunger( -61 );
         } else if( char_self.metabolism().stomach.contains() >= stomach_capacity / 2 &&
                    char_self.get_hunger() > -21 ) {
@@ -1049,8 +1056,9 @@ void update_stomach_hunger_effect( Character &char_self )
     const units::volume cap = char_self.metabolism().stomach.capacity( char_self );
 
     efftype_id hunger_effect;
-    const bool just_ate = char_self.metabolism().stomach.time_since_ate() < 15_minutes;
-    const bool recently_ate = char_self.metabolism().stomach.time_since_ate() < 3_hours;
+    const time_point now = calendar::now( char_self.world() );
+    const bool just_ate = char_self.metabolism().stomach.time_since_ate( now ) < 15_minutes;
+    const bool recently_ate = char_self.metabolism().stomach.time_since_ate( now ) < 3_hours;
     if( calorie_deficit ) {
         if( char_self.metabolism().stomach.would_be_engorged_with( char_self, 0_ml, calorie_deficit ) ) {
             hunger_effect = effect_hunger_engorged;
@@ -1268,15 +1276,18 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
             ccb::domains::character::vitamins_mod( char_self,  char_self.effect_vitamin_mod( drug_vitamins ) );
         }
 
-        char_self.metabolism().guts.ingest( digested_to_guts );
+        const time_point now = calendar::now( char_self.world() );
+        char_self.metabolism().guts.ingest( digested_to_guts, now );
 
         char_self.mod_stored_kcal( digested_to_body.nutr.kcal() );
-        ccb::domains::character::vitamins_mod( char_self,  char_self.effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
-        char_self.log_activity_level( char_self.metabolism().activity_history.average_activity() );
+        ccb::domains::character::vitamins_mod( char_self,
+                                               char_self.effect_vitamin_mod( digested_to_body.nutr.vitamins() ) );
+        char_self.log_activity_level( char_self.metabolism().activity_history.average_activity( now ) );
 
         if( !foodless && rates.hunger > 0.0f ) {
             char_self.mod_hunger( roll_remainder( rates.hunger * five_mins ) );
-            ccb::domains::character::mod_stored_calories( char_self,  -std::floor( five_mins * kcal_per_time * 1000 ) );
+            ccb::domains::character::mod_stored_calories( char_self,
+                    -std::floor( five_mins * kcal_per_time * 1000 ) );
         }
     }
     if( foodless ) {

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "calendar.h"
 #include "handle_liquid.h"
 #include "item_source.h"
 
@@ -49,7 +50,7 @@ std::vector<unload_source_option> unload_sources( item &target );
 std::optional<unload_selection> query_unload_selection( const item_location &root,
         bool all_sources = false );
 bool valid_unload_selection( const item_location &root, const unload_selection &selection );
-void visit_unload_liquids( const unload_selection &selection,
+void visit_unload_liquids( const unload_selection &selection, const time_point &now,
                            const std::function<void( int64_t, const item & )> &visit );
 
 // Nullopt keeps local liquid UI; an explicit (possibly empty) list never opens it.

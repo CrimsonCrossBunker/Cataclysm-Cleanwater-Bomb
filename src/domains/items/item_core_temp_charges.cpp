@@ -520,23 +520,28 @@ void ccb::domains::items::set_snippet( item &item_self,  const snippet_id &id )
 const item_category &ccb::domains::items::get_category_shallow( const item &item_self )
 {
     static item_category null_category;
-    return item_self.type->category_force.is_valid() ? item_self.type->category_force.obj() : null_category;
+    return item_self.type->category_force.is_valid() ? item_self.type->category_force.obj() :
+           null_category;
 }
 
-const item_category &ccb::domains::items::get_category_of_contents( const item &item_self,  int depth, int maxdepth )
+const item_category &ccb::domains::items::get_category_of_contents( const item &item_self,
+        int depth, int maxdepth,
+        const time_point &now )
 {
     if( depth < maxdepth && item_self.type->category_force == item_category_container ) {
-        if( item_self.runtime_state().cached_category.timestamp == calendar::turn ) {
+        if( item_self.runtime_state().cached_category.timestamp == now ) {
             return item_self.runtime_state().cached_category.id.obj();
         }
         ++depth;
-        if( item::aggregate_t const aggi = ccb::domains::items::aggregated_contents( item_self,  depth, maxdepth ); aggi ) {
-            item_category const &cat = ccb::domains::items::get_category_of_contents( *(aggi.header),  depth, maxdepth );
-            item_self.runtime_state().cached_category = { cat.get_id(), calendar::turn };
+        if( item::aggregate_t const aggi = ccb::domains::items::aggregated_contents( item_self,  depth,
+                                           maxdepth ); aggi ) {
+            item_category const &cat = ccb::domains::items::get_category_of_contents( *( aggi.header ),  depth,
+                                       maxdepth, now );
+            item_self.runtime_state().cached_category = { cat.get_id(), now };
             return cat;
         }
         item_category const &cat = ccb::domains::items::get_category_shallow( item_self );
-        item_self.runtime_state().cached_category = { cat.get_id(), calendar::turn };
+        item_self.runtime_state().cached_category = { cat.get_id(), now };
         return cat;
     }
     return ccb::domains::items::get_category_shallow( item_self );

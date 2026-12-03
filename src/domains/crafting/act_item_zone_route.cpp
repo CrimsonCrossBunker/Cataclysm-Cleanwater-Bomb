@@ -135,6 +135,7 @@ struct zone_route_cache {
     int64_t vehicle_id = 0;
 
     void ensure_valid( const Character &who, map &here ) {
+        const time_point now = calendar::now( who.world() );
         const object_type gt = who.get_grab_type();
         const tripoint_rel_ms gp = who.body_state().grab_point;
         int cur_arm_str = 0;
@@ -147,7 +148,7 @@ struct zone_route_cache {
                 cur_veh_mass = cart->total_mass( here );
             }
         }
-        if( !initialized || context.get() != &here || turn != calendar::turn ||
+        if( !initialized || context.get() != &here || turn != now ||
             map_revision != here.pathfinding_cache_revision() || grab_generation != ccb::domains::character::grab_generation( who ) ||
             vehicle_id != current_vehicle || owner != who.getID() || start != who.pos_bub() ||
             grab_type != gt ||
@@ -162,7 +163,7 @@ struct zone_route_cache {
             insertion_order.clear();
             initialized = true;
             context = here.get_context_reference();
-            turn = calendar::turn;
+            turn = now;
             map_revision = here.pathfinding_cache_revision();
             grab_generation = ccb::domains::character::grab_generation( who );
             vehicle_id = current_vehicle;

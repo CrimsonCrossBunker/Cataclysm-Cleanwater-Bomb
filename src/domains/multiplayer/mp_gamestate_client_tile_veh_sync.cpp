@@ -373,7 +373,7 @@ void sync_vehicle_parts( map &m, vehicle *found, const JsonObject &vo )
                     ccb::domains::vehicles::kinematics::invalidate_mass( *found );
                 }
             } else if( ftype.is_valid() && vp.ammo_remaining() != fuel_amt ) {
-                vp.ammo_set( ftype, fuel_amt );
+                vp.ammo_set( ftype, fuel_amt, calendar::now( m.world() ) );
             }
         }
     }

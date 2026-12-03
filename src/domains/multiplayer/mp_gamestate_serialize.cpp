@@ -629,7 +629,9 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     const tripoint_abs_ms pos = remote->pos_abs();
     mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
             " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
-    const avatar &host = remote->world() != nullptr ? remote->world()->u() : g->runtime().u();
+    const ccb::sim::WorldRuntime *const rt = remote->world() != nullptr ? remote->world() :
+            &g->runtime();
+    const avatar &host = rt->u();
     const tripoint_abs_ms host_pos = host.pos_abs();
 
     const std::string viewport = build_viewport( recipient, pos_bub );
@@ -679,7 +681,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"missions\":" + missions_state.str() + ","
            "\"radio_contacts\":" + radio_state.str() + ","
            "\"npcs\":" + build_npc_roster( recipient, *remote ) + ","
-           "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::turn ) ) + ","
+           "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::now( rt ) ) ) + ","
            "\"host_name\":\"" + host.identity().name + "\","
            "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
            ",\"y\":" + std::to_string( pos.y() ) +

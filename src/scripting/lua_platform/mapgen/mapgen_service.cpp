@@ -613,9 +613,10 @@ sol::table schedule_mapgen_update(
     require_write();
     // Match the native delayed path's one-second offset: timed events run
     // before the player turn, while the originating callbacks run during it.
+    ccb::sim::WorldRuntime &rt = g->runtime();
     const time_point when = timed_event_due_time(
-                                requested_delay.to_native(), 1_seconds );
-    ( *g->runtime().timed_events() ).add(
+                                calendar::now( rt ), requested_delay.to_native(), 1_seconds );
+    ( *rt.timed_events() ).add(
         timed_event_type::UPDATE_MAPGEN, when, -1,
         event_position, 0,
         update.native_id().str(), key );

@@ -3,6 +3,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const efftype_id effect_bite( "bite" );
@@ -41,7 +42,7 @@ bool npc::consume_food_from_camp( consume_filter filter )
         const units::volume room = metabolism_.stomach.stomach_remaining( *this );
         const units::volume intake = std::min( want, room );
         if( intake > 0_ml ) {
-            metabolism_.stomach.ingest( { intake, 0_ml, {} } );
+            metabolism_.stomach.ingest( { intake, 0_ml, {} }, calendar::now( world() ) );
             complain_about( "camp_water_thanks", 1_hours,
                             chat_snippets().snip_camp_water_thanks.translated(), false );
             return true;
@@ -248,16 +249,17 @@ bool npc::complain_about( const std::string &issue, const time_duration &dur,
 {
     // Don't have a default constructor for time_point, so accessing it in the
     // complaints map is a bit difficult, those lambdas should cover it.
-    const auto complain_since = [this]( const std::string & key, const time_duration & d ) {
+    const time_point now = calendar::now( world() );
+    const auto complain_since = [this, now]( const std::string & key, const time_duration & d ) {
         const auto iter = complaints.find( key );
-        return iter == complaints.end() || iter->second < calendar::turn - d;
+        return iter == complaints.end() || iter->second < now - d;
     };
-    const auto set_complain_since = [this]( const std::string & key ) {
+    const auto set_complain_since = [this, now]( const std::string & key ) {
         const auto iter = complaints.find( key );
         if( iter == complaints.end() ) {
-            complaints.emplace( key, calendar::turn );
+            complaints.emplace( key, now );
         } else {
-            iter->second = calendar::turn;
+            iter->second = now;
         }
     };
 

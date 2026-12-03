@@ -199,8 +199,9 @@ void faction::serialize( JsonOut &json ) const
     json.member( "steal_persist", steal_persist );
     // pruned version of the food supply
     cata::list<std::pair<time_point, nutrients>> pruned_food_supply = _food_supply;
+    const time_point now = calendar::now( world() );
     for( auto it = pruned_food_supply.begin(); it != pruned_food_supply.end(); ) {
-        if( it->first != calendar::turn_zero && it->first < calendar::turn ) {
+        if( it->first != calendar::turn_zero && it->first < now ) {
             it = pruned_food_supply.erase( it );
         } else {
             ++it;

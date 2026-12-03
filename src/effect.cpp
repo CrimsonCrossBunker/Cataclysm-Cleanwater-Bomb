@@ -750,10 +750,10 @@ static void append_effect_frequency_summary( const effect &eff, const bool reduc
     }
 }
 
-std::string effect::disp_desc( bool reduced ) const
+std::string effect::disp_desc( bool reduced, const time_point &now ) const
 {
     std::string ret;
-    const time_duration effect_dur_elapsed = calendar::turn - start_time;
+    const time_duration effect_dur_elapsed = now - start_time;
     const std::string timestr = to_turns<int>( effect_dur_elapsed ) == 0 ?
                                 _( "just now" ) :
                                 string_format( _( "%s ago" ),

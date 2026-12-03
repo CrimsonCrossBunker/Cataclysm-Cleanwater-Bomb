@@ -1761,7 +1761,7 @@ bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, v
         }
 
         for( const itype_id &it : pt.tools ) {
-            blueprint.get_tools( vp ).emplace_back( it, calendar::turn );
+            blueprint.get_tools( vp ).emplace_back( it, calendar::now( here.world() ) );
         }
         if( pt.fuel ) {
             vp.ammo_set( pt.fuel,

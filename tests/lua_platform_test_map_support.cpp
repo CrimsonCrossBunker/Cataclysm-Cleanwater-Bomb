@@ -201,6 +201,9 @@ platform_map_api_test_fixture::platform_map_api_test_fixture( const std::size_t 
     []() {},
     [this]() {
         write_called = true;
+    },
+    []() {
+        return calendar::turn;
     } );
     local = tripoint_bub_ms::zero;
     absolute = get_map().get_abs( local );

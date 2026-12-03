@@ -136,17 +136,19 @@ TEST_CASE( "countdown_action_revert_to", "[item]" )
 TEST_CASE( "curing_meat_countdown_preserves_food_provenance", "[item][food][curing]" )
 {
     item source_meat( itype_meat );
-    ccb::domains::items::set_relative_rot( source_meat,  0.25 );
+    ccb::domains::items::set_relative_rot( source_meat,  0.25, calendar::turn );
 
     item curing_meat( itype_raw_curing_meat_active );
-    ccb::domains::items::set_relative_rot( curing_meat,  ccb::domains::items::get_relative_rot( source_meat ) );
+    ccb::domains::items::set_relative_rot( curing_meat,
+                                           ccb::domains::items::get_relative_rot( source_meat ), calendar::turn );
     curing_meat.components.add( source_meat );
 
     REQUIRE( curing_meat.active );
     CHECK( curing_meat.countdown_point == calendar::turn + 7_days );
 
     curing_meat.countdown_point = calendar::turn;
-    CHECK_FALSE( ccb::domains::items::process( curing_meat,  get_map(), nullptr, tripoint_bub_ms::zero ) );
+    CHECK_FALSE( ccb::domains::items::process( curing_meat,  get_map(), nullptr,
+                 tripoint_bub_ms::zero ) );
 
     CHECK( curing_meat.typeId() == itype_raw_cured_meat );
     CHECK( curing_meat.active );

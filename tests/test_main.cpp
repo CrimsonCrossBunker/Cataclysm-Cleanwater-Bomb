@@ -159,6 +159,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     world_generator->bind_options( &get_options() );
     g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get(),
                                 &get_zone_manager(), &get_options() );
+    bind_legacy_world_clock( g->runtime() );
     g->sim_world().new_game = true;
     g->load_static_data();
 

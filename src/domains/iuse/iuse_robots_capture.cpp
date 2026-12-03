@@ -346,9 +346,11 @@ std::optional<int> iuse::capture_monster_veh( Character *p, item *it, const trip
     return 0;
 }
 
-bool ccb::domains::items::release_monster( item &item_self,  const tripoint_bub_ms &target, const int radius )
+bool ccb::domains::items::release_monster( item &item_self,  const tripoint_bub_ms &target,
+        const int radius, ccb::sim::WorldRuntime *const world )
 {
     shared_ptr_fast<monster> new_monster = make_shared_fast<monster>();
+    new_monster->bind_world( world );
     try {
         ::deserialize_from_string( *new_monster, item_self.get_var( "contained_json", "" ) );
     } catch( const std::exception &e ) {
@@ -367,9 +369,11 @@ bool ccb::domains::items::release_monster( item &item_self,  const tripoint_bub_
 
 // didn't want to drag the monster:: definition into item.h, so just reacquire the monster
 // at target
-int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_ms &target )
+int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_ms &target,
+        ccb::sim::WorldRuntime *const world )
 {
-    const monster *const mon_ptr = ( *g->runtime().creatures() ).creature_at<monster>( target );
+    const monster *const mon_ptr = ( *( world != nullptr ? *world :
+                                        g->runtime() ).creatures() ).creature_at<monster>( target );
     if( !mon_ptr ) {
         return 0;
     }
@@ -397,13 +401,13 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
         // Remember contained_name for messages after release_monster erases it
         const std::string contained_name = it->get_var( "contained_name", "" );
 
-        if( ccb::domains::items::release_monster( *(it),  pos ) ) {
+        if( ccb::domains::items::release_monster( *( it ), pos, 0, p->world() ) ) {
             p->invalidate_weight_carried_cache();
             // It's been activated somewhere where there isn't a player or monster, good.
             return 0;
         }
         if( it->has_flag( flag_PLACE_RANDOMLY ) ) {
-            if( ccb::domains::items::release_monster( *(it),  p->pos_bub(), 1 ) ) {
+            if( ccb::domains::items::release_monster( *( it ), p->pos_bub(), 1, p->world() ) ) {
                 return 0;
             }
             p->add_msg_if_player( _( "There is no place to put the %s." ), contained_name );
@@ -411,15 +415,15 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
         } else {
             const std::string query = string_format( _( "Place the %s where?" ), contained_name );
             const ccb::protocol::ChoiceAnswer *const rel_ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-                ccb::protocol::ChoiceSpec::target_coord( "iuse::capture_release", query ) );
+                        p != nullptr &&
+                        p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                    ccb::protocol::ChoiceSpec::target_coord( "iuse::capture_release", query ) );
             if( !rel_ans || rel_ans->cancelled || !rel_ans->target_coord ) {
                 return std::nullopt;
             }
             const tripoint_bub_ms rel_pos = here.get_bub( tripoint_abs_ms(
-                rel_ans->target_coord->x, rel_ans->target_coord->y, rel_ans->target_coord->z ) );
-            if( ccb::domains::items::release_monster( *(it), rel_pos ) ) {
+                                                rel_ans->target_coord->x, rel_ans->target_coord->y, rel_ans->target_coord->z ) );
+            if( ccb::domains::items::release_monster( *( it ), rel_pos, 0, p->world() ) ) {
                 p->add_msg_if_player( _( "You release the %s." ), contained_name );
                 p->invalidate_weight_carried_cache();
                 return 0;
@@ -491,7 +495,7 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
                 p->add_msg_if_player( _( "You capture the %1$s in your %2$s." ),
                                       f.type->nname(), it->tname() );
                 p->invalidate_weight_carried_cache();
-                return ccb::domains::items::contain_monster( *(it),  target );
+                return ccb::domains::items::contain_monster( *( it ), target, p->world() );
             } else {
                 p->add_msg_if_player( m_bad, _( "The %1$s avoids your attempts to put it in the %2$s." ),
                                       f.type->nname(), it->type->nname( 1 ) );

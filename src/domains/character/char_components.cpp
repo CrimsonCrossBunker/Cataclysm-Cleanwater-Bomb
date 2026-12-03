@@ -35,7 +35,7 @@
 static const profession_group_id
 profession_group_adult_basic_background( "adult_basic_background" );
 
-consumption_event::consumption_event( const item &food ) : time( calendar::turn )
+consumption_event::consumption_event( const item &food, const time_point &now ) : time( now )
 {
     type_id = food.typeId();
     component_hash = ccb::domains::items::make_component_hash( food );

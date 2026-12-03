@@ -618,7 +618,8 @@ void ccb::domains::character::search_surroundings( Character &char_self )
     if( char_self.body_state().controlling_vehicle ) {
         return;
     }
-    if( char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() && calendar::once_every( 4_turns ) ) {
+    if( char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() &&
+        calendar::once_every( char_self.world(), 4_turns ) ) {
         ccb::domains::character::echo_pulse( char_self );
     }
     map &here = ( char_self.world() != nullptr &&

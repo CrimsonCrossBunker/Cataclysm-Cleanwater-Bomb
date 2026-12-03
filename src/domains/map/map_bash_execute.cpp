@@ -182,7 +182,8 @@ void collapse_bashed_tent( map &map_self, const tripoint_bub_ms &p, const bash_t
             } else {
                 ccb::domains::maps::drop_bash_results( map_self, state.furnid, p );
             }
-            map_self.spawn_items( p, item_group::items_from( state.bash->drop_group, calendar::turn ) );
+            map_self.spawn_items( p, item_group::items_from( state.bash->drop_group,
+                                  calendar::now( map_self.world() ) ) );
             map_self.furn_set( p, state.furn_bash.furn_set );
         }
     } else {
@@ -200,7 +201,8 @@ void collapse_bashed_tent( map &map_self, const tripoint_bub_ms &p, const bash_t
                 for( const auto &cur_id : tent_recur_bash->tent_centers ) {
                     if( centers.count( cur_id.id() ) > 0 ) {
                         // Found same center, wreck current tile
-                        map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group, calendar::turn ) );
+                        map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group,
+                                              calendar::now( map_self.world() ) ) );
                         map_self.furn_set( pt, tent_recur_bash->furn_set );
                         break;
                     }
@@ -577,20 +579,20 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
                 // then pick deconstruct group as a base, break it a bit, and then drop it.
 
                 const std::map<const itype *, std::pair<int, int>> every_item = item_group::spawn_data_from_group(
-                        ter_furn.deconstruct_info().value().drop_group )->every_item_min_max();
+                            ter_furn.deconstruct_info().value().drop_group )->every_item_min_max();
                 std::vector<std::pair<itype_id, int>> it_qty_v;
 
                 it_qty_v.reserve( every_item.size() );
                 for( const std::pair<const itype *, std::pair<int, int>> item_instance : every_item ) {
                     it_qty_v.emplace_back( item_instance.first->id, rng( item_instance.second.first,
-                            item_instance.second.second ) );
+                                           item_instance.second.second ) );
                 }
                 drop_components_or_subcomponents( it_qty_v, p );
             } else {
                 map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
                             map_self.world()->current_map() : g->runtime().current_map();
                 here.spawn_items( p, item_group::items_from( ter_furn.bash_info().value().drop_group,
-                        calendar::turn ) );
+                                  calendar::now( map_self.world() ) ) );
             }
         }
     }

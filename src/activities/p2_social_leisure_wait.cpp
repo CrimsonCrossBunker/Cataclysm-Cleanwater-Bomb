@@ -111,7 +111,7 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
         return;
     }
     // Information is received every minute.
-    if( !calendar::once_every( 1_minutes ) ) {
+    if( !calendar::once_every( who.world(), 1_minutes ) ) {
         return;
     }
     // Breadth-first search forest tiles until one reveals new overmap tiles.
@@ -483,7 +483,7 @@ void generic_entertainment_activity_actor::start( player_activity &act, Characte
 void generic_entertainment_activity_actor::do_turn( player_activity &act, Character &who )
 {
     // Consume battery charges for every minute spent playing
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         if( !!entertain_item ) {
             item &game_item = *entertain_item;
             const bool needs_power = ccb::domains::items::needs_charges_to_use( game_item );
@@ -601,7 +601,7 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
         add_msg( m_bad, _( "You have trouble breathing, and stop." ) );
     }
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         if( vibrator_item.ammo_remaining( who_ptr ) > 0 ) {
             ccb::domains::items::consume_tool_uses( vibrator_item,  1, target_map( who ), who.pos_bub(),
                                                     who_ptr );

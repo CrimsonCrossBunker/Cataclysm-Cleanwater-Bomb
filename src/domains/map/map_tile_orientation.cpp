@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 
 
 uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const tripoint_bub_ms &p,
@@ -591,7 +592,8 @@ int ccb::domains::maps::determine_wall_corner( const map &map_self,  const tripo
             return LINE_XOXO; // LINE_XOOO would be better
 
         case 0 | 0 | 0 | 0: // NOLINT(misc-redundant-expression)
-            return map_self.ter( p ).obj().symbol(); // technically just a column
+            return map_self.ter( p ).obj().symbol( calendar::now(
+                    map_self.world() ) ); // technically just a column
 
         default:
             // cata_assert( false );

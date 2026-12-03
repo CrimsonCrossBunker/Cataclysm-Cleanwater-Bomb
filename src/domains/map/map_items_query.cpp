@@ -2,6 +2,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "calendar.h"
 
 static const item_group_id Item_spawn_data_default_zombie_clothes( "default_zombie_clothes" );
 static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie_items" );
@@ -209,7 +210,7 @@ void ccb::domains::maps::spawn_artifact( map &map_self,  const tripoint_bub_ms &
     rules.max_negative_power = max_negative_power;
     rules.resonant = is_resonant;
 
-    map_self.add_item_or_charges( p, id->create_item( rules ) );
+    map_self.add_item_or_charges( p, id->create_item( rules, calendar::now( map_self.world() ) ) );
 }
 
 

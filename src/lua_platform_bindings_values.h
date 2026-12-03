@@ -153,7 +153,8 @@ class script_time_point
 // Installs immutable Platform value factories under services.types. The
 // authorization callback enforces the runtime's read boundary.
 void install_value_type_api(
-    sol::state &lua, sol::table &services, std::function<void()> require_values );
+    sol::state &lua, sol::table &services, std::function<void()> require_values,
+    std::function<::time_point()> current_time = {} );
 
 } // namespace cata::lua_platform
 

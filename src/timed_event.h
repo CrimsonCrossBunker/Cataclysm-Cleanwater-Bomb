@@ -17,10 +17,11 @@ class JsonOut;
 
 /**
  * Calculate a native timed-event due time with an optional phase offset.
- * Results within the time_point range match `calendar::turn + delay + offset`;
+ * Results within the time_point range match `now + delay + offset`;
  * out-of-range sums saturate instead of overflowing signed turn arithmetic.
  */
-time_point timed_event_due_time( const time_duration &delay,
+time_point timed_event_due_time( const time_point &now,
+                                 const time_duration &delay,
                                  const time_duration &phase_offset );
 
 enum class timed_event_type : int {

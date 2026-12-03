@@ -173,7 +173,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             if( is_tool() ) {
                 charges = std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) );
             } else if( is_gun() ) {
-                const item temp_ammo( ammo_default(), calendar::turn, std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
+                const item temp_ammo( ammo_default(), ccb::domains::items::birthday( *this ),
+                                      std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
                 put_in( temp_ammo, pocket_type::MAGAZINE );
             }
         }
@@ -193,7 +194,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
 
     if( is_magazine() ) {
         ccb::domains::items::ammo_unset( *this );
-        item set_ammo( ammo, calendar::turn, std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
+        item set_ammo( ammo, ccb::domains::items::birthday( *this ),
+                       std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
         if( has_flag( flag_NO_UNLOAD ) ) {
             set_ammo.set_flag( flag_NO_DROP );
             set_ammo.set_flag( flag_IRREMOVABLE );

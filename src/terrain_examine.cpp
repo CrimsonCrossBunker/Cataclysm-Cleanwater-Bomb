@@ -51,7 +51,7 @@ void drop_curtain_materials( Character &who, map &here, const tripoint_abs_ms &p
     const tripoint_bub_ms tile = here.get_bub( position );
     std::vector<item_location> products;
     for( const auto &[type, charges] : materials ) {
-        if( auto material = here.prepare_spawn_item( tile, type, charges, calendar::turn ) ) {
+        if( auto material = here.prepare_spawn_item( tile, type, charges, calendar::now( who.world() ) ) ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *material ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( position ), &stored );
@@ -200,7 +200,8 @@ bool execute_terrain_examine( Character &who, map &here, const terrain_examine_s
         if( changed_tiles ) {
             changed_tiles->push_back( choice.origin );
         }
-        here.add_item_or_charges( who.pos_bub( here ), item( itype_2x4, calendar::turn ), true, &who );
+        here.add_item_or_charges( who.pos_bub( here ), item( itype_2x4, calendar::now( who.world() ) ),
+                                  true, &who );
     }
     return true;
 }

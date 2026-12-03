@@ -5246,8 +5246,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     // current weather blocks. at night the ratio is meaningless; the sky is
     // dark either way, so any mid value is fine
     const weather_manager &weather = get_weather_const();
-    const float clear_sun = incident_sunlight( WEATHER_CLEAR );
-    const float cur_sun = incident_sunlight( weather.weather_id );
+    const float clear_sun = incident_sunlight( WEATHER_CLEAR, calendar::turn );
+    const float cur_sun = incident_sunlight( weather.weather_id, calendar::turn );
     const float cloudiness = clear_sun > 1e-3f
                              ? std::clamp( 1.0f - cur_sun / clear_sun, 0.0f, 1.0f ) : 0.5f;
     // cloud drift in noise space, following the wind

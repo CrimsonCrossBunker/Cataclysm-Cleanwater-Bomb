@@ -377,7 +377,7 @@ void apply_smart_controller_engine_mask( vehicle &veh_self, map &here,
                 }
             }
             if( turned_on_gas_engine ) {
-                cur_state.gas_engine_last_turned_on = calendar::turn;
+                cur_state.gas_engine_last_turned_on = calendar::now( veh_self.world() );
             }
             veh_self.smart_controller_state = cur_state;
 
@@ -422,7 +422,7 @@ int build_smart_controller_baseline( vehicle &veh_self, map &here,
             }
         }
     }
-    cur_state.created = calendar::turn;
+    cur_state.created = calendar::now( veh_self.world() );
     cur_state.battery_percent = battery_level_percent;
     cur_state.battery_net_charge_rate = opt.net_echarge_rate;
     cur_state.velocity = veh_self.avg_velocity;
@@ -449,7 +449,8 @@ void ccb::domains::vehicles::power_grid::smart_controller_handle_turn( vehicle &
         return;
     }
 
-    if( veh_self.smart_controller_state && veh_self.smart_controller_state->created == calendar::turn ) {
+    if( veh_self.smart_controller_state &&
+        veh_self.smart_controller_state->created == calendar::now( veh_self.world() ) ) {
         return;
     }
 
@@ -499,7 +500,7 @@ void ccb::domains::vehicles::power_grid::smart_controller_handle_turn( vehicle &
     ctx.is_stationary = veh_self.avg_velocity == 0 && ctx.velocity_demand == 0 && ctx.accel_demand == 0;
 
     ctx.gas_engine_shutdown_forbidden = veh_self.smart_controller_state &&
-                                        ( calendar::turn - veh_self.smart_controller_state->gas_engine_last_turned_on ) <
+                                        ( calendar::now( veh_self.world() ) - veh_self.smart_controller_state->gas_engine_last_turned_on ) <
                                         15_seconds;
 
     smart_controller_cache cur_state;
@@ -521,7 +522,7 @@ void ccb::domains::vehicles::power_grid::smart_controller_handle_turn( vehicle &
         // reevaluate cache if when cache was created, gas engine shutdown was forbidden, but now it's not
         !( veh_self.smart_controller_state->gas_engine_shutdown_forbidden && !ctx.gas_engine_shutdown_forbidden )
       ) {
-        veh_self.smart_controller_state->created = calendar::turn;
+        veh_self.smart_controller_state->created = calendar::now( veh_self.world() );
         return;
     }
 

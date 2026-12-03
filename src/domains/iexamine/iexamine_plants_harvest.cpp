@@ -166,7 +166,7 @@ using ccb::internal::iexamine_split::submit_farming_choice;
  */
 static bool dead_plant( bool flower, Character &you, const tripoint_bub_ms &examp )
 {
-    if( season_of_year( calendar::turn ) == WINTER ) {
+    if( season_of_year( calendar::now( you.world() ) ) == WINTER ) {
         if( flower ) {
             you.add_msg_if_player( m_info, _( "This flower is dead.  You can't get it." ) );
         } else {
@@ -197,7 +197,7 @@ bool iexamine_helper::drink_nectar( Character &you )
 {
     if( can_drink_nectar( you ) ) {
         you.add_msg_if_player( _( "You drink some nectar." ) );
-        item nectar( itype_nectar, calendar::turn, 1 );
+        item nectar( itype_nectar, calendar::now( you.world() ), 1 );
         you.assign_activity( consume_activity_actor( nectar ) );
         return true;
     }
@@ -292,14 +292,15 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-        farming_action::flower );
+                             farming_action::flower );
     const furn_t &flower = here.furn( position ).obj();
     const bool marloss = flower.has_examine( iexamine::flower_marloss );
     const bool dahlia = flower.has_examine( iexamine::flower_dahlia );
     if( !marloss && dead_plant( true, who, position ) ) {
         return;
     }
-    if( marloss && season_of_year( calendar::turn ) == WINTER ) {
+    if( marloss &&
+        season_of_year( calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) == WINTER ) {
         who.add_msg_if_player( m_info, _( "This flower is still alive, despite the harsh conditions…" ) );
     }
     const std::string name = here.furnname( position );

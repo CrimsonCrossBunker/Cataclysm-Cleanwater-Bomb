@@ -376,6 +376,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         ccb::domains::maps::unboard_vehicle( here, p->pos_bub() );
     }
     map tm;
+    tm.bind_world( here.world() );
     map *dest = &here;
     tripoint_bub_ms dest_target = target;
     bool map_reloaded_for_avatar = false;
@@ -455,6 +456,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
     auto pos_abs_offset = dp - veh.pos_abs();
 
     map tm;
+    tm.bind_world( here.world() );
     point_sm_ms src_offset;
     point_sm_ms dst_offset;
     submap *src_submap = here.get_submap_at( src, src_offset );

@@ -350,7 +350,8 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         finish_firearm_activity( who, state, true );
         return firearm_outcome::rejected;
     }
-    const int64_t turn = to_turn<int64_t>( calendar::turn );
+    const int64_t turn = to_turn<int64_t>( calendar::now( who.world() != nullptr ? who.world() :
+                                           here.world() ) );
     if( state.checked_turn != turn ) {
         if( !ccb::domains::character::try_break_relax_gas( who,
                 _( "Your eyes steel, and you raise your weapon!" ),

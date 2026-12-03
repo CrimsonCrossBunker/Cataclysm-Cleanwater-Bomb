@@ -306,6 +306,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         newmon_ptr = make_shared_fast<monster>( ccb::domains::items::get_mtype( it )->id );
     }
     monster &critter = *newmon_ptr;
+    critter.bind_world( &runtime() );
     critter.init_from_item( it );
     if( critter.get_hp() < 1 ) {
         // Failed reanimation due to corpse being too burned
@@ -389,6 +390,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         here.i_rem( couch_pos, cyborg );
 
         shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+        tmp->bind_world( &runtime() );
         tmp->normalize();
         tmp->load_npc_template( npc_template_cyborg_rescued );
         tmp->spawn_at_precise( here.get_abs( couch_pos ) );

@@ -147,7 +147,7 @@ class stomach_contents
          * Will still add contents if past maximum volume. Also updates last_ate to current turn.
          * @param ingested The food to be ingested
          */
-        void ingest( const food_summary &ingested );
+        void ingest( const food_summary &ingested, const time_point &now );
 
         /**
          * @brief Processes food and outputs nutrients that are finished processing
@@ -208,9 +208,9 @@ class stomach_contents
 
         // how long has it been since i ate?
         // only really relevant for player::stomach
-        time_duration time_since_ate() const;
+        time_duration time_since_ate( const time_point &now ) const;
         // update last_ate to calendar::turn
-        void ate();
+        void ate( const time_point &now );
 
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &jo );

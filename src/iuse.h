@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "clone_ptr.h"
+#include "calendar.h"
 #include "coordinates.h"
 #include "item_location.h"
 #include "point.h"
@@ -315,7 +316,8 @@ class iuse_actor
         // Selection belongs to the local player's UI; validation/execution also
         // work on server-owned characters and never prompt for missing choices.
         virtual bool query_activation_choices( item_activation_choices & ) const;
-        virtual bool valid_activation_choices( const item_activation_choices & ) const;
+        virtual bool valid_activation_choices( const item_activation_choices &,
+                                               const time_point &now = calendar::turn_zero ) const;
         virtual std::optional<int> use_with_choices( Character *, item &, map *,
                 const tripoint_bub_ms &, const item_activation_choices & ) const;
 
@@ -365,7 +367,8 @@ class iuse_actor
         virtual std::optional<std::string> inscription_gerund() const {
             return std::nullopt;
         }
-        virtual std::optional<int> delayed_transform_turns_remaining( const item &/*it*/ ) const {
+        virtual std::optional<int> delayed_transform_turns_remaining( const item &/*it*/,
+                const time_point &/*now*/ ) const {
             return std::nullopt;
         }
         virtual std::optional<mtype_id> spawned_monster_type() const {

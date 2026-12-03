@@ -323,7 +323,9 @@ TEST_CASE( "lua_platform_item_group_native_order", "[lua][items]" )
     },
     []() {
         return std::size_t( 1 );
-    }, []() {}, []() {} );
+    }, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const item_group_id group( "forest" );
     std::vector<std::string> native;
     for( const itype *entry : item_group::every_possible_item_from( group ) ) {
@@ -1091,7 +1093,7 @@ TEST_CASE( "lua_platform_technique_state_is_a_detached_read_only_cooldown_snapsh
     character.normalize();
     ccb::domains::character::setID( character,  character_id( 9014 ), true );
     const matec_id &technique = test_active_cooldown_strike;
-    character.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds );
+    character.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds, calendar::turn );
     const platform::game_handle handle = platform::game_handle::from_creature(
             character, { "avatar", character.getID().get_value(), 0, 0, 0, {} },
             platform::detail::runtime_handle_identity( owner ), platform::runtime_world_generation() );
@@ -1105,7 +1107,7 @@ TEST_CASE( "lua_platform_technique_state_is_a_detached_read_only_cooldown_snapsh
     CHECK( snapshot["remaining_seconds"].get<double>() == 8.0 );
     CHECK( snapshot["base_cooldown_seconds"].get<double>() == 8.0 );
     snapshot["remaining_seconds"] = 0;
-    CHECK( character.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( character.progression().martial_arts_data->technique_cooldown_remaining( technique, calendar::turn ) == 8_seconds );
     call = get_state( handle, platform::script_game_id( "item", "rock" ) );
     CHECK_FALSE( call.valid() );
 }

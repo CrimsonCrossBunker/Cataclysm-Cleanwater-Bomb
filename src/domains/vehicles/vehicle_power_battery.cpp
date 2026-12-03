@@ -231,12 +231,14 @@ units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehic
     // Weather doesn't change much across the area of the vehicle, so just
     // sample it once.
     weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
-        &g->runtime() )->weather(), veh_self.pos_abs() );
-    const float intensity = incident_sun_irradiance( wtype, calendar::turn ) / max_sun_irradiance();
+                            &g->runtime() )->weather(), veh_self.pos_abs() );
+    const float intensity = incident_sun_irradiance( wtype,
+                            calendar::now( veh_self.world() ) ) / max_sun_irradiance();
     return epower * intensity;
 }
 
-units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicle &veh_self,  map &here )
+units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicle &veh_self,
+        map &here )
 {
     overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
                          *veh_self.world()->overmaps() :
@@ -338,7 +340,7 @@ static int reactor_fuel_source( const vehicle &veh, const int reactor )
             source.ammo_remaining() > 0 ) {
             // Reuse the generator's own fuel restrictions, including diesel
             // substitutes. Test a single charge, not the tank's entire contents.
-            const item fuel( source.ammo_current(), calendar::turn, 1 );
+            const item fuel( source.ammo_current(), calendar::now( veh.world() ), 1 );
             if( ccb::domains::items::can_contain( generator.get_base(),  fuel ).success() ) {
                 return tank;
             }

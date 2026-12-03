@@ -319,9 +319,10 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
 
 bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, const int move_cost )
 {
-    if( &( char_self ) != &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player()
-        || move_cost <= 300 ||
-        calendar::turn <= char_self.mind().melee_warning_turn ) {
+    auto *rt = char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr );
+    const time_point now = calendar::now( rt );
+    if( !rt || &char_self != &rt->player() || move_cost <= 300 ||
+        now <= char_self.mind().melee_warning_turn ) {
         return true;
     }
     const std::string prompt = string_format(
@@ -334,16 +335,15 @@ bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, cons
         { "IGNORE", _( "Ignore" ), true }
     };
     const auto *ans = ccb::sim::ChoiceSession::query_active(
-                          char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr ),
+                          rt,
                           ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
     if( ans == nullptr || ans->cancelled || ans->selected_id.empty() || ans->selected_id == "NO" ) {
         return false;
     }
-    if( ans->selected_id == "IGNORE" ) {
-        if( char_self.mind().melee_warning_turn == calendar::turn_zero ||
-            char_self.mind().melee_warning_turn <= calendar::turn ) {
-            char_self.mind().melee_warning_turn = calendar::turn + 50_turns;
-        }
+    if( ans->selected_id == "IGNORE" &&
+        ( char_self.mind().melee_warning_turn == calendar::turn_zero ||
+          char_self.mind().melee_warning_turn <= now ) ) {
+        char_self.mind().melee_warning_turn = now + 50_turns;
     }
     return true;
 }

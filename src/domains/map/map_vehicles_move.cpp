@@ -74,16 +74,18 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const 
             if( is_loaded( grid_veh ) ) {
                 continue;
             }
-            int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *(grid_veh),  calendar::turn );
+            int energy = ccb::domains::vehicles::power_grid::catchup_off_map_renewables( *( grid_veh ),
+                         calendar::now( map_self.world() ) );
             if( energy > 0 ) {
-                ccb::domains::vehicles::power_grid::charge_battery( *(grid_veh),  map_self, energy );
+                ccb::domains::vehicles::power_grid::charge_battery( *( grid_veh ),  map_self, energy );
             }
         }
     }
 }
 
 
-void ccb::domains::maps::resolve_appliance_grid_power( map &map_self,  std::unordered_set<vehicle *> &resolved )
+void ccb::domains::maps::resolve_appliance_grid_power( map &map_self,
+        std::unordered_set<vehicle *> &resolved )
 {
     const int minz = map_self.supports_zlevels() ? -OVERMAP_DEPTH : map_self.abs_sub.z();
     const int maxz = map_self.supports_zlevels() ? OVERMAP_HEIGHT : map_self.abs_sub.z();

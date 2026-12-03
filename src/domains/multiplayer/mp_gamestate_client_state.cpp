@@ -493,7 +493,7 @@ std::string client_enrich_action( const std::string &json )
                         av.mind().activity ? av.mind().activity.moves_total : 0 );
         // Local calendar turn so the host can show a sync-drift indicator.
         enriched += ",\"client_calendar_turn\":" + std::to_string(
-                        to_turn<int>( calendar::turn ) );
+                        to_turn<int>( calendar::now( av.world() ) ) );
         // Morale level for the host's Co-op panel mood indicator.
         enriched += ",\"client_morale\":" + std::to_string( av.get_morale_level() );
         // Worst-limb real cur/max HP so the host's panel bar matches our sidebar.

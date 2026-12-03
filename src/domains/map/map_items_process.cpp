@@ -151,12 +151,13 @@ static void process_vehicle_washer_and_autoclave( vehicle &cur_veh, vehicle_part
         bool washing_machine_finished = false;
         for( item &n : cur_veh.get_items( vp ) ) {
             const time_duration washing_time = 90_minutes;
-            const time_duration time_left = washing_time - ccb::domains::items::age( n );
+            const time_duration time_left = washing_time - ccb::domains::items::age( n,
+                                            calendar::now( cur_veh.world() ) );
             if( time_left <= 0_turns ) {
                 n.unset_flag( flag_FILTHY );
                 washing_machine_finished = true;
                 vp.enabled = false;
-            } else if( calendar::once_every( 15_minutes ) ) {
+            } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
                 //~ %1$d: Number of minutes remaining, %2$s: Name of the vehicle
                 add_msg( _( "It should take %1$d minutes to finish washing items in the %2$s." ),
                          to_minutes<int>( time_left ) + 1, cur_veh.name );
@@ -176,14 +177,15 @@ static void process_vehicle_washer_and_autoclave( vehicle &cur_veh, vehicle_part
         bool autoclave_finished = false;
         for( item &n : cur_veh.get_items( vp ) ) {
             const time_duration cycle_time = 90_minutes;
-            const time_duration time_left = cycle_time - ccb::domains::items::age( n );
+            const time_duration time_left = cycle_time - ccb::domains::items::age( n,
+                                            calendar::now( cur_veh.world() ) );
             if( time_left <= 0_turns ) {
                 if( !n.has_flag( flag_NO_PACKED ) ) {
                     n.unset_flag( flag_NO_STERILE );
                 }
                 autoclave_finished = true;
                 vp.enabled = false;
-            } else if( calendar::once_every( 15_minutes ) ) {
+            } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
                 const int minutes = to_minutes<int>( time_left ) + 1;
                 //~ %1$d: Number of minutes remaining, %2$s: Name of the vehicle
                 add_msg( n_gettext( "It should take %1$d minute to finish sterilizing items in the %2$s.",
@@ -282,7 +284,8 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
     }
     for( item &n : cur_veh.get_items( vp ) ) {
         const time_duration cycle_time = 60_minutes;
-        const time_duration time_left = cycle_time - ccb::domains::items::age( n );
+        const time_duration time_left = cycle_time - ccb::domains::items::age( n,
+                                        calendar::now( cur_veh.world() ) );
         const weather_manager &w = *( cur_veh.world() != nullptr ? *cur_veh.world() :
                                       g->runtime() ).weather();
         if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
@@ -305,7 +308,7 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
                 }
                 cur_veh.remove_item( vp, &n );
             }
-        } else if( calendar::once_every( 15_minutes ) ) {
+        } else if( calendar::once_every( cur_veh.world(), 15_minutes ) ) {
             add_msg( _( "The instruments on the mobile weather station silently rotate." ) );
             break;
         }
@@ -327,8 +330,9 @@ static void process_vehicle_recharger( vehicle &cur_veh, int part, vehicle_part 
     }
 
     vehicle_part &recharge_part = cur_veh.part( recharge_part_idx );
-    const int turns_elapsed = to_turns<int>( calendar::turn - recharge_part.last_charged );
-    recharge_part.last_charged = calendar::turn;
+    const int turns_elapsed = to_turns<int>( calendar::now( cur_veh.world() ) -
+                              recharge_part.last_charged );
+    recharge_part.last_charged = calendar::now( cur_veh.world() );
 
     if( recharge_part.removed || !recharge_part.enabled || turns_elapsed <= 0 ||
         !cur_veh.is_battery_available( here ) ) {

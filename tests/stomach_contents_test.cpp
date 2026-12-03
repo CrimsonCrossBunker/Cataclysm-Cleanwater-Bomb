@@ -140,7 +140,7 @@ TEST_CASE( "starve_test", "[starve][slow]" )
     CAPTURE( ccb::domains::character::bodyweight( dummy ) );
     CAPTURE( dummy.age() );
     CAPTURE( ccb::domains::character::base_bmr( dummy ) );
-    CAPTURE( dummy.metabolism().activity_history.average_activity() );
+    CAPTURE( dummy.metabolism().activity_history.average_activity( calendar::turn ) );
     CAPTURE( ccb::domains::character::get_bmr( dummy ) );
 
     // A specific BMR isn't the real target of this test, the number of days

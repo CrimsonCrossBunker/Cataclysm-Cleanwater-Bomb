@@ -431,9 +431,10 @@ item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_m
                      source_terrain.liquid_source_item_id == itype_salt_water );
     }
     if( infinite ) {
-        item ret( source_terrain.liquid_source_item_id, calendar::turn, item::INFINITE_CHARGES );
+        item ret( source_terrain.liquid_source_item_id, calendar::now( map_self.world() ),
+                  item::INFINITE_CHARGES );
         ccb::domains::items::set_item_temperature( ret,  std::max( weather.get_temperature( p ),
-                                            units::from_celsius( source_terrain.liquid_source_min_temp ) ) );
+                units::from_celsius( source_terrain.liquid_source_min_temp ) ) );
         return ret;
     }
     return item();

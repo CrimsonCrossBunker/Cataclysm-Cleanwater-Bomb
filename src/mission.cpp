@@ -74,11 +74,12 @@ mission mission_type::create( const character_id &npc_id ) const
     ret.monster_type = monster_type;
     ret.monster_kill_goal = monster_kill_goal;
 
-    struct dialogue d( talker::create( g->runtime().player() ),
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    struct dialogue d( talker::create( rt.player() ),
                        talker::create( g->find_npc( npc_id ) ) );
     time_duration deadline_as_var = deadline.evaluate( d );
     if( deadline_as_var != 0_turns ) {
-        ret.deadline = calendar::turn + deadline_as_var;
+        ret.deadline = calendar::now( rt ) + deadline_as_var;
     } else {
         ret.deadline = calendar::turn_zero;
     }
@@ -208,7 +209,7 @@ void mission_store::process_all()
                                          miss->get_assigned_player_id() == player_character.getID() &&
                                          !miss->get_npc_id().is_valid() &&
                                          miss->get_type().goal == MGOAL_FIND_ITEM &&
-                                         ( !miss->has_deadline() || calendar::turn <= miss->get_deadline() ) &&
+                                         ( !miss->has_deadline() || calendar::now( world() ) <= miss->get_deadline() ) &&
                                          present.count( miss->get_item_id() ) == 0;
         if( !can_skip_item_check ) {
             miss->process();
@@ -457,7 +458,8 @@ void mission::assign( Character &u )
     if( !live() ) {
         return;
     }
-    deadline = deadline_as_var != 0_turns ? calendar::turn + deadline_as_var : calendar::turn_zero;
+    deadline = deadline_as_var != 0_turns ? calendar::now( world() ) + deadline_as_var :
+               calendar::turn_zero;
     // Publish the transition before arbitrary phase callbacks: reentrant
     // completion must not be overwritten by a late in_progress assignment.
     status = mission_status::in_progress;
@@ -484,7 +486,7 @@ void mission::fail()
     } else {
         status = mission_status::failure;
         nemesis_respawn_pending = false;
-        deadline = calendar::turn;
+        deadline = calendar::now( world() );
         // The owner may be disconnected/unloaded. Persist the phase instead of
         // applying that character's penalties or scripts to the local avatar.
         failure_effects_pending = true;
@@ -498,7 +500,7 @@ void mission::fail( Character &player_character )
     }
     status = mission_status::failure;
     nemesis_respawn_pending = false;
-    deadline = calendar::turn;
+    deadline = calendar::now( world() );
     failure_effects_pending = true;
     finish_failure( player_character );
 }
@@ -687,7 +689,7 @@ void mission::wrap_up( Character &player_character )
         return;
     }
     // Tracks completion/failure
-    deadline = calendar::turn;
+    deadline = calendar::now( world() );
     const auto end_phase = type->end;
     if( end_phase ) {
         end_phase( this, player_character );
@@ -1045,7 +1047,7 @@ void mission::process()
         return;
     }
 
-    if( has_deadline() && calendar::turn > deadline ) {
+    if( has_deadline() && calendar::now( world() ) > deadline ) {
         fail();
     } else if( nemesis_respawn_pending ) {
         if( Character *owner = assigned_character() ) {

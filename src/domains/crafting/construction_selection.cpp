@@ -465,7 +465,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     // Spawn byproducts
     if( built.byproduct_item_group ) {
         here.spawn_items( you.pos_bub(), item_group::items_from( *built.byproduct_item_group,
-                calendar::turn ) );
+                          calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) );
     }
 
     add_msg( m_info, _( "%s finished construction: %s." ), you.disp_name( false, true ),

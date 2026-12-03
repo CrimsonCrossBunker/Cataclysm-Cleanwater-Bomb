@@ -23,6 +23,11 @@ class npc_template;
 struct comp_rank;
 template <typename E> struct enum_traits;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 using npc_ptr = shared_ptr_fast<npc>;
 using comp_list = std::vector<npc_ptr>;
 
@@ -220,7 +225,7 @@ int combat_score( const std::vector< monster * > &group );
 void attack_random( const comp_list &attacker, const comp_list &defender );
 void attack_random( const std::vector< monster * > &group, const comp_list &defender );
 void attack_random( const comp_list &attacker, const std::vector< monster * > &group );
-npc_ptr temp_npc( const string_id<npc_template> &type );
+npc_ptr temp_npc( const string_id<npc_template> &type, ccb::sim::WorldRuntime *world = nullptr );
 
 //Utility functions
 /// Returns npcs that have the given companion mission.

@@ -21,7 +21,7 @@ namespace
 
 struct reconcile_state {
     bool all_valid = true;
-    time_point now = calendar::turn;
+    time_point now = calendar::turn_zero;
     std::vector<character_id> active_worker_ids;
     std::vector<std::pair<character_id, std::uint64_t>> released_workers;
     std::vector<npc_ptr> workers_to_bind;
@@ -256,6 +256,7 @@ bool basecamp::platform_reconcile_task_reservations(
     const basecamp_platform_actor_lookup &lookup, std::string &error )
 {
     reconcile_state st;
+    st.now = calendar::now( world() );
     st.staged_tasks = platform_tasks;
     st.staged_assigned = assigned_npcs;
     st.staged_resources = resources;

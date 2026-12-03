@@ -500,7 +500,7 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 
     GIVEN( "food just barely rotten" ) {
         item toastem_rotten = item( itype_toastem );
-        ccb::domains::items::set_relative_rot( toastem_rotten,  1.01 );
+        ccb::domains::items::set_relative_rot( toastem_rotten,  1.01, calendar::turn );
         REQUIRE( ccb::domains::items::rotten( toastem_rotten ) );
 
         WHEN( "character is normal" ) {

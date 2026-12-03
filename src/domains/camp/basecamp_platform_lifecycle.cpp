@@ -349,7 +349,7 @@ void basecamp::platform_retire_tasks_for_worker( npc &worker )
     const std::uint64_t worker_generation = worker.platform_identity_generation();
     bool released_reservation = false;
     bool retired_task = false;
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( world() );
 
     std::vector<basecamp_resource> staged_resources = resources;
     std::int64_t food_refund_kcal = 0;
@@ -467,7 +467,7 @@ bool basecamp::platform_retire_tasks_for_camp( const bool owner_change )
             return false;
         }
     }
-    const time_point now = calendar::turn;
+    const time_point now = calendar::now( world() );
     std::vector<std::pair<character_id, std::uint64_t>> released_workers;
     std::vector<basecamp_resource> staged_resources = resources;
     std::int64_t food_refund_kcal = 0;

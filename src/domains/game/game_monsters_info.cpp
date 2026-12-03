@@ -126,8 +126,9 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
     map &here = runtime().current_map();
 
     //spawn the corpse, rotten by a part of the duration
-    here.add_item_or_charges( pos, item::make_corpse( fish->type->id, calendar::turn + rng( 0_turns,
-            catch_duration ) ) );
+    here.add_item_or_charges( pos, item::make_corpse( fish->type->id,
+                              calendar::now( runtime() ) + rng( 0_turns,
+                                      catch_duration ) ) );
     if( sim_world().u.sees( here, pos ) ) {
         sim_world().u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
     }
@@ -369,11 +370,11 @@ void process_visible_creature_info( game &gm, const map &here, const tripoint_bu
                         critter.ignoring = 0;
                     } else if( ( sm_ignored_turns == time_duration() ||
                                  ( critter.lastseen_turn &&
-                                   *critter.lastseen_turn > calendar::turn - sm_ignored_turns ) ) &&
+                                   *critter.lastseen_turn > calendar::now( here.world() ) - sm_ignored_turns ) ) &&
                                ( mon_dist > critter.ignoring / 2 || mon_dist < 6 ) ) {
                         passmon = true;
                     }
-                    critter.lastseen_turn = calendar::turn;
+                    critter.lastseen_turn = calendar::now( here.world() );
                 }
 
                 if( !passmon ) {
@@ -449,11 +450,11 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
         if( world.safe_mode == SAFE_MODE_ON ) {
             gm.set_safe_mode( SAFE_MODE_STOP );
         }
-    } else if( calendar::turn > previous_turn &&
+    } else if( calendar::now( gm.runtime() ) > previous_turn &&
                options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
                        "AUTOSAFEMODE" ) &&
                newseen == 0 ) { // Auto safe mode, but only if it's a new turn
-        world.turnssincelastmon += calendar::turn - previous_turn;
+        world.turnssincelastmon += calendar::now( gm.runtime() ) - previous_turn;
         time_duration auto_safe_mode =
             time_duration::from_turns( options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
                 nullptr,  "AUTOSAFEMODETURNS" ) );
@@ -515,7 +516,7 @@ void game::mon_info_update( )
     cata_mp::mp_log_safemode_check( newseen, sim_world().mostseen, static_cast<int>( sim_world().safe_mode ) );
 #endif
 
-    previous_turn = calendar::turn;
+    previous_turn = calendar::now( runtime() );
     sim_world().mostseen = newseen;
 }
 

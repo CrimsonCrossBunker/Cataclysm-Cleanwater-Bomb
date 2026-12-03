@@ -368,7 +368,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
 {
     sfx::play_activity_sound( "tool", "shovel", sfx::get_heard_volume( p ) );
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a shovel digging a pit at work!
         sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }

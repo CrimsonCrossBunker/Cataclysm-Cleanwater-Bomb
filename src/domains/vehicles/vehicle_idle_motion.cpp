@@ -339,7 +339,7 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     // Returned string intentionally discarded!
     // TODO: move it to planter function that tries to plant, and maybe cache it there
     // (warm_enough_to_plant() is very expensive)
-    if( !veh_self.planters.empty() && calendar::once_every( 5_minutes ) ) {
+    if( !veh_self.planters.empty() && calendar::once_every( veh_self.world(), 5_minutes ) ) {
         ret_val < void > can_plant = warm_enough_to_plant( *( veh_self.world() != nullptr ? veh_self.world()
             : &g->runtime() )->weather(), player_character.pos_bub(),
             itype_seed_buckwheat );
@@ -363,11 +363,13 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     if( !on_map ) {
         return;
     } else {
-        ccb::domains::vehicles::power_grid::update_time( veh_self,  here, calendar::turn );
+        ccb::domains::vehicles::power_grid::update_time( veh_self,  here,
+                calendar::now( veh_self.world() ) );
     }
 
     // Parts emitting fields
-    const std::pair < int, double > exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part( veh_self );
+    const std::pair < int, double > exhaust_and_muffle = ccb::domains::vehicles::fuel::get_exhaust_part(
+                veh_self );
     for( const int emitter_idx : veh_self.emitters ) {
         const vehicle_part &pt = veh_self.parts[emitter_idx];
         if( pt.is_unavailable() || !pt.enabled ) {

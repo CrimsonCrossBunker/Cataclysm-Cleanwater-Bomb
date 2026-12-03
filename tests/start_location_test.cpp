@@ -11,6 +11,7 @@
 #include "debug.h"
 #include "game.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "pocket_type.h"
 #include "point.h"

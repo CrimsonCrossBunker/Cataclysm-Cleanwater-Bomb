@@ -62,11 +62,11 @@ std::vector<grain_stack> snapshot( const std::vector<item *> &batch )
     return result;
 }
 
-time_duration time_remaining( const std::vector<item *> &batch )
+time_duration time_remaining( const std::vector<item *> &batch, const time_point &now )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, drying_time - ccb::domains::items::age( *(entry) ) );
+        remaining = std::max( remaining, drying_time - ccb::domains::items::age( *( entry ), now ) );
     }
     return remaining;
 }
@@ -167,7 +167,7 @@ std::optional<command> inspect( Character &who, map &here, const tripoint_bub_ms
     }
     const auto batch = grain_at( here, tile );
     if( !standing ) {
-        const time_duration remaining = time_remaining( batch );
+        const time_duration remaining = time_remaining( batch, calendar::now( here.world() ) );
         if( remaining > 0_turns ) {
             who.add_msg_if_player( _( "The stook will finish drying in %s." ), to_string( remaining ) );
             return std::nullopt;
@@ -208,7 +208,7 @@ bool execute( Character &who, map &here, const command &choice )
         who.add_msg_if_player( _( "You set up the stook and leave it to dry." ) );
         return true;
     }
-    if( time_remaining( batch ) > 0_turns ) {
+    if( time_remaining( batch, calendar::now( here.world() ) ) > 0_turns ) {
         return false;
     }
 

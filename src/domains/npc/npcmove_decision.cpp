@@ -290,7 +290,7 @@ npc_action npc::autonomous_needs_action()
             }
             ai_cache.ally = g->shared_from<Creature>( *patient );
             autonomy.rescue_patient = patient->getID();
-            autonomy.rescue_until = calendar::turn + 5_seconds;
+            autonomy.rescue_until = calendar::now( world() ) + 5_seconds;
             return npc_heal_player;
         }
         const npc_attitude saved_attitude = attitude;
@@ -425,8 +425,9 @@ npc_action npc::autonomous_combat_action()
         ai_cache.ally = rescue;
         ai_cache.can_heal = rescue_options;
         autonomy.rescue_patient = rescue_id;
-        autonomy.rescue_until = calendar::turn + 5_seconds;
-        autonomy.recovering_until = calendar::turn + 10_seconds;
+        const time_point now = calendar::now( world() );
+        autonomy.rescue_until = now + 5_seconds;
+        autonomy.recovering_until = now + 10_seconds;
         autonomy.reason = _( "Treating a critically injured teammate while there is time." );
         return npc_heal_player;
     }

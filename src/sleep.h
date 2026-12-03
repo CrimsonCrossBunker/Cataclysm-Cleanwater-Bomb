@@ -142,7 +142,7 @@ struct comfort_data {
 
     bool human_or_impossible() const;
     bool are_conditions_true( const Character &guy, const tripoint_bub_ms &p ) const;
-    response get_comfort_at( const tripoint_bub_ms &p ) const;
+    response get_comfort_at( const tripoint_bub_ms &p, const time_point &now ) const;
 
     void deserialize( const JsonObject &jo );
     bool was_loaded = false;

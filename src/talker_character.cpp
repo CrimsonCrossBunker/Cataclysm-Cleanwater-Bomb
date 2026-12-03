@@ -1173,9 +1173,10 @@ int talker_character_const::get_kill_xp() const
 
 void talker_character::set_age( int amount )
 {
-    int years_since_cataclysm = to_turns<int>( calendar::turn - calendar::turn_zero ) /
+    int years_since_cataclysm = to_turns<int>( calendar::now( me_chr->world() ) -
+                                calendar::turn_zero ) /
                                 to_turns<int>( calendar::year_length() );
-    ccb::domains::character::set_base_age( *(me_chr),  amount + years_since_cataclysm );
+    ccb::domains::character::set_base_age( *( me_chr ),  amount + years_since_cataclysm );
 }
 
 int talker_character_const::get_age() const

@@ -18,6 +18,7 @@ extern "C" {
 #include <vector>
 
 #include "achievement.h"
+#include "calendar.h"
 #include "enum_conversions.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
@@ -115,7 +116,8 @@ const achievement &resolve_achievement(
 
 sol::table snapshot_achievement_definition(
     sol::state_view lua,
-    const achievement &entry )
+    const achievement &entry,
+    const time_point &now )
 {
     sol::table result = lua.create_table();
     result["id"] =
@@ -209,14 +211,14 @@ sol::table snapshot_achievement_definition(
         constraint["completion"] =
             io::enum_to_string(
                 entry.time_constraint()->
-                completed() );
+                completed( now ) );
         constraint["becomes_false"] =
             entry.time_constraint()->
             becomes_false();
         constraint["text"] =
             entry.time_constraint()->
             ui_text(
-                entry.is_conduct() );
+                entry.is_conduct(), now );
         result["time_constraint"] =
             std::move( constraint );
     } else {
@@ -365,7 +367,8 @@ matching_achievements(
 
 sol::table list_achievement_definitions(
     sol::this_state lua,
-    const sol::optional<sol::table> &requested )
+    const sol::optional<sol::table> &requested,
+    const time_point &now )
 {
     const achievement_list_options options =
         read_list_options(
@@ -400,7 +403,7 @@ sol::table list_achievement_definitions(
          index < last; ++index ) {
         items[index - first + 1] =
             snapshot_achievement_definition(
-                state, *matches[index] );
+                state, *matches[index], now );
     }
     sol::table result =
         state.create_table();
@@ -421,13 +424,15 @@ sol::table list_achievement_definitions(
 
 sol::table get_achievement_definition(
     sol::this_state lua,
-    const script_game_id &id )
+    const script_game_id &id,
+    const time_point &now )
 {
     return snapshot_achievement_definition(
                sol::state_view( lua ),
                resolve_achievement(
                    id,
-                   "services.achievements.definition" ) );
+                   "services.achievements.definition" ),
+               now );
 }
 
 

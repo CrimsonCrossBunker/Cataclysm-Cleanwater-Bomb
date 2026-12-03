@@ -150,10 +150,10 @@ void DefaultRemovePartHandler::set_floor_cache_dirty( const int z )
     g->runtime().current_map().set_floor_cache_dirty( z );
 }
 
-void DefaultRemovePartHandler::spawn_animal_from_part( item &base, map * /*here*/,
+void DefaultRemovePartHandler::spawn_animal_from_part( item &base, map *here,
         const tripoint_bub_ms &loc )
 {
-    ccb::domains::items::release_monster( base, loc, 1 );
+    ccb::domains::items::release_monster( base, loc, 1, here != nullptr ? here->world() : nullptr );
 }
 
 map &DefaultRemovePartHandler::get_map_ref()
@@ -607,7 +607,7 @@ time_duration ccb::domains::vehicles::topology::unfolding_time( const vehicle &v
 
 item ccb::domains::vehicles::topology::get_folded_item( const vehicle &veh_self,  map &here )
 {
-    item folded( itype_generic_folded_vehicle, calendar::turn );
+    item folded( itype_generic_folded_vehicle, calendar::now( veh_self.world() ) );
     const std::vector < std::reference_wrapper < const vehicle_part>> &parts = veh_self.real_parts();
     try {
         std::ostringstream veh_data;
@@ -699,13 +699,16 @@ bool ccb::domains::vehicles::topology::restore_folded_parts( vehicle &veh_self, 
     veh_self.face.init( 0_degrees );
     veh_self.turn_dir = 0_degrees;
     ccb::domains::vehicles::kinematics::turn( veh_self,  0_degrees );
-    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  0, veh_self.pivot_rotation[0], veh_self.pivot_anchor[0] );
-    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  1, veh_self.pivot_rotation[1], veh_self.pivot_anchor[1] );
-    veh_self.last_update = calendar::turn;
+    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  0, veh_self.pivot_rotation[0],
+            veh_self.pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( veh_self,  1, veh_self.pivot_rotation[1],
+            veh_self.pivot_anchor[1] );
+    veh_self.last_update = calendar::now( veh_self.world() );
     return true;
 }
 
-item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     item tmp = vp.base;
     tmp.unset_flag( flag_VEHICLE );

@@ -85,7 +85,7 @@ bool seal( Character &who, map &here, const tripoint_bub_ms &pos, const vessel_t
     if( !here.furn_set( pos, type.closed ) ) {
         return false;
     }
-    ccb::domains::items::set_age( batch,  0_turns );
+    ccb::domains::items::set_age( batch,  0_turns, calendar::now( here.world() ) );
     if( type.compost ) {
         batch.erase_var( gas_collection );
         who.add_msg_if_player( full ?
@@ -184,14 +184,16 @@ void award_gas( Character &who, item &product, int amount, int charges )
 
 bool collect_gas( Character &who, item &batch )
 {
-    const int days = gas_days_available( batch );
-    if( days <= 0 || ccb::domains::items::age( batch ) >= ccb::domains::items::composting_time( batch ) ) {
+    const time_point now = calendar::now( who.world() );
+    const int days = gas_days_available( batch, now );
+    if( days <= 0 ||
+        ccb::domains::items::age( batch, now ) >= ccb::domains::items::composting_time( batch ) ) {
         return false;
     }
     const int amount = batch.count() * days * 80 / 30;
     const time_point birthday = ccb::domains::items::birthday( batch );
     const auto &results = ccb::domains::items::composting_results( batch );
-    batch.set_var( gas_collection, to_turns<int>( ccb::domains::items::age( batch ) ) );
+    batch.set_var( gas_collection, to_turns<int>( ccb::domains::items::age( batch, now ) ) );
     const character_action_guard lifetime( who );
     for( const auto &[result, multiplier] : results ) {
         if( !lifetime ) {
@@ -209,12 +211,14 @@ bool collect_gas( Character &who, item &batch )
 bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const vessel_type &type,
                    item &batch )
 {
+    const time_point now = calendar::now( here.world() );
     const time_duration needed = duration( here.furn( pos ), batch );
-    if( ccb::domains::items::age( batch ) < needed ) {
+    if( ccb::domains::items::age( batch, now ) < needed ) {
         return false;
     }
-    const auto &results = type.compost ? ccb::domains::items::composting_results( batch ) : ccb::domains::items::brewing_results( batch );
-    const int gas = type.compost ? batch.count() * gas_days_available( batch ) * 80 / 30 : 0;
+    const auto &results = type.compost ? ccb::domains::items::composting_results(
+                              batch ) : ccb::domains::items::brewing_results( batch );
+    const int gas = type.compost ? batch.count() * gas_days_available( batch, now ) * 80 / 30 : 0;
     std::vector<std::pair<item, int>> outputs;
     std::vector<item *> stored;
     for( const auto &[result, multiplier] : results ) {
@@ -309,13 +313,14 @@ time_duration duration( const furn_id &vessel, const item &input )
     return type && type->compost ? ccb::domains::items::composting_time( input ) : ccb::domains::items::brewing_time( input );
 }
 
-int gas_days_available( const item &input )
+int gas_days_available( const item &input, const time_point &now )
 {
     const double start = to_turns<int>( 30_days );
     const double stored = std::max( start, input.get_var( gas_collection, start ) );
     const int last = static_cast<int>( std::clamp( stored, start,
                                        static_cast<double>( std::numeric_limits<int>::max() ) ) );
-    return std::clamp( to_days<int>( ccb::domains::items::age( input ) - time_duration::from_turns( last ) ), 0, 5 );
+    return std::clamp( to_days<int>( ccb::domains::items::age( input,
+                                     now ) - time_duration::from_turns( last ) ), 0, 5 );
 }
 
 void command::serialize( JsonOut &out ) const

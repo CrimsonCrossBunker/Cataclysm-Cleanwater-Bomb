@@ -642,7 +642,8 @@ class Character : public Creature, public visitable
         virtual void log_activity_level( float /*level*/ );
         int base_age() const;
         void mod_base_age( int mod );
-        int age( time_point when = calendar::turn ) const;
+        int age() const;
+        int age( time_point when ) const;
         int ugliness() const;
         int base_height() const;
         void set_base_height( int height );

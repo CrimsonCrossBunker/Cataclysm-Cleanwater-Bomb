@@ -819,11 +819,11 @@ void suffer::in_sunlight( Character &you )
         const double sleeve_factor = ccb::domains::character::armwear_factor( you );
         const bool has_hat = ccb::domains::character::wearing_something_on( you,  bodypart_id( "head" ) );
         const float weather_factor = std::min( incident_sun_irradiance( ( *( you.world() != nullptr ?
-            *you.world() : g->runtime() ).weather() ).weather_id,
-            calendar::turn ) / irradiance::moderate, 1.f );
+                                               *you.world() : g->runtime() ).weather() ).weather_id,
+                                               calendar::now( you.world() ) ) / irradiance::moderate, 1.f );
         const int player_local_temp = units::to_fahrenheit( ( *( you.world() != nullptr ? *you.world() :
-            g->runtime() ).weather() ).get_temperature(
-                position ) );
+                                      g->runtime() ).weather() ).get_temperature(
+                                          position ) );
         const int flux = ( player_local_temp - 65 ) / 2;
         if( !has_hat ) {
             sunlight_nutrition += ( 100 + flux ) * weather_factor;
@@ -849,7 +849,7 @@ void suffer::in_sunlight( Character &you )
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
         incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
-                                      g->runtime() ).weather() ).weather_id, calendar::turn ) > irradiance::moderate ) {
+                                      g->runtime() ).weather() ).weather_id, calendar::now( you.world() ) ) > irradiance::moderate ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo",
                 "Sunlight", -1 );
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo",
@@ -862,7 +862,7 @@ void suffer::in_sunlight( Character &you )
     }
     if( you.has_trait( trait_TROGLO2 ) &&
         incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
-                                      g->runtime() ).weather() ).weather_id, calendar::turn ) > irradiance::low ) {
+                                      g->runtime() ).weather() ).weather_id, calendar::now( you.world() ) ) > irradiance::low ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2",
                 "Sunlight", -1 );
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo2",
@@ -1153,9 +1153,9 @@ void suffer::from_other_mutations( Character &you )
     const bool needs_fire = !you.has_morale( morale_pyromania_nearfire ) &&
                             !you.has_morale( morale_pyromania_startfire );
     if( you.has_trait( trait_PYROMANIA ) && needs_fire && !you.in_sleep_state() &&
-        calendar::once_every( 2_hours ) ) {
+        calendar::once_every( you.world(), 2_hours ) ) {
         you.add_morale( morale_pyromania_nofire, -1, -30, 24_hours, 24_hours, true );
-        if( calendar::once_every( 4_hours ) ) {
+        if( calendar::once_every( you.world(), 4_hours ) ) {
             const translation smokin_hot_fiyah =
                 SNIPPET.random_from_category( "pyromania_withdrawal" ).value_or( translation() );
             you.add_msg_if_player( m_bad, "%s", smokin_hot_fiyah );
@@ -1214,7 +1214,7 @@ void suffer::from_radiation( Character &you )
     // Used to control vomiting from radiation to make it not-annoying
     bool radiation_increasing = ccb::domains::character::irradiate( you,  rads );
 
-    if( radiation_increasing && calendar::once_every( 3_minutes ) ) {
+    if( radiation_increasing && calendar::once_every( you.world(), 3_minutes ) ) {
         if( you.has_bionic( bio_geiger ) ) {
             you.add_msg_if_player( m_warning,
                                    _( "You feel an anomalous sensation coming from "
@@ -1226,7 +1226,7 @@ void suffer::from_radiation( Character &you )
         }
     }
 
-    if( calendar::once_every( 15_minutes ) ) {
+    if( calendar::once_every( you.world(), 15_minutes ) ) {
         if( you.get_rad() < 0 ) {
             you.set_rad( 0 );
         } else if( you.get_rad() > 2000 ) {
@@ -1252,7 +1252,7 @@ void suffer::from_radiation( Character &you )
     }
 
     const bool radiogenic = you.has_trait( trait_RADIOGENIC );
-    if( radiogenic && calendar::once_every( 30_minutes ) && you.get_rad() > 0 ) {
+    if( radiogenic && calendar::once_every( you.world(), 30_minutes ) && you.get_rad() > 0 ) {
         // At 200 irradiation, twice as fast as REGEN
         if( x_in_y( you.get_rad(), 200 ) ) {
             you.healall( 1 );
@@ -1264,13 +1264,14 @@ void suffer::from_radiation( Character &you )
         }
     }
 
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( you.world(), 1_days ) ) {
         if( !radiogenic && you.get_rad() > 0 ) {
             you.mod_daily_health( -you.get_rad(), -200 );
         }
     }
 
-    if( you.get_rad() > 200 && calendar::once_every( 10_minutes ) && x_in_y( you.get_rad(), 1000 ) ) {
+    if( you.get_rad() > 200 && calendar::once_every( you.world(), 10_minutes ) &&
+        x_in_y( you.get_rad(), 1000 ) ) {
         you.hurtall( 1, nullptr );
         you.mod_rad( -5 );
     }
@@ -1357,13 +1358,13 @@ void suffer::from_stimulants( Character &you, const int current_stim )
         }
     }
     if( current_stim > 170 ) {
-        if( !you.has_effect( effect_winded ) && calendar::once_every( 10_minutes ) ) {
+        if( !you.has_effect( effect_winded ) && calendar::once_every( you.world(), 10_minutes ) ) {
             you.add_msg_if_player( m_bad, _( "You feel short of breath." ) );
             you.add_effect( effect_winded, 10_minutes + 1_turns );
         }
     }
     if( current_stim > 110 ) {
-        if( !you.has_effect( effect_shakes ) && calendar::once_every( 10_minutes ) ) {
+        if( !you.has_effect( effect_shakes ) && calendar::once_every( you.world(), 10_minutes ) ) {
             you.add_msg_if_player( _( "You shake uncontrollably." ) );
             you.add_effect( effect_shakes, 15_minutes + 1_turns );
         }
@@ -1388,7 +1389,7 @@ void suffer::from_stimulants( Character &you, const int current_stim )
         }
     }
     if( current_stim < -120 || you.get_painkiller() > 160 ) {
-        if( !you.has_effect( effect_winded ) && calendar::once_every( 10_minutes ) ) {
+        if( !you.has_effect( effect_winded ) && calendar::once_every( you.world(), 10_minutes ) ) {
             you.add_msg_if_player( m_bad, _( "Your breathing slows down." ) );
             you.add_effect( effect_winded, 10_minutes + 1_turns );
         }
@@ -1404,7 +1405,7 @@ void suffer::from_stimulants( Character &you, const int current_stim )
         }
     }
     if( current_stim < -60 || you.get_painkiller() > 130 ) {
-        if( calendar::once_every( 10_minutes ) ) {
+        if( calendar::once_every( you.world(), 10_minutes ) ) {
             you.add_msg_if_player( m_warning, _( "You feel tired…" ) );
             you.mod_sleepiness( rng( 1, 2 ) );
         }
@@ -1491,7 +1492,8 @@ void suffer::from_exertion( Character &you )
 
     // Significantly slow the rate of messaging when in an activity
     const int chance = you.mind().activity ? to_turns<int>( 48_minutes ) : to_turns<int>( 5_minutes );
-    if( !you.in_sleep_state() && you.metabolism().activity_history.activity( false ) > max_activity &&
+    if( !you.in_sleep_state() &&
+        you.metabolism().activity_history.activity( calendar::now( you.world() ), false ) > max_activity &&
         one_in( chance ) ) {
         you.add_msg_if_player( m_bad,
                                _( "You're tiring out; continuing to work at this rate will be slower." ) );
@@ -1742,7 +1744,7 @@ void ccb::domains::character::suffer( Character &char_self )
     }
 
     for( const trait_id &mut_id : ccb::domains::character::get_functioning_mutations( char_self ) ) {
-        if( calendar::once_every( 1_seconds ) &&
+        if( calendar::once_every( char_self.world(), 1_seconds ) &&
             char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAKNESS_TO_WATER,
                                              0 ) != 0 ) {
             suffer::water_damage( char_self );
@@ -1792,7 +1794,7 @@ void ccb::domains::character::suffer( Character &char_self )
     suffer::from_tourniquet( char_self );
     //Suffer from enchantments
     char_self.enchantment_cache->activate_passive( char_self );
-    if( calendar::once_every( 30_minutes ) ) {
+    if( calendar::once_every( char_self.world(), 30_minutes ) ) {
         int healthy_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH, 0 );
         int healthy_mod_cap = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOD_HEALTH_CAP, 0 );
         char_self.mod_daily_health( healthy_mod, healthy_mod_cap );

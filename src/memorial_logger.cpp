@@ -131,7 +131,8 @@ void memorial_logger::clear()
 void memorial_logger::add( std::string_view male_msg,
                            std::string_view female_msg )
 {
-    Character &player_character = g->runtime().player();
+    const ccb::sim::WorldRuntime &rt = g->runtime();
+    Character &player_character = rt.player();
     const std::string_view msg = player_character.identity().male ? male_msg : female_msg;
 
     if( msg.empty() ) {
@@ -139,15 +140,16 @@ void memorial_logger::add( std::string_view male_msg,
     }
 
     overmapbuffer *omb = ( player_character.world() && player_character.world()->overmaps() ) ?
-                         player_character.world()->overmaps() :
-                         ( g ? g->runtime().overmaps() : nullptr );
+                         player_character.world()->overmaps() : rt.overmaps();
     const oter_id &cur_ter = ( omb == nullptr || omb->get_overmap_count() == 0 ) ?
                              oter_id() :
                              omb->ter( player_character.pos_abs_omt() );
     const oter_type_str_id cur_oter_type = cur_ter->get_type_id();
     const std::string &oter_name = cur_ter->get_name( om_vision_level::full );
 
-    log.emplace_back( calendar::turn, cur_oter_type, oter_name, msg );
+    log.emplace_back( calendar::now( player_character.world() != nullptr ? player_character.world() :
+                                     &rt ),
+                      cur_oter_type, oter_name, msg );
 }
 
 /**
@@ -254,7 +256,8 @@ void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
     file << string_format( _( "%1$s was %2$s when the apocalypse began." ),
                            pronoun, profession_name ) << eol;
     file << string_format( _( "%1$s died on %2$s." ), pronoun,
-                           to_string( calendar::turn ) ) << eol;
+                           to_string( calendar::now( u.world() != nullptr ? u.world() : ( g != nullptr ? &g->runtime() :
+                                      nullptr ) ) ) ) << eol;
     file << kill_place << eol;
     file << eol;
 

@@ -12,6 +12,7 @@
 #include "cata_scope_helpers.h"
 #include "condition.h"
 #include "dialogue.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_sol.h"
 

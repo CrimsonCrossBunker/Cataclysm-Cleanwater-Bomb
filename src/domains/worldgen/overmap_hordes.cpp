@@ -133,11 +133,11 @@ void overmap::move_hordes()
         // get another chance to act?
         // This is here so that when a entity moves from one bucket to another it doesn't
         // get a second set of moves.
-        if( mon->second.last_processed == calendar::turn ) {
+        if( mon->second.last_processed == calendar::now( world() ) ) {
             mon++;
             continue;
         }
-        mon->second.last_processed = calendar::turn;
+        mon->second.last_processed = calendar::now( world() );
         // If we have a goal, proceed toward it.
         if( mon->second.tracking_intensity > 0 && mon->first != mon->second.destination ) {
             mon->second.tracking_intensity--;

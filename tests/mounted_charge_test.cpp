@@ -145,10 +145,11 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     avatar &player = get_avatar();
     monster &horse = setup_mounted_lance( player );
     start_mounted_charge( player, horse );
-    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+            calendar::turn ) == 0_turns );
     player.mind().activity.do_turn( player );
     const time_duration cooldown = player.progression().martial_arts_data->technique_cooldown_remaining(
-                                       tec_mounted_charge );
+                                       tec_mounted_charge, calendar::turn );
     REQUIRE( cooldown == tec_mounted_charge->cooldown );
     REQUIRE( cooldown > 0_turns );
     REQUIRE_FALSE( player.mind().activity.is_null() );
@@ -156,7 +157,8 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     player.set_moves( 10000 );
     player.mind().activity.do_turn( player );
     CHECK_FALSE( player.mind().activity.is_null() );
-    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+            calendar::turn ) ==
            cooldown - 1_seconds );
     std::ostringstream output;
     JsonOut writer( output );
@@ -172,7 +174,8 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     player.set_moves( 10000 );
     player.mind().activity.do_turn( player );
     CHECK_FALSE( player.mind().activity.is_null() );
-    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) ==
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+            calendar::turn ) ==
            cooldown - 1_seconds );
     player.cancel_activity();
     start_mounted_charge( player, horse );
@@ -181,7 +184,8 @@ TEST_CASE( "mounted_charge_cooldown_commits_once_and_does_not_cancel_its_activit
     start_mounted_charge( player, horse );
     CHECK_FALSE( player.mind().activity.is_null() );
     player.cancel_activity();
-    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) == 0_turns );
+    CHECK( player.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+            calendar::turn ) == 0_turns );
     ccb::domains::character::forced_dismount( player );
 }
 

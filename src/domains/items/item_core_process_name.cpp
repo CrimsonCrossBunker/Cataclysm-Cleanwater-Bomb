@@ -259,7 +259,8 @@ bool ccb::domains::items::process_internal( item &item_self, map &here, Characte
     if( !item_self.is_food() && item_self.item_counter > 0 ) {
         item_self.item_counter--;
     }
-    if( calendar::turn >= item_self.countdown_point &&
+    if( calendar::now( carrier != nullptr &&
+                       carrier->world() != nullptr ? carrier->world() : here.world() ) >= item_self.countdown_point &&
         process_active_countdown( item_self, carrier, pos ) ) {
         return true;
     }

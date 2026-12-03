@@ -55,7 +55,7 @@ static const region_settings dummy_regional_settings;
 mapgendata::mapgendata( map &mp, dummy_settings_t )
     : pos_( tripoint_abs_omt::zero )
     , density_( 0 )
-    , when_( calendar::turn )
+    , when_( calendar::now( mp.world() ) )
     , mission_( nullptr )
     , region( dummy_regional_settings )
     , m( mp )

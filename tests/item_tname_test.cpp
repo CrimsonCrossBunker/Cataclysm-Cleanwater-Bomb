@@ -888,11 +888,11 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
             REQUIRE( ( ccb::domains::items::is_fresh( carrot ) && ccb::domains::items::is_fresh( second_food ) ) );
 
             if( rotten ) {
-                ccb::domains::items::set_relative_rot( carrot,  99 );
+                ccb::domains::items::set_relative_rot( carrot,  99, calendar::turn );
                 REQUIRE_FALSE( ccb::domains::items::is_fresh( carrot ) );
                 fresh_str = std::string{};
                 if( both_rotten ) {
-                    ccb::domains::items::set_relative_rot( second_food,  99 );
+                    ccb::domains::items::set_relative_rot( second_food,  99, calendar::turn );
                     fresh_str = " (rotten)";
                     color = c_brown;
                 }

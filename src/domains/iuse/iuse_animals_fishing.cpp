@@ -372,7 +372,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
     }
 
     it->active = true;
-    ccb::domains::items::set_age( *(it),  0_turns );
+    ccb::domains::items::set_age( *( it ),  0_turns, calendar::now( here.world() ) );
     here.add_item_or_charges( pnt, *it );
     p->i_rem( it );
     p->add_msg_if_player( m_info,
@@ -390,7 +390,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         it->active = false;
         return 0;
     }
-    if( ccb::domains::items::age( *(it) ) > 3_hours ) {
+    if( ccb::domains::items::age( *( it ), calendar::now( here.world() ) ) > 3_hours ) {
         it->active = false;
 
         if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pos ) ) {
@@ -446,8 +446,8 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                     g->catch_a_monster( chosen_fish, pos, p, 300_hours ); //catch the fish!
                 } else {
                     here.add_item_or_charges( pos, item::make_corpse( chosen_fish->type->id,
-                            calendar::turn + rng( 0_turns,
-                                                  3_hours ) ) );
+                                              calendar::now( here.world() ) + rng( 0_turns,
+                                                      3_hours ) ) );
                 }
             } else {
                 //there will always be a chance that the player will get lucky and catch a fish

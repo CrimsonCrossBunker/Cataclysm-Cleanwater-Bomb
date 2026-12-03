@@ -168,7 +168,7 @@ sol::table add_effect(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, snapshot_effect( state, *entry ) ) );
+                   state, snapshot_effect( state, *entry, calendar::now( after_add.value->world() ) ) ) );
 }
 
 sol::table remove_effect(
@@ -363,7 +363,8 @@ sol::table update_effect(
             "The creature does not have the requested effect"
         } );
     }
-    sol::table before = snapshot_effect( state, *entry );
+    const time_point now = calendar::now( creature->world() );
+    sol::table before = snapshot_effect( state, *entry, now );
     creature = resolve_exact_creature(
                    handle, runtime_generation,
                    world_generation, error );
@@ -416,7 +417,7 @@ sol::table update_effect(
     sol::table value = state.create_table();
     value["before"] = std::move( before );
     if( after_snapshot ) {
-        value["after"] = snapshot_effect( state, *after_snapshot );
+        value["after"] = snapshot_effect( state, *after_snapshot, now );
     } else {
         value["after"] = sol::nil;
     }

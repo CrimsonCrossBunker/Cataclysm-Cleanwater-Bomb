@@ -294,6 +294,7 @@ void game::create_starting_npcs()
     }
 
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->bind_world( &runtime() );
     tmp->normalize();
     tmp->randomize( one_in( 2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
     // hardcoded, consistent NPC position
@@ -481,6 +482,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
         return false;
     }
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->bind_world( &runtime() );
     tmp->normalize();
     tmp->load_npc_template( npc_class );
     tmp->spawn_at_precise( runtime().current_map().get_abs( p ) );
@@ -560,7 +562,7 @@ bool game::warn_player_maybe_anger_local_faction( bool really_bad_offense,
 }
 void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
 {
-    if( !ignore_spawn_timers_and_rates && !calendar::once_every( 1_hours ) ) {
+    if( !ignore_spawn_timers_and_rates && !calendar::once_every( runtime(), 1_hours ) ) {
         return;
     }
     // Create a new NPC?
@@ -614,6 +616,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
         counter += 1;
     }
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->bind_world( &runtime() );
     tmp->normalize();
     tmp->randomize();
 

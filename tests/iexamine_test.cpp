@@ -156,8 +156,8 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     here.furn_set( pos, furn_id( "f_compost_full" ) );
     item biomass( itype_fermentable_liquid_mixture, calendar::turn );
     biomass.charges = 10;
-    ccb::domains::items::set_age( biomass,  10_days );
-    REQUIRE( ccb::domains::items::age( biomass ) == 10_days );
+    ccb::domains::items::set_age( biomass,  10_days, calendar::turn );
+    REQUIRE( ccb::domains::items::age( biomass, calendar::turn ) == 10_days );
     here.add_item( pos, biomass );
     REQUIRE( here.i_at( pos ).size() == 1 );
     const std::string debug_message = capture_debugmsg_during( [&] {
@@ -165,7 +165,7 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     } );
     CHECK( debug_message.empty() );
     REQUIRE( here.i_at( pos ).size() == 1 );
-    CHECK( ccb::domains::items::age( here.i_at( pos ).only_item() ) == 10_days );
+    CHECK( ccb::domains::items::age( here.i_at( pos ).only_item(), calendar::turn ) == 10_days );
     CHECK( here.i_at( pos ).only_item().charges == 10 );
     CHECK( here.furn( pos ) == furn_id( "f_compost_full" ) );
 }

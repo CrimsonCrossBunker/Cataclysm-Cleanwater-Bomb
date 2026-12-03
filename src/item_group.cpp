@@ -293,7 +293,7 @@ item Single_item_creator::create_single_without_container( const time_point &bir
                           component_id.c_str(), context() );
                 continue;
             }
-            item component = item( component_id, calendar::turn );
+            item component = item( component_id, birthday );
             tmp.components.add( component );
         }
     }

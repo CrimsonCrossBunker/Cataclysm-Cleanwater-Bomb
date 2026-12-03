@@ -82,7 +82,7 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                     const std::optional<ter_str_id> ter = omb.ter( { p.xy(), gridz } )->get_uniform_terrain();
                     if( ter ) {
                         m.getsubmap( grid_pos )->set_all_ter( *ter, true );
-                        m.getsubmap( grid_pos )->last_touched = calendar::turn;
+                        m.getsubmap( grid_pos )->last_touched = calendar::now( m.world() );
                     }
                 } else {
                     m.setsubmap( grid_pos, m.submaps().lookup_submap( p_sm_base.xy() + pos ) );
@@ -403,7 +403,7 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
                         static_cast<unsigned>( abs_p.x() * 1103515245u + abs_p.y() );
         units::temperature sum = 0_K;
         for( int d = 0; d < 10; d++ ) {
-            time_point base_date = calendar::turn - ( d + 1 ) * 1_days;
+            time_point base_date = calendar::now( map_self.world() ) - ( d + 1 ) * 1_days;
             const time_duration time_of_day = ( base_date - calendar::turn_zero ) % 1_days;
             const time_point t = base_date - time_of_day + 8_hours;
             sum += wgen.get_weather_temperature( abs_p, t, seed, &climate );

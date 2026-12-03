@@ -205,42 +205,42 @@ TEST_CASE( "timed_event_due_time_matches_native_range_and_offset",
     platform_calendar_turn_scope calendar_scope;
     calendar::turn = time_point::from_turn( 1000 );
 
-    CHECK( timed_event_due_time( 1_minutes, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 1_minutes, 1_seconds ) ==
            calendar::turn + 1_minutes + 1_seconds );
-    CHECK( timed_event_due_time( 0_turns, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 0_turns, 1_seconds ) ==
            calendar::turn + 1_seconds );
-    CHECK( timed_event_due_time( -3_turns, 1_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, -3_turns, 1_seconds ) ==
            calendar::turn + ( -3_turns ) + 1_seconds );
-    CHECK( timed_event_due_time( 0_turns, 0_seconds ) == calendar::turn );
-    CHECK( timed_event_due_time( -3_turns, 0_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 0_turns, 0_seconds ) == calendar::turn );
+    CHECK( timed_event_due_time( calendar::turn, -3_turns, 0_seconds ) ==
            calendar::turn - 3_turns );
 
     const int phase_offset = to_turns<int>( 1_seconds );
     calendar::turn = time_point::from_turn( 0 );
     const int exact_upper_delay = std::numeric_limits<int>::max() - phase_offset;
-    CHECK( timed_event_due_time( time_duration::from_turns( exact_upper_delay ),
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns( exact_upper_delay ),
                                  1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
-    CHECK( timed_event_due_time( calendar::INDEFINITELY_LONG_DURATION,
+    CHECK( timed_event_due_time( calendar::turn, calendar::INDEFINITELY_LONG_DURATION,
                                  1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::max() ), 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
 
     calendar::turn = time_point::from_turn( 0 );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() + phase_offset ) );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() ) );
     calendar::turn = time_point::from_turn( std::numeric_limits<int>::min() );
-    CHECK( timed_event_due_time( time_duration::from_turns(
+    CHECK( timed_event_due_time( calendar::turn, time_duration::from_turns(
                                      std::numeric_limits<int>::min() ), 1_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::min() ) );
     calendar::turn = time_point::from_turn( std::numeric_limits<int>::max() );
-    CHECK( timed_event_due_time( 1_turns, 0_seconds ) ==
+    CHECK( timed_event_due_time( calendar::turn, 1_turns, 0_seconds ) ==
            time_point::from_turn( std::numeric_limits<int>::max() ) );
 }
 
@@ -498,7 +498,7 @@ TEST_CASE( "lua_platform_location_revert_provider_owns_snapshots_and_runs_synchr
     } );
     const sol::protected_function revert = fixture.services["world"]["schedule_location_revert"];
     calendar::turn = time_point::from_turn( 1000 );
-    const time_point expected_when = timed_event_due_time( 0_turns, 1_seconds );
+    const time_point expected_when = timed_event_due_time( calendar::turn, 0_turns, 1_seconds );
     int calls = 0;
     std::array<ter_id, 4> before;
     const point_sm_ms sample( 0, 0 );
@@ -892,8 +892,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
 
         const std::list<timed_event> &native_queue = events.get_all();
         auto native = native_queue.begin();
-        const time_point native_copy_when = timed_event_due_time(
-                                                test_case.copy_delay, 1_seconds );
+        const time_point native_copy_when = timed_event_due_time( calendar::turn, test_case.copy_delay,
+                                            1_seconds );
         CHECK( native->when == native_copy_when );
         CHECK( native->when == ( test_case.copy_delay == calendar::INDEFINITELY_LONG_DURATION ||
                                  test_case.copy_delay == time_duration::from_turns(
@@ -927,8 +927,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         native_alter.parse_sub_effect( alter_json.get_object(),
                                        "lua_platform_location_copy_native_retime" );
         native_alter.apply( conversation );
-        const time_point native_retime_when = timed_event_due_time(
-                test_case.retime_delay, 0_seconds );
+        const time_point native_retime_when = timed_event_due_time( calendar::turn, test_case.retime_delay,
+                                              0_seconds );
         REQUIRE( events.get_all().size() == 5 );
         native = events.get_all().begin();
         for( int x = 0; x < 2; ++x ) {
@@ -1145,7 +1145,7 @@ TEST_CASE( "lua_platform_location_copy_provider_owns_each_snapshot_and_fixes_due
             sm->set_ter( sample, original );
         }
     }
-    const time_point expected_when = timed_event_due_time( -3_turns, 1_seconds );
+    const time_point expected_when = timed_event_due_time( calendar::turn, -3_turns, 1_seconds );
     const sol::protected_function_result call = copy(
                 fixture.abs_omt_position( source ), fixture.abs_omt_position( destination ), delay,
                 fixture.lua["copy_key_provider"].get<sol::protected_function>() );

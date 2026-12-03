@@ -383,7 +383,7 @@ void append_monster_debug_description( const monster &mon, const monster_debug_s
         tmp.emplace_back( string_format( _( "<color_red>Aggressive towards characters</color>" ) ) );
     }
 
-    const time_duration current_time = calendar::turn - calendar::turn_zero;
+    const time_duration current_time = calendar::now( mon.world() ) - calendar::turn_zero;
     tmp.emplace_back( string_format( _( "Current Time: Turn %1$d  |  Day: %2$d" ),
                                      to_turns<int>( current_time ),
                                      to_days<int>( current_time ) ) );

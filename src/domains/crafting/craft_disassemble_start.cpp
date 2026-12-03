@@ -217,24 +217,28 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     const auto generation = char_self.mind().activity.identity_generation();
     const tripoint_abs_ms origin = char_self.pos_abs();
     const auto continuing = [&]() {
-        return lifetime && context && char_self.mind().activity.identity_generation() == generation && char_self.pos_abs() == origin;
+        return lifetime && context && char_self.mind().activity.identity_generation() == generation &&
+               char_self.pos_abs() == origin;
     };
     const bool resume = target->typeId() == itype_disassembly;
-    const int quantity = resume ? ccb::domains::items::get_making_batch_size( *(target) ) : std::max( 1, char_self.mind().activity.position );
+    const int quantity = resume ? ccb::domains::items::get_making_batch_size( *( target ) ) : std::max(
+                             1, char_self.mind().activity.position );
     if( quantity <= 0 || ( !resume && quantity > target->count() ) ) {
         return {};
     }
+    const time_point now = calendar::now( char_self.world() != nullptr ? char_self.world() :
+                                          here.world() );
     item original( *target );
     item stripped( original );
     std::vector < disassembly_extra > extras;
     if( !resume ) {
-        strip_disassembly_contents( stripped, &extras );
+        strip_disassembly_contents( stripped, &extras, now );
         if( stripped.count_by_charges() ) {
             stripped.charges = quantity;
         }
     }
     item work = resume ? item( original ) :
-                item( &recipe_dictionary::get_uncraft( original.typeId() ), quantity, stripped );
+                item( &recipe_dictionary::get_uncraft( original.typeId() ), quantity, stripped, now );
     activity_helpers::clear_activity_item( work );
     std::optional < craft_placement > placement;
     if( preparation ) {
@@ -280,7 +284,7 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     // Publish the workpiece and every recoverable extra before an unwield or
     // acquisition callback can replace the activity or retire its character.
     if( !resume && target->count_by_charges() && target->charges > quantity ) {
-        strip_disassembly_contents( *target, nullptr );
+        strip_disassembly_contents( *target, nullptr, now );
         target->charges -= quantity;
         target.on_contents_changed();
     } else {

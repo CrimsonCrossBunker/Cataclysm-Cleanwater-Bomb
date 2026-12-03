@@ -244,17 +244,19 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
         return true;
     }
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
-        ccb::protocol::ChoiceSpec::integer_input( "iuse_actor::iuse_transform_timer", prompt_msg ) );
+    ccb::sim::WorldRuntime *rt = g != nullptr ? &g->runtime() : nullptr;
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::integer_input( "iuse_actor::iuse_transform_timer", prompt_msg ) );
     if( !ans || ans->cancelled || !ans->int_value || *ans->int_value <= 0 ) {
         return false;
     }
     choices.timer_seconds = *ans->int_value;
-    return valid_activation_choices( choices );
+    return valid_activation_choices( choices, calendar::now( rt ) );
 }
 
-bool iuse_transform::valid_activation_choices( const item_activation_choices &choices ) const
+bool iuse_transform::valid_activation_choices( const item_activation_choices &choices,
+        const time_point &now ) const
 {
     if( !set_timer ) {
         return choices.empty();
@@ -265,14 +267,17 @@ bool iuse_transform::valid_activation_choices( const item_activation_choices &ch
            choices.remote_vehicle_action.empty() &&
            !choices.remote_vehicle_uid && !choices.radio &&
            choices.timer_seconds && *choices.timer_seconds > 0 &&
-           static_cast<int64_t>( to_turn<int>( calendar::turn ) ) + *choices.timer_seconds <=
+           static_cast<int64_t>( to_turn<int>( now ) ) + *choices.timer_seconds <=
            to_turn<int>( calendar::turn_max );
 }
 
 std::optional<int> iuse_transform::use_with_choices( Character *p, item &it, map *here,
         const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
 {
-    if( !valid_activation_choices( choices ) ) {
+    const time_point now = calendar::now(
+                               p != nullptr &&
+                               p->world() != nullptr ? p->world() : ( here != nullptr ? here->world() : nullptr ) );
+    if( !valid_activation_choices( choices, now ) ) {
         return std::nullopt;
     }
     return use_impl( p, it, here, pos, &choices );
@@ -284,7 +289,7 @@ std::optional<int> iuse_transform::use( Character *p, item &it, map *here,
     return use_impl( p, it, here, pos, nullptr );
 }
 
-std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
+std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
         const tripoint_bub_ms &pos, const item_activation_choices *choices ) const
 {
     if( !x_in_y( chance, 100 ) ) {
@@ -324,11 +329,13 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
 
     int timer_time = 0;
     bool got_timer_value = false;
+    ccb::sim::WorldRuntime *rt = p->world() != nullptr ? p->world() : ( here != nullptr ? here->world()
+                                 :
+                                 ( g != nullptr ? &g->runtime() : nullptr ) );
 
-    if( set_timer && ( choices ||
-                       p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( set_timer && ( choices || ( rt != nullptr && p == &rt->player() ) ) ) {
         item_activation_choices selected;
-        got_timer_value = choices ? valid_activation_choices( *choices ) :
+        got_timer_value = choices ? valid_activation_choices( *choices, calendar::now( rt ) ) :
                           query_activation_choices( selected );
         if( !got_timer_value ) {
             p->add_msg_if_player( _( "Never mind." ) );
@@ -372,11 +379,12 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
     }
 
     if( set_timer ) {
+        const time_point now = calendar::now( rt );
         if( got_timer_value ) {
-            it.countdown_point = calendar::turn + time_duration::from_seconds( timer_time );
+            it.countdown_point = now + time_duration::from_seconds( timer_time );
         } else {
             // Uses value from the converted type
-            it.countdown_point = calendar::turn + it.type->countdown_interval;
+            it.countdown_point = now + it.type->countdown_interval;
         }
     }
 
@@ -500,7 +508,8 @@ void iuse_transform::info( const item &it, std::vector<iteminfo> &dump ) const
         return;
     }
     int amount = std::max( transform.ammo_qty, 1 );
-    item dummy( transform.target, calendar::turn, transform.target->count_by_charges() ? amount : 1 );
+    item dummy( transform.target, calendar::turn_zero,
+                transform.target->count_by_charges() ? amount : 1 );
     ccb::domains::items::set_itype_variant( dummy,  transform.variant_type );
     // If the variant is to be randomized, use default no-variant name
     if( transform.variant_type == "<any>" ) {
@@ -583,16 +592,17 @@ void delayed_transform_iuse::load( const JsonObject &obj, const std::string &src
     mandatory( obj, false, "transform_age", transform_age );
 }
 
-int delayed_transform_iuse::time_to_do( const item &it ) const
+int delayed_transform_iuse::time_to_do( const item &it, const time_point &now ) const
 {
     // TODO: change return type to time_duration
-    return transform_age - to_turns<int>( ccb::domains::items::age( it ) );
+    return transform_age - to_turns<int>( ccb::domains::items::age( it, now ) );
 }
 
 std::optional<int> delayed_transform_iuse::use( Character *p, item &it,
         map *here, const tripoint_bub_ms &pos ) const
 {
-    if( time_to_do( it ) > 0 ) {
+    if( time_to_do( it, calendar::now( p != nullptr ? p->world() : ( here != nullptr ? here->world() :
+                                       nullptr ) ) ) > 0 ) {
         p->add_msg_if_player( m_info, "%s", not_ready_msg );
         return std::nullopt;
     }
@@ -602,7 +612,7 @@ std::optional<int> delayed_transform_iuse::use( Character *p, item &it,
 std::optional<int> delayed_transform_iuse::use_with_choices( Character *p, item &it,
         map *here, const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
 {
-    if( !p || time_to_do( it ) > 0 ) {
+    if( !p || time_to_do( it, calendar::now( p->world() ) ) > 0 ) {
         return std::nullopt;
     }
     return iuse_transform::use_with_choices( p, it, here, pos, choices );

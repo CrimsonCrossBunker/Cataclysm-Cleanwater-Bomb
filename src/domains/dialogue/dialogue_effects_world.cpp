@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "calendar.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
 
@@ -71,9 +72,10 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
         int radius = dov.evaluate( d );
         time_duration future = dov_time_in_future.evaluate( d );
         if( future > 0_seconds ) {
-            ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+            ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+            rt->timed_events()->add(
                 timed_event_type::TRANSFORM_RADIUS,
-                calendar::turn + future + 1_seconds,
+                calendar::now( rt ) + future + 1_seconds,
                 //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
                 -1, target_pos, radius, transform.evaluate( d ), key.evaluate( d ) );
         } else {
@@ -200,9 +202,10 @@ talk_effect_fun_t::func f_place_override( const JsonObject &jo, std::string_view
     optional( jo, false, "key", key );
 
     return [new_place, dov_length, key]( dialogue & d ) {
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        rt->timed_events()->add(
             timed_event_type::OVERRIDE_PLACE,
-            timed_event_due_time( dov_length.evaluate( d ), 1_seconds ),
+            timed_event_due_time( calendar::now( rt ), dov_length.evaluate( d ), 1_seconds ),
             //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
             -1, tripoint_abs_ms::zero, -1, new_place.evaluate( d ).translated(), key.evaluate( d ) );
     };
@@ -274,12 +277,12 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
     return[target_var, dov_time_in_future, key]( dialogue & d ) {
         const tripoint_abs_ms abs_ms = read_var_value( target_var, d ).tripoint();
         tripoint_abs_omt omt_pos = project_to < coords::omt > ( abs_ms );
-        time_point tif = timed_event_due_time( dov_time_in_future.evaluate( d ), 1_seconds );
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : ( g ? &g->runtime() : nullptr );
+        time_point tif = timed_event_due_time( calendar::now( rt ), dov_time_in_future.evaluate( d ),
+                                               1_seconds );
         // Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
         // maptile is 4 submaps so queue up 4 submap reverts
         const tripoint_abs_sm revert_sm_base = project_to < coords::sm > ( omt_pos );
-
-        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
         mapbuffer &submaps = *rt->submaps();
         if( !submaps.submap_exists( revert_sm_base ) ) {
             tinymap tm( rt );
@@ -318,15 +321,15 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
         tripoint_abs_omt omt_pos = project_to < coords::omt > ( abs_ms );
         tripoint_abs_omt omt_pos_new = project_to < coords::omt > ( abs_ms_new );
 
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : ( g ? &g->runtime() : nullptr );
         const time_point tif = timed_event_due_time(
-                                   dov_time_in_future.evaluate( d ), 1_seconds );
+                                   calendar::now( rt ), dov_time_in_future.evaluate( d ), 1_seconds );
         // Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
         // maptile is 4 submaps so queue up 4 submap reverts
         const tripoint_abs_sm revert_sm_base = project_to < coords::sm > ( omt_pos );
         const tripoint_abs_sm new_sm_base = project_to < coords::sm > ( omt_pos_new );
         const tripoint_rel_ms copy_offset = project_to < coords::ms > ( omt_pos_new ) -
                                             project_to < coords::ms > ( omt_pos );
-        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
         mapbuffer &submaps = *rt->submaps();
         if( !submaps.submap_exists( new_sm_base ) ) {
             tinymap tm( rt );
@@ -418,7 +421,8 @@ talk_effect_fun_t::func f_lightning()
 talk_effect_fun_t::func f_next_weather()
 {
     return []( dialogue const & d ) {
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->weather()->set_nextweather( calendar::turn );
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        rt->weather()->set_nextweather( calendar::now( rt ) );
     };
 }
 
@@ -512,9 +516,10 @@ talk_effect_fun_t::func f_custom_light_level( const JsonObject &jo,
     optional( jo, false, "key", key );
 
     return [dov_length, dov, key]( dialogue & d ) {
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        rt->timed_events()->add(
             timed_event_type::CUSTOM_LIGHT_LEVEL,
-            calendar::turn + dov_length.evaluate( d ) +
+            calendar::now( rt ) + dov_length.evaluate( d ) +
             1_seconds/*We add a second here because this will get ticked on the turn its applied before it has an effect*/,
             -1, dov.evaluate( d ), key.evaluate( d ) );
     };

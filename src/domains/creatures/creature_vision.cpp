@@ -585,7 +585,7 @@ void Creature::clear_killer()
 
 void Creature::set_summon_time( const time_duration &length )
 {
-    lifespan_end = calendar::turn + length;
+    lifespan_end = calendar::now( world() ) + length;
 }
 
 time_point Creature::get_summon_time()
@@ -602,7 +602,7 @@ void Creature::decrement_summon_timer()
     if( !lifespan_end ) {
         return;
     }
-    if( lifespan_end.value() <= calendar::turn ) {
+    if( lifespan_end.value() <= calendar::now( world() ) ) {
         die( &target_map( *this ), nullptr );
     }
 }

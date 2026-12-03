@@ -275,7 +275,7 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
         veh->refresh( );
     }
 
-    const time_duration time_since_last_actualize = calendar::turn - tmpsub->last_touched;
+    const time_duration time_since_last_actualize = calendar::now( world() ) - tmpsub->last_touched;
     const bool do_funnels = grid.z() >= 0;
 
     // check spoiled stuff, and fill up funnels while we're at it
@@ -310,7 +310,7 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     }
 
     // the last time we touched the submap, is right now.
-    tmpsub->last_touched = calendar::turn;
+    tmpsub->last_touched = calendar::now( world() );
 }
 
 

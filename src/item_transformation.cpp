@@ -87,7 +87,8 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         }
 
         if( target_timer > 0_seconds ) {
-            it.countdown_point = calendar::turn + target_timer;
+            it.countdown_point = calendar::now( carrier != nullptr ? carrier->world() : nullptr ) +
+                                 target_timer;
         }
 
         it.active = ccb::domains::items::has_temperature( it ) || it.has_flag( json_flag_SPAWN_ACTIVE )  ||
@@ -112,10 +113,12 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         }
 
         if( target_timer > 0_seconds ) {
-            content.countdown_point = calendar::turn + target_timer;
+            content.countdown_point = calendar::now( carrier != nullptr ? carrier->world() : nullptr ) +
+                                      target_timer;
         }
 
-        content.active = ccb::domains::items::has_temperature( content ) || content.has_flag( json_flag_SPAWN_ACTIVE ) ||
+        content.active = ccb::domains::items::has_temperature( content ) ||
+                         content.has_flag( json_flag_SPAWN_ACTIVE ) ||
                          target_timer > 0_seconds;
 
         for( int i = 0; i < count; i++ ) {

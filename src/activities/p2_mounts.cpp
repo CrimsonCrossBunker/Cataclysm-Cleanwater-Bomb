@@ -7,6 +7,7 @@
 
 #include "avatar.h"
 #include "avatar_action.h"
+#include "calendar.h"
 #include "character_id.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -246,7 +247,8 @@ void mounted_charge_activity_actor::start( player_activity &act, Character &who 
     const item *weapon = nullptr;
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
+          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+                  calendar::now( who.world() ) ) > 0_turns ) ||
         !tec_mounted_charge->activation_allowed( who, cooldown_started ? "continue" : "start" ) ) {
         stop( act );
         return;
@@ -282,7 +284,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const item *weapon = nullptr;
     if( !valid_state( who, weapon ) ||
         ( !cooldown_started &&
-          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge ) > 0_turns ) ||
+          who.progression().martial_arts_data->technique_cooldown_remaining( tec_mounted_charge,
+                  calendar::now( who.world() ) ) > 0_turns ) ||
         !tec_mounted_charge->activation_allowed( who, "continue" ) ) {
         stop( act );
         return;
@@ -346,12 +349,14 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
             }
         }
 
-        ccb::domains::character::set_mounted_charge_damage_multiplier( who,  damage_type_id( profile.damage_type ),
+        ccb::domains::character::set_mounted_charge_damage_multiplier( who,
+                damage_type_id( profile.damage_type ),
                 tec_mounted_charge->charge_damage_multiplier( who, profile, completed_steps ) );
         const bool attacked = who.melee_attack( *target, false, matec_id(), false );
         ccb::domains::character::clear_mounted_charge_stab_multiplier( who );
         if( attacked && !cooldown_started ) {
-            who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
+            who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown,
+                    calendar::now( who.world() ) );
             cooldown_started = true;
         }
         target->make_angry();
@@ -385,7 +390,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
     const tripoint_rel_ms direction = next - current;
     avatar_action::move( who, here, direction, nullptr );
     if( !cooldown_started && ( who.pos_abs() != before || who.get_moves() < moves_before ) ) {
-        who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
+        who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown,
+                calendar::now( who.world() ) );
         cooldown_started = true;
     }
     const tripoint_abs_ms expected_after = next_abs;

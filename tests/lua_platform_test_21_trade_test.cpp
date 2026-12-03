@@ -1277,7 +1277,9 @@ TEST_CASE( "lua_platform_inventory_transfer_by_type_matches_native_sale_search_a
     [&fixture]() {
         return fixture.active_world_generation;
     },
-    []() {}, []() {} );
+    []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
     const sol::protected_function transfer =
         fixture.services["inventory"]["transfer_by_type"];
     const int debt_before = fixture.buyer->op_of_u.owed;

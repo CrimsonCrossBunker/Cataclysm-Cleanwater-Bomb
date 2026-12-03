@@ -237,13 +237,13 @@ void boltcutting_activity_actor::finish( player_activity &act, Character &who )
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
-            item byproduct_item( byproduct.item, calendar::turn, amount );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ), amount );
             here.add_item_or_charges( position, byproduct_item );
             if( !lifetime ) {
                 return;
             }
         } else {
-            item byproduct_item( byproduct.item, calendar::turn );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ) );
             for( int i = 0; i < amount; ++i ) {
                 here.add_item_or_charges( position, byproduct_item );
                 if( !lifetime ) {

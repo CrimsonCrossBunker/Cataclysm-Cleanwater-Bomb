@@ -427,7 +427,7 @@ std::optional<prepared_cable_extension> prepare_cable_extension( Character &who,
     if( !ccb::domains::items::has_no_links( *(work.extension) ) ) {
         ccb::domains::items::link( work.combined ) = ccb::domains::items::link( *(work.extension) );
     }
-    ccb::domains::items::update_link_traits( work.combined );
+    ccb::domains::items::update_link_traits( work.combined, calendar::now( who.world() ) );
     if( work.receiver.has_parent() && work.receiver.parent_pocket() != work.extension.parent_pocket() &&
         ( work.receiver.volume_capacity() < work.combined.volume() - work.receiver->volume() ||
           work.receiver.weight_capacity() < work.combined.weight() - work.receiver->weight() ) ) {
@@ -498,10 +498,11 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
             }
             inserted.push_back( placed.value() );
         }
-        if( !ccb::domains::items::has_no_links( *(extension) ) ) {
-            ccb::domains::items::link( *(receiver) ) = ccb::domains::items::link( *(extension) );
+        if( !ccb::domains::items::has_no_links( *( extension ) ) ) {
+            ccb::domains::items::link( *( receiver ) ) = ccb::domains::items::link( *( extension ) );
         }
-        ccb::domains::items::update_link_traits( *(receiver) );
+        ccb::domains::items::update_link_traits( *( receiver ),
+                calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
     }
 
     extension.remove_item();
@@ -576,7 +577,7 @@ std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) co
         // If the item was linked, keep the extension cables linked.
         ccb::domains::items::link( cable_main_copy ) = ccb::domains::items::link( it );
         ccb::domains::items::reset_link( it,  true, p );
-        ccb::domains::items::update_link_traits( cable_main_copy );
+        ccb::domains::items::update_link_traits( cable_main_copy, calendar::now( p->world() ) );
         ccb::domains::items::process( cable_main_copy,  target_map( p ), p, p->pos_bub() );
     }
 

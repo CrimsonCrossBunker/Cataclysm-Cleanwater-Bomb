@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/world/world_internal.h"
 #include "item_reload.h"
 #include "timed_event.h"
+#include "calendar.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -336,9 +337,10 @@ sol::table transform_world_radius(
     value["transform"] = requested_transform;
     if( options.delay > 0_turns ) {
         require_transform_radius_native_footprint( lower, api_name );
+        ccb::sim::WorldRuntime &rt = g->runtime();
         const time_point when = timed_event_due_time(
-                                    options.delay, 1_seconds );
-        ( *g->runtime().timed_events() ).add(
+                                    calendar::now( rt ), options.delay, 1_seconds );
+        ( *rt.timed_events() ).add(
             timed_event_type::TRANSFORM_RADIUS,
             when, -1, center, radius,
             requested_transform.value(), options.key );
@@ -387,9 +389,10 @@ sol::table schedule_world_location_revert(
                                      position, api_name );
     const time_duration delay = requested_delay.to_native();
     world_location_event_key event_key = read_world_location_event_key( requested_key, api_name );
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
     // Native fixes due time before generation and evaluates one key per submap.
     // Own each snapshot before calling a Lua provider; never retain providers.
-    const time_point when = timed_event_due_time( delay, 1_seconds );
+    const time_point when = timed_event_due_time( calendar::now( rt ), delay, 1_seconds );
     const tripoint_abs_sm base = checked_omt_to_sm_base( omt, api_name );
     std::array<tripoint_abs_ms, 4> event_positions;
     std::size_t event_index = 0;
@@ -399,7 +402,6 @@ sol::table schedule_world_location_revert(
                                                  base + point( x, y ), api_name );
         }
     }
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
     ensure_omt_submaps( omt, base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();
@@ -454,7 +456,8 @@ sol::table schedule_world_location_copy(
             api_name );
     const time_duration delay = requested_delay.to_native();
     world_location_event_key event_key = read_world_location_event_key( requested_key, api_name );
-    const time_point when = timed_event_due_time( delay, 1_seconds );
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+    const time_point when = timed_event_due_time( calendar::now( rt ), delay, 1_seconds );
     const tripoint_abs_sm source_base = checked_omt_to_sm_base( source, api_name );
     const tripoint_abs_sm destination_base = checked_omt_to_sm_base( destination, api_name );
     const tripoint_abs_ms source_ms = checked_omt_to_ms( source, api_name );
@@ -471,7 +474,6 @@ sol::table schedule_world_location_copy(
     }
     // Match native f_copy_location's ordering: prepare the destination first,
     // then read existing source submaps without generating a missing source.
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
     ensure_omt_submaps( destination, destination_base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();
@@ -525,8 +527,9 @@ sol::table override_world_place_name(
 {
     const time_duration duration = requested_duration.to_native();
     const std::string key = requested_key.value_or( "" );
-    const time_point when = timed_event_due_time( duration, 1_seconds );
-    ( *g->runtime().timed_events() ).add(
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    const time_point when = timed_event_due_time( calendar::now( rt ), duration, 1_seconds );
+    ( *rt.timed_events() ).add(
         timed_event_type::OVERRIDE_PLACE,
         when, -1, tripoint_abs_ms::zero,
         -1, name, key );
@@ -545,20 +548,21 @@ sol::table reschedule_world_events(
     const script_time_duration &requested_delay )
 {
     const time_duration delay = requested_delay.to_native();
+    ccb::sim::WorldRuntime &rt = g->runtime();
     std::size_t matched = 0;
     for( const timed_event &event :
-         ( *g->runtime().timed_events() ).get_all() ) {
+         ( *rt.timed_events() ).get_all() ) {
         if( event.key == key ) {
             ++matched;
         }
     }
-    ( *g->runtime().timed_events() ).set_all( key, delay );
+    ( *rt.timed_events() ).set_all( key, delay );
     sol::state_view state( lua );
     sol::table value = state.create_table();
     value["key"] = key;
     value["matched"] = matched;
     value["when"] = script_time_point::from_native(
-                        timed_event_due_time( delay, 0_seconds ) );
+                        timed_event_due_time( calendar::now( rt ), delay, 0_seconds ) );
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );

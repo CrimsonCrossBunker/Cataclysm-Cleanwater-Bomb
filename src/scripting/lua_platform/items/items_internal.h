@@ -357,7 +357,8 @@ sol::table update_item(
     sol::this_state lua, const game_handle &handle,
     const sol::table &requested,
     const game_handle_runtime &runtime_generation,
-    std::size_t world_generation );
+    std::size_t world_generation,
+    const time_point &now );
 
 sol::table item_melee_damage(
     sol::this_state lua, const game_handle &handle,
@@ -726,7 +727,8 @@ void register_item_services(
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_item_write );
+    const std::function<void()> &require_item_write,
+    const std::function<time_point()> &current_time );
 
 void register_inventory_services(
     sol::table &services,

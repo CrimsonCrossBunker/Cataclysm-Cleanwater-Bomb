@@ -168,6 +168,7 @@ monster *game::place_critter_around( const mtype_id &id, const tripoint_bub_ms &
         return nullptr;
     }
     shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
+    mon->bind_world( &runtime() );
     mon->ammo = mon->type->starting_ammo;
     monster *const placed =
         place_critter_around( mon, center, radius );
@@ -183,6 +184,7 @@ monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
                                      const int radius,
                                      bool forced )
 {
+    mon->bind_world( &runtime() );
     map &here = runtime().current_map();
 
     std::optional<tripoint_bub_ms> where;
@@ -215,6 +217,7 @@ monster *game::place_critter_within( const mtype_id &id,
         return nullptr;
     }
     shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
+    mon->bind_world( &runtime() );
     mon->ammo = mon->type->starting_ammo;
     monster *const placed = place_critter_within( mon, range );
     if( placed != nullptr ) {
@@ -227,6 +230,7 @@ monster *game::place_critter_within( const mtype_id &id,
 monster *game::place_critter_within( const shared_ptr_fast<monster> &mon,
                                      const tripoint_range<tripoint_bub_ms> &range )
 {
+    mon->bind_world( &runtime() );
     const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( *mon, range );
     if( !where ) {
         return nullptr;
@@ -350,6 +354,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
 
     if( one_in( 100 ) ) {
         shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+        tmp->bind_world( &runtime() );
         tmp->normalize();
         tmp->randomize( NC_HALLU );
         tmp->spawn_at_precise( here.get_abs( p ) );
@@ -392,6 +397,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
     }
 
     const shared_ptr_fast<monster> phantasm = make_shared_fast<monster>( mt );
+    phantasm->bind_world( &runtime() );
     phantasm->hallucination = true;
     phantasm->spawn( p );
     if( lifespan.has_value() ) {

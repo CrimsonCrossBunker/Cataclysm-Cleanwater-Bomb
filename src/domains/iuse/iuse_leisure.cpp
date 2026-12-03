@@ -235,16 +235,16 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     }
 
     // player is not a NPC so they need to check separately
-    Character &player_character = ( ( p != nullptr &&
-                                      p->world() != nullptr ) ? p->world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *rt = ( p != nullptr && p->world() != nullptr ) ? p->world() :
+                                 ( g != nullptr ? &g->runtime() : nullptr );
+    Character &player_character = rt->player();
     if( lambda_should_do_effects( &player_character ) ) {
         lambda_add_music_effects( player_character );
     }
 
-    if( calendar::once_every( time_duration::from_minutes(
-                                  options_manager::get_option<int>( ( p != nullptr &&
-                                          p->world() != nullptr ? p->world()->options() : ( g != nullptr ? g->runtime().options() :
-                                                  nullptr ) ),  "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
+    if( calendar::once_every( rt, time_duration::from_minutes(
+                                  options_manager::get_option<int>( rt != nullptr ? rt->options() :
+                                          nullptr,  "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
         // Every X minutes, describe the music
         const std::string music = get_music_description();
         if( !music.empty() ) {

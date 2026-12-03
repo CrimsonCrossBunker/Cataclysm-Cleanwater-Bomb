@@ -1053,29 +1053,29 @@ TEST_CASE( "active_technique_cooldowns_follow_calendar_and_survive_style_changes
     character_martial_arts arts;
     const matec_id &technique = test_active_cooldown_strike;
     REQUIRE( technique.is_valid() );
-    CHECK( arts.technique_cooldown_remaining( technique ) == 0_turns );
-    arts.start_technique_cooldown( technique, 8_seconds );
-    CHECK( arts.technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( arts.technique_cooldown_remaining( technique, calendar::turn ) == 0_turns );
+    arts.start_technique_cooldown( technique, 8_seconds, calendar::turn );
+    CHECK( arts.technique_cooldown_remaining( technique, calendar::turn ) == 8_seconds );
     arts.reset_style();
     arts.clear_styles();
-    arts.start_technique_cooldown( technique, 0_turns );
-    arts.start_technique_cooldown( technique, 1_seconds );
-    CHECK( arts.technique_cooldown_remaining( technique ) == 8_seconds );
+    arts.start_technique_cooldown( technique, 0_turns, calendar::turn );
+    arts.start_technique_cooldown( technique, 1_seconds, calendar::turn );
+    CHECK( arts.technique_cooldown_remaining( technique, calendar::turn ) == 8_seconds );
 
     calendar::turn += 3_seconds;
-    CHECK( arts.technique_cooldown_remaining( technique ) == 5_seconds );
+    CHECK( arts.technique_cooldown_remaining( technique, calendar::turn ) == 5_seconds );
     std::ostringstream output;
     JsonOut writer( output );
     arts.serialize( writer );
     character_martial_arts restored;
     restored.deserialize( json_loader::from_string( output.str() ).get_object() );
-    CHECK( restored.technique_cooldown_remaining( technique ) == 5_seconds );
+    CHECK( restored.technique_cooldown_remaining( technique, calendar::turn ) == 5_seconds );
     calendar::turn += 5_seconds;
-    CHECK( restored.technique_cooldown_remaining( technique ) == 0_turns );
+    CHECK( restored.technique_cooldown_remaining( technique, calendar::turn ) == 0_turns );
     calendar::turn += 1_days;
-    CHECK( restored.technique_cooldown_remaining( technique ) == 0_turns );
+    CHECK( restored.technique_cooldown_remaining( technique, calendar::turn ) == 0_turns );
     restored.deserialize( json_loader::from_string( "{}" ).get_object() );
-    CHECK( restored.technique_cooldown_remaining( technique ) == 0_turns );
+    CHECK( restored.technique_cooldown_remaining( technique, calendar::turn ) == 0_turns );
 }
 
 TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks",
@@ -1095,12 +1095,14 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     dude.set_moves( 1000 );
     CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  dude, technique ) );
     CHECK( dude.get_moves() == 1000 );
-    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 0_turns );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
+            calendar::turn ) == 0_turns );
 
     target.set_dodge_bonus( 1000 );
     REQUIRE( dude.active_technique_availability( technique ).success() );
-    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(), false, false,
-                                      false, true ) );
+    REQUIRE( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
+             false, false,
+             false, true ) );
     melee::clear_stats();
     const int hp_before = target.get_hp();
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
@@ -1108,7 +1110,8 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( melee::combat_stats().hit_count == 0 );
     CHECK( target.get_hp() == hp_before );
     CHECK( dude.get_moves() < 1000 );
-    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
+            calendar::turn ) == 8_seconds );
     CHECK_FALSE( dude.active_technique_availability( technique ).success() );
     const std::vector<matec_id> visible = ccb::domains::character::active_techniques( dude,  true );
     CHECK( std::find( visible.begin(), visible.end(), technique ) != visible.end() );
@@ -1119,11 +1122,13 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     CHECK( dude.get_moves() == moves_after );
     dude.remove_weapon();
     dude.set_wielded_item( item( itype_test_weapon1 ) );
-    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
+            calendar::turn ) == 8_seconds );
     calendar::turn += 8_seconds;
     CHECK( dude.active_technique_availability( technique ).success() );
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
-    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );
+    CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique,
+            calendar::turn ) == 8_seconds );
 }
 
 TEST_CASE( "active_technique_cooldown_definitions_validate_durations",
@@ -1153,7 +1158,9 @@ TEST_CASE( "active_technique_cooldowns_do_not_disable_automatic_techniques",
     dude.set_wielded_item( item( itype_sword_metal_fencing ) );
     const matec_id technique( RAPID );
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
-    dude.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds );
+    dude.progression().martial_arts_data->start_technique_cooldown( technique, 8_seconds,
+            calendar::turn );
     CHECK_FALSE( dude.active_technique_availability( technique ).success() );
-    CHECK( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(), false, false, false ) );
+    CHECK( ccb::domains::character::evaluate_technique( dude,  technique, target, dude.used_weapon(),
+            false, false, false ) );
 }

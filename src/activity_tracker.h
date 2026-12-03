@@ -27,22 +27,23 @@ class activity_tracker
         int tracker = 0;
         int intake = 0;
         // Logs activity level. If called multiple times in one turn, will preserve the highest.
-        void log_activity( float new_level );
+        void log_activity( const time_point &now, float new_level );
         // Informs the tracker that a new turn has started.
-        void new_turn( bool sleeping = false );
+        void new_turn( const time_point &now, bool sleeping = false );
         // Resets accumulated activity level.
         void reset_activity_level();
         // Outputs player activity level to a printable string.
         std::string activity_level_str() const;
         // Returns activity level recorded for the current turn.
-        float activity( bool sleeping = false ) const;
+        float activity( const time_point &now, bool sleeping = false ) const;
         // Returns average of activity level for the current period.
-        float average_activity() const;
+        float average_activity( const time_point &now ) const;
         // Returns the previous turn's activity level until an action is taken on the current turn.
-        float instantaneous_activity_level() const;
+        float instantaneous_activity_level( const time_point &now ) const;
 
         int weariness() const;
-        void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod );
+        void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod,
+                                   const time_point &now );
         void calorie_adjust( int ncal );
         void weary_clear();
         int debug_get_tracker() const;

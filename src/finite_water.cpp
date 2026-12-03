@@ -998,7 +998,7 @@ item finite_liquid_from( const tripoint_abs_ms &p,
         return item();
     }
     const ter_t &source_terrain = terrain_at( here, p ).obj();
-    item result( source_terrain.liquid_source_item_id, calendar::turn );
+    item result( source_terrain.liquid_source_item_id, calendar::now( here.world() ) );
     result.charges = total;
     tile_location loc;
     const units::temperature minimum = units::from_celsius( source_terrain.liquid_source_min_temp );

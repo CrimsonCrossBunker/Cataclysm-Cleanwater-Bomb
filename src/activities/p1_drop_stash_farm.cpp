@@ -498,13 +498,13 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     item &seed = used_seed.front();
-    ccb::domains::items::set_age( seed,  0_turns );
+    ccb::domains::items::set_age( seed,  0_turns, calendar::now( who.world() ) );
     if( seed.has_var( "activity_var" ) ) {
         activity_helpers::clear_activity_item( seed );
     }
     seed.set_flag( json_flag_HIDDEN_ITEM );
     iexamine::set_plant_water( seed, 0 );
-    iexamine::set_plant_last_water_check( seed, calendar::turn );
+    iexamine::set_plant_last_water_check( seed, calendar::now( who.world() ) );
     iexamine::set_plant_effective_growth_turns( seed, 0 );
     // Store the seed directly in the plot. Crop furniture rejects ordinary drops.
     item &planted = ccb::domains::maps::add_item_unprocessed( here,  examp, std::move( seed ) );

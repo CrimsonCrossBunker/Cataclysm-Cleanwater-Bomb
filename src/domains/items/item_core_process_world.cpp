@@ -354,9 +354,9 @@ void ccb::domains::items::cold_up( item &item_self )
     ccb::domains::items::reset_temp_check( item_self );
 }
 
-void ccb::domains::items::reset_temp_check( item &item_self )
+void ccb::domains::items::reset_temp_check( item &item_self, const time_point &now )
 {
-    item_self.runtime_state().last_temp_check = calendar::turn;
+    item_self.runtime_state().last_temp_check = now;
 }
 
 void ccb::domains::items::overwrite_relic( item &item_self,  const relic &nrelic )
@@ -369,19 +369,23 @@ bool ccb::domains::items::use_relic( item &item_self,  Character &guy, const tri
     return item_self.relic_data->activate( guy, pos );
 }
 
-void ccb::domains::items::process_relic( item &item_self,  Character *carrier, const tripoint_bub_ms &pos )
+void ccb::domains::items::process_relic( item &item_self,  Character *carrier,
+        const tripoint_bub_ms &pos )
 {
     if( !item_self.is_relic() ) {
         return;
     }
 
-    item_self.relic_data->try_recharge( item_self, carrier, pos );
+    item_self.relic_data->try_recharge( item_self, carrier, pos,
+                                        calendar::now( carrier != nullptr ? carrier->world() : nullptr ) );
 }
 
-bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character *carrier,
+        const tripoint_bub_ms &pos )
 {
     // some corpses rez over time
-    if( item_self.runtime_state().corpse_ptr() == nullptr || item_self.damage() >= item_self.max_damage() ) {
+    if( item_self.runtime_state().corpse_ptr() == nullptr ||
+        item_self.damage() >= item_self.max_damage() ) {
         return false;
     }
 
@@ -435,20 +439,23 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
     return false;
 }
 
-bool ccb::domains::items::process_fake_mill( item &item_self,  map &here, Character * /*carrier*/, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_fake_mill( item &item_self,  map &here, Character * /*carrier*/,
+        const tripoint_bub_ms &pos )
 {
     if( !mill::is_active( here, pos ) ) {
         item_self.item_counter = 0;
         return true;
     }
-    if( ccb::domains::items::age( item_self ) >= mill::duration || item_self.item_counter == 0 ) {
+    if( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) >= mill::duration ||
+        item_self.item_counter == 0 ) {
         mill::finish( here, pos );
         return true;
     }
     return false;
 }
 
-bool ccb::domains::items::process_fake_smoke( item &item_self,  map &here, Character * /*carrier*/, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_fake_smoke( item &item_self,  map &here, Character * /*carrier*/,
+        const tripoint_bub_ms &pos )
 {
     const furn_id &f = here.furn( pos );
     if( f != furn_f_smoking_rack_active &&
@@ -457,15 +464,18 @@ bool ccb::domains::items::process_fake_smoke( item &item_self,  map &here, Chara
         return true; //destroy fake smoke
     }
 
-    if( ccb::domains::items::age( item_self ) >= 6_hours || item_self.item_counter == 0 ) {
-        smoking_rack::finish( here, pos, ccb::domains::items::birthday( item_self ) ); //activate effects when timers goes to zero
+    if( ccb::domains::items::age( item_self, calendar::now( here.world() ) ) >= 6_hours ||
+        item_self.item_counter == 0 ) {
+        smoking_rack::finish( here, pos,
+                              ccb::domains::items::birthday( item_self ) ); //activate effects when timers goes to zero
         return true; //destroy fake smoke when it 'burns out'
     }
 
     return false;
 }
 
-bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character *carrier,
+        const tripoint_bub_ms &pos )
 {
     // cig dies out
     if( item_self.item_counter == 0 ) {

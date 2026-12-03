@@ -192,7 +192,8 @@ sol::table update_item(
     sol::this_state lua, const game_handle &handle,
     const sol::table &requested,
     const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation )
+    const std::size_t world_generation,
+    const time_point &now )
 {
     sol::state_view state( lua );
     const native_handle_result<item> resolved =
@@ -233,7 +234,7 @@ sol::table update_item(
     if( updates.rot ) {
         ccb::domains::items::set_rot( entry,  *updates.rot );
     } else if( updates.relative_rot ) {
-        ccb::domains::items::set_relative_rot( entry,  *updates.relative_rot );
+        ccb::domains::items::set_relative_rot( entry,  *updates.relative_rot, now );
     }
     value["after"] =
         mutable_item_state( state, entry );

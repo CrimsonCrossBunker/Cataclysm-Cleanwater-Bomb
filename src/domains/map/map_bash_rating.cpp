@@ -5,6 +5,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 
 #include "game.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -216,25 +217,26 @@ void map::make_rubble( const tripoint_bub_ms &p, const furn_id &rubble_type, con
     }
 
     //Still hardcoded, but a step up from the old stuff due to being in only one place
+    const time_point now = calendar::now( world() );
     if( rubble_type == furn_f_wreckage ) {
-        item chunk( itype_steel_chunk, calendar::turn );
-        item scrap( itype_scrap, calendar::turn );
+        item chunk( itype_steel_chunk, now );
+        item scrap( itype_scrap, now );
         add_item_or_charges( p, chunk );
         add_item_or_charges( p, scrap );
         if( one_in( 5 ) ) {
-            item pipe( itype_pipe, calendar::turn );
-            item wire( itype_wire, calendar::turn );
+            item pipe( itype_pipe, now );
+            item wire( itype_wire, now );
             add_item_or_charges( p, pipe );
             add_item_or_charges( p, wire );
         }
     } else if( rubble_type == furn_f_rubble_rock ) {
-        item rock( itype_rock, calendar::turn );
+        item rock( itype_rock, now );
         int rock_count = rng( 1, 3 );
         for( int i = 0; i < rock_count; i++ ) {
             add_item_or_charges( p, rock );
         }
     } else if( rubble_type == furn_f_rubble ) {
-        item splinter( itype_splinter, calendar::turn );
+        item splinter( itype_splinter, now );
         int splinter_count = rng( 2, 8 );
         for( int i = 0; i < splinter_count; i++ ) {
             add_item_or_charges( p, splinter );
@@ -370,7 +372,8 @@ void smash_item_with_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::
     }
     if( ccb::domains::items::is_salvageable( *i ) ) {
         item_location there( map_cursor( p ), &*i );
-        std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1 );
+        std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1,
+                                          calendar::now( map_self.world() ) );
         i = map_self.i_rem( p, i );
         for( std::pair<const itype_id, int> pair : salvage ) {
             map_self.add_item_or_charges( p, item( pair.first ), pair.second );

@@ -126,22 +126,24 @@ void diary::update_change_list( const size_t index, const std::string &entry,
 
 void diary::open_summary_page()
 {
+    avatar &you = g->runtime().u();
+    const time_point now = calendar::now( you.world() );
     add_to_change_list( _( "It is currently:" ) );
-    add_to_change_list( get_diary_time_str( calendar::turn, time_acc() ) );
+    add_to_change_list( get_diary_time_str( now, time_acc() ) );
     add_to_change_list( "" );
     add_to_change_list( _( "You have survived:" ) );
-    add_to_change_list( get_diary_time_since_str( calendar::turn - calendar::start_of_cataclysm,
+    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_cataclysm,
                         time_acc(), false ) );
     add_to_change_list( _( "You have been playing for:" ) );
-    add_to_change_list( get_diary_time_since_str( calendar::turn - calendar::start_of_game,
+    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_game,
                         time_acc(), false ) );
     add_to_change_list( "" );
-    const std::string season_name = calendar::name_season( season_of_year( calendar::turn ) );
+    const std::string season_name = calendar::name_season( season_of_year( now ) );
     add_to_change_list( string_format( _( "It is currently %s." ), season_name ) );
     add_to_change_list( string_format( _( "%s will last for %d more days." ), season_name,
-                                       to_days<int>( calendar::season_length() ) - day_of_season<int>( calendar::turn ) ) );
+                                       to_days<int>( calendar::season_length() ) - day_of_season<int>( now ) ) );
     add_to_change_list( "" );
-    auto snippets = g->runtime().u().get_snippets();
+    auto snippets = you.get_snippets();
     if( snippets.empty() ) {
         add_to_change_list( _( "You haven't learned anything about the world." ) );
         return;
@@ -555,10 +557,10 @@ void diary::new_page()
 {
     std::unique_ptr<diary_page> page = std::make_unique<diary_page>();
     page -> m_text = std::string();
-    page -> turn = calendar::turn;
+    avatar *u = &g->runtime().u();
+    page -> turn = calendar::now( u->world() );
     page -> kills = g ->get_kill_tracker().monster_kills();
     page -> npc_kills = g->get_kill_tracker().character_kills();
-    avatar *u = &g->runtime().u();
     page -> time_acc = time_acc();
     page -> mission_completed = mission::to_uid_vector( u->get_completed_missions() );
     page -> mission_active = mission::to_uid_vector( u->get_active_missions() );

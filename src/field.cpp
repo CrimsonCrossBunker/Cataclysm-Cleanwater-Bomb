@@ -97,18 +97,18 @@ time_duration field_entry::set_field_age( const time_duration &new_age )
     return age = new_age;
 }
 
-void field_entry::initialize_decay()
+void field_entry::initialize_decay( const time_point &now )
 {
     if( type.obj().linear_half_life ) {
-        decay_time = calendar::turn - age + type.obj().half_life;
+        decay_time = now - age + type.obj().half_life;
     } else {
         std::exponential_distribution<> d( 1.0f / ( M_LOG2E * to_turns<float>
                                            ( type.obj().half_life ) ) );
-        decay_time = calendar::turn - age + time_duration::from_turns( d( rng_get_engine() ) );
+        decay_time = now - age + time_duration::from_turns( d( rng_get_engine() ) );
     }
 }
 
-void field_entry::do_decay()
+void field_entry::do_decay( const time_point &now )
 {
     // Bypass set_field_age() so we don't reset decay_time;
     age += 1_turns;
@@ -122,9 +122,9 @@ void field_entry::do_decay()
             return;
         }
         if( decay_time == calendar::turn_zero ) {
-            initialize_decay();
+            initialize_decay( now );
         }
-        if( decay_time <= calendar::turn ) {
+        if( decay_time <= now ) {
             set_field_age( 0_turns );
             set_field_intensity( get_field_intensity() - 1 );
         }

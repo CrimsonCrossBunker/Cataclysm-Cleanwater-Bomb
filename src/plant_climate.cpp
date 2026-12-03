@@ -163,9 +163,10 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     int irrigation = max_water > 0 ? iexamine::get_plant_water( seed ) : 0;
     double moisture = std::clamp( seed.get_var( "crop_soil_moisture_mm", capacity * 0.65 ),
                                   0.0, capacity );
+    const time_point now = calendar::now( here.world() );
     time_point start = iexamine::get_plant_last_water_check( seed );
     if( start == time_point::from_turn( 0 ) ) {
-        start = calendar::turn - ccb::domains::items::age( seed );
+        start = now - ccb::domains::items::age( seed, now );
     }
 
     time_duration effective = time_duration::from_turns( iexamine::get_plant_effective_growth_turns(
@@ -175,7 +176,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     if( current_stage > 0 && current_stage <= static_cast<int>( thresholds.size() ) ) {
         effective = std::max( effective, thresholds[current_stage - 1] );
     }
-    start = std::max( start, calendar::turn - crop_history );
+    start = std::max( start, now - crop_history );
     const auto position = here.get_abs( p );
     const double rate = growth_speed * furniture.plant->growth_multiplier;
     double temperature_offset = 0;
@@ -189,7 +190,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
         temperature_offset = units::to_celsius( weather.get_temperature( p ) ) -
                              units::to_celsius( ambient );
     }
-    for( ; start + 1_days <= calendar::turn; start += 1_days ) {
+    for( ; start + 1_days <= now; start += 1_days ) {
         const crop_day day = sample_day( position, start, weather );
         const double stage = std::clamp( effective / maturity, 0.0, 1.0 );
         const double need = average_need * ( 1.25 - 0.6 * std::abs( stage - climate.water_peak ) );
@@ -209,7 +210,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
         if( effective >= maturity ) {
             effective += 1_days * rate;
             if( effective >= thresholds.back() ) {
-                start = calendar::turn;
+                start = now;
                 break;
             }
             continue;

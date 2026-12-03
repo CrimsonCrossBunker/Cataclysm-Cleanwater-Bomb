@@ -1361,7 +1361,7 @@ void game::snapshot_menu()
             }
             discard_dimension_rollback_snapshot();
             if( save_snapshot::make_snapshot( world_dir, sel.new_name, sim_world().u.get_name(),
-                                              to_turn<int>( calendar::turn ) ) ) {
+                                              to_turn<int>( calendar::now( runtime() ) ) ) ) {
                 add_msg( _( "Snapshot \"%s\" saved." ), sel.new_name );
             } else {
                 ccb::sim::prompts::prompt_gameplay_getkey(
@@ -1493,7 +1493,7 @@ void game::ensure_dimension_rollback_snapshot()
     const cata_path world_dir = cur->folder_path();
     if( !save_snapshot::dimension_rollback_exists( world_dir ) &&
         !save_snapshot::make_dimension_rollback( world_dir, sim_world().u.get_name(),
-                to_turn<int>( calendar::turn ) ) ) {
+                to_turn<int>( calendar::now( runtime() ) ) ) ) {
         add_msg( m_warning, _( "Could not preserve the last save before dimension travel." ) );
     }
 }

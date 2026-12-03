@@ -205,7 +205,7 @@ void Character::update_health()
         effective_daily_health = get_daily_health();
     }
 
-    if( calendar::once_every( 1_days ) ) {
+    if( calendar::once_every( world(), 1_days ) ) {
         mod_health_tally( effective_daily_health );
         int mean_daily_health = get_health_tally() / 7;
         mod_livestyle( mean_daily_health );

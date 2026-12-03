@@ -1,4 +1,5 @@
 #include "domains/camp/camp_internal.h"
+#include "calendar.h"
 
 #include <algorithm>
 #include <cmath>
@@ -173,7 +174,7 @@ std::vector<std::string> basecamp::gathering_description() const
     // doesn't have perfect knowledge
     std::map<std::string, int> itemnames;
     for( size_t a = 0; a < 6; a++ ) {
-        const std::vector<item> items = item_group::items_from( itemlist, calendar::turn );
+        const std::vector<item> items = item_group::items_from( itemlist, calendar::now( world() ) );
         for( const item &it : items ) {
             itemnames[it.display_name()]++;
         }
@@ -273,13 +274,15 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         // Handle allergies and other stuff
         bool query_player = g != nullptr &&
                             &worker == &( worker.world() != nullptr ? worker.world() : &g->runtime() )->u();
-        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item, query_player );
+        const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item,
+                                              query_player );
         switch( rating.value() ) {
             case EDIBLE:
                 // I'd like to use consume_activity_actor here, but our little trick with make_fake_food() requires that the
                 // item be consumed immediately.
                 ccb::domains::character::consume( worker,  food_item );
-                ccb::domains::character::update_stomach( worker,  calendar::turn, calendar::turn ); //Handles setting hunger appropriately
+                ccb::domains::character::update_stomach( worker,  calendar::now( world() ),
+                        calendar::now( world() ) ); //Handles setting hunger appropriately
                 break;
             case TOO_FULL:
                 worker.add_msg_player_or_npc( m_neutral,
@@ -358,7 +361,7 @@ item basecamp::make_fake_food( const nutrients &to_use ) const
 }
 
 static time_point rot_time( const item &it, item *const container,
-                            const float base_spoil_multiplier )
+                            const float base_spoil_multiplier, const time_point &now )
 {
     if( !ccb::domains::items::goes_bad( it ) ) {
         return calendar::turn_zero;
@@ -377,7 +380,7 @@ static time_point rot_time( const item &it, item *const container,
     const time_duration rots_in = ( ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot( it ) ) / spoil_mod;
 
     // truncate to nearest day (gross)
-    return ( ( calendar::turn + rots_in ) / 1_days ) * 1_days;
+    return ( ( now + rots_in ) / 1_days ) * 1_days;
 }
 
 static std::optional<nutrients> nutrients_if_distributable( const item &it,
@@ -428,7 +431,7 @@ static void add_consumed_nutrients( std::map<time_point, nutrients> &into, time_
 // Checks the contents of the item for nutrients, and removes ones with nutrients
 // nutrients gained from this item and it's contents are the value of the ret_val
 static ret_val<std::map<time_point, nutrients>> nutrients_from( item &it, item *const container,
-        bool distribute_vitamins, const float base_spoil_multiplier = 1.0f )
+        bool distribute_vitamins, const time_point &now, const float base_spoil_multiplier = 1.0f )
 {
     // nutrients consumed and when they will rot
     std::map<time_point, nutrients> consumed;
@@ -439,7 +442,7 @@ static ret_val<std::map<time_point, nutrients>> nutrients_from( item &it, item *
             if( from_item.has_value() ) {
                 // we perform a magic act here and remove the item that's preserving it while keeping it preserved
                 to_remove.push_back( content );
-                const time_point rot = rot_time( *content, container, base_spoil_multiplier );
+                const time_point rot = rot_time( *content, container, base_spoil_multiplier, now );
                 add_consumed_nutrients( consumed, rot, *from_item );
                 return VisitResponse::SKIP;
             }
@@ -459,7 +462,8 @@ static ret_val<std::map<time_point, nutrients>> nutrients_from( item &it, item *
     if( !from_this.has_value() ) {
         return ret_val<std::map<time_point, nutrients>>::make_failure( consumed );
     }
-    add_consumed_nutrients( consumed, rot_time( it, container, base_spoil_multiplier ), *from_this );
+    add_consumed_nutrients( consumed, rot_time( it, container, base_spoil_multiplier, now ),
+                            *from_this );
     return ret_val<std::map<time_point, nutrients>>::make_success( consumed );
 }
 
@@ -487,6 +491,7 @@ bool basecamp::distribute_food( bool player_command )
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
+    const time_point now = calendar::now( world() );
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
@@ -503,7 +508,7 @@ bool basecamp::distribute_food( bool player_command )
         map_stack items = here.i_at( p_food_stock );
         for( auto iter = items.begin(); iter != items.end(); ) {
             ret_val<std::map<time_point, nutrients>> ret = nutrients_from( *iter, nullptr,
-                distribute_vitamins );
+                                                  distribute_vitamins, now );
             if( ret.success() ) {
                 iter = items.erase( iter );
             } else {
@@ -519,7 +524,7 @@ bool basecamp::distribute_food( bool player_command )
             const float cargo_spoil = ovp->info().cargo_spoil_multiplier / 100.0f;
             for( auto iter = items.begin(); iter != items.end(); ) {
                 ret_val<std::map<time_point, nutrients>> ret = nutrients_from( *iter, nullptr,
-                    distribute_vitamins, cargo_spoil );
+                                                      distribute_vitamins, now, cargo_spoil );
                 if( ret.success() ) {
                     iter = items.erase( iter );
                 } else {
@@ -586,9 +591,10 @@ void faction_template::add_kcal( int kcal, time_point expires )
 nutrients faction_template::food_supply() const
 {
     nutrients ret;
+    const time_point now = calendar::now( world() );
     for( const std::pair<time_point, nutrients> &entry : _food_supply ) {
         // Ignore expired entries. We don't prune them because this function is const
-        if( entry.first != calendar::turn_zero && entry.first < calendar::turn ) {
+        if( entry.first != calendar::turn_zero && entry.first < now ) {
             continue;
         }
         ret += entry.second;
@@ -707,8 +713,9 @@ void faction_template::empty_food_supply()
 
 void faction_template::prune_food_supply()
 {
+    const time_point now = calendar::now( world() );
     for( auto it = _food_supply.begin(); it != _food_supply.end(); ) {
-        if( it->first != calendar::turn_zero && it->first < calendar::turn ) {
+        if( it->first != calendar::turn_zero && it->first < now ) {
             it = _food_supply.erase( it );
         } else {
             ++it;

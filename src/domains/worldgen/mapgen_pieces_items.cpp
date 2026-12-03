@@ -238,7 +238,7 @@ class jmapgen_corpse : public jmapgen_piece
             }
             const mtype_id &corpse_type = random_entry_ref( monster_group );
             item corpse = item::make_corpse( corpse_type,
-                                             std::max( calendar::turn - age, calendar::start_of_cataclysm ) );
+                                             std::max( calendar::now( dat.m.world() ) - age, calendar::start_of_cataclysm ) );
             dat.m.add_item_or_charges( tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ),
                                        corpse );
         }

@@ -109,7 +109,7 @@ void game::serialize_json( std::ostream &fout )
     json.start_object();
     // basic game state information.
     json.member( "savegame_loading_version", savegame_version );
-    json.member( "turn", calendar::turn );
+    json.member( "turn", calendar::now( runtime() ) );
     json.member( "debug_mode", debug_mode );
     json.member( "calendar_start", calendar::start_of_cataclysm );
     json.member( "game_start", calendar::start_of_game );
@@ -279,7 +279,7 @@ void game::unserialize_impl( const JsonObject &data )
     data.read( "view_offset_y", sim_world().u.mind().view_offset.y() );
     data.read( "view_offset_z", sim_world().u.mind().view_offset.z() );
 
-    calendar::turn = time_point( tmpturn );
+    calendar::set_now( runtime(), time_point( tmpturn ) );
     calendar::start_of_cataclysm = time_point( tmpcalstart );
 
     if( !data.read( "game_start", calendar::start_of_game ) ) {
@@ -677,7 +677,8 @@ void unserialize_overmap_radios( const JsonArray &radios_json, std::vector<radio
     }
 }
 
-void unserialize_overmap_horde_map( JsonArray monster_map_json, horde_map &hordes )
+void unserialize_overmap_horde_map( JsonArray monster_map_json, horde_map &hordes,
+                                    ccb::sim::WorldRuntime *const world = nullptr )
 {
     while( monster_map_json.has_more() ) {
         tripoint_abs_ms monster_location;
@@ -692,6 +693,7 @@ void unserialize_overmap_horde_map( JsonArray monster_map_json, horde_map &horde
             result = hordes.spawn_entity( monster_location, monster_id );
         } else {
             monster new_monster;
+            new_monster.bind_world( world );
             new_monster.deserialize( monster_map_json.next_object() );
             result = hordes.spawn_entity( monster_location, new_monster );
         }
@@ -899,13 +901,14 @@ void overmap::unserialize( const JsonObject &jsobj )
             while( monster_map_json.has_more() ) {
                 tripoint_om_sm monster_location;
                 monster new_monster;
+                new_monster.bind_world( world() );
                 monster_location.deserialize( monster_map_json.next_value() );
                 new_monster.deserialize( monster_map_json.next_object(),
                                          project_combine( loc, monster_location ) );
                 hordes.spawn_entity( new_monster.pos_abs(), new_monster );
             }
         } else if( name == "horde_map" ) {
-            unserialize_overmap_horde_map( om_member, hordes );
+            unserialize_overmap_horde_map( om_member, hordes, world() );
         } else if( name == "map_data" ) {
             JsonArray map_data_json = om_member;
             while( map_data_json.has_more() ) {
@@ -923,6 +926,7 @@ void overmap::unserialize( const JsonObject &jsobj )
             JsonArray npcs_json = om_member;
             for( JsonObject npc_json : npcs_json ) {
                 shared_ptr_fast<npc> new_npc = make_shared_fast<npc>();
+                new_npc->bind_world( world() );
                 new_npc->deserialize( npc_json );
                 if( !new_npc->get_fac_id().str().empty() ) {
                     new_npc->set_fac( new_npc->get_fac_id() );
@@ -933,8 +937,8 @@ void overmap::unserialize( const JsonObject &jsobj )
             JsonArray camps_json = om_member;
             for( JsonObject camp_json : camps_json ) {
                 basecamp new_camp;
-                new_camp.deserialize( camp_json );
                 new_camp.bind_world( world() ? world() : ( g ? &g->runtime() : nullptr ) );
+                new_camp.deserialize( camp_json );
                 add_camp( new_camp.camp_omt_pos().xy(), new_camp );
             }
         } else if( name == "overmap_special_placements" ) {
@@ -1794,8 +1798,8 @@ void mission_store::unserialize_all( const JsonArray &ja )
 {
     for( JsonObject jo : ja ) {
         mission mis;
-        mis.deserialize( jo );
         mis.bind_world( world() );
+        mis.deserialize( jo );
         add_existing( mis );
     }
 }
@@ -2230,6 +2234,7 @@ void faction_manager::deserialize( const JsonValue &jv )
             faction add_fac;
             add_fac.id = faction_id( jm.name() );
             jm.read( add_fac );
+            add_fac.bind_world( world() );
             faction *old_fac = get( add_fac.id, false );
             if( old_fac ) {
                 *old_fac = add_fac;
@@ -2245,6 +2250,7 @@ void faction_manager::deserialize( const JsonValue &jv )
         for( JsonValue jav : ja ) {
             faction add_fac;
             jav.read( add_fac );
+            add_fac.bind_world( world() );
             faction *old_fac = get( add_fac.id, false );
             if( old_fac ) {
                 *old_fac = add_fac;

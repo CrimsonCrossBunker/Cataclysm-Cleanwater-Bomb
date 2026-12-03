@@ -184,12 +184,12 @@ void ccb::domains::vehicles::fuel::slow_leak( vehicle &veh_self,  map &here )
 
         // damaged batteries self-discharge without leaking, plutonium leaks slurry
         if( fuel != fuel_type_battery && fuel != fuel_type_plutonium_cell ) {
-            item leak( fuel, calendar::turn, qty );
+            item leak( fuel, calendar::now( veh_self.world() ), qty );
             here.add_item_or_charges( dest, leak );
             p.ammo_consume( qty, &here, veh_self.bub_part_pos( here, p ) );
         } else if( fuel == fuel_type_plutonium_cell ) {
             if( p.ammo_remaining( ) >= PLUTONIUM_CHARGES / 10 ) {
-                item leak( itype_plut_slurry_dense, calendar::turn, qty );
+                item leak( itype_plut_slurry_dense, calendar::now( veh_self.world() ), qty );
                 here.add_item_or_charges( dest, leak );
                 p.ammo_consume( qty * PLUTONIUM_CHARGES / 10, &here, veh_self.bub_part_pos( here, p ) );
             } else {
@@ -344,12 +344,12 @@ std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const
                 continue;
             }
             const weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
-                &g->runtime() )->weather(), veh_self.pos_abs() );
-            if( incident_sun_irradiance( wtype, calendar::turn ) <= irradiance::high ) {
+                                          &g->runtime() )->weather(), veh_self.pos_abs() );
+            if( incident_sun_irradiance( wtype, calendar::now( veh_self.world() ) ) <= irradiance::high ) {
                 continue;
             }
         }
-        item it( pair.first, calendar::turn );
+        item it( pair.first, calendar::now( veh_self.world() ) );
         ccb::domains::vehicles::interaction::prepare_tool( veh_self,  here, it );
         res.emplace( it, pair.second > 0 ? pair.second : -1 );
     }

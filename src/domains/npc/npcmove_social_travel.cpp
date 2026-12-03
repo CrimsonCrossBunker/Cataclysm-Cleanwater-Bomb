@@ -63,7 +63,7 @@ bool npc::find_job_to_perform()
     // cleanup history
     auto fetch_itr = job.fetch_history.begin();
     while( fetch_itr != job.fetch_history.end() ) {
-        if( fetch_itr->second != calendar::turn ) {
+        if( fetch_itr->second != calendar::now( world() ) ) {
             fetch_itr = job.fetch_history.erase( fetch_itr );
         } else {
             fetch_itr++;
@@ -293,7 +293,7 @@ void npc::look_for_player( const Character &sought )
                 g->runtime().current_map();
     if( sees( here, sought ) ) {
         last_player_seen_pos = sought.pos_abs();
-        autonomy.leader_seen = calendar::turn;
+        autonomy.leader_seen = calendar::now( world() );
         autonomy.search_goal.reset();
         update_path( sought.pos_bub() );
         move_to_next();
@@ -312,7 +312,7 @@ void npc::look_for_player( const Character &sought )
         autonomy.searched_positions.clear();
     }
     for( auto it = autonomy.searched_positions.begin(); it != autonomy.searched_positions.end(); ) {
-        if( it->second <= calendar::turn ) {
+        if( it->second <= calendar::now( world() ) ) {
             it = autonomy.searched_positions.erase( it );
         } else {
             ++it;
@@ -337,18 +337,18 @@ void npc::look_for_player( const Character &sought )
         if( autonomy.searched_positions.size() >= 64 ) {
             autonomy.searched_positions.clear();
         }
-        autonomy.searched_positions[*autonomy.search_goal] = calendar::turn + 30_seconds;
+        autonomy.searched_positions[*autonomy.search_goal] = calendar::now( world() ) + 30_seconds;
         autonomy.search_goal.reset();
         return false;
     };
     if( advance() ) {
         return;
     }
-    if( calendar::turn - autonomy.search_checked < 2_seconds ) {
+    if( calendar::now( world() ) - autonomy.search_checked < 2_seconds ) {
         move_pause();
         return;
     }
-    autonomy.search_checked = calendar::turn;
+    autonomy.search_checked = calendar::now( world() );
     autonomous_announce( "search", _( "I've lost sight of you; I'll check where I last saw you." ) );
     const tripoint_bub_ms origin = here.get_bub( *autonomy.search_origin );
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;
@@ -387,7 +387,7 @@ bool npc::saw_player_recently() const
     return here.inbounds( *last_player_seen_pos ) &&
            last_seen_player_turn > 0 &&
            ( autonomy.leader_seen == calendar::before_time_starts ||
-             calendar::turn - autonomy.leader_seen < 5_minutes );
+             calendar::now( world() ) - autonomy.leader_seen < 5_minutes );
 }
 
 bool npc::has_omt_destination() const

@@ -313,7 +313,7 @@ void try_sleep_activity_actor::do_turn( player_activity &act, Character &who )
     if( one_in( 1000 ) ) {
         who.add_msg_if_player( _( "You toss and turn…" ) );
     }
-    if( calendar::once_every( 30_minutes ) ) {
+    if( calendar::once_every( who.world(), 30_minutes ) ) {
         query_keep_trying( act, who );
     }
 }
@@ -516,7 +516,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
     // remove the belt linkage
     if( ccb::domains::items::is_ammo_belt( it ) ) {
         if( it.type->magazine->linkage ) {
-            item link( *it.type->magazine->linkage, calendar::turn, qty );
+            item link( *it.type->magazine->linkage, calendar::now( who.world() ), qty );
             if( ccb::domains::character::add_or_drop_with_msg( who,  link, true ) ) {
                 actually_unloaded = true;
             }

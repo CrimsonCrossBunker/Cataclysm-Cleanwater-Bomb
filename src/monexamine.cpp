@@ -609,7 +609,7 @@ void milk_source( monster &source_mon )
         // pin the cow in place if it isn't already
         bool temp_tie = !source_mon.has_effect( effect_tied );
 
-        item milk( milked_item, calendar::turn, milkable_ammo->second );
+        item milk( milked_item, calendar::now( source_mon.world() ), milkable_ammo->second );
         liquid_dest_opt liquid_target = liquid_handler::select_liquid_target( milk, 1 );
 
         if( liquid_target.dest_opt == LD_NULL ) {
@@ -624,7 +624,7 @@ void milk_source( monster &source_mon )
                                 ccb::domains::items::get_contents_volume( *(liquid_target.item_loc.get_item()) );
 
                 if( target_volume < milk.volume() ) {
-                    const item single_unit( milked_item, calendar::turn, 1 );
+                    const item single_unit( milked_item, calendar::now( source_mon.world() ), 1 );
                     int target_units = target_volume / single_unit.volume();
                     moves = target_units * moves_per_unit;
                 }
@@ -634,7 +634,7 @@ void milk_source( monster &source_mon )
                 target_volume = here.furn( liquid_target.pos ).obj().keg_capacity;
 
                 if( target_volume < milk.volume() ) {
-                    const item single_unit( milked_item, calendar::turn, 1 );
+                    const item single_unit( milked_item, calendar::now( source_mon.world() ), 1 );
                     int target_units = target_volume / single_unit.volume();
                     moves = target_units * moves_per_unit;
                 }
@@ -836,7 +836,7 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
     }
     if( z.shearable() ) {
         bool available = true;
-        if( season_of_year( calendar::turn ) == WINTER ) {
+        if( season_of_year( calendar::now( z.world() ) ) == WINTER ) {
             add_entry( pet_menu_choice::shear, false, 'S',
                        _( "This animal would freeze if you shear it during the winter." ) );
             available = false;

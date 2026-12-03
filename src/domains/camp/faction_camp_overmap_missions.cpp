@@ -156,7 +156,7 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
             const int trips = om_carry_weight_to_trips( results.wgt, results.vol, comp );
             const time_duration travel_time = companion_travel_time_calc( path, trips );
             const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
-            comp->companion_mission_time_ret = calendar::turn + total_time;
+            comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
             change_cleared_terrain( forest );
         }
     }
@@ -250,7 +250,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
             const int trips = om_carry_weight_to_trips( total_mass, total_volume, comp );
             const time_duration travel_time = companion_travel_time_calc( path, trips );
             const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
-            comp->companion_mission_time_ret = calendar::turn + total_time;
+            comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
             om_set_hide_site( *comp, forest, losing_equipment );
         }
     }
@@ -342,7 +342,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
                                   );
                 const time_duration travel_time = companion_travel_time_calc( path, trips );
                 const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
-                comp->companion_mission_time_ret = calendar::turn + total_time;
+                comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
                 om_set_hide_site( *comp, forest, losing_equipment, gaining_equipment );
             }
         } else {

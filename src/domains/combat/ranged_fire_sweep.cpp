@@ -351,7 +351,7 @@ int Character::fire_gun( map &here, const tripoint_bub_ms &target, const gun_mod
         }
         return fired;
     }
-    const int shots = mode.start_firing( calendar::turn );
+    const int shots = mode.start_firing( calendar::now( world() ) );
     const bool uses_game_second = mode.full_auto() && !mode->has_flag( flag_VEHICLE );
     if( uses_game_second ) {
         // Holding the trigger for this second ends the turn regardless of character speed.

@@ -8,6 +8,7 @@
 
 #include "activity_liquid_handling.h"
 #include "cata_utility.h"
+#include "calendar.h"
 #include "character_action_guard.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -469,11 +470,11 @@ std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &
     } else if( vpi.has_flag( "TOW_CABLE" ) ) {
         ccb::domains::vehicles::kinematics::invalidate_towing( veh, here, true, &you );
     } else if( broken ) {
-        item_group::ItemList pieces = vp.pieces_for_broken_part();
+        item_group::ItemList pieces = vp.pieces_for_broken_part( calendar::now( here.world() ) );
         resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
     } else {
         if( smash_remove ) {
-            item_group::ItemList pieces = vp.pieces_for_broken_part();
+            item_group::ItemList pieces = vp.pieces_for_broken_part( calendar::now( here.world() ) );
             resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
         } else {
             resulting_items.push_back( ccb::domains::vehicles::topology::removed_part( veh, here, vp ) );
@@ -482,7 +483,8 @@ std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &
             const double component_success_chance = std::pow( 0.8, vp.damage_level() );
             const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
             const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
-            for( item &it : vp.get_salvageable() ) {
+            for( item &it : vp.get_salvageable(
+                     calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) ) {
                 if( it.count_by_charges() ) {
                     const int charges_befor = it.charges;
                     it.charges *= rng_float( charges_min, charges_max );

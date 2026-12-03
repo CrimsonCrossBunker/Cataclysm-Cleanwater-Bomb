@@ -455,7 +455,7 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
         tally_max += this_max;
     }
 
-    std::vector<item> byproducts = rec.create_byproducts();
+    std::vector<item> byproducts = rec.create_byproducts( 1, calendar::now( char_self.world() ) );
     for( const item &byproduct : byproducts ) {
         nutrients byproduct_nutr = compute_default_effective_nutrients( byproduct, char_self );
         tally_min -= byproduct_nutr;
@@ -479,7 +479,7 @@ std::pair<nutrients, nutrients> ccb::domains::character::compute_nutrient_range(
         return {};
     }
 
-    item comest_it( comest, calendar::turn );
+    item comest_it( comest, calendar::now( char_self.world() ) );
     if( comest->count_by_charges() ) {
         comest_it.charges = 1;
     }
@@ -525,7 +525,7 @@ float apply_food_monotony_penalty( const Character &char_self, const item &comes
                                     ? comest.typeId()
                                     : comest.get_comestible()->eats_like;
     for( const consumption_event &event : char_self.metabolism().consumption_history ) {
-        if( event.time <= calendar::turn - 2_days ) {
+        if( event.time <= calendar::now( char_self.world() ) - 2_days ) {
             continue;
         }
         // Exact same type and recipe variant
@@ -1415,9 +1415,9 @@ static bool eat( item &food, Character &you, bool force )
     emit_eat_consumption_message( you, food, amorphous, drinkable, chew, spoiled );
     apply_eat_post_effects( you, food, will_vomit );
 
-    you.metabolism().consumption_history.emplace_back( food );
+    you.metabolism().consumption_history.emplace_back( food, calendar::now( you.world() ) );
     // Clean out consumption_history so it doesn't get bigger than needed.
-    while( you.metabolism().consumption_history.front().time < calendar::turn - 2_days ) {
+    while( you.metabolism().consumption_history.front().time < calendar::now( you.world() ) - 2_days ) {
         you.metabolism().consumption_history.pop_front();
     }
 
@@ -1940,7 +1940,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     }
 
     // GET IN MAH BELLY!
-    char_self.metabolism().stomach.ingest( ingested );
+    char_self.metabolism().stomach.ingest( ingested, calendar::now( char_self.world() ) );
 
     if( ingested.water < 0_ml ) {
         char_self.mod_thirst( -units::to_milliliter( ingested.water ) / 5 );

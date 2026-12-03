@@ -169,7 +169,7 @@ int map_entity_stack<T>::get_selected_index() const
 }
 
 template<typename T>
-nc_color map_entity_stack<T>::get_selected_color()
+nc_color map_entity_stack<T>::get_selected_color( const time_point &now )
 {
     if( entities.empty() || selected_index < 0 ||
         selected_index >= static_cast<int>( entities.size() ) ) {
@@ -177,28 +177,28 @@ nc_color map_entity_stack<T>::get_selected_color()
     }
 
     if( !entities[selected_index].cached_color ) {
-        make_color_cache();
+        make_color_cache( now );
     }
 
     return *entities[selected_index].cached_color;
 }
 
 template<>
-void map_entity_stack<item>::make_color_cache()
+void map_entity_stack<item>::make_color_cache( const time_point & )
 {
     entities[selected_index].cached_color = ccb::domains::items::color_in_inventory( *(get_selected_entity()) );
 }
 
 template<>
-void map_entity_stack<Creature>::make_color_cache()
+void map_entity_stack<Creature>::make_color_cache( const time_point & )
 {
     entities[selected_index].cached_color = get_selected_entity()->basic_symbol_color();
 }
 
 template<>
-void map_entity_stack<map_data_common_t>::make_color_cache()
+void map_entity_stack<map_data_common_t>::make_color_cache( const time_point &now )
 {
-    entities[selected_index].cached_color = get_selected_entity()->color();
+    entities[selected_index].cached_color = get_selected_entity()->color( now );
 }
 
 template<typename T>

@@ -485,6 +485,8 @@ int Character::ugliness() const
 
 int ccb::domains::character::get_bmr( const Character &char_self )
 {
-    return ccb::domains::character::base_bmr( char_self ) * std::ceil( clamp( char_self.metabolism().activity_history.average_activity(), NO_EXERCISE,
-                                          ccb::domains::character::maximum_exertion_level( char_self ) ) );
+    return ccb::domains::character::base_bmr( char_self ) * std::ceil( clamp(
+                char_self.metabolism().activity_history.average_activity( calendar::now( char_self.world() ) ),
+                NO_EXERCISE,
+                ccb::domains::character::maximum_exertion_level( char_self ) ) );
 }

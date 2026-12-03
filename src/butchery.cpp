@@ -782,7 +782,7 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
 {
     std::vector<item> objs;
     while( count > 0 ) {
-        item obj( drop, calendar::turn, 1 );
+        item obj( drop, calendar::now( you.world() ), 1 );
         obj.charges = std::min( count, default_tile_volume / obj.volume() );
         count -= obj.charges;
 
@@ -891,7 +891,7 @@ static void emit_harvest_drop_products(
         return;
     }
     if( drop->phase == phase_id::LIQUID ) {
-        item obj( drop, calendar::turn, roll );
+        item obj( drop, calendar::now( you.world() ), roll );
         if( ccb::domains::items::has_temperature( obj ) ) {
             ccb::domains::items::set_item_temperature( obj, corpse_item.temperature );
             if( ccb::domains::items::goes_bad( obj ) ) {
@@ -917,7 +917,7 @@ static void emit_harvest_drop_products(
             products.push_back( { obj, corpse_loc } );
         }
     } else {
-        item obj( drop, calendar::turn );
+        item obj( drop, calendar::now( you.world() ) );
         ccb::domains::items::set_mtype( obj, &mt );
         if( ccb::domains::items::has_temperature( obj ) ) {
             ccb::domains::items::set_item_temperature( obj, corpse_item.temperature );
@@ -1027,7 +1027,7 @@ static void collect_butchery_leftovers(
     if( item_charges <= 0 ) {
         return;
     }
-    item ruined_parts( leftover_id, calendar::turn );
+    item ruined_parts( leftover_id, calendar::now( you.world() ) );
     ccb::domains::items::set_mtype( ruined_parts, &mt );
     ccb::domains::items::set_item_temperature( ruined_parts, corpse_item.temperature );
     ccb::domains::items::set_rot( ruined_parts, ccb::domains::items::get_rot( corpse_item ) );
@@ -1054,7 +1054,7 @@ static void collect_butchery_hidden_items(
                                    ccb::domains::items::get_mtype( corpse_item )->nname() );
             products.push_back( { *content, you.pos_bub() } );
         } else if( ccb::domains::items::is_bionic( *content ) ) {
-            products.push_back( { item( itype_burnt_out_bionic, calendar::turn ), you.pos_bub() } );
+            products.push_back( { item( itype_burnt_out_bionic, calendar::now( you.world() ) ), you.pos_bub() } );
         }
     }
 }
@@ -1122,7 +1122,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
             const int roll = std::max( 0, butchery - corpse_item.damage_level() );
             add_msg_debug( debugmode::DF_ACT_BUTCHER, "Roll penalty for corpse damage = %s",
                            0 - corpse_item.damage_level() );
-            butcher_dissect_item( *it, you.pos_bub(), calendar::turn, roll, products );
+            butcher_dissect_item( *it, you.pos_bub(), calendar::now( you.world() ), roll, products );
         }
         if( dissectable_num > 0 ) {
             practice += dissectable_practice / dissectable_num;

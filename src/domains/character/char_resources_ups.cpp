@@ -451,8 +451,9 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
     if( !char_self.identity().death_drops ) {
         return;
     }
+    const time_point now = calendar::now( char_self.world() );
     std::vector < item * > tmp = char_self.inv_dump();
-    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
+    item body = item::make_corpse( mtype_id::NULL_ID(), now, char_self.get_name() );
     ccb::domains::items::set_item_temperature( body,  units::from_celsius( 37 ) );
     for( item *itm : tmp ) {
         ccb::domains::items::force_insert_item( body,  *itm, pocket_type::CONTAINER );
@@ -462,7 +463,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
 
     for( const bionic &bio : *char_self.body_state().my_bionics ) {
         if( item::type_is_defined( bio.info().itype() ) ) {
-            item cbm( bio.info().itype(), calendar::turn );
+            item cbm( bio.info().itype(), now );
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
@@ -498,8 +499,9 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
         }
     }
 
+    const time_point now = calendar::now( char_self.world() );
     std::vector < item * > tmp = char_self.inv_dump();
-    item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
+    item body = item::make_corpse( mtype_id::NULL_ID(), now, char_self.get_name() );
     for( item *itm : tmp ) {
         ccb::domains::items::force_insert_item( body,  *itm, pocket_type::CONTAINER );
     }
@@ -509,7 +511,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
     for( const bionic &bio : *char_self.body_state().my_bionics ) {
         const itype_id &bio_itype = bio.info().itype();
         if( item::type_is_defined( bio_itype ) ) {
-            body.put_in( item( bio_itype, calendar::turn ), pocket_type::CORPSE );
+            body.put_in( item( bio_itype, now ), pocket_type::CORPSE );
         }
     }
 

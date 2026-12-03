@@ -435,7 +435,8 @@ sol::table technique_state_result(
     snapshot["reason"] = availability.str();
     snapshot["base_cooldown_seconds"] = to_seconds<double>( technique->cooldown );
     snapshot["remaining_seconds"] = to_seconds<double>(
-                                        character->progression().martial_arts_data->technique_cooldown_remaining( technique ) );
+                                        character->progression().martial_arts_data->technique_cooldown_remaining( technique,
+                                                calendar::now( character->world() ) ) );
     return make_game_value_result( state, sol::make_object( state, std::move( snapshot ) ) );
 }
 

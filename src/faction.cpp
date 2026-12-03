@@ -526,7 +526,9 @@ void faction_manager::create_if_needed()
         return;
     }
     for( const faction_template &fac_temp : npc_factions::all_templates ) {
-        factions[fac_temp.id] = faction( fac_temp );
+        faction &fac = factions[fac_temp.id];
+        fac = faction( fac_temp );
+        fac.bind_world( world() );
     }
 }
 
@@ -538,6 +540,7 @@ faction *faction_manager::add_new_faction( const std::string &name_new, const fa
             faction fac( fac_temp );
             fac.set_name( name_new );
             fac.id = id_new;
+            fac.bind_world( world() );
             factions[fac.id] = fac;
             return &factions[fac.id];
         }

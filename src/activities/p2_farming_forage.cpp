@@ -172,7 +172,7 @@ void fertilize_terrain_growth_tile( map &here, Character &who, const ter_t &terr
     }
 
     terrain_growth_state growth_state;
-    growth_state.fertilized_at = calendar::turn - real_reduction;
+    growth_state.fertilized_at = calendar::now( who.world() ) - real_reduction;
     ccb::domains::maps::set_terrain_growth( here, plant_position, growth_state );
     //~ %1$s: plant name, %2$s: fertilizer name
     who.add_msg_if_player( m_info, _( "You fertilize the %1s with the %2s." ), terrain.name(),
@@ -250,7 +250,7 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
             who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
                 nullptr ) ),  "CROP_GROWTH_SPEED" );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
-                                            growth_multiplier );
+                                            growth_multiplier, calendar::now( who.world() ) );
     const time_duration distance_to_mature = mature_threshold - current_effective;
     if( distance_to_mature <= 0_seconds ) {
         who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
@@ -428,7 +428,8 @@ ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
                                                 terrain.name() );
         }
         if( !terrain.terrain_growth->fertilize_seasons.empty() &&
-            terrain.terrain_growth->fertilize_seasons.count( season_of_year( calendar::turn ) ) == 0 ) {
+            terrain.terrain_growth->fertilize_seasons.count( season_of_year( calendar::now(
+                        you.world() ) ) ) == 0 ) {
             return ret_val<void>::make_failure(
                        _( "The %s can only be fertilized in the correct season." ), terrain.name() );
         }
@@ -485,7 +486,7 @@ bool forage_activity_actor::continue_work( player_activity &act, Character &who 
         return false;
     }
     map &here = target_map( who );
-    const int current_season = static_cast<int>( season_of_year( calendar::turn ) );
+    const int current_season = static_cast<int>( season_of_year( calendar::now( who.world() ) ) );
     if( who.is_mounted() ||
         !here.ter( here.get_bub( *target ) )->has_examine( iexamine::shrub_wildveggies ) ||
         ( season >= 0 && current_season != season ) ) {
@@ -551,7 +552,8 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     }
     std::vector<item> generated;
     if( veggy_chance < round( who.get_skill_level( skill_survival ) * 3 + who.get_per() - 2 ) ) {
-        for( item &value : item_group::items_from( group, calendar::turn, spawn_flags::use_spawn_rate ) ) {
+        for( item &value : item_group::items_from( group, calendar::now( who.world() ),
+                spawn_flags::use_spawn_rate ) ) {
             // Roll hidden properties once per new stack, without poisoning an
             // older stack already on the player's tile when the yields merge.
             const bool merged = value.count_by_charges() &&
@@ -573,7 +575,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     }
     if( one_in( 10 ) ) {
         for( item &value : item_group::items_from( Item_spawn_data_SUS_trash_forest_no_manmade,
-                calendar::turn, spawn_flags::use_spawn_rate ) ) {
+                calendar::now( who.world() ), spawn_flags::use_spawn_rate ) ) {
             generated.push_back( std::move( value ) );
         }
     }

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "calendar.h"
 #include "core/item_fwd.h"
 #include "damage.h"
 #include "domains/items/item_types.h"
@@ -63,15 +64,21 @@ float damage_adjusted_gun_damage( const item &item_self, float value );
 bool link_has_state( const item &item_self, link_state state );
 bool link_has_states( const item &item_self, link_state source, link_state target );
 std::string link_name( const item &item_self );
-ret_val<void> link_to( item &item_self, const optional_vpart_position &linked_vp, link_state link_type = link_state::no_link );
-ret_val<void> link_to( item &item_self, const optional_vpart_position &first_linked_vp, const optional_vpart_position &second_linked_vp, link_state link_type = link_state::no_link );
-ret_val<void> link_to( item &item_self, vehicle &veh, const tripoint_rel_ms &mount, link_state link_type = link_state::no_link );
-ret_val<void> link_to( item &item_self, vehicle &veh, const point_rel_ms &mount, link_state link_type = link_state::no_link );
-void update_link_traits( item &item_self );
+ret_val<void> link_to( item &item_self, const optional_vpart_position &linked_vp,
+                       link_state link_type = link_state::no_link );
+ret_val<void> link_to( item &item_self, const optional_vpart_position &first_linked_vp,
+                       const optional_vpart_position &second_linked_vp, link_state link_type = link_state::no_link );
+ret_val<void> link_to( item &item_self, vehicle &veh, const tripoint_rel_ms &mount,
+                       link_state link_type = link_state::no_link );
+ret_val<void> link_to( item &item_self, vehicle &veh, const point_rel_ms &mount,
+                       link_state link_type = link_state::no_link );
+void update_link_traits( item &item_self, const time_point &now = calendar::turn_zero );
 int link_length( const item &item_self );
 int max_link_length( const item &item_self );
 int link_sort_key( const item &item_self );
-bool reset_link( item &item_self, bool unspool_if_too_long = true, Character *p = nullptr, int vpart_index = -1, bool loose_message = false, tripoint_bub_ms cable_position = tripoint_bub_ms::zero );
+bool reset_link( item &item_self, bool unspool_if_too_long = true, Character *p = nullptr,
+                 int vpart_index = -1, bool loose_message = false,
+                 tripoint_bub_ms cable_position = tripoint_bub_ms::zero );
 int charge_linked_batteries( item &item_self, vehicle &linked_veh, int turns_elapsed = 1 );
 bool is_medical_tool( const item &item_self );
 bool is_battery( const item &item_self );

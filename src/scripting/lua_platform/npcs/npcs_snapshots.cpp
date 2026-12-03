@@ -184,7 +184,7 @@ companion_assignment_snapshot_data capture_companion_assignment(
     snapshot.return_time = entry.companion_mission_time_ret;
     snapshot.return_due = snapshot.assigned &&
                           snapshot.return_time != calendar::before_time_starts &&
-                          snapshot.return_time <= calendar::turn;
+                          snapshot.return_time <= calendar::now( entry.world() );
     snapshot.exertion = entry.companion_mission_exertion;
     snapshot.travel_time = entry.companion_mission_travel_time;
     snapshot.point_count = entry.companion_mission_points.size();

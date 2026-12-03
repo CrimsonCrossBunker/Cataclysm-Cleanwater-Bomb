@@ -8,6 +8,7 @@
 
 #include "lua_platform_sol.h"
 #include "type_id.h"
+#include "calendar.h"
 
 class Creature;
 class effect;
@@ -31,7 +32,8 @@ void require_id_kind( const script_game_id &id, const std::string &kind,
 int effect_limit( const sol::optional<int> &requested, const std::string &api_name );
 std::optional<bodypart_id> effect_body_part( const std::optional<script_game_id> &requested,
         const std::string &api_name );
-sol::table snapshot_effect( sol::state_view lua, const effect &entry );
+sol::table snapshot_effect( sol::state_view lua, const effect &entry,
+                            const time_point &now = calendar::turn_zero );
 const effect *find_effect( const Creature &creature, const efftype_id &id,
                            const std::optional<bodypart_id> &body_part );
 effect *find_effect( Creature &creature, const efftype_id &id,

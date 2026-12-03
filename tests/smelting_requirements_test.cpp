@@ -4,6 +4,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "cata_utility.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "temp_crafting_inventory.h"
 #include "item.h"
 #include "pocket_type.h"

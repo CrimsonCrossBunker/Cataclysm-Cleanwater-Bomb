@@ -31,6 +31,11 @@ class map;
 struct itype_variant_data;
 struct mtype;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::domains::items
 {
 bool activate_thrown( item &item_self, const tripoint_bub_ms &pos );
@@ -48,7 +53,8 @@ units::volume corpse_volume( const item &item_self, const mtype *corpse );
 units::volume collapsed_volume_delta( const item &item_self );
 int lift_strength( const item &item_self );
 bool item_has_uses_recursive( const item &item_self, bool contents_only = false );
-void add_rain_to_container( item &item_self, int charges = 1 );
+void add_rain_to_container( item &item_self, int charges = 1,
+                            time_point turn = calendar::turn_zero );
 bool has_quality_nonrecursive( const item &item_self, const quality_id &qual, int level = 1 );
 int get_quality_nonrecursive( const item &item_self, const quality_id &id, bool strict_boiling = true );
 float get_quality_speed( const item &item_self, const quality_id &id, int level, const Character *crafter = nullptr );
@@ -86,8 +92,10 @@ const itype_variant_data &itype_variant( const item &item_self );
 void set_itype_variant( item &item_self, const std::string &variant );
 void clear_itype_variant( item &item_self );
 std::string variant_description( const item &item_self );
-bool release_monster( item &item_self, const tripoint_bub_ms &target, int radius = 0 );
-int contain_monster( item &item_self, const tripoint_bub_ms &target );
+bool release_monster( item &item_self, const tripoint_bub_ms &target, int radius = 0,
+                      ccb::sim::WorldRuntime *world = nullptr );
+int contain_monster( item &item_self, const tripoint_bub_ms &target,
+                     ccb::sim::WorldRuntime *world = nullptr );
 VisitResponse visit_contents( item &item_self, const std::function < VisitResponse( item *, item * ) > &func, item *parent = nullptr );
 void select_itype_variant( item &item_self );
 bool can_have_itype_variant( const item &item_self );

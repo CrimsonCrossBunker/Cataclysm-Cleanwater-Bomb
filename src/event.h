@@ -1065,7 +1065,7 @@ class event
         // verify that the types you pass match the expected types for the
         // event_type you pass as a template parameter.
         template<event_type Type, typename... Args>
-        static event make( Args &&... args ) {
+        static event make_at( time_point when, Args &&... args ) {
             using Spec = event_detail::event_spec<Type>;
             // Using is_empty mostly just to verify that the type is defined at
             // all, but it so happens that it ought to be empty too.
@@ -1076,12 +1076,18 @@ class event
 
             return event_detail::make_event_helper <
                    Type, std::make_index_sequence<sizeof...( Args )>
-                   > ()( calendar::turn, std::forward<Args>( args )... );
+                   > ()( when, std::forward<Args>( args )... );
+        }
+
+        // Timestamp-less construction (turn_zero); prefer make_at with an explicit clock reading.
+        template<event_type Type, typename... Args>
+        static event make( Args &&... args ) {
+            return make_at<Type>( calendar::turn_zero, std::forward<Args>( args )... );
         }
 
         // Call this to construct an event from a runtime-defined type and string arguments.
         // All arguments will be converted to the respective types with the same index in the event spec
-        static event make_dyn( event_type type, std::vector<std::string> &args );
+        static event make_dyn( event_type type, std::vector<std::string> &args, time_point now );
 
         using fields_type = std::unordered_map<std::string, cata_variant_type>;
         static fields_type get_fields( event_type );

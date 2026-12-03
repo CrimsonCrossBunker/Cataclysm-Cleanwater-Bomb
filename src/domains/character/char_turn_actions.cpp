@@ -254,9 +254,9 @@ void update_nomad_overmap_time( Character &guy )
         }
     }
     // Decay time spent in other overmap tiles.
-    if( controlled && calendar::once_every( 1_hours ) ) {
+    if( controlled && calendar::once_every( guy.world(), 1_hours ) ) {
         const tripoint_abs_omt ompos = guy.pos_abs_omt();
-        const time_point now = calendar::turn;
+        const time_point now = calendar::now( guy.world() );
         time_duration decay_time = 0_days;
         if( guy.has_trait( trait_NOMAD ) ) {
             decay_time = 7_days;
@@ -450,7 +450,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         int old_practical_level = static_cast<int>( get_skill_level( id ) );
         int old_theoretical_level = get_knowledge_level( id );
         get_skill_level_object( id ).train( amount, catchup_modifier, knowledge_modifier,
-                                            allow_multilevel );
+                                            calendar::now( world() ), allow_multilevel );
         int new_practical_level = static_cast<int>( get_skill_level( id ) );
         int new_theoretical_level = get_knowledge_level( id );
         std::string skill_name = skill.name();
@@ -508,7 +508,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         mind_.focus_pool = std::max( mind_.focus_pool, 0 );
     }
 
-    get_skill_level_object( id ).practice();
+    get_skill_level_object( id ).practice( calendar::now( world() ) );
     return level_up;
 }
 

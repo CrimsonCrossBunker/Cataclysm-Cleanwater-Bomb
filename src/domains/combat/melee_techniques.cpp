@@ -170,12 +170,14 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
     }
 
     return random_entry( possible, std::make_tuple( tec_none, attack_vector_id::NULL_ID(),
-            sub_bodypart_str_id::NULL_ID() ) );
+                         sub_bodypart_str_id::NULL_ID() ) );
 }
 
-time_duration ccb::domains::character::technique_cooldown_remaining( const Character &char_self,  const matec_id &technique )
+time_duration ccb::domains::character::technique_cooldown_remaining( const Character &char_self,
+        const matec_id &technique )
 {
-    time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining( technique );
+    time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining(
+                                  technique, calendar::now( char_self.world() ) );
     if( technique.is_valid() && !technique->grapple_action.empty() &&
         char_self.has_effect( technique->grapple_cooldown_effect() ) ) {
         remaining = std::max( remaining,
@@ -184,16 +186,20 @@ time_duration ccb::domains::character::technique_cooldown_remaining( const Chara
     return remaining;
 }
 
-void ccb::domains::character::start_technique_cooldown( Character &char_self,  const matec_id &technique )
+void ccb::domains::character::start_technique_cooldown( Character &char_self,
+        const matec_id &technique )
 {
-    char_self.progression().martial_arts_data->start_technique_cooldown( technique, technique->activation_cooldown( char_self ) );
+    char_self.progression().martial_arts_data->start_technique_cooldown( technique,
+            technique->activation_cooldown( char_self ), calendar::now( char_self.world() ) );
 }
 
-std::vector<std::pair<matec_id, time_duration>> ccb::domains::character::active_technique_cooldowns( const Character &char_self )
+std::vector<std::pair<matec_id, time_duration>> ccb::domains::character::active_technique_cooldowns(
+            const Character &char_self )
 {
     std::vector<std::pair<matec_id, time_duration>> result;
     for( const ma_technique &technique : ma_technique::get_all() ) {
-        const time_duration remaining = ccb::domains::character::technique_cooldown_remaining( char_self,  technique.id );
+        const time_duration remaining = ccb::domains::character::technique_cooldown_remaining( char_self,
+                                        technique.id );
         if( remaining > 0_turns ) {
             result.emplace_back( technique.id, remaining );
         }
@@ -210,12 +216,13 @@ std::vector<matec_id> ccb::domains::character::active_techniques( const Characte
     if( wielded && ccb::domains::items::has_technique( *(wielded),  tec_mounted_charge ) ) {
         candidates.push_back( tec_mounted_charge );
     }
+    const time_point now = calendar::now( char_self.world() );
     for( const matec_id &id : candidates ) {
         if( !id.is_valid() || !id->can_activate() || !seen.insert( id ).second ) {
             continue;
         }
         if( !include_unavailable && ( !id->is_valid_character( char_self ) ||
-                                      char_self.progression().martial_arts_data->technique_cooldown_remaining( id ) > 0_turns ||
+                                      char_self.progression().martial_arts_data->technique_cooldown_remaining( id, now ) > 0_turns ||
                                       !id->activation_allowed( char_self, "menu" ) ) ) {
             continue;
         }
@@ -243,10 +250,12 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
         return ret_val<void>::make_failure( _( "Technique not available with this style and weapon." ) );
     }
     if( has_flag( json_flag_CANNOT_ATTACK ) ||
-        ( is_mounted() && body_state_.mounted_creature && body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
+        ( is_mounted() && body_state_.mounted_creature &&
+          body_state_.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) ) {
         return ret_val<void>::make_failure( _( "You cannot attack right now." ) );
     }
-    const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining( technique );
+    const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining(
+                                        technique, calendar::now( world() ) );
     if( remaining > 0_turns ) {
         return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( remaining ) );
     }
@@ -268,7 +277,9 @@ std::string ccb::domains::character::active_technique_cooldowns_text( const Char
     int shown = 0;
     int hidden = 0;
     for( const matec_id &technique : ccb::domains::character::active_techniques( char_self,  true ) ) {
-        const time_duration remaining = char_self.progression().martial_arts_data->technique_cooldown_remaining( technique );
+        const time_duration remaining =
+            char_self.progression().martial_arts_data->technique_cooldown_remaining( technique,
+                    calendar::now( char_self.world() ) );
         if( remaining <= 0_turns ) {
             continue;
         }
@@ -625,7 +636,8 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
                           use_grapple_technique( char_self, target, *technique ) :
                           char_self.melee_attack( target, false, technique, true, -1, selected );
     if( executed ) {
-        char_self.progression().martial_arts_data->start_technique_cooldown( technique, cooldown );
+        char_self.progression().martial_arts_data->start_technique_cooldown( technique, cooldown,
+                calendar::now( char_self.world() ) );
     }
     return executed;
 }

@@ -261,7 +261,8 @@ TEST_CASE( "active_technique_cooldown_widget_reads_native_remaining_time",
     player.set_wielded_item( item( itype_test_weapon1 ) );
     widget cooldowns = widget_technique_cooldowns.obj();
     CHECK( ccb::domains::character::active_technique_cooldowns_text( player ).empty() );
-    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
+    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike,
+            8_seconds, calendar::turn );
     CHECK( cooldowns.layout( player ).find( test_active_cooldown_strike->name.translated() ) !=
            std::string::npos );
     CHECK( cooldowns.layout( player ).find( to_string( 8_seconds ) ) != std::string::npos );
@@ -289,7 +290,8 @@ TEST_CASE( "row_layout_skips_disabled_empty_cooldown_widgets", "[widget][layout]
     CHECK( empty.back() != '\n' );
     CHECK( string_split( empty, '\n' ).size() == 2 );
 
-    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike, 8_seconds );
+    player.progression().martial_arts_data->start_technique_cooldown( test_active_cooldown_strike,
+            8_seconds, calendar::turn );
     const std::string active = rows.layout( player, 80 );
     CHECK( string_split( active, '\n' ).size() == 3 );
     CHECK( active.find( test_active_cooldown_strike->name.translated() ) != std::string::npos );
@@ -891,28 +893,28 @@ TEST_CASE( "widgets_showing_activity_level", "[widget][activity]" )
     ccb::domains::character::reset_activity_level( ava );
     activity_tracker &tracker = ava.metabolism().activity_history;
 
-    tracker.new_turn();
-    tracker.log_activity( NO_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, NO_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_light_gray>None</color>" );
 
-    tracker.new_turn();
-    tracker.log_activity( LIGHT_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, LIGHT_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_yellow>Light</color>" );
 
-    tracker.new_turn();
-    tracker.log_activity( MODERATE_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, MODERATE_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_yellow>Moderate</color>" );
 
-    tracker.new_turn();
-    tracker.log_activity( BRISK_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, BRISK_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_light_red>Brisk</color>" );
 
-    tracker.new_turn();
-    tracker.log_activity( ACTIVE_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, ACTIVE_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_light_red>Active</color>" );
 
-    tracker.new_turn();
-    tracker.log_activity( EXTRA_EXERCISE );
+    tracker.new_turn( calendar::turn );
+    tracker.log_activity( calendar::turn, EXTRA_EXERCISE );
     CHECK( activity_w.layout( ava ) == "Activity: <color_c_red>Extreme</color>" );
 }
 

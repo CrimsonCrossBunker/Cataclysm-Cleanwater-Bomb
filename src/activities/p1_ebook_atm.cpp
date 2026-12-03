@@ -113,7 +113,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
     }
 
     // only consume charges every pages_per_charge pages
-    if( calendar::once_every( pages_per_charge * time_per_page ) ) {
+    if( calendar::once_every( who.world(), pages_per_charge * time_per_page ) ) {
         if( !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ) {
             add_msg_if_player_sees(
                 who,
@@ -356,7 +356,7 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
 {
     act.set_to_null();
     if( option_selected == purchase_card ) {
-        item card( itype_cash_card, calendar::turn );
+        item card( itype_cash_card, calendar::now( who.world() ) );
         card.ammo_set( card.ammo_default(), 0 );
         who.i_add( card );
         who.identity().cash -= 1000;

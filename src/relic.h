@@ -131,7 +131,8 @@ class relic_procgen_data
         // power level of the active spell
         int power_level( const fake_spell &sp ) const;
 
-        item create_item( const relic_procgen_data::generation_rules &rules ) const;
+        item create_item( const relic_procgen_data::generation_rules &rules,
+                          const time_point &now ) const;
         relic generate( const generation_rules &rules, const itype_id &it_id ) const;
 
         bool was_loaded = false;
@@ -243,7 +244,8 @@ class relic
         // has a recharge type (which needs to be actively processed)
         bool has_recharge() const;
 
-        void try_recharge( item &parent, Character *carrier, const tripoint_bub_ms &pos );
+        void try_recharge( item &parent, Character *carrier, const tripoint_bub_ms &pos,
+                           const time_point &now );
 
         bool can_recharge( item &parent, Character *carrier ) const;
 

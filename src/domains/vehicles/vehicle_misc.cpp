@@ -205,7 +205,7 @@ void vehicle::add_effect( const effect_source &source, const efftype_id &eff_id,
 
         // Now we can make the new effect for application
         effect e( effect_source( source ), &type, dur, bodypart_str_id::NULL_ID(), permanent, intensity,
-                  calendar::turn );
+                  calendar::now( world() ) );
 
         effects[eff_id] = e;
     }
@@ -226,7 +226,7 @@ void vehicle::process_effects()
         effect &e = elem.second;
 
         // Run decay effects, marking effects for removal as necessary.
-        e.decay( rem_ids, empty_bp, calendar::turn, false );
+        e.decay( rem_ids, empty_bp, calendar::now( world() ), false );
     }
 
     // Actually remove effects. This should be the last thing done in process_effects().

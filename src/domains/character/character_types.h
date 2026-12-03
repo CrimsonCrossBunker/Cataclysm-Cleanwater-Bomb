@@ -265,7 +265,7 @@ struct consumption_event {
     uint64_t component_hash;
 
     consumption_event() = default;
-    explicit consumption_event( const item &food );
+    consumption_event( const item &food, const time_point &now );
     void serialize( JsonOut &json ) const;
     void deserialize( const JsonObject &jo );
 };

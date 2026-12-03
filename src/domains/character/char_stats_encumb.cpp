@@ -638,7 +638,8 @@ void ccb::domains::character::reset_bonuses_preserving_hardcoded( Character &cha
 
 float ccb::domains::character::instantaneous_activity_level( const Character &char_self )
 {
-    return char_self.metabolism().activity_history.instantaneous_activity_level();
+    return char_self.metabolism().activity_history.instantaneous_activity_level( calendar::now(
+                char_self.world() ) );
 }
 
 int Character::activity_level_index() const
@@ -651,7 +652,8 @@ int Character::activity_level_index() const
 float ccb::domains::character::activity_level( const Character &char_self )
 {
     float max = ccb::domains::character::maximum_exertion_level( char_self );
-    float attempted_level = char_self.metabolism().activity_history.activity( char_self.in_sleep_state() );
+    float attempted_level = char_self.metabolism().activity_history.activity( calendar::now(
+                                char_self.world() ), char_self.in_sleep_state() );
     return std::min( max, attempted_level );
 }
 
@@ -673,7 +675,8 @@ void ccb::domains::character::set_activity_level( Character &char_self,  float n
         new_level = std::min( new_level, SLEEP_EXERCISE );
     }
 
-    char_self.metabolism().activity_history.log_activity( new_level );
+    char_self.metabolism().activity_history.log_activity( calendar::now( char_self.world() ),
+            new_level );
 }
 
 void ccb::domains::character::reset_activity_level( Character &char_self )

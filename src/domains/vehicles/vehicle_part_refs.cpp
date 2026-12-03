@@ -118,7 +118,7 @@ item_location vehicle::part_base( int p )
     return item_location( vehicle_cursor( *this, p ), &parts[ p ].base );
 }
 
-item_group::ItemList vehicle_part::pieces_for_broken_part() const
+item_group::ItemList vehicle_part::pieces_for_broken_part( const time_point &now ) const
 {
     const item_group_id &group = info().breaks_into_group;
     // TODO: make it optional? Or use id of empty item group?
@@ -126,7 +126,7 @@ item_group::ItemList vehicle_part::pieces_for_broken_part() const
         return {};
     }
 
-    return item_group::items_from( group, calendar::turn );
+    return item_group::items_from( group, now );
 }
 
 std::optional<vpart_reference> vpart_position::obstacle_at_part() const

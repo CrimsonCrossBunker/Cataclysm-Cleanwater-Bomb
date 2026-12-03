@@ -317,7 +317,8 @@ void ccb::domains::vehicles::interaction::display_effects( vehicle &veh_self )
     std::string effect_message;
     for( auto &elem : veh_self.effects ) {
         if( elem.first->is_show_in_info() ) {
-            effect_message += elem.second.disp_name() + ": " + elem.second.disp_desc();
+            effect_message += elem.second.disp_name() + ": " +
+                              elem.second.disp_desc( false, calendar::now( veh_self.world() ) );
             effect_message += '\n';
         }
     }
@@ -697,7 +698,8 @@ void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  
             } else {
                 used_seed = player_character.use_amount( seed_id, actual_amount );
             }
-            ccb::domains::items::set_age( used_seed.front(),  0_turns );
+            ccb::domains::items::set_age( used_seed.front(),  0_turns,
+                                          calendar::now( player_character.world() ) );
             //place seeds into the planter
             put_into_vehicle_or_drop( player_character, item_drop_reason::deliberate, used_seed,
                                       here, pos );
@@ -712,7 +714,7 @@ void ccb::domains::vehicles::interaction::beeper_sound( const vehicle &veh_self,
         return;
     }
 
-    const bool odd_turn = calendar::once_every( 2_turns );
+    const bool odd_turn = calendar::once_every( veh_self.world(), 2_turns );
     for( const vpart_reference &vp : veh_self.get_avail_parts( "BEEPER" ) ) {
         if( ( odd_turn && vp.has_feature( VPFLAG_EVENTURN ) ) ||
             ( !odd_turn && vp.has_feature( VPFLAG_ODDTURN ) ) ) {
@@ -936,7 +938,8 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         here.i_clear( position );
         std::vector<item_location> products;
         for( item &value : iexamine::get_harvest_items(
-                 *seed_snapshot.type, plant_count, seed_count, false ) ) {
+                 *seed_snapshot.type, plant_count, seed_count, false,
+                 calendar::now( veh_self.world() != nullptr ? veh_self.world() : here.world() ) ) ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( tool.position ), &stored );
@@ -1049,7 +1052,7 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
         if( planted.count_by_charges() ) {
             planted.charges = 1;
         }
-        ccb::domains::items::set_age( planted,  0_turns );
+        ccb::domains::items::set_age( planted,  0_turns, calendar::now( here.world() ) );
         // Debit cargo before placement, damage or event callbacks can reenter.
         if( seed->count_by_charges() && seed->charges > 1 ) {
             --seed->charges;
@@ -1712,7 +1715,7 @@ void prepare_multimag_battery_pocket( vehicle &veh, map &here, item &tool,
         const int set_qty = std::min( batt_avail,
                                       pkt->remaining_ammo_capacity( ammo_battery ) );
         if( set_qty > 0 ) {
-            item ammo_it( itype_battery, calendar::turn, set_qty );
+            item ammo_it( itype_battery, calendar::now( veh.world() ), set_qty );
             if( pkt->insert_item( ammo_it ).success() ) {
                 battery_claimed += set_qty;
                 state_t st;
@@ -1799,7 +1802,7 @@ void prepare_multimag_tank_pocket( vehicle &veh, item &tool,
                 const int set_qty = std::min( avail, ar.second );
                 bool inserted = false;
                 if( synth_mag_type.is_null() ) {
-                    item ammo_it( tank_ammo, calendar::turn, set_qty );
+                    item ammo_it( tank_ammo, calendar::now( veh.world() ), set_qty );
                     inserted = pkt->insert_item( ammo_it ).success();
                 } else {
                     item mag( synth_mag_type );
@@ -1914,7 +1917,7 @@ int ccb::domains::vehicles::interaction::run_legacy_charge_tool_uses( vehicle &v
     if( per_use <= 0 ) {
         return 0;
     }
-    item tool( tool_type, calendar::turn );
+    item tool( tool_type, calendar::now( veh_self.world() ) );
     const int ammo_in_tool = ccb::domains::vehicles::interaction::prepare_tool( veh_self,  here, tool );
     const int max_uses = ammo_in_tool / per_use;
     const int do_uses = std::min( uses, max_uses );
@@ -2016,7 +2019,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     map *here = &terrain;
     const character_action_guard lifetime( who );
     const int64_t vehicle_id = veh.uid().get_value();
-    item tool( tool_type, calendar::turn );
+    item tool( tool_type, calendar::now( who.world() ) );
     const bool is_multimag = !tool_type->firing_requirements.empty();
     std::map<std::string, multimag_pocket_state> mm_bindings;
     int ammo_in_tool = 0;
@@ -2387,7 +2390,7 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
         const auto &[tool_ammo, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  *here, tool_type );
         bool enabled;
         if( !tool_type->firing_requirements.empty() ) {
-            item tmp( tool_type, calendar::turn );
+            item tmp( tool_type, calendar::now( veh_self.world() ) );
             ccb::domains::vehicles::interaction::prepare_tool( veh_self,  *here, tmp );
             enabled = ccb::domains::items::feasible_tool_uses( tmp,  /*external_pool=*/0 ) >= 1;
         } else {

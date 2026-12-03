@@ -132,7 +132,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     catchup_skills();
     set_body();
     ccb::domains::character::recalc_hp( *this );
-    const int days_since_cata = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
+    const int days_since_cata = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
     const double time_influence =
         days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
     const double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
@@ -150,7 +150,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 
 void npc::catchup_skills()
 {
-    const int cataclysm_days = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
+    const int cataclysm_days = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
     const int level_cap = options_manager::get_option<int>( world() != nullptr ? world()->options() :
         ( g != nullptr ? g->runtime().options() : nullptr ),  "EXTRA_NPC_SKILL_LEVEL_CAP" );
     const SkillLevelMap &skills_map = ccb::domains::character::get_all_skills( *this );
@@ -272,25 +272,26 @@ faction *npc::get_faction() const
 }
 
 // item id from "<class-name>_<what>_<gender>" or from "npc_<what>_<gender>"
-static item get_clothing_item( const npc_class_id &type, const std::string &what, bool male )
+static item get_clothing_item( const time_point &now, const npc_class_id &type,
+                               const std::string &what, bool male )
 {
     item result;
     //Check if class has gendered clothing
     //Then check if it has an ungendered version
     //Only if all that fails, grab from the default class.
     if( male ) {
-        result = ccb::internal::npc_split::random_item_from( type, what + "_male",
+        result = ccb::internal::npc_split::random_item_from( now, type, what + "_male",
             item_group_id::NULL_ID() );
     } else {
-        result = ccb::internal::npc_split::random_item_from( type, what + "_female",
+        result = ccb::internal::npc_split::random_item_from( now, type, what + "_female",
             item_group_id::NULL_ID() );
     }
     if( result.is_null() ) {
         if( male ) {
-            result = ccb::internal::npc_split::random_item_from( type, what,
+            result = ccb::internal::npc_split::random_item_from( now, type, what,
                 item_group_id( "npc_" + what + "_male" ) );
         } else {
-            result = ccb::internal::npc_split::random_item_from( type, what,
+            result = ccb::internal::npc_split::random_item_from( now, type, what,
                 item_group_id( "npc_" + what + "_female" ) );
         }
     }
@@ -304,27 +305,28 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
     if( item_group::group_is_defined( type->worn_override ) ) {
         ret = item_group::items_from( type->worn_override );
     } else {
+        const time_point now = calendar::now( who.world() );
         ret.reserve( 18 );
-        ret.push_back( get_clothing_item( type, "pants", male ) );
-        ret.push_back( get_clothing_item( type, "shirt", male ) );
-        ret.push_back( get_clothing_item( type, "underwear_top", male ) );
-        ret.push_back( get_clothing_item( type, "underwear_bottom", male ) );
-        ret.push_back( get_clothing_item( type, "underwear_feet", male ) );
-        ret.push_back( get_clothing_item( type, "shoes", male ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "gloves" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "coat" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "vest" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "masks" ) );
+        ret.push_back( get_clothing_item( now, type, "pants", male ) );
+        ret.push_back( get_clothing_item( now, type, "shirt", male ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_top", male ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_bottom", male ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_feet", male ) );
+        ret.push_back( get_clothing_item( now, type, "shoes", male ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "gloves" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "coat" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "vest" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "masks" ) );
         // Why is the alternative group not named "npc_glasses" but "npc_eyes"?
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "glasses",
-                Item_spawn_data_npc_eyes ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "hat" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "scarf" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "storage" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "holster" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "belt" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "wrist" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( type, "extra" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "glasses",
+                       Item_spawn_data_npc_eyes ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "hat" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "scarf" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "storage" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "holster" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "belt" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "wrist" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "extra" ) );
     }
 
     who.inventory_state().worn.on_takeoff( who );
@@ -363,7 +365,8 @@ void starting_inv( npc &who, const npc_class_id &type )
     qty = rng( qty, qty * 3 );
 
     while( qty-- != 0 ) {
-        item tmp = ccb::domains::items::in_its_container( ccb::internal::npc_split::random_item_from( type, "misc" ) );
+        item tmp = ccb::domains::items::in_its_container( ccb::internal::npc_split::random_item_from(
+                       calendar::now( who.world() ), type, "misc" ) );
         if( !tmp.is_null() ) {
             if( !one_in( 3 ) && tmp.has_flag( flag_VARSIZE ) ) {
                 tmp.set_flag( flag_FIT );
@@ -434,11 +437,12 @@ void npc::starting_inv_passtime()
         starting_coverage.emplace( part, inventory_.worn.get_coverage( part ) );
     }
 
-    int days_since_cata = std::min( to_days<int>( calendar::turn - calendar::start_of_cataclysm ),
+    const time_point now = calendar::now( world() );
+    int days_since_cata = std::min( to_days<int>( now - calendar::start_of_cataclysm ),
                                     max_time );
     //give storage item if too little volume
     if( inventory_.worn.volume_capacity() < 10000_ml ) {
-        item storage = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
+        item storage = ccb::internal::npc_split::random_item_from( now, found_good_item( days_since_cata ),
             "storage" );
         starting_inv_wear_item( this, storage );
     }
@@ -448,7 +452,7 @@ void npc::starting_inv_passtime()
     for( const bodypart_id &part : get_all_body_parts() ) {
         int cov = inventory_.worn.get_coverage( part );
         if( cov < starting_coverage[part] || cov == 0 ) {
-            item clothing = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
+            item clothing = ccb::internal::npc_split::random_item_from( now, found_good_item( days_since_cata ),
                 io::enum_to_string( part->primary_limb_type() ) );
             if( one_in( 2 ) ) {
                 ccb::domains::items::inc_damage( clothing ); //lightly used equipment
@@ -487,15 +491,16 @@ void npc::starting_inv_passtime()
     //extra items if storage allows
     int items_added = 0;
     int items_limit = 2 + rng_normal( 4 * ( static_cast<double>( std::min( days_since_cata,
-        max_time ) ) / static_cast<double>( max_time ) ) );
+                                            max_time ) ) / static_cast<double>( max_time ) ) );
     if( one_in( 16 ) ) {
         items_limit += rng( 8, 12 );
     } else if( one_in( 16 ) ) {
         items_limit = rng( 1, 2 );
     }
     do {
-        item next_to_add = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
-            "extra" );
+        item next_to_add = ccb::internal::npc_split::random_item_from( now,
+                           found_good_item( days_since_cata ),
+                           "extra" );
         if( ccb::domains::character::can_stash( *this,  next_to_add ) ) {
             if( !next_to_add.has_flag( flag_TRADER_AVOID ) ) {
                 next_to_add.set_owner( *this );

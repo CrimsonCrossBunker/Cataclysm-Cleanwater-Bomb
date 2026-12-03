@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "calendar.h"
 #include "cata_catch.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
@@ -71,7 +72,9 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     platform::install_game_handle_api(
     lua, services, current_runtime, current_world, []() {} );
     platform::install_item_api(
-    services, current_runtime, current_world, []() {}, []() {} );
+    services, current_runtime, current_world, []() {}, []() {}, []() {
+        return calendar::turn;
+    } );
 
     const auto item_handle = [&]( item & value ) {
         return platform::game_handle::from_item(

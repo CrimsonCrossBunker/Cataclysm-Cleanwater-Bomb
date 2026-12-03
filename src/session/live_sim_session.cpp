@@ -204,7 +204,7 @@ step_turns_result live_sim_session::step_turns( const int turns, const bool proc
         return res;
     }
     const int clamped_turns = std::clamp( turns, 1, 100 );
-    res.turn_before = to_turn<int>( calendar::turn );
+    res.turn_before = static_cast<int>( world_.current_turn() );
     res.status = core::status::success();
 
     for( int i = 0; i < clamped_turns; ++i ) {
@@ -222,7 +222,7 @@ step_turns_result live_sim_session::step_turns( const int turns, const bool proc
         }
     }
 
-    res.turn_after = to_turn<int>( calendar::turn );
+    res.turn_after = static_cast<int>( world_.current_turn() );
     return res;
 }
 

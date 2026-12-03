@@ -428,7 +428,7 @@ status_t character_oracle_t::on_shift( std::string_view ) const
         return status_t::failure;
     }
     const auto &[start, end] = n->myclass.obj().get_work_hours();
-    const int hour = to_hours<int>( time_past_midnight( calendar::turn ) );
+    const int hour = to_hours<int>( time_past_midnight( calendar::now( n->world() ) ) );
     return is_within_work_hours( hour, start, end ) ? status_t::running : status_t::failure;
 }
 
@@ -446,7 +446,7 @@ float character_oracle_t::duty_urgency( std::string_view ) const
         return 0.0f;
     }
     const auto &[start, end] = n->myclass.obj().get_work_hours();
-    const int hour = to_hours<int>( time_past_midnight( calendar::turn ) );
+    const int hour = to_hours<int>( time_past_midnight( calendar::now( n->world() ) ) );
     const bool on = is_within_work_hours( hour, start, end );
 
     if( n->pos_abs() == *gp ) {
@@ -566,7 +566,7 @@ status_t character_oracle_t::has_camp_job( std::string_view ) const
     if( !n->has_job() ) {
         return status_t::failure;
     }
-    if( calendar::turn - n->last_job_scan < 10_minutes ) {
+    if( calendar::now( n->world() ) - n->last_job_scan < 10_minutes ) {
         return status_t::failure;
     }
     return status_t::running;

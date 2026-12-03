@@ -171,7 +171,7 @@ struct make_dyn_helper<Type, std::index_sequence<I...>> {
 };
 
 template<event_type Type>
-cata::event _make_dyn( std::vector<std::string> &args )
+cata::event _make_dyn( std::vector<std::string> &args, time_point now )
 {
     using Spec = cata::event_detail::event_spec<Type>;
     static_assert( std::is_empty_v<Spec>,
@@ -186,17 +186,17 @@ cata::event _make_dyn( std::vector<std::string> &args )
 
     return make_dyn_helper <
            Type, std::make_index_sequence<Spec::fields.size()>
-           > ()( calendar::turn, std::forward<std::vector<std::string> &>( args ) );
+           > ()( now, std::forward<std::vector<std::string> &>( args ) );
 }
 
 template<size_t I>
-cata::event _make_dyn_impl( std::vector<std::string> &s )
+cata::event _make_dyn_impl( std::vector<std::string> &s, time_point now )
 {
     constexpr event_type T = static_cast<event_type>( I );
-    return _make_dyn<T>( s );
+    return _make_dyn<T>( s, now );
 }
 
-using make_dyn_ptr_t = cata::event( * )( std::vector<std::string> & );
+using make_dyn_ptr_t = cata::event( * )( std::vector<std::string> &, time_point );
 
 template<size_t... I>
 constexpr make_dyn_ptr_t _make_dyn_impl_2( event_type type,
@@ -211,9 +211,10 @@ constexpr make_dyn_ptr_t _make_dyn_impl_2( event_type type,
 }
 } // namespace
 
-cata::event cata::event::make_dyn( event_type type, std::vector<std::string> &args )
+cata::event cata::event::make_dyn( event_type type, std::vector<std::string> &args,
+                                   time_point now )
 {
     constexpr size_t num_types = static_cast<size_t>( event_type::num_event_types );
-    return _make_dyn_impl_2( type, std::make_index_sequence<num_types> {} )( args );
+    return _make_dyn_impl_2( type, std::make_index_sequence<num_types> {} )( args, now );
 }
 

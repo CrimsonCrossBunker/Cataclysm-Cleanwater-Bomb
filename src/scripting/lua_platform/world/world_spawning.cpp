@@ -142,14 +142,16 @@ sol::table spawn_item(
             std::string( api_name ) +
             " quantity is outside its limit" );
     }
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    map &here = rt.current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );
     const tripoint_abs_ms absolute =
         here.get_abs( local );
+    const time_point now = calendar::now( rt );
     const itype_id native( requested.value() );
-    const item prototype( native, calendar::turn );
+    const item prototype( native, now );
     const bool count_by_charges =
         prototype.count_by_charges();
     if( !count_by_charges &&
@@ -166,7 +168,7 @@ sol::table spawn_item(
     std::int64_t added_quantity = 0;
     for( int index = 0; index < attempts; ++index ) {
         item created(
-            native, calendar::turn,
+            native, now,
             count_by_charges ?
             static_cast<int>( quantity ) : -1 );
         configure_world_spawn_item( created, flags, absolute );
@@ -258,7 +260,8 @@ std::vector<flag_id> read_world_spawn_flags(
 }
 
 static sol::table place_world_spawn_items(
-    sol::this_state lua, std::vector<item> generated,
+    sol::this_state lua, ccb::sim::WorldRuntime &rt,
+    std::vector<item> generated,
     const script_tripoint_coord &position,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )
@@ -266,7 +269,7 @@ static sol::table place_world_spawn_items(
     const tripoint_abs_ms absolute = require_absolute_ms(
                                          position,
                                          "services.world item spawning" );
-    map &here = g->runtime().current_map();
+    map &here = rt.current_map();
     const std::optional<tripoint_bub_ms> local_position =
         map_bubble_position_if_representable( here, absolute );
     const bool loaded = local_position && here.inbounds( *local_position );
@@ -295,7 +298,7 @@ static sol::table place_world_spawn_items(
             items[++added_count] = std::move( entry );
         }
     } else {
-        tinymap distant( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
+        tinymap distant( here.world() ? here.world() : &rt );
         const tripoint_abs_omt distant_origin =
             project_to<coords::omt>( absolute );
         const int factor = coords::map_squares_per( coords::scale::overmap_terrain );
@@ -354,9 +357,10 @@ sol::table spawn_world_item_group(
     const std::vector<flag_id> flags =
         read_world_spawn_flags(
             requested_flags, api_name );
+    ccb::sim::WorldRuntime &rt = g->runtime();
     item_group::ItemList generated = item_group::items_from(
                                          item_group_id( group.value() ),
-                                         calendar::turn );
+                                         calendar::now( rt ) );
     if( generated.size() > maximum_world_group_items ) {
         sol::state_view state( lua );
         return make_game_error_result( state, {
@@ -369,7 +373,7 @@ sol::table spawn_world_item_group(
             entry, flags, absolute );
     }
     return place_world_spawn_items(
-               lua, std::move( generated ), position,
+               lua, rt, std::move( generated ), position,
                runtime_generation, world_generation );
 }
 
@@ -399,21 +403,23 @@ sol::table spawn_world_item_in_container(
     const std::vector<flag_id> flags =
         read_world_spawn_flags(
             requested_flags, api_name );
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    const time_point now = calendar::now( rt );
     item contents(
         itype_id( contents_id.value() ),
-        calendar::turn );
+        now );
     contents.charges = static_cast<int>( quantity );
     configure_world_spawn_item(
         contents, flags, absolute );
     item container(
         itype_id( container_id.value() ),
-        calendar::turn );
+        now );
     container.put_in(
         contents, pocket_type::CONTAINER );
     std::vector<item> generated;
     generated.push_back( std::move( container ) );
     return place_world_spawn_items(
-               lua, std::move( generated ), position,
+               lua, rt, std::move( generated ), position,
                runtime_generation, world_generation );
 }
 

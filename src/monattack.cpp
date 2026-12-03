@@ -302,7 +302,7 @@ bool mattack::riotbot( monster *z )
     Character *foe = dynamic_cast<Character *>( target );
     const tripoint_bub_ms target_pos = target->pos_bub( here );
 
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 1_minutes ) ) {
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 4 ) ) {
             if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
                 here.add_field( dest, fd_relax_gas, rng( 1, 3 ) );
@@ -336,7 +336,7 @@ bool mattack::riotbot( monster *z )
             return false;
         case ccb::sim::behaviors::RiotbotPhase::already_restrained:
             z->anger = 0;
-            if( calendar::once_every( 25_turns ) ) {
+            if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 25_turns ) ) {
                 sounds::sound( z_pos, 10, sounds::sound_t::electronic_speech,
                                _( "Halt and submit to arrest, citizen!  The police will be here any moment." ),
                                false, "speech", z->type->id.str() );
@@ -349,7 +349,7 @@ bool mattack::riotbot( monster *z )
             riotbot_attempt_arrest( z, foe, here, z_pos );
             return true;
         case ccb::sim::behaviors::RiotbotPhase::warn_or_flash:
-            if( calendar::once_every( 5_turns ) ) {
+            if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 5_turns ) ) {
                 sounds::sound( z_pos, 25, sounds::sound_t::electronic_speech,
                                _( "Empty your hands and hold your position, citizen!" ),
                                false, "speech", z->type->id.str() );

@@ -165,7 +165,7 @@ void handle_closed_fermentation_input( Character &who, map &here, const tripoint
 {
     auto command = fermentation_vessel::capture( who, here, pos, operation::finish, &*input );
     const time_duration remaining = fermentation_vessel::duration( vessel, *input ) -
-                                    ccb::domains::items::age( *( input ) );
+                                    ccb::domains::items::age( *( input ), calendar::now( here.world() ) );
     who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
                            _( "There's a vat of %s set to ferment there." ), input->tname() );
     if( remaining <= 0_turns ) {
@@ -191,7 +191,8 @@ void handle_closed_fermentation_input( Character &who, map &here, const tripoint
         who.add_msg_if_player( n_gettext( "It will finish brewing in about %d hour.",
                                           "It will finish brewing in about %d hours.", hours ), hours );
     }
-    if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
+    if( compost &&
+        fermentation_vessel::gas_days_available( *input, calendar::now( here.world() ) ) > 0 ) {
         const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
         if( ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "iexamine::ferment_biogas", biogas_prompt ) && still_there() ) {

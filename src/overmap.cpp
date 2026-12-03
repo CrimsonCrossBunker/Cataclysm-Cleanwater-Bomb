@@ -529,11 +529,12 @@ const trait_id trait_DEBUG_CLAIRVOYANCE_disp( "DEBUG_CLAIRVOYANCE" );
 
 bool get_scent_glyph( const tripoint_abs_omt &pos, nc_color &ter_color, std::string &ter_sym )
 {
-    scent_trace possible_scent = g->runtime().overmaps()->scent_at( pos );
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    scent_trace possible_scent = rt.overmaps()->scent_at( pos );
     if( possible_scent.creation_time != calendar::before_time_starts ) {
         color_manager &color_list = get_all_colors();
         int i = 0;
-        time_duration scent_age = calendar::turn - possible_scent.creation_time;
+        time_duration scent_age = calendar::now( rt ) - possible_scent.creation_time;
         while( i < num_colors && scent_age > 0_turns ) {
             i++;
             scent_age /= 10;
@@ -620,15 +621,17 @@ weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
     // Weather calculation is a bit expensive, so it's cached here.
     static std::map<tripoint_abs_omt, weather_type_id> weather_cache;
     static time_point last_weather_display = calendar::before_time_starts;
-    if( last_weather_display != calendar::turn ) {
-        last_weather_display = calendar::turn;
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    const time_point now = calendar::now( rt );
+    if( last_weather_display != now ) {
+        last_weather_display = now;
         weather_cache.clear();
     }
     auto iter = weather_cache.find( pos );
     if( iter == weather_cache.end() ) {
         const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
-        const weather_generator_id &wgen = g->runtime().overmaps()->get_settings( pos ).weather;
-        const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, calendar::turn,
+        const weather_generator_id &wgen = rt->overmaps()->get_settings( pos ).weather;
+        const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, now,
             g->get_seed() );
         iter = weather_cache.insert( std::make_pair( pos, weather ) ).first;
     }

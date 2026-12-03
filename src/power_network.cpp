@@ -111,7 +111,7 @@ void power_network_manager::add_grid( vehicle *root,
 {
     power_network net;
     net.root_position = root->pos_abs();
-    net.last_resolved = calendar::turn;
+    net.last_resolved = calendar::now( root->world() );
 
     // Count overlaps with old networks to find best match for id stability
     std::unordered_map<int, int> overlap_counts;

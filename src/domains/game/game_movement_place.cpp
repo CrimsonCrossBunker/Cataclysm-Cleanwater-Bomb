@@ -722,7 +722,7 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     }
     update_overmap_seen();
     // update weather now as it could be different on the new location
-    sim_world().weather.set_nextweather( calendar::turn );
+    sim_world().weather.set_nextweather( calendar::now( runtime() ) );
     if( move_player ) {
         place_player( player_pos );
     }

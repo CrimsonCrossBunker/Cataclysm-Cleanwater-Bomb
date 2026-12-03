@@ -39,7 +39,7 @@ void cold_up( item &item_self );
 void set_item_temperature( item &item_self, units::temperature new_temperature );
 void set_item_specific_energy( item &item_self, const units::specific_energy &specific_energy );
 float get_item_thermal_energy( const item &item_self );
-void reset_temp_check( item &item_self );
+void reset_temp_check( item &item_self, const time_point &now = calendar::turn_zero );
 bool is_smokable( const item &item_self );
 bool already_used_by_player( const item &item_self, const Character &p );
 void mark_as_used_by_player( item &item_self, const Character &p );

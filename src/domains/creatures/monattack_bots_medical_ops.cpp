@@ -254,7 +254,7 @@ bool mattack::check_money_left( monster *z )
     } else {
         const time_duration time_left = z->get_effect_dur( effect_pet );
         if( time_left < 1_minutes ) {
-            if( calendar::once_every( 20_seconds ) ) {
+            if( calendar::once_every( z->world(), 20_seconds ) ) {
                 const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship" );
                 sounds::sound( z->pos_bub(), speech_time_low.volume,
                                sounds::sound_t::electronic_speech, speech_time_low.text );
@@ -262,7 +262,7 @@ bool mattack::check_money_left( monster *z )
         }
     }
     if( z->friendly == -1 && !z->has_effect( effect_paid ) ) {
-        if( calendar::once_every( 3_hours ) ) {
+        if( calendar::once_every( z->world(), 3_hours ) ) {
             const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked" );
             sounds::sound( z->pos_bub(), speech_override_start.volume,
                            sounds::sound_t::electronic_speech, speech_override_start.text );

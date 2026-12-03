@@ -185,8 +185,10 @@ ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoi
 bool is_wind_blocker( const tripoint_bub_ms &location );
 
 weather_type_id current_weather( const weather_manager &weather,
+                                 const tripoint_abs_ms &location );
+weather_type_id current_weather( const weather_manager &weather,
                                  const tripoint_abs_ms &location,
-                                 const time_point &t = calendar::turn );
+                                 const time_point &t );
 
 void glare( const weather_type_id &w );
 /**
@@ -194,20 +196,20 @@ void glare( const weather_type_id &w );
  * into account.
  */
 float incident_sunlight( const weather_type_id &wtype,
-                         const time_point &t = calendar::turn );
+                         const time_point &t );
 // Apply weather and time of day to the moonlight.
 float incident_moonlight( const weather_type_id &wtype,
-                          const time_point &t = calendar::turn );
+                          const time_point &t );
 
 /* Amount of irradiance (W/m2) at ground after weather modifications */
 float incident_sun_irradiance( const weather_type_id &wtype,
-                               const time_point &t = calendar::turn );
+                               const time_point &t );
 
 void weather_sound( const translation &sound_message, std::string_view sound_effect );
 
 struct omt_snow_state {
     double depth_mm = 0;
-    time_point last_update = calendar::turn;
+    time_point last_update = calendar::before_time_starts;
     double water_mm = -1;
 };
 

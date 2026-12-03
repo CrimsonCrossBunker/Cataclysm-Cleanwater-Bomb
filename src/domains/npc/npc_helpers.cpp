@@ -15,20 +15,20 @@ namespace ccb::internal::npc_split
 
 // item id from group "<class-name>_<what>" or from fallback group
 // may still be a null item!
-item random_item_from( const npc_class_id &type, const std::string &what,
+item random_item_from( const time_point &now, const npc_class_id &type, const std::string &what,
                        const item_group_id &fallback )
 {
-    item result = item_group::item_from( item_group_id( type.str() + "_" + what ), calendar::turn );
+    item result = item_group::item_from( item_group_id( type.str() + "_" + what ), now );
     if( result.is_null() ) {
-        result = item_group::item_from( fallback, calendar::turn );
+        result = item_group::item_from( fallback, now );
     }
     return result;
 }
 
 // item id from "<class-name>_<what>" or from "npc_<what>"
-item random_item_from( const npc_class_id &type, const std::string &what )
+item random_item_from( const time_point &now, const npc_class_id &type, const std::string &what )
 {
-    return random_item_from( type, what, item_group_id( "npc_" + what ) );
+    return random_item_from( now, type, what, item_group_id( "npc_" + what ) );
 }
 
 

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "coords_fwd.h"
+#include "calendar.h"
 #include "ret_val.h"
 #include "translation.h"
 #include "type_id.h"
@@ -176,7 +177,8 @@ std::optional<tripoint_bub_ms> getNearFilledGasTank( const tripoint_bub_ms &cent
 bool has_keg( const tripoint_bub_ms &pos );
 
 std::list<item> get_harvest_items( const itype &type, int plant_count,
-                                   int seed_count, bool byproducts );
+                                   int seed_count, bool byproducts,
+                                   const time_point &now = calendar::turn_zero );
 
 // Planting functions
 std::vector<seed_tuple> get_seed_entries( const std::vector<item_location> &seed_inv );
@@ -214,7 +216,8 @@ void set_plant_effective_growth_turns( item &seed, int turns );
 // Set the authoritative effective growth time (in base growth units) and keep
 // the seed's birthday in sync so that age() remains consistent with it.
 void set_plant_effective_growth_time( item &seed, time_duration effective,
-                                      float growth_multiplier, float crop_growth_speed );
+                                      float growth_multiplier, float crop_growth_speed,
+                                      const ccb::sim::WorldRuntime *rt = nullptr );
 void water_plant( Character &you, const tripoint_bub_ms &examp );
 bool can_water_plant( Character &you, const tripoint_bub_ms &examp );
 int rain_water_for_weather( const weather_type_id &weather );
@@ -227,8 +230,10 @@ int get_plant_mature_stage_idx( const islot_seed &seed_data );
 int get_plant_harvest_stage_idx( const islot_seed &seed_data );
 int get_plant_overgrown_stage_idx( const islot_seed &seed_data );
 time_duration get_plant_stage_threshold( const islot_seed &seed_data, int stage_idx );
-time_duration get_plant_effective_growth_time( const item &seed, float growth_multiplier );
-std::string plant_age_description( const item &seed, float growth_multiplier );
+time_duration get_plant_effective_growth_time( const item &seed, float growth_multiplier,
+        const time_point &now );
+std::string plant_age_description( const item &seed, float growth_multiplier,
+                                   const time_point &now );
 
 // Unified plant stage / maturity helpers based on effective growth time.
 int get_plant_stage_idx_from_effective_time( const islot_seed &seed_data,

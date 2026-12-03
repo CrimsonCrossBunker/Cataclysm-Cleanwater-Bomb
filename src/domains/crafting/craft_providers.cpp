@@ -167,7 +167,7 @@ void enumerate_map_terrain_and_env_providers(
             cand.tile = m.get_abs( p );
             cand.ter = t;
             cand.pseudo_type = terrain_pseudo;
-            cand.synthesized = item( terrain_pseudo, calendar::turn );
+            cand.synthesized = item( terrain_pseudo, calendar::now( m.world() ) );
             out.push_back( cand );
         }
     }
@@ -204,7 +204,7 @@ void enumerate_map_terrain_and_env_providers(
             provider_candidate cand;
             cand.kind = craft_reservation::provider_kind::environment;
             cand.pseudo_type = itype_fire;
-            cand.synthesized = item( itype_fire, calendar::turn );
+            cand.synthesized = item( itype_fire, calendar::now( m.world() ) );
             cand.synthesized->charges = 1;
             out.push_back( cand );
             fire_admitted = true;

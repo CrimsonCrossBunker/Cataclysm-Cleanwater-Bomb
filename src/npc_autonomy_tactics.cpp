@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "calendar.h"
 #include "flag.h"
 #include "game.h"
 #include "line.h"
@@ -97,8 +98,8 @@ std::vector<tactical_friend_entry> collect_tactical_friends(
         const npc *companion = entry.companion;
         if( companion && self.is_autonomy_teammate( *companion ) &&
             rl_dist( self.pos_bub(), companion->pos_bub() ) <= 4 &&
-            ( companion->autonomy.recovering_until > calendar::turn ||
-              companion->autonomy.withdrawing_until > calendar::turn ) ) {
+            ( companion->autonomy.recovering_until > calendar::now( self.world() ) ||
+              companion->autonomy.withdrawing_until > calendar::now( self.world() ) ) ) {
             if( !protected_ally || companion->hp_percentage() < protected_ally->hp_percentage() ) {
                 protected_ally = companion;
             }
@@ -169,7 +170,8 @@ int score_tactical_position( const tactical_score_context &ctx, const tripoint_b
     }
     if( ctx.protected_ally && !ctx.vulnerable ) {
         result -= std::max( 0, rl_dist( p, ctx.protected_ally->pos_bub() ) - 2 ) * 10;
-        if( ctx.protected_ally->autonomy.withdrawing_until > calendar::turn ) {
+        if( ctx.protected_ally->autonomy.withdrawing_until > calendar::now(
+                ctx.protected_ally->world() ) ) {
             const int screen_range = std::max( 1,
                                                rl_dist( ctx.protected_ally->pos_bub(), ctx.target->pos_bub() ) - 2 );
             result -= std::abs( range - screen_range ) * 8;
@@ -194,18 +196,18 @@ bool npc::autonomous_tactical_step()
         rules.engagement == combat_engagement::NO_MOVE ||
         rules.engagement == combat_engagement::FREE_FIRE ||
         rules.has_flag( ally_rule::hold_the_line ) ||
-        calendar::turn == autonomy.tactics_checked || target->posz() != posz() ||
+        calendar::now( world() ) == autonomy.tactics_checked || target->posz() != posz() ||
         rl_dist( pos_bub(), target->pos_bub() ) > 30 ) {
         return false;
     }
-    autonomy.tactics_checked = calendar::turn;
+    autonomy.tactics_checked = calendar::now( world() );
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     const item_location weapon = get_wielded_item();
     const bool shooter = weapon && weapon->is_gun() && rules.has_flag( ally_rule::use_guns );
     const bool vulnerable = hp_percentage() < 40 || ( shooter && weapon->ammo_remaining() == 0 );
     if( hp_percentage() < 35 ) {
-        autonomy.withdrawing_until = calendar::turn + 3_seconds;
+        autonomy.withdrawing_until = calendar::now( world() ) + 3_seconds;
     }
     const int effective_range = shooter ? std::max( 1, confident_shoot_range( *weapon,
                                 ccb::domains::character::most_accurate_aiming_method_limit( *this, *weapon ) ) ) : 1;
@@ -264,7 +266,7 @@ bool npc::autonomous_tactical_step()
         return false;
     }
     autonomy.tactical_goal = here.get_abs( *best );
-    autonomy.position_until = calendar::turn + 2_seconds;
+    autonomy.position_until = calendar::now( world() ) + 2_seconds;
     autonomy.tactical_enemy = target->pos_abs();
     autonomy.reason = vulnerable ? _( "Seeking a safer position before recovering." ) :
                       protected_ally ? _( "Covering a recovering or withdrawing teammate." ) :

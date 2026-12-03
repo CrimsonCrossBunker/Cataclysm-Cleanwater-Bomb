@@ -1,3 +1,4 @@
+#include "calendar.h"
 #include "mon_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "sim/scripting/domain_script_port.h"
@@ -303,7 +304,7 @@ void monster::process_one_effect( effect &it, bool is_new )
 
     int val = get_effect( "HURT", reduced );
     if( val > 0 ) {
-        if( is_new || it.activated( calendar::turn, "HURT", val, reduced, 1 ) ) {
+        if( is_new || it.activated( calendar::now( world() ), "HURT", val, reduced, 1 ) ) {
             apply_damage( it.get_source().resolve_creature(), bodypart_id( "torso" ), val );
         }
     }
@@ -339,7 +340,8 @@ void monster::process_one_effect( effect &it, bool is_new )
             apply_damage( it.get_source().resolve_creature(), bodypart_id( "torso" ), 1 );
         }
     } else if( id == effect_fake_common_cold ) {
-        if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+        if( calendar::once_every( world() != nullptr ? world() : here.world(),
+                                  time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
             sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
                            "cough" );
         }
@@ -350,7 +352,8 @@ void monster::process_one_effect( effect &it, bool is_new )
         }
     } else if( id == effect_fake_flu ) {
         // Need to define the two separately because it's theoretically (and realistically) possible to have both flu and cold at once, both for players and monsters.
-        if( calendar::once_every( time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+        if( calendar::once_every( world() != nullptr ? world() : here.world(),
+                                  time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
             sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
                            "cough" );
         }

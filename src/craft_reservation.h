@@ -22,6 +22,11 @@ class item;
 class item_location;
 class map;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace craft_reservation
 {
 
@@ -192,6 +197,8 @@ class craft_reservation_index
 
         void rebuild_for_craft( const item_location &loc );
         void clear();
+        // The world whose clock decides record liveness; null reads as turn zero.
+        void bind_world( const ccb::sim::WorldRuntime *rt );
         // Bookkeeping only: these records were already invisible, so no generation bump.
         void sweep_expired_records();
 
@@ -221,6 +228,7 @@ class craft_reservation_index
         std::set<int64_t> overlay_parts_;
         std::set<tripoint_abs_ms> overlay_tiles_;
         uint64_t generation_ = 0;
+        const ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
 craft_reservation_index &get_craft_reservations();

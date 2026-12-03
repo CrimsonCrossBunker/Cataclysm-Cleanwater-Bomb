@@ -88,20 +88,20 @@ std::string four_quadrants::to_string() const
 }
 
 // Dawn/dusk tint: cached per turn, returns the warm color for twilight
-// or an empty color outside twilight. Only depends on calendar::turn.
-static light_color_rgb cached_twilight_color()
+// or an empty color outside twilight. Only depends on the supplied time point.
+static light_color_rgb cached_twilight_color( const time_point &now )
 {
     static time_point cached_turn = calendar::before_time_starts;
     static light_color_rgb cached_color{};
-    if( cached_turn == calendar::turn ) {
+    if( cached_turn == now ) {
         return cached_color;
     }
-    cached_turn = calendar::turn;
-    if( !is_twilight( calendar::turn ) ) {
+    cached_turn = now;
+    if( !is_twilight( now ) ) {
         cached_color = {};
         return cached_color;
     }
-    const units::angle alt = sun_azimuth_altitude( calendar::turn ).second;
+    const units::angle alt = sun_azimuth_altitude( now ).second;
     constexpr float lo = -6.0f;
     constexpr float hi = -1.0f;
     const float progress = std::clamp(
@@ -113,14 +113,14 @@ static light_color_rgb cached_twilight_color()
     return cached_color;
 }
 
-static light_color_rgb cached_weather_color()
+static light_color_rgb cached_weather_color( const time_point &now )
 {
     static time_point cached_turn = calendar::before_time_starts;
     static light_color_rgb cached_color{};
-    if( cached_turn == calendar::turn ) {
+    if( cached_turn == now ) {
         return cached_color;
     }
-    cached_turn = calendar::turn;
+    cached_turn = now;
 
     const weather_type_id &wid = g->runtime().weather()->weather_id;
     if( !wid->tint_color.is_colored() || wid->tint_strength <= 0.0f ) {
@@ -132,12 +132,12 @@ static light_color_rgb cached_weather_color()
     return cached_color;
 }
 
-light_color_rgb dawn_dusk_color_for_lightmap( dimension_id dimension )
+light_color_rgb dawn_dusk_color_for_lightmap( dimension_id dimension, const time_point &now )
 {
     if( dimension != dimension_world_default ) {
         return {};
     }
-    return cached_twilight_color();
+    return cached_twilight_color( now );
 }
 
 void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoint_bub_ms &p, const item &it )
@@ -732,7 +732,7 @@ void apply_vehicle_light_sources( map &map_self )
                                                          180_degrees, vp.light_color );
                 }
             } else if( vp.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
-                const bool odd_turn = calendar::once_every( 2_turns );
+                const bool odd_turn = calendar::once_every( map_self.world(), 2_turns );
                 if( ( odd_turn && vp.has_flag( VPFLAG_ODDTURN ) ) ||
                     ( !odd_turn && vp.has_flag( VPFLAG_EVENTURN ) ) ||
                     ( !( vp.has_flag( VPFLAG_EVENTURN ) || vp.has_flag( VPFLAG_ODDTURN ) ) ) ) {
@@ -815,9 +815,10 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     ccb::domains::maps::build_sunlight_cache( map_self, zlev );
 
     // Dawn/dusk & weather tint on sunlit tiles before artificial sources are applied.
+    const time_point now = calendar::now( map_self.world() );
     const light_color_rgb twilight_tint =
-        dawn_dusk_color_for_lightmap( g->get_dimension_prefix() );
-    const light_color_rgb weather_tint = cached_weather_color();
+        dawn_dusk_color_for_lightmap( g->get_dimension_prefix(), now );
+    const light_color_rgb weather_tint = cached_weather_color( now );
     const light_color_rgb ddc = {
         std::max( twilight_tint.r, weather_tint.r ),
         std::max( twilight_tint.g, weather_tint.g ),

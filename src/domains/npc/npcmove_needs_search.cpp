@@ -4,6 +4,7 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );
@@ -248,7 +249,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     }
     const item endless = ccb::domains::maps::liquid_from( here,  water_pos );
     if( !endless.is_null() ) {
-        metabolism_.stomach.ingest( { intake, 0_ml, {} } );
+        metabolism_.stomach.ingest( { intake, 0_ml, {} }, calendar::now( world() ) );
     } else {
         const int wanted_charges = std::max( 1, ( to_milliliter( intake ) + 249 ) / 250 );
         int withdrawn = 0;
@@ -268,7 +269,7 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
             return false;
         }
         const units::volume actual = std::min( units::from_milliliter( withdrawn * 250 ), intake );
-        metabolism_.stomach.ingest( { actual, 0_ml, {} } );
+        metabolism_.stomach.ingest( { actual, 0_ml, {} }, calendar::now( world() ) );
     }
     add_msg_debug( debugmode::DF_NPC_NEEDS,
                    "NPC %s: drank from terrain at %s", get_name(),

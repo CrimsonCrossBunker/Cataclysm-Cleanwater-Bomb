@@ -112,7 +112,7 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
     if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
         sfx::play_activity_sound( "tool", "oxytorch", sfx::get_heard_volume( target ) );
-        if( calendar::once_every( 2_turns ) ) {
+        if( calendar::once_every( who.world(), 2_turns ) ) {
             sounds::sound( target, 10, sounds::sound_t::destructive_activity, _( "hissssssssss!" ) );
         }
     } else {
@@ -192,13 +192,13 @@ void oxytorch_activity_actor::finish( player_activity &act, Character &who )
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
-            item byproduct_item( byproduct.item, calendar::turn, amount );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ), amount );
             here.add_item_or_charges( position, byproduct_item );
             if( !lifetime ) {
                 return;
             }
         } else {
-            item byproduct_item( byproduct.item, calendar::turn );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ) );
             for( int i = 0; i < amount; ++i ) {
                 here.add_item_or_charges( position, byproduct_item );
                 if( !lifetime ) {
@@ -500,10 +500,10 @@ void prying_activity_actor::handle_prying( Character &who )
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
-            item byproduct_item( byproduct.item, calendar::turn, amount );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ), amount );
             here.add_item_or_charges( target, byproduct_item );
         } else {
-            item byproduct_item( byproduct.item, calendar::turn );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ) );
             for( int i = 0; i < amount; ++i ) {
                 here.add_item_or_charges( target, byproduct_item );
             }
@@ -580,10 +580,10 @@ void prying_activity_actor::handle_prying_nails( Character &who )
     for( const activity_byproduct &byproduct : data->byproducts() ) {
         const int amount = byproduct.roll();
         if( byproduct.item->count_by_charges() ) {
-            item byproduct_item( byproduct.item, calendar::turn, amount );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ), amount );
             here.add_item_or_charges( target, byproduct_item );
         } else {
-            item byproduct_item( byproduct.item, calendar::turn );
+            item byproduct_item( byproduct.item, calendar::now( who.world() ) );
             for( int i = 0; i < amount; ++i ) {
                 here.add_item_or_charges( target, byproduct_item );
             }
@@ -663,9 +663,11 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
 
     int time_to_crank = to_seconds<int>( 144_seconds );
     // Modify for weariness
-    time_to_crank /= ccb::domains::character::exertion_adjusted_move_multiplier( who,  act.exertion_level() );
-    if( calendar::once_every( time_duration::from_seconds( time_to_crank ) ) ) {
-        if( ccb::domains::items::ammo_capacity( hand_crank_item,  ammo_battery ) > hand_crank_item.ammo_remaining() ) {
+    time_to_crank /= ccb::domains::character::exertion_adjusted_move_multiplier( who,
+                     act.exertion_level() );
+    if( calendar::once_every( who.world(), time_duration::from_seconds( time_to_crank ) ) ) {
+        if( ccb::domains::items::ammo_capacity( hand_crank_item,
+                                                ammo_battery ) > hand_crank_item.ammo_remaining() ) {
             hand_crank_item.ammo_set( itype_battery, hand_crank_item.ammo_remaining() + 1 );
         } else {
             act.set_to_null();

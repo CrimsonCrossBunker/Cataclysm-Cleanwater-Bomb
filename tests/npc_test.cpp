@@ -1044,7 +1044,7 @@ TEST_CASE( "npc_saprovore_eats_rotten_food", "[npc][food]" )
     guy.set_thirst( 0 );
 
     item rotten_meat( itype_meat_cooked );
-    ccb::domains::items::set_relative_rot( rotten_meat,  1.01 );
+    ccb::domains::items::set_relative_rot( rotten_meat,  1.01, calendar::turn );
     REQUIRE( ccb::domains::items::get_relative_rot( rotten_meat ) >= 1.0 );
 
     SECTION( "normal NPC refuses rotten food" ) {
@@ -1310,7 +1310,7 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
         // Pre-fill stomach near capacity, leaving only 50ml room
         const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
         if( room > 50_ml ) {
-            guy.metabolism().stomach.ingest( { room - 50_ml, 0_ml, {} } );
+            guy.metabolism().stomach.ingest( { room - 50_ml, 0_ml, {} }, calendar::turn );
         }
         guy.set_thirst( 800 );
 
@@ -1322,7 +1322,7 @@ TEST_CASE( "npc_camp_water_through_stomach", "[npc][needs][camp]" )
     SECTION( "full stomach does not waste turn" ) {
         // Fill stomach to capacity
         const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
-        guy.metabolism().stomach.ingest( { room, 0_ml, {} } );
+        guy.metabolism().stomach.ingest( { room, 0_ml, {} }, calendar::turn );
         // Raw thirst must exceed 40 + capacity/5 so NPC-facing thirst
         // still passes the > 40 gate despite stomach water subtraction.
         guy.set_thirst( 600 );
@@ -1570,7 +1570,7 @@ TEST_CASE( "npc_drink_from_water_source", "[npc][needs]" )
 
     SECTION( "full stomach returns false, no water added" ) {
         const units::volume room = guy.metabolism().stomach.stomach_remaining( guy );
-        guy.metabolism().stomach.ingest( { room, 0_ml, {} } );
+        guy.metabolism().stomach.ingest( { room, 0_ml, {} }, calendar::turn );
         const units::volume water_before = guy.metabolism().stomach.get_water();
         guy.set_thirst( 600 );
         CHECK_FALSE( guy.drink_from_water_source( water_pos ) );

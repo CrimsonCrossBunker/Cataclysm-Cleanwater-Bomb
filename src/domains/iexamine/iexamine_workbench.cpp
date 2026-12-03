@@ -355,7 +355,8 @@ void workbench_work_on_craft( Character &you, std::vector<item_location> &crafts
         ccb::domains::character::disassemble( you, valid_crafts[amenu2_ret], true );
         return;
     }
-    craft_resolve_overdue_passive( *selected_craft, calendar::turn, valid_crafts[amenu2_ret] );
+    craft_resolve_overdue_passive( *selected_craft, calendar::now( you.world() ),
+                                   valid_crafts[amenu2_ret] );
     if( !valid_crafts[amenu2_ret] || !valid_crafts[amenu2_ret].get_item() ) {
         return;
     }

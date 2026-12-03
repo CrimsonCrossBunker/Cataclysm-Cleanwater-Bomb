@@ -2119,7 +2119,7 @@ bool veh_interact::can_remove_part( map &here, int idx, const Character &you )
                     sel_vehicle_part->name() );
     } else if( smash_remove ) {
         std::set<std::string> removed_names;
-        for( const item &it : sel_vehicle_part->pieces_for_broken_part() ) {
+        for( const item &it : sel_vehicle_part->pieces_for_broken_part( calendar::turn ) ) {
             removed_names.insert( it.tname() );
         }
         nmsg += string_format( _( "<color_white>Removing the %1$s may yield:</color>\n> %2$s\n" ),
@@ -2131,7 +2131,7 @@ bool veh_interact::can_remove_part( map &here, int idx, const Character &you )
                     sel_vehicle_part->name(), result_of_removal.display_name() );
 
         std::map<itype_id, int> unique_salvageable_items;
-        for( const item &it : sel_vehicle_part->get_salvageable() ) {
+        for( const item &it : sel_vehicle_part->get_salvageable( calendar::turn ) ) {
             unique_salvageable_items[ it.typeId() ] += it.count();
         }
 

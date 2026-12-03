@@ -197,22 +197,17 @@ std::string display::time_approx( const time_point &turn )
     return _( "Night" );
 }
 
-std::string display::time_approx()
-{
-    return time_approx( calendar::turn );
-}
-
-std::string display::date_string()
+std::string display::date_string( const time_point &now )
 {
     if( calendar::year_length() != 364_days ||
         !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
                                             "SHOW_MONTHS" ) ) {
-        const std::string season = calendar::name_season( season_of_year( calendar::turn ) );
-        const int day_num = day_of_season<int>( calendar::turn ) + 1;
+        const std::string season = calendar::name_season( season_of_year( now ) );
+        const int day_num = day_of_season<int>( now ) + 1;
         return string_format( _( "%s, day %d" ), season, day_num );
     }
-    const std::pair<month, int> month_day = month_and_day( calendar::turn );
-    const weekdays day = day_of_week( calendar::turn );
+    const std::pair<month, int> month_day = month_and_day( now );
+    const weekdays day = day_of_week( now );
     //~ 1: day (Monday,Tuesday,etc) 2: Month, 3: day of Month .e.g. Thursday, March 8
     return string_format( _( "%1$s, %2$s %3$d" ), to_string( day ), to_string( month_day.first ),
                           month_day.second );
@@ -222,9 +217,9 @@ std::string display::time_string( const Character &u )
 {
     // Return exact time if character has a watch, or approximate time if can see the sky
     if( u.has_watch() ) {
-        return to_string_time_of_day( calendar::turn );
+        return to_string_time_of_day( calendar::now( u.world() ) );
     } else if( can_creature_see_sky( u ) ) {
-        return display::time_approx();
+        return display::time_approx( calendar::now( u.world() ) );
     } else {
         // NOLINTNEXTLINE(cata-text-style): the question mark does not end a sentence
         return _( "???" );
@@ -235,7 +230,7 @@ std::string display::sundial_time_text_color( const Character &u, int width )
 {
     // Return exact time if character has a watch, or approximate time if can see the sky
     if( u.has_watch() ) {
-        return to_string_time_of_day( calendar::turn );
+        return to_string_time_of_day( calendar::now( u.world() ) );
     } else if( can_creature_see_sky( u ) ) {
         return display::sundial_text_color( u, width );
     } else {
@@ -280,7 +275,7 @@ std::string display::sundial_text_color( const Character &u, int width )
         return ret + "]";
     }
 
-    std::pair<units::angle, units::angle> sun_pos = sun_azimuth_altitude( calendar::turn );
+    std::pair<units::angle, units::angle> sun_pos = sun_azimuth_altitude( calendar::now( u.world() ) );
     float azm_sun = to_degrees( sun_pos.first );
     azm_sun += 180.f; // Show south, i.e. midday, as center of the sundial.
     if( azm_sun >= 360.f ) {
@@ -300,7 +295,8 @@ std::string display::sundial_text_color( const Character &u, int width )
     weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
 
     // Sunlight that makes it through the weather is highlighted blue in proportion to sight_range
-    const float incident_sun_light = incident_sunlight( weather.weather_id, calendar::turn );
+    const float incident_sun_light = incident_sunlight( weather.weather_id,
+                                     calendar::now( u.world() ) );
     const int sun_highlight = u.sight_range( incident_sun_light ) * width / range_day;
     int sun_left_highlight_idx;
     int sun_right_highlight_idx;
@@ -309,7 +305,7 @@ std::string display::sundial_text_color( const Character &u, int width )
                                           sun_highlight, width );
 
     // Sunlight ignoring the weather will be covered by weather symbols to show the light reduction
-    const float ideal_sun_light = sun_light_at( calendar::turn );
+    const float ideal_sun_light = sun_light_at( calendar::now( u.world() ) );
     const int sun_weather_highlight = u.sight_range( ideal_sun_light ) * width / range_day;
     int sun_left_idx;
     int sun_right_idx;
@@ -317,7 +313,8 @@ std::string display::sundial_text_color( const Character &u, int width )
             sun_weather_highlight, width );
 
     // Same for moonlight; illumination after weather is highlighted yellow
-    const float incident_moon_light = incident_moonlight( weather.weather_id, calendar::turn );
+    const float incident_moon_light = incident_moonlight( weather.weather_id,
+                                      calendar::now( u.world() ) );
     const int moon_highlight = u.sight_range( incident_moon_light ) * width / range_day;
     int moon_left_highlight_idx;
     int moon_right_highlight_idx;
@@ -326,7 +323,7 @@ std::string display::sundial_text_color( const Character &u, int width )
                                            width );
 
     // Moonlight ignoring weather shows weather glyphs to hint at the cloud cover
-    const float ideal_moon_light = moon_light_at( calendar::turn );
+    const float ideal_moon_light = moon_light_at( calendar::now( u.world() ) );
     const int moon_weather_highlight = u.sight_range( ideal_moon_light ) * width / range_day;
     int moon_left_idx;
     int moon_right_idx;
@@ -340,7 +337,7 @@ std::string display::sundial_text_color( const Character &u, int width )
         nc_color clr = c_white;
 
         if( i == sun_pos_idx ) {
-            if( is_twilight( calendar::turn ) ) {
+            if( is_twilight( calendar::now( u.world() ) ) ) {
                 ch = "_";
                 clr = c_red;
             } else if( alt_sun >= -6_degrees && alt_sun <= 60_degrees ) {
@@ -350,7 +347,7 @@ std::string display::sundial_text_color( const Character &u, int width )
                 ch = weather.weather_id->get_sun_symbol();
             }
         } else if( i == moon_pos_idx ) {
-            ch = moon_phases[get_moon_phase( calendar::turn )];
+            ch = moon_phases[get_moon_phase( calendar::now( u.world() ) )];
         }
 
         if( i >= sun_left_highlight_idx && i <= sun_right_highlight_idx ) {

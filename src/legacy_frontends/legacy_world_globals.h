@@ -6,7 +6,13 @@
 #include <string>
 #include <vector>
 
+#include "calendar.h"
 #include "options.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class achievements_tracker;
 class avatar;
@@ -95,5 +101,13 @@ std::unique_ptr<talker> get_talker_for( zone_data *me );
 std::unique_ptr<talker> get_talker_for( computer &me );
 std::unique_ptr<talker> get_talker_for( computer *me );
 std::unique_ptr<talker> get_talker_for( const std::vector<std::string> &topics );
+
+namespace calendar
+{
+extern time_point turn;
+bool once_every( const time_duration &event_frequency );
+} // namespace calendar
+
+void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept;
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H

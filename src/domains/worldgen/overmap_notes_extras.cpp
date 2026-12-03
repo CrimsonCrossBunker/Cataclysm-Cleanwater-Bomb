@@ -9,6 +9,7 @@ void overmap::insert_npc( const shared_ptr_fast<npc> &who )
     if( !who ) {
         return;
     }
+    who->bind_world( world() );
     for( shared_ptr_fast<npc> &entry : npcs ) {
         if( !entry || entry->getID() != who->getID() ) {
             continue;

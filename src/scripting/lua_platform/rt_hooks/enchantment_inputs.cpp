@@ -227,17 +227,19 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
 {
     sol::state &lua = *owner.lua;
     sol::table environment = lua.create_table();
+    const time_point now = calendar::now( owner.world_runtime != nullptr ? owner.world_runtime :
+                                          speaker.world() );
     if( requested.position_z ) {
         environment["position_z"] = speaker.posz();
     }
     if( requested.daylight ) {
-        environment["daylight"] = !is_night( calendar::turn );
+        environment["daylight"] = !is_night( now );
     }
     if( requested.season ) {
         static constexpr std::array<const char *, 4> seasons = {
             "spring", "summer", "autumn", "winter"
         };
-        environment["season"] = seasons[season_of_year( calendar::turn )];
+        environment["season"] = seasons[season_of_year( now )];
     }
     if( requested.weather ) {
         environment["weather"] = ( *( owner.world_runtime != nullptr &&
@@ -248,10 +250,10 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["dimension"] = g->get_dimension_prefix().str();
     }
     if( requested.moon_phase ) {
-        environment["moon_phase"] = static_cast<int>( get_moon_phase( calendar::turn ) );
+        environment["moon_phase"] = static_cast<int>( get_moon_phase( now ) );
     }
     if( requested.turns_since_midnight ) {
-        environment["turns_since_midnight"] = to_turns<int>( time_past_midnight( calendar::turn ) );
+        environment["turns_since_midnight"] = to_turns<int>( time_past_midnight( now ) );
     }
     if( requested.temperature_fahrenheit ) {
         const double kelvin = units::to_kelvin( ( *( owner.world_runtime != nullptr &&

@@ -171,9 +171,8 @@ sol::table movement_modes_snapshot( sol::this_state lua, const Character &player
     return result;
 }
 
-sol::table time_snapshot( sol::this_state lua )
+sol::table time_snapshot( sol::this_state lua, const ::time_point &now )
 {
-    const time_point now = calendar::turn;
     const season_type season = season_of_year( now );
     sol::state_view state( lua );
     sol::table result = state.create_table();

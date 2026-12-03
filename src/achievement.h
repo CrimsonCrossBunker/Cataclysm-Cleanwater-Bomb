@@ -119,9 +119,9 @@ class achievement
                 void check( const achievement_id & ) const;
 
                 time_point target() const;
-                achievement_completion completed() const;
+                achievement_completion completed( const time_point &now ) const;
                 bool becomes_false() const;
-                std::string ui_text( bool is_conduct ) const;
+                std::string ui_text( bool is_conduct, const time_point &now ) const;
             private:
                 achievement_comparison comparison_ = achievement_comparison::anything;
                 epoch epoch_ = epoch::cataclysm;
@@ -169,7 +169,7 @@ struct achievement_state {
     // The values for each requirement at the time of completion or failure
     std::vector<cata_variant> final_values;
 
-    std::string ui_text( const achievement * ) const;
+    std::string ui_text( const achievement *, const time_point &now ) const;
 
     void serialize( JsonOut & ) const;
     void deserialize( const JsonObject &jo );

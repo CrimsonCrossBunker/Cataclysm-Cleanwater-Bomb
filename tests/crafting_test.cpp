@@ -2940,7 +2940,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
     GIVEN( "meat with 1 percent of its shelf life left" ) {
         item meat( itype_meat, calendar::turn, 1 );
 
-        ccb::domains::items::set_relative_rot( meat,  0.01 );
+        ccb::domains::items::set_relative_rot( meat,  0.01, calendar::turn );
 
         tools.insert( tools.end(), 1, meat );
 
@@ -3007,7 +3007,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 99; ++i ) {
             item comp( itype_test_rot_a, calendar::turn, 1 );
-            ccb::domains::items::set_relative_rot( comp,  0.05 );
+            ccb::domains::items::set_relative_rot( comp,  0.05, calendar::turn );
             comps.add( comp );
         }
         item comp_bad( itype_test_rot_a, calendar::turn, 1 );
@@ -3028,7 +3028,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.4 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.4, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3046,7 +3046,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3062,7 +3062,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3093,7 +3093,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3109,7 +3109,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.4 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.4, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3127,7 +3127,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
         ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
-        ccb::domains::items::set_relative_rot( comp_b,  0.2 );
+        ccb::domains::items::set_relative_rot( comp_b,  0.2, calendar::turn );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3145,11 +3145,11 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 20; ++i ) {
             item comp( itype_test_rot_b, calendar::turn, 1 );
-            ccb::domains::items::set_relative_rot( comp,  0.91 );
+            ccb::domains::items::set_relative_rot( comp,  0.91, calendar::turn );
             comps.add( comp );
         }
         item comp_rotten( itype_test_rot_a, calendar::turn, 1 );
-        ccb::domains::items::set_relative_rot( comp_rotten,  2.0 );
+        ccb::domains::items::set_relative_rot( comp_rotten,  2.0, calendar::turn );
         comps.add( comp_rotten );
         item craft( &*recipe_test_rot_result_rot_preserve_blend, 1, comps,
                     std::vector<item_comp> {}, false );
@@ -3165,12 +3165,12 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 10; ++i ) {
             item comp( itype_test_rot_b, calendar::turn, 1 );
-            ccb::domains::items::set_relative_rot( comp,  0.91 );
+            ccb::domains::items::set_relative_rot( comp,  0.91, calendar::turn );
             comps.add( comp );
         }
         for( int i = 0; i < 10; ++i ) {
             item comp( itype_test_rot_a, calendar::turn, 1 );
-            ccb::domains::items::set_relative_rot( comp,  2.0 );
+            ccb::domains::items::set_relative_rot( comp,  2.0, calendar::turn );
             comps.add( comp );
         }
         item craft( &*recipe_test_rot_result_rot_preserve_blend, 1, comps,
@@ -3198,8 +3198,8 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
     GIVEN( "macaroni and cheese below the salvage threshold" ) {
         item macaroni( itype_macaroni_raw, calendar::turn, 1 );
         item cheese( itype_cheese, calendar::turn, 1 );
-        ccb::domains::items::set_relative_rot( macaroni,  0.2 );
-        ccb::domains::items::set_relative_rot( cheese,  0.2 );
+        ccb::domains::items::set_relative_rot( macaroni,  0.2, calendar::turn );
+        ccb::domains::items::set_relative_rot( cheese,  0.2, calendar::turn );
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
         item &bottle = tools.emplace_back( itype_bottle_plastic );
@@ -3221,8 +3221,8 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
     GIVEN( "components at the salvage threshold" ) {
         item macaroni( itype_macaroni_raw, calendar::turn, 1 );
         item cheese( itype_cheese, calendar::turn, 1 );
-        ccb::domains::items::set_relative_rot( macaroni,  0.5 );
-        ccb::domains::items::set_relative_rot( cheese,  0.5 );
+        ccb::domains::items::set_relative_rot( macaroni,  0.5, calendar::turn );
+        ccb::domains::items::set_relative_rot( cheese,  0.5, calendar::turn );
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
         item &bottle = tools.emplace_back( itype_bottle_plastic );
@@ -3285,7 +3285,7 @@ TEST_CASE( "craft_rot_inherit_end_to_end", "[crafting][rot]" )
                 for( auto &component_group : craft.components ) {
                     if( component_group.first == itype_test_rot_a ) {
                         for( item &component : component_group.second ) {
-                            ccb::domains::items::set_relative_rot( component,  1.5 );
+                            ccb::domains::items::set_relative_rot( component,  1.5, calendar::turn );
                             REQUIRE( ccb::domains::items::rotten( component ) );
                             component_rotted = true;
                         }

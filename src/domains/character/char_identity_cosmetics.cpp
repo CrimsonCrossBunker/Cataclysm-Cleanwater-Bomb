@@ -472,11 +472,21 @@ void Character::mod_base_age( int mod )
     identity_.init_age += mod;
 }
 
+int Character::age() const
+{
+    return age( calendar::now( world() ) );
+}
+
 int Character::age( time_point when ) const
 {
     int years_since_cataclysm = to_turns<int>( when - calendar::turn_zero ) /
                                 to_turns<int>( calendar::year_length() );
     return identity_.init_age + years_since_cataclysm;
+}
+
+std::string ccb::domains::character::age_string( const Character &char_self )
+{
+    return age_string( char_self, calendar::now( char_self.world() ) );
 }
 
 std::string ccb::domains::character::age_string( const Character &char_self,  time_point when )
@@ -669,7 +679,7 @@ void ccb::domains::character::record_mental_metric_cannibalism( Character &char_
 
 int ccb::domains::character::insensitivity_score( const Character &char_self )
 {
-    const int days_survived = std::max( to_days < int > ( calendar::turn -
+    const int days_survived = std::max( to_days < int > ( calendar::now( char_self.world() ) -
         calendar::start_of_cataclysm ),
                                         0 );
     return char_self.mind().mental_metric_guilt_kills * 5 +
@@ -686,7 +696,7 @@ void ccb::domains::character::maybe_gain_insensitivity( Character &char_self )
         return;
     }
 
-    const int days_survived = std::max( to_days < int > ( calendar::turn -
+    const int days_survived = std::max( to_days < int > ( calendar::now( char_self.world() ) -
         calendar::start_of_cataclysm ),
                                         0 );
     if( days_survived < 30 || ccb::domains::character::get_kill_statistics( char_self ).monster_kill_count() < 100 ||

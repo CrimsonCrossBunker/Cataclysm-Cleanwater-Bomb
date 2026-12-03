@@ -66,7 +66,7 @@ monster::monster() : uid_( generate_next_monster_uid() ), type( nullptr )
     faction = mfaction_id( 0 );
     last_updated = calendar::turn_zero;
     biosig_timer = calendar::before_time_starts;
-    udder_timer = calendar::turn;
+    udder_timer = calendar::now( world() );
     set_anatomy( anatomy_default_anatomy );
     set_body();
 }
@@ -89,7 +89,7 @@ monster::monster( const mtype_id &id ) : monster()
     upgrades = type->upgrades && ( type->half_life || type->age_grow );
     reproduces = type->reproduces && type->baby_timer && !monster::has_flag( mon_flag_NO_BREED );
     if( reproduces && type->baby_timer ) {
-        baby_timer.emplace( calendar::turn + reproduction_interval( *type ) );
+        baby_timer.emplace( calendar::now( world() ) + reproduction_interval( *type ) );
     }
     biosignatures = type->biosignatures;
     if( monster::has_flag( mon_flag_AQUATIC ) ) {
@@ -298,7 +298,7 @@ void monster::try_upgrade( bool pin_time )
         return;
     }
 
-    const int current_day = to_days<int>( calendar::turn - calendar::turn_zero );
+    const int current_day = to_days<int>( calendar::now( world() ) - calendar::turn_zero );
     //This should only occur when a monster is created or upgraded to a new form
     if( upgrade_time < 0 ) {
         upgrade_time = next_upgrade_time();
@@ -408,7 +408,7 @@ void monster::try_reproduce()
         return;
     }
     if( reproduction_speed( *type ) <= 0.0f ) {
-        baby_timer.emplace( calendar::turn + *type->baby_timer );
+        baby_timer.emplace( calendar::now( world() ) + *type->baby_timer );
         return;
     }
 
@@ -427,7 +427,7 @@ void monster::try_reproduce()
     // add a decreasing chance of additional spawns when "catching up" an existing animal.
     int chance = -1;
     while( true ) {
-        if( !baby_timer.has_value() || *baby_timer > calendar::turn ) {
+        if( !baby_timer.has_value() || *baby_timer > calendar::now( world() ) ) {
             return;
         }
 
@@ -496,10 +496,10 @@ void monster::refill_udders()
         // already full up
         return;
     }
-    if( calendar::turn - udder_timer > 1_days ) {
+    if( calendar::now( world() ) - udder_timer > 1_days ) {
         // You milk once a day.
         ammo.begin()->second = type->starting_ammo.begin()->second;
-        udder_timer = calendar::turn;
+        udder_timer = calendar::now( world() );
     }
 }
 
@@ -517,14 +517,14 @@ void monster::try_biosignature()
     }
 
     if( !biosig_timer ) {
-        biosig_timer.emplace( calendar::turn + *type->biosig_timer );
+        biosig_timer.emplace( calendar::now( world() ) + *type->biosig_timer );
     }
     map &here = target_map( *this );
     int counter = 0;
     while( true ) {
         // don't catch up too much, otherwise on some scenarios,
         // we could have years worth of poop just deposited on the floor.
-        if( *biosig_timer > calendar::turn || counter > 50 ) {
+        if( *biosig_timer > calendar::now( world() ) || counter > 50 ) {
             return;
         }
         here.add_item_or_charges( pos_bub(), item( type->biosig_item, *biosig_timer, 1 ), true );
@@ -549,7 +549,7 @@ void monster::spawn( const tripoint_abs_ms &loc )
 
 void monster::on_unload()
 {
-    last_updated = calendar::turn;
+    last_updated = calendar::now( world() );
 }
 
 void monster::on_load()
@@ -581,8 +581,8 @@ void monster::on_load()
         refill_udders();
     }
 
-    const time_duration dt = calendar::turn - last_updated;
-    last_updated = calendar::turn;
+    const time_duration dt = calendar::now( world() ) - last_updated;
+    last_updated = calendar::now( world() );
     if( dt <= 0_turns ) {
         dispatch_lua_loaded_hooks();
         return;

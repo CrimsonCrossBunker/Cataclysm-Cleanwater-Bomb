@@ -76,11 +76,11 @@ std::vector<std::pair<int64_t, itype_id>> snapshot( const std::vector<item *> &b
     return result;
 }
 
-time_duration time_remaining( const std::vector<item *> &batch )
+time_duration time_remaining( const std::vector<item *> &batch, const time_point &now )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, cycle_time - ccb::domains::items::age( *(entry) ) );
+        remaining = std::max( remaining, cycle_time - ccb::domains::items::age( *( entry ), now ) );
     }
     return remaining;
 }
@@ -168,7 +168,7 @@ std::optional<command> inspect( Character &who, map &here, const tripoint_bub_ms
         return std::nullopt;
     }
     if( action == operation::finish ) {
-        const time_duration remaining = time_remaining( *batch );
+        const time_duration remaining = time_remaining( *batch, calendar::now( here.world() ) );
         if( remaining > 0_turns ) {
             who.add_msg_if_player( _( "The autoclave is running." ) );
             who.add_msg_if_player( _( "The cycle will be complete in %s." ), to_string( remaining ) );
@@ -253,11 +253,13 @@ bool execute( Character &who, map &here, const command &choice,
             return false;
         }
         for( item *entry : *batch ) {
-            ccb::domains::items::set_birthday( *(entry),  calendar::turn );
+            ccb::domains::items::set_birthday( *( entry ),
+                                               calendar::now( who.world() != nullptr ? who.world() : here.world() ) );
         }
         who.add_msg_if_player( _( "You start the autoclave." ) );
     } else {
-        if( !choice.components.empty() || !choice.tools.empty() || time_remaining( *batch ) > 0_turns ||
+        if( !choice.components.empty() || !choice.tools.empty() ||
+            time_remaining( *batch, calendar::now( here.world() ) ) > 0_turns ||
             !here.furn_set( tile, idle ) ) {
             return false;
         }

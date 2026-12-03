@@ -701,7 +701,7 @@ recipe_subset filter_recipes( const recipe_subset &available_recipes,
                     break;
 
                 case 'd':
-                    filtered_recipes = filtered_recipes.reduce( qry_filter_str.substr( 2 ),
+                    filtered_recipes = filtered_recipes.reduce( qry_filter_str.substr( 2 ), crafter,
                         recipe_subset::search_type::description_result, progress_callback );
                     break;
 
@@ -898,7 +898,7 @@ static void result_byproducts( const recipe &rec,
 
 item get_recipe_result_item( const recipe &rec, Character &crafter )
 {
-    item dummy_result = item( rec.result(), calendar::turn, item::default_charges_tag{} );
+    item dummy_result = item( rec.result(), calendar::now( crafter.world() ), item::default_charges_tag{} );
     if( !rec.variant().empty() ) {
         ccb::domains::items::set_itype_variant( dummy_result,  rec.variant() );
     }
@@ -999,7 +999,8 @@ std::vector<iteminfo> recipe_result_info( const recipe &rec, Character &crafter,
     } else {
         insert_block_separator( info, recipe_output_string, panel_width );
         if( rec.container_id() != itype_id::NULL_ID() ) {
-            dummy_container = item( rec.container_id(), calendar::turn, item::default_charges_tag{} );
+            dummy_container = item( rec.container_id(), calendar::now( crafter.world() ),
+                                    item::default_charges_tag{} );
             result_item_header( dummy_result, makes_amount, info, recipe_result_string,
                                 result_uses_charges, rec, batch_size );
             result_item_header( dummy_container, 1, info, in_container_string, false, rec, batch_size );

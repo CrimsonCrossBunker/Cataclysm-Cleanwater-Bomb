@@ -362,9 +362,10 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
         SkillLevel &skill_level_obj = pair.second;
 
         if( aSkill.is_combat_skill() &&
-            ( ( char_self.has_flag( json_flag_PRED2 ) && calendar::once_every( 8_hours ) ) ||
-              ( char_self.has_flag( json_flag_PRED3 ) && calendar::once_every( 4_hours ) ) ||
-              ( char_self.has_flag( json_flag_PRED4 ) && calendar::once_every( 3_hours ) ) ) ) {
+            ( ( char_self.has_flag( json_flag_PRED2 ) && calendar::once_every( char_self.world(), 8_hours ) ) ||
+              ( char_self.has_flag( json_flag_PRED3 ) && calendar::once_every( char_self.world(), 4_hours ) ) ||
+              ( char_self.has_flag( json_flag_PRED4 ) &&
+                calendar::once_every( char_self.world(), 3_hours ) ) ) ) {
             // Their brain is optimized to remember this
             if( one_in( 13 ) ) {
                 // They've already passed the roll to avoid rust at
@@ -385,7 +386,7 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
         const int rust_resist = char_self.enchantment_cache->get_value_add( enchant_vals::mod::SKILL_RUST_RESIST );
         const float rust_resist_mult = 1.0f + char_self.enchantment_cache->get_value_multiply(
                                            enchant_vals::mod::SKILL_RUST_RESIST );
-        if( skill_level_obj.rust( rust_resist, rust_resist_mult ) ) {
+        if( skill_level_obj.rust( calendar::now( char_self.world() ), rust_resist, rust_resist_mult ) ) {
             ccb::domains::character::mod_power_level( char_self,  -bio_memory->power_trigger );
         }
     }

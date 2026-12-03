@@ -76,9 +76,10 @@ int chopping_work_moves( Character &who, const item &tool )
 
 void chopping_work_sound( const player_activity &activity )
 {
-    const tripoint_bub_ms position = g->runtime().current_map().get_bub( activity.placement );
+    map &here = g->runtime().current_map();
+    const tripoint_bub_ms position = here.get_bub( activity.placement );
     sfx::play_activity_sound( "tool", "axe", sfx::get_heard_volume( position ) );
-    if( calendar::once_every( 1_minutes ) ) {
+    if( calendar::once_every( here.world(), 1_minutes ) ) {
         //~ Sound of a wood chopping tool at work!
         sounds::sound( position, 15, sounds::sound_t::activity, _( "CHK!" ) );
     }
@@ -212,10 +213,11 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
     std::vector<item_location> results;
     for( const auto &entry : {
     std::pair<itype_id, int> { itype_id( "log" ), logs },
-{ itype_id( "stick_long" ), sticks }, { itype_id( "splinter" ), splinters }
-       } ) {
+    { itype_id( "stick_long" ), sticks }, { itype_id( "splinter" ), splinters }
+         } ) {
         for( int i = 0; i < entry.second; ++i ) {
-            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, item( entry.first, calendar::turn ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, item( entry.first,
+                           calendar::now( who.world() ) ) );
             if( !stored.is_null() ) {
                 results.emplace_back( map_cursor( position ), &stored );
             }
@@ -548,7 +550,8 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
         for( int i = 0; i < entry.second; ++i ) {
             // Retain spawn_item's native migrations, container, variation and
             // degradation randomization, but defer its placement/drop effects.
-            if( auto prepared = here.prepare_spawn_item( position, entry.first, 0, calendar::turn ) ) {
+            if( auto prepared = here.prepare_spawn_item( position, entry.first, 0,
+                                calendar::now( who.world() ) ) ) {
                 item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( *prepared ) );
                 if( !stored.is_null() ) {
                     results.emplace_back( map_cursor( position ), &stored );

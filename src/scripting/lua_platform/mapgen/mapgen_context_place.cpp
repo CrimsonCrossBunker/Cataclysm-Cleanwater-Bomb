@@ -305,7 +305,7 @@ void script_mapgen_context::place_corpse(
     const tripoint_bub_ms position = bounded_position( state, point( x, y ) );
     consume( 1 );
     const std::int64_t corpse_turn =
-        to_turn<std::int64_t>( calendar::turn ) -
+        to_turn<std::int64_t>( calendar::now( state.data != nullptr ? state.data->m.world() : nullptr ) ) -
         static_cast<std::int64_t>( age_days ) * to_turns<std::int64_t>( 1_days );
     const std::int64_t earliest_turn =
         to_turn<std::int64_t>( calendar::start_of_cataclysm );

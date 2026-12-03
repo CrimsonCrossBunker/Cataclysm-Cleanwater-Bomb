@@ -400,7 +400,8 @@ void install_core_snapshots(
     sol::table &services,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read )
+    const std::function<void()> &require_read,
+    const std::function<::time_point()> &current_time )
 {
     services.set_function( "character_snapshot", [
                                current_runtime_generation, current_world_generation, require_read
@@ -418,9 +419,9 @@ void install_core_snapshots(
                    lua, handle, current_runtime_generation(),
                    current_world_generation(), movement_modes_snapshot );
     } );
-    services.set_function( "time_snapshot", [require_read]( sol::this_state lua ) {
+    services.set_function( "time_snapshot", [require_read, current_time]( sol::this_state lua ) {
         require_read();
-        return time_snapshot( lua );
+        return time_snapshot( lua, current_time ? current_time() : ::time_point{} );
     } );
     services.set_function( "weather_snapshot", [require_read]( sol::this_state lua ) {
         require_read();
@@ -573,10 +574,12 @@ void install_snapshot_api(
     sol::table &services,
     std::function<game_handle_runtime()> current_runtime_generation,
     std::function<std::size_t()> current_world_generation,
-    std::function<void()> require_read )
+    std::function<void()> require_read,
+    std::function<::time_point()> current_time )
 {
     install_core_snapshots(
-        services, current_runtime_generation, current_world_generation, require_read );
+        services, current_runtime_generation, current_world_generation, require_read,
+        current_time );
     install_world_and_progression_snapshots(
         services, current_runtime_generation, current_world_generation, require_read );
 }

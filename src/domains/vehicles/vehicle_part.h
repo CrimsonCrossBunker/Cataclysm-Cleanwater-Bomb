@@ -60,7 +60,7 @@ struct vehicle_part {
         // gets reference to the current base item
         const item &get_base() const;
         // Salvageable components
-        std::vector<item> get_salvageable() const;
+        std::vector<item> get_salvageable( time_point turn = calendar::turn_zero ) const;
         // set part base to \p new_base, std::move()-ing it
         void set_base( item &&new_base );
 
@@ -131,7 +131,7 @@ struct vehicle_part {
          * @param qty maximum ammo (capped by part capacity) or negative to fill to capacity
          * @return amount of ammo actually set or negative on failure
          */
-        int ammo_set( const itype_id &ammo, int qty = -1 );
+        int ammo_set( const itype_id &ammo, int qty = -1, time_point turn = calendar::turn_zero );
 
         /** Remove all fuel, charges or ammunition (if any) from this part */
         void ammo_unset();
@@ -364,7 +364,7 @@ struct vehicle_part {
 
         time_point last_disconnected = calendar::before_time_starts;
 
-        time_point last_charged = calendar::turn;
+        time_point last_charged = calendar::turn_zero;
 
         // Widened from private for stateless vehicle solvers in WP4.5.
         // part type definition
@@ -400,7 +400,7 @@ struct vehicle_part {
          * Returns an ItemList of the pieces that should arise from breaking
          * this part.
          */
-        item_group::ItemList pieces_for_broken_part() const;
+        item_group::ItemList pieces_for_broken_part( const time_point &now ) const;
 
         /* probably should be private, but I'm too lazy to write setters and getters */
         bool is_fake = false; // NOLINT(cata-serialize)

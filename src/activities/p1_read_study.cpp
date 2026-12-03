@@ -195,7 +195,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
     }
 
     // do not spam the message log
-    if( calendar::once_every( 5_minutes ) ) {
+    if( calendar::once_every( who.world(), 5_minutes ) ) {
         add_msg_debug( debugmode::DF_ACT_READ, "%s reading time = %s",
                        who.identity().name, to_string_writable( time_duration::from_moves( act.moves_left ) ) );
     }
@@ -218,7 +218,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    if( using_ereader && calendar::once_every( 5_minutes ) ) {
+    if( using_ereader && calendar::once_every( who.world(), 5_minutes ) ) {
         /** Expected battery life while reading with common ereaders:
                 integrated_ar       - implant                                         = potentially infinite
                 ar_glasses_advanced - max 300 charges from disposable light battery   = 25 hours of reading
@@ -258,7 +258,7 @@ void read_activity_actor::read_book( Character &learner,
 
     add_msg_debug( debugmode::DF_ACT_READ, "%s read exp: min_ex %d; max_ex %d",
                    learner.disp_name(), min_ex, max_ex );
-    skill_level.readBook( min_ex, max_ex, islotbook->level );
+    skill_level.readBook( min_ex, max_ex, calendar::now( learner.world() ), islotbook->level );
 }
 
 namespace

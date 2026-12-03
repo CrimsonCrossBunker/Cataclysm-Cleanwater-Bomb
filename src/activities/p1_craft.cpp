@@ -342,10 +342,11 @@ bool handle_unattended_craft_step(
     const std::vector<attention_plan> &plans = ccb::domains::items::get_step_plans( craft );
     const attention_plan plan = idx < static_cast<int>( plans.size() ) ? plans[idx] : attention_plan{};
 
+    const time_point now = calendar::now( crafter.world() );
     if( ccb::domains::items::get_passive_started_at( craft ) != calendar::before_time_starts &&
         ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts &&
-        calendar::turn >= ccb::domains::items::get_ready_at( craft ) ) {
-        craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, calendar::turn, craft_item );
+        now >= ccb::domains::items::get_ready_at( craft ) ) {
+        craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, now, craft_item );
         return true;
     }
 
@@ -355,23 +356,23 @@ bool handle_unattended_craft_step(
             crafter.cancel_activity();
             return true;
         }
-        craft_stamp_passive_entry( craft, crafter, calendar::turn, craft_item );
+        craft_stamp_passive_entry( craft, crafter, now, craft_item );
         mode_out = derive_craft_mode( craft, rec );
         if( ccb::domains::items::get_alarm_at( craft ) != calendar::before_time_starts &&
-            calendar::turn >= ccb::domains::items::get_alarm_at( craft ) ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::alarm, calendar::turn, craft_item );
+            now >= ccb::domains::items::get_alarm_at( craft ) ) {
+            craft_actualize_scheduled( craft, item_wakeup_kind::alarm, now, craft_item );
         }
         if( ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts &&
-            calendar::turn >= ccb::domains::items::get_ready_at( craft ) ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, calendar::turn, craft_item );
+            now >= ccb::domains::items::get_ready_at( craft ) ) {
+            craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, now, craft_item );
             return true;
         }
     }
 
     if( plan.choice == step_choice::do_wait ) {
         const time_point env_at = ccb::domains::items::get_env_check_at( craft );
-        if( env_at != calendar::before_time_starts && calendar::turn >= env_at ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::env_check, calendar::turn, craft_item );
+        if( env_at != calendar::before_time_starts && now >= env_at ) {
+            craft_actualize_scheduled( craft, item_wakeup_kind::env_check, now, craft_item );
         }
         crafter.set_moves( 0 );
         return true;

@@ -15,6 +15,11 @@
 #include "lua_platform_sol.h"
 #include "lua_platform_trade.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class item;
 
@@ -45,6 +50,7 @@ struct trade_quote_token::state {
     std::uint64_t quote_id = 0;
     game_handle_runtime runtime;
     std::size_t world_generation = 0;
+    const ccb::sim::WorldRuntime *world_runtime = nullptr;
     game_handle seller;
     game_handle buyer;
     std::size_t seller_identity_generation = 0;

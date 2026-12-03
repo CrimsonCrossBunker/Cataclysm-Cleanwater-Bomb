@@ -289,7 +289,7 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
         }
         time_duration future = dov_time_in_future.evaluate( d );
         if( future > 0_seconds ) {
-            time_point tif = calendar::turn + future + 1_seconds;
+            time_point tif = calendar::now( d.world() ) + future + 1_seconds;
             //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
             for( const str_or_var &mapgen_update_id : update_ids ) {
                 ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
@@ -325,7 +325,7 @@ talk_effect_fun_t::func dialogue_action::record_time( var_info target )
 {
     return [target = std::move( target )]( dialogue & d ) {
         write_var_value( target.type, target.name, &d,
-                         to_turns<double>( calendar::turn - calendar::turn_zero ) );
+                         to_turns<double>( calendar::now( d.world() ) - calendar::turn_zero ) );
     };
 }
 
@@ -343,7 +343,8 @@ talk_effect_fun_t::func dialogue_action::set_actor_value( bool is_npc, std::stri
 talk_effect_fun_t::func dialogue_action::record_turn( bool is_npc, std::string key )
 {
     return [is_npc, key = std::move( key )]( dialogue & d ) {
-        d.actor( is_npc )->set_value( key, string_format( "%d", to_turn<int>( calendar::turn ) ) );
+        d.actor( is_npc )->set_value( key, string_format( "%d",
+                                      to_turn<int>( calendar::now( d.world() ) ) ) );
     };
 }
 

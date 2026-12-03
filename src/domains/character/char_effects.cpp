@@ -189,6 +189,7 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
         const enchant_cache &ench_cache, const bool is_new, const bool reduced,
         const bodypart_id &bp )
 {
+    const time_point now = calendar::now( ch.world() );
     const auto get_effect = [&it, is_new]( const std::string &arg, const bool red ) {
         return is_new ? it.get_amount( arg, red ) : it.get_mod( arg, red );
     };
@@ -198,7 +199,7 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
         if( val == 0 || skip ) {
             return;
         }
-        if( is_new || it.activated( calendar::turn, key, val, reduced, 1 ) ) {
+        if( is_new || it.activated( now, key, val, reduced, 1 ) ) {
             applier( bound_mod_to_vals( current, val, it.get_max_val( key, reduced ),
                                         it.get_min_val( key, reduced ) ) );
         }
@@ -227,7 +228,7 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
     } );
 
     const int persp_val = get_effect( "PERSPIRATION", reduced );
-    if( persp_val != 0 && ( is_new || it.activated( calendar::turn, "PERSPIRATION", persp_val, reduced, 1 ) ) ) {
+    if( persp_val != 0 && ( is_new || it.activated( now, "PERSPIRATION", persp_val, reduced, 1 ) ) ) {
         const int mult = ench_cache.modify_value( enchant_vals::mod::SWEAT_MULTIPLIER, 1 ) *
                          ch.get_part_drench_capacity( bp ) / 100;
         ch.mod_part_wetness( bp, bound_mod_to_vals( ch.get_part_wetness( bp ), persp_val * mult,
@@ -243,7 +244,7 @@ static void apply_character_bounded_effect_mods( Character &ch, effect &it,
     } );
 
     const int rad_val = get_effect( "RAD", reduced );
-    if( rad_val != 0 && ( is_new || it.activated( calendar::turn, "RAD", rad_val, reduced, 1 ) ) ) {
+    if( rad_val != 0 && ( is_new || it.activated( now, "RAD", rad_val, reduced, 1 ) ) ) {
         ch.mod_rad( bound_mod_to_vals( ch.get_rad(), rad_val, it.get_max_val( "RAD", reduced ), 0 ) );
         if( ch.get_rad() < 0 ) {
             ch.set_rad( 0 );
@@ -265,6 +266,7 @@ static int size_to_effect_class( const creature_size sz )
 static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, const bool is_new,
         const bool reduced, const bodypart_id &bp )
 {
+    const time_point now = calendar::now( ch.world() );
     const auto get_effect = [&it, is_new]( const std::string &arg, const bool red ) {
         return is_new ? it.get_amount( arg, red ) : it.get_mod( arg, red );
     };
@@ -278,7 +280,7 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
     int val = get_effect( "PAIN", reduced );
     if( val != 0 ) {
         mod = sizing_mod( "PAIN" );
-        if( is_new || it.activated( calendar::turn, "PAIN", val, reduced, mod ) ) {
+        if( is_new || it.activated( now, "PAIN", val, reduced, mod ) ) {
             const int pain_inc = bound_mod_to_vals( ch.get_pain(), val, it.get_max_val( "PAIN", reduced ), 0 );
             ch.mod_pain( pain_inc, it.get_bp() );
             if( pain_inc > 0 ) {
@@ -290,7 +292,7 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
     val = get_effect( "HURT", reduced );
     if( val != 0 ) {
         mod = sizing_mod( "HURT" );
-        if( is_new || it.activated( calendar::turn, "HURT", val, reduced, mod ) ) {
+        if( is_new || it.activated( now, "HURT", val, reduced, mod ) ) {
             const bodypart_id target_bp = bp == bodypart_str_id::NULL_ID() ? body_part_torso : bp;
             if( val > 5 ) {
                 ch.add_msg_if_player( m_bad, _( "Your %s HURTS!" ), body_part_name( target_bp ) );
@@ -304,7 +306,7 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
     val = get_effect( "SLEEP", reduced );
     if( val != 0 ) {
         mod = 1.0;
-        if( ( is_new || it.activated( calendar::turn, "SLEEP", val, reduced, mod ) ) &&
+        if( ( is_new || it.activated( now, "SLEEP", val, reduced, mod ) ) &&
             !ch.has_effect( effect_sleep ) ) {
             ch.add_msg_if_player( _( "You pass out!" ) );
             ch.fall_asleep( time_duration::from_turns( val ) );
@@ -313,40 +315,42 @@ static void apply_character_pain_hurt_and_vitals( Character &ch, effect &it, con
 
     val = get_effect( "PKILL", reduced );
     if( val != 0 ) {
-        mod = it.get_addict_mod( "PKILL", ccb::domains::character::addiction_level( ch, addiction_opiate ) );
-        if( is_new || it.activated( calendar::turn, "PKILL", val, reduced, mod ) ) {
-            ch.mod_painkiller( bound_mod_to_vals( ch.get_painkiller(), val, it.get_max_val( "PKILL", reduced ), 0 ) );
+        mod = it.get_addict_mod( "PKILL", ccb::domains::character::addiction_level( ch,
+                                 addiction_opiate ) );
+        if( is_new || it.activated( now, "PKILL", val, reduced, mod ) ) {
+            ch.mod_painkiller( bound_mod_to_vals( ch.get_painkiller(), val, it.get_max_val( "PKILL", reduced ),
+                                                  0 ) );
         }
     }
 
     val = get_effect( "BLOOD_PRESSURE", reduced );
-    if( val != 0 && ( is_new || it.activated( calendar::turn, "BLOOD_PRESSURE", val, reduced, mod ) ) ) {
+    if( val != 0 && ( is_new || it.activated( now, "BLOOD_PRESSURE", val, reduced, mod ) ) ) {
         ccb::domains::character::modify_bp_effect_mod(
             ch, bound_mod_to_vals( ccb::domains::character::get_bp_effect_mod( ch ), val,
                                    it.get_max_val( "BLOOD_PRESSURE", reduced ), 0 ) );
     }
     val = get_effect( "HEART_RATE", reduced );
-    if( val != 0 && ( is_new || it.activated( calendar::turn, "HEART_RATE", val, reduced, mod ) ) ) {
+    if( val != 0 && ( is_new || it.activated( now, "HEART_RATE", val, reduced, mod ) ) ) {
         ccb::domains::character::modify_heartrate_effect_mod(
             ch, bound_mod_to_vals( ccb::domains::character::get_heartrate_effect_mod( ch ), val,
                                    it.get_max_val( "HEART_RATE", reduced ), 0 ) );
     }
     val = get_effect( "RESPIRATION_RATE", reduced );
-    if( val != 0 && ( is_new || it.activated( calendar::turn, "RESPIRATION_RATE", val, reduced, mod ) ) ) {
+    if( val != 0 && ( is_new || it.activated( now, "RESPIRATION_RATE", val, reduced, mod ) ) ) {
         ccb::domains::character::modify_respiration_effect_mod(
             ch, bound_mod_to_vals( ccb::domains::character::get_respiration_effect_mod( ch ), val,
                                    it.get_max_val( "RESPIRATION_RATE", reduced ), 0 ) );
     }
 
-    if( it.activated( calendar::turn, "COUGH", 0, reduced, 1.0 ) ) {
+    if( it.activated( now, "COUGH", 0, reduced, 1.0 ) ) {
         ccb::domains::character::cough( ch, it.get_harmful_cough() );
     }
-    if( it.activated( calendar::turn, "VOMIT", 0, reduced, ccb::domains::character::vomit_mod( ch ) ) ) {
+    if( it.activated( now, "VOMIT", 0, reduced, ccb::domains::character::vomit_mod( ch ) ) ) {
         ch.vomit();
     }
 
     val = get_effect( "STAMINA", reduced );
-    if( val != 0 && ( is_new || it.activated( calendar::turn, "STAMINA", val, reduced, 1.0 ) ) ) {
+    if( val != 0 && ( is_new || it.activated( now, "STAMINA", val, reduced, 1.0 ) ) ) {
         ch.mod_stamina( bound_mod_to_vals( ch.get_stamina(), val,
                                            it.get_max_val( "STAMINA", reduced ),
                                            it.get_min_val( "STAMINA", reduced ) ) );
@@ -393,7 +397,7 @@ void Character::process_one_effect( effect &it, bool is_new )
                 static_cast<unsigned>( i.second ) );
     }
     for( const vitamin_applied_effect &vit : it.vit_effects( reduced ) ) {
-        if( vit.tick && vit.rate && calendar::once_every( *vit.tick ) ) {
+        if( vit.tick && vit.rate && calendar::once_every( world(), *vit.tick ) ) {
             vitamin_mod( vit.vitamin, rng( vit.rate->first, vit.rate->second ) );
         }
     }

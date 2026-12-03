@@ -586,7 +586,7 @@ void monster::anger_cub_threatened( monster_plan &mon_plan )
 bool monster::mating_angry() const
 {
     bool mating_angry = false;
-    season_type season = season_of_year( calendar::turn );
+    season_type season = season_of_year( calendar::now( world() ) );
     for( const std::string &elem : type->baby_flags ) {
         if( ( season == SUMMER && elem == "SUMMER" ) ||
             ( season == WINTER && elem == "WINTER" ) ||
@@ -2108,7 +2108,7 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) ) {
         if( mon.has_flag( mon_flag_DRIPS_NAPALM ) && one_in( 10 ) &&
             mon.ammo[itype_pressurized_tank] > 0 ) {
-            here.add_item_or_charges( pos, item( itype_napalm, calendar::turn, 50 ) );
+            here.add_item_or_charges( pos, item( itype_napalm, calendar::now( mon.world() ), 50 ) );
             mon.ammo[itype_pressurized_tank] -= 50;
         }
         if( mon.has_flag( mon_flag_DRIPS_GASOLINE ) && one_in( 5 ) ) {

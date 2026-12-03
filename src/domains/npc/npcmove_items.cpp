@@ -1,3 +1,4 @@
+#include "calendar.h"
 #include "npc_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -56,7 +57,7 @@ static bool consider_npc_pickup_item( npc_find_item_scan &scan, const item &it,
     }
     const auto failed = scan.who.autonomy.failed_loot.find( scan.here.get_abs( p ) );
     if( scan.who.is_player_ally() && failed != scan.who.autonomy.failed_loot.end() &&
-        calendar::turn < failed->second ) {
+        calendar::now( scan.who.world() ) < failed->second ) {
         scan.declined_dynamically = true;
         return false;
     }
@@ -219,7 +220,7 @@ void npc::find_item()
             if( autonomy.failed_loot.size() >= 8 ) {
                 autonomy.failed_loot.erase( autonomy.failed_loot.begin() );
             }
-            autonomy.failed_loot[here.get_abs( wanted_item_pos )] = calendar::turn + 1_minutes;
+            autonomy.failed_loot[here.get_abs( wanted_item_pos )] = calendar::now( world() ) + 1_minutes;
         }
         fetching_item = false;
         wanted_item = {};

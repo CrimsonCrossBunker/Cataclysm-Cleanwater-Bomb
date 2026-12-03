@@ -574,7 +574,8 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
 
     if( cooktime <= 0 ) {
         //TODO: Allow variables to be cata_variant ids
-        item meal( itype_id( it->get_var( "DISH" ) ), time_point( calendar::turn ), 1 );
+        item meal( itype_id( it->get_var( "DISH" ) ), calendar::now( p != nullptr &&
+                   p->world() != nullptr ? p->world() : here.world() ), 1 );
         if( ( *recipe_id( it->get_var( "RECIPE" ) ) ).hot_result() ) {
             ccb::domains::items::heat_up( meal );
         } else {

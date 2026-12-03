@@ -171,7 +171,7 @@ bool valid_unload_selection( const item_location &root, const unload_selection &
     return true;
 }
 
-void visit_unload_liquids( const unload_selection &selection,
+void visit_unload_liquids( const unload_selection &selection, const time_point &now,
                            const std::function<void( int64_t, const item & )> &visit )
 {
     if( !selection.target ) {
@@ -203,7 +203,7 @@ void visit_unload_liquids( const unload_selection &selection,
             }
         }
     } else if( target.ammo_remaining() > 0 ) {
-        item ammo( target.ammo_current(), calendar::turn, target.ammo_remaining() );
+        item ammo( target.ammo_current(), now, target.ammo_remaining() );
         if( ammo.made_of( phase_id::LIQUID ) ) {
             visit( target.uid().get_value(), ammo );
         }
@@ -579,7 +579,7 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         int qty = target->ammo_remaining();
 
         // Construct a new ammo item and try to drop it
-        item ammo( target->ammo_current(), calendar::turn, qty );
+        item ammo( target->ammo_current(), calendar::now( who.world() ), qty );
         if( target->is_filthy() ) {
             ammo.set_flag( flag_FILTHY );
         }

@@ -362,9 +362,9 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
         return 0.0f;
     }
 
-    if( incident_sun_irradiance( ( *( here->world() != nullptr &&
-                                      here->world()->weather() != nullptr ? here->world()->weather() :
-                                      g->runtime().weather() ) ).weather_id, calendar::turn ) > irradiance::moderate ) {
+    const ccb::sim::WorldRuntime &rt = here->world() != nullptr ? *here->world() : g->runtime();
+    if( incident_sun_irradiance( ( *rt.weather() ).weather_id,
+                                 calendar::now( rt ) ) > irradiance::moderate ) {
         return std::pow( g->natural_light_level( pos.z() ) / 80.0f, 8 );
     }
 
@@ -385,7 +385,8 @@ int firestarter_actor::moves_cost_by_fuel( const tripoint_bub_ms &pos ) const
     return moves_cost_slow;
 }
 
-bool firestarter_actor::valid_activation_choices( const item_activation_choices &choices ) const
+bool firestarter_actor::valid_activation_choices( const item_activation_choices &choices,
+        const time_point & ) const
 {
     return choices.fire_target && !choices.lumber && choices.salvage_batch.empty() &&
            !choices.salvage &&

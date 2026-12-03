@@ -1263,20 +1263,20 @@ std::string recipe::get_consistency_error() const
 }
 
 static void set_new_comps( item &newit, int amount, item_components *used, bool is_food,
-                           bool is_cooked )
+                           bool is_cooked, const time_point &now )
 {
     if( is_food ) {
         newit.components = *used;
         newit.recipe_charges = amount;
     } else {
-        newit.components = used->split( amount, 0, is_cooked );
+        newit.components = used->split( amount, 0, is_cooked, now );
     }
 }
 
 std::vector<item> recipe::create_result( bool set_components, bool is_food,
-        item_components *used ) const
+        item_components *used, time_point turn ) const
 {
-    item newit( result_, calendar::turn );
+    item newit( result_, turn );
 
     if( !variant().empty() ) {
         ccb::domains::items::set_itype_variant( newit,  variant() );
@@ -1319,7 +1319,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
 
     bool is_cooked = hot_result() || removes_raw();
     if( set_components ) {
-        set_new_comps( newit, amount, used, is_food, is_cooked );
+        set_new_comps( newit, amount, used, is_food, is_cooked, turn );
     }
 
     if( contained ) {
@@ -1332,7 +1332,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
         std::vector<item> items;
         for( int i = 0; i < amount; i++ ) {
             if( set_components ) {
-                set_new_comps( newit, amount, used, is_food, is_cooked );
+                set_new_comps( newit, amount, used, is_food, is_cooked, turn );
             }
             items.push_back( newit );
         }
@@ -1340,7 +1340,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
     }
 }
 
-std::vector<item> recipe::create_results( int batch, item_components *used ) const
+std::vector<item> recipe::create_results( int batch, item_components *used, time_point turn ) const
 {
     std::vector<item> items;
 
@@ -1353,11 +1353,11 @@ std::vector<item> recipe::create_results( int batch, item_components *used ) con
         bool set_components = used && ( is_uncraftable || is_food_no_override );
         bool is_cooked = hot_result() || removes_raw();
         if( set_components ) {
-            batch_comps = used->split( batch, i, is_cooked );
+            batch_comps = used->split( batch, i, is_cooked, turn );
         }
         for( int j = 0; j < result_mult; j++ ) {
-            item_components mult_comps = batch_comps.split( result_mult, j, is_cooked );
-            std::vector<item> newits = create_result( set_components, temp.is_food(), &mult_comps );
+            item_components mult_comps = batch_comps.split( result_mult, j, is_cooked, turn );
+            std::vector<item> newits = create_result( set_components, temp.is_food(), &mult_comps, turn );
 
             if( !result_->count_by_charges() ) {
                 items.reserve( items.size() + newits.size() );
@@ -1382,10 +1382,10 @@ std::vector<item> recipe::create_results( int batch, item_components *used ) con
 }
 
 static void create_byproducts_legacy( const std::map<itype_id, int> &bplist,
-                                      std::vector<item> &bps_out, int batch )
+                                      std::vector<item> &bps_out, int batch, time_point turn )
 {
     for( const auto &e : bplist ) {
-        item obj( e.first, calendar::turn, item::default_charges_tag{} );
+        item obj( e.first, turn, item::default_charges_tag{} );
         if( obj.has_flag( flag_VARSIZE ) ) {
             obj.set_flag( flag_FIT );
         }
@@ -1404,9 +1404,9 @@ static void create_byproducts_legacy( const std::map<itype_id, int> &bplist,
 }
 
 static void create_byproducts_group( const item_group_id &bplist, std::vector<item> &bps_out,
-                                     int batch )
+                                     int batch, time_point turn )
 {
-    std::vector<item> ret = item_group::items_from( bplist, calendar::turn );
+    std::vector<item> ret = item_group::items_from( bplist, turn );
     for( item &it : ret ) {
         if( it.count_by_charges() ) {
             it.charges *= batch;
@@ -1422,14 +1422,14 @@ static void create_byproducts_group( const item_group_id &bplist, std::vector<it
     bps_out.insert( bps_out.end(), ret.begin(), ret.end() );
 }
 
-std::vector<item> recipe::create_byproducts( int batch ) const
+std::vector<item> recipe::create_byproducts( int batch, time_point turn ) const
 {
     std::vector<item> bps;
     if( !byproducts.empty() ) {
-        create_byproducts_legacy( byproducts, bps, batch );
+        create_byproducts_legacy( byproducts, bps, batch, turn );
     }
     if( !!byproduct_group ) {
-        create_byproducts_group( *byproduct_group, bps, batch );
+        create_byproducts_group( *byproduct_group, bps, batch, turn );
     }
     return bps;
 }

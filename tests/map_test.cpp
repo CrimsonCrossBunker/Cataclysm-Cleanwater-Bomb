@@ -429,7 +429,7 @@ TEST_CASE( "active_monster_drops", "[active_item][map]" )
     item cookie( itype_cookies );
     REQUIRE( ccb::domains::items::needs_processing( cookie ) );
     if( cookie_rotten_before_death ) {
-        ccb::domains::items::set_relative_rot( cookie,  10 );
+        ccb::domains::items::set_relative_rot( cookie,  10, calendar::turn );
         REQUIRE( ccb::domains::items::has_rotten_away( cookie ) );
     }
     REQUIRE( bag_plastic.put_in( cookie, pocket_type::CONTAINER ).success() );
@@ -444,7 +444,7 @@ TEST_CASE( "active_monster_drops", "[active_item][map]" )
 
     if( !cookie_rotten_before_death ) {
         item &dropped_cookie = dropped_bag.only_item();
-        ccb::domains::items::set_relative_rot( dropped_cookie,  10 );
+        ccb::domains::items::set_relative_rot( dropped_cookie,  10, calendar::turn );
         REQUIRE( ccb::domains::items::has_rotten_away( dropped_cookie ) );
         calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( cookie ) + 1 );
         ccb::domains::maps::process_items( here ); // only corpse is scheduled here

@@ -69,7 +69,8 @@ bool start_owned_unload( Character &who, map &here, const JsonObject &request )
     std::set<int64_t> available;
     {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        visit_unload_liquids( selection, [&]( int64_t identity, const item & ) {
+        visit_unload_liquids( selection, calendar::now( here.world() ), [&]( int64_t identity,
+        const item & ) {
             available.insert( identity );
         } );
     }
@@ -121,7 +122,8 @@ void client_select_unload( const item_location &root, const item_location &new_c
         return;
     }
     std::vector<unload_liquid_choice> choices;
-    visit_unload_liquids( *selection, [&]( int64_t identity, const item & liquid ) {
+    visit_unload_liquids( *selection, calendar::now( u.world() ), [&]( int64_t identity,
+    const item & liquid ) {
         item preview = liquid;
         if( !selection->target->is_container() && selection->target->is_filthy() ) {
             preview.set_flag( flag_FILTHY );

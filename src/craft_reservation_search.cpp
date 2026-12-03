@@ -35,7 +35,7 @@
 // Materialised the way form_from_map materialises it, ammo included.
 item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
 {
-    item pseudo( f->crafting_pseudo_item, calendar::turn );
+    item pseudo( f->crafting_pseudo_item, calendar::now( m.world() ) );
     if( !ccb::domains::items::has_pocket_type( pseudo,  pocket_type::MAGAZINE ) ) {
         return pseudo;
     }
@@ -46,8 +46,9 @@ item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
                            ? count_charges_in_list( &ammo->ammo->type, m.i_at( p ), ammo_id )
                            : count_charges_in_list( ammo, m.i_at( p ) );
         if( amount > 0 ) {
-            ccb::domains::items::force_insert_item( pseudo,  item( ammo_id, calendar::turn, amount ),
-                                      pocket_type::MAGAZINE );
+            ccb::domains::items::force_insert_item( pseudo,  item( ammo_id, calendar::now( m.world() ),
+                                                    amount ),
+                                                    pocket_type::MAGAZINE );
         }
     }
     return pseudo;
@@ -70,7 +71,7 @@ int provider_pseudo_quality( const provider_candidate &cand, const quality_id &q
                              const Character *who )
 {
     const item pseudo = cand.synthesized ? *cand.synthesized
-                        : item( cand.pseudo_type, calendar::turn );
+                        : item( cand.pseudo_type, calendar::now( who != nullptr ? who->world() : nullptr ) );
     return provider_quality_level( pseudo, qual, who, true );
 }
 

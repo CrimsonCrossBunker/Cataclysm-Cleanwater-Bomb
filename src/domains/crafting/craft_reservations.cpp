@@ -586,19 +586,21 @@ void craft_relocated( const item_location &landed )
         return;
     }
 
+    ccb::sim::WorldRuntime &rt = g->runtime();
     for( item *craft : crafts ) {
         const item_location craft_loc = craft == root.get_item()
                                         ? root
                                         : item_location( root, craft );
-        ccb::domains::items::set_reserved_tile( *(craft),  ccb::internal::crafting_split::craft_site_tile( craft_loc ) );
+        ccb::domains::items::set_reserved_tile( *( craft ),
+                                                ccb::internal::crafting_split::craft_site_tile( craft_loc ) );
         // A craft that had nothing to poll for gains a site lock when dropped, and the
         // lease needs a poll to refresh it.
-        if( ccb::domains::items::get_reserved_tile( *(craft) ) &&
-            ccb::domains::items::get_env_check_at( *(craft) ) == calendar::before_time_starts ) {
-            ccb::domains::items::set_env_check_at( *(craft),  calendar::turn + 1_minutes );
+        if( ccb::domains::items::get_reserved_tile( *( craft ) ) &&
+            ccb::domains::items::get_env_check_at( *( craft ) ) == calendar::before_time_starts ) {
+            ccb::domains::items::set_env_check_at( *( craft ),  calendar::now( rt ) + 1_minutes );
         }
-        g->runtime().item_wakeups()->rebuild_for_item( craft_loc );
-        if( ccb::domains::items::peek_reservation_owner_token( *(craft) ) != 0 ) {
+        rt.item_wakeups()->rebuild_for_item( craft_loc );
+        if( ccb::domains::items::peek_reservation_owner_token( *( craft ) ) != 0 ) {
             get_craft_reservations().rebuild_for_craft( craft_loc );
         }
     }

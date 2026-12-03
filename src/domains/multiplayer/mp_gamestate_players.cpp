@@ -346,6 +346,7 @@ shared_ptr_fast<npc> build_remote_player_actor( const avatar &u,
         bool &saved_in_current_dimension )
 {
     shared_ptr_fast<npc> remote = make_shared_fast<npc>();
+    remote->bind_world( u.world() );
     if( saved ) {
         const JsonObject record = json_loader::from_string( *saved ).get_object();
         remote->deserialize( record );

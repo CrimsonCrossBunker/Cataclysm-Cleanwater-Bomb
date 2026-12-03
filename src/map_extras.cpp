@@ -920,7 +920,7 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
 static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
 {
     const std::vector<item> items = item_group::items_from( Item_spawn_data_ammo_casings,
-                                    calendar::turn );
+                                    calendar::now( m.world() ) );
 
     // Spawn a pile of casings around location
     const auto spawn_casings_pile = [&m]( const tripoint_bub_ms & location,
@@ -951,7 +951,7 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
     const int num = rng( 1, 3 );
     for( int i = 0; i < num; i++ ) {
         const std::vector<item> trash =
-            item_group::items_from( Item_spawn_data_map_extra_casings, calendar::turn );
+            item_group::items_from( Item_spawn_data_map_extra_casings, calendar::now( m.world() ) );
         m.spawn_items( rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() ), trash );
     }
 
@@ -996,7 +996,7 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
         case 4: {
             const tripoint_bub_ms second_loc = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
             const std::vector<item> second_items =
-                item_group::items_from( Item_spawn_data_ammo_casings, calendar::turn );
+                item_group::items_from( Item_spawn_data_ammo_casings, calendar::now( m.world() ) );
             spawn_casings_pile( random_loc, items );
             spawn_casings_pile( second_loc, second_items );
             spawn_blood( random_loc, 3, true );
@@ -1194,7 +1194,7 @@ void apply_function( const map_extra_id &id, map &m, const tripoint_abs_sm &abs_
             break;
         }
         case map_extra_method::mapgen: {
-            mapgendata dat( project_to<coords::omt>( abs_sub ), m, 0.0f, calendar::turn,
+            mapgendata dat( project_to<coords::omt>( abs_sub ), m, 0.0f, calendar::now( m.world() ),
                             nullptr );
             applied_successfully = run_mapgen_func( extra.generator_id, dat );
             break;
@@ -1234,7 +1234,7 @@ void apply_function( const map_extra_id &id, tinymap &m, const tripoint_abs_omt 
             break;
         }
         case map_extra_method::mapgen: {
-            mapgendata dat( abs_omt, *m.cast_to_map(), 0.0f, calendar::turn,
+            mapgendata dat( abs_omt, *m.cast_to_map(), 0.0f, calendar::now( m.cast_to_map()->world() ),
                             nullptr );
             applied_successfully = run_mapgen_func( extra.generator_id, dat );
             break;

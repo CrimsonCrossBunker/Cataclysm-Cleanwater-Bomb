@@ -23,6 +23,7 @@
 #include "cached_options.h"
 #include "cata_path.h"
 #include "char_validity_check.h"
+#include "craft_reservation.h"
 #include "character.h"
 #include "clzones.h"
 #include "coordinates.h"
@@ -283,6 +284,8 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     sw.player_controls_ptr->bind_world( rt );
     sw.faction_manager_ptr->bind_world( rt );
     sw.multiplayer_session_ptr->bind_world( rt );
+    get_craft_reservations().bind_world( rt );
+    Messages::bind_world( rt );
 
     ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
 

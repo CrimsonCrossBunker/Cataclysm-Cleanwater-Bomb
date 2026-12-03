@@ -111,7 +111,7 @@ float game::natural_light_level( const int zlev ) const
     float ret = LIGHT_AMBIENT_MINIMAL;
 
     // Sunlight/moonlight related stuff
-    ret = sun_moon_light_at( calendar::turn );
+    ret = sun_moon_light_at( calendar::now( runtime() ) );
     ret *= runtime().weather()->weather_id->light_multiplier;
     ret += runtime().weather()->weather_id->light_modifier;
 
@@ -123,7 +123,7 @@ float game::natural_light_level( const int zlev ) const
     // will trump a lower one.
     if( const timed_event *e = sim_world().timed_events.get( timed_event_type::DIM ) ) {
         // timed_event_type::DIM slowly dims the natural sky level, then relights it.
-        const time_duration left = e->when - calendar::turn;
+        const time_duration left = e->when - calendar::now( runtime() );
         // timed_event_type::DIM has an occurrence date of turn + 50, so the first 25 dim it,
         if( left > 25_turns ) {
             mod_ret = std::max( static_cast<double>( mod_ret ), ( ret * ( left - 25_turns ) ) / 25_turns );
@@ -183,16 +183,18 @@ bool game::is_empty( map *here, const tripoint_abs_ms &p )
 bool game::is_in_sunlight( const tripoint_bub_ms &p )
 {
     return !is_sheltered( p ) &&
-           incident_sun_irradiance( runtime().weather()->weather_id, calendar::turn ) > irradiance::minimal;
+           incident_sun_irradiance( runtime().weather()->weather_id,
+                                    calendar::now( runtime() ) ) > irradiance::minimal;
 }
 
 bool game::is_in_sunlight( map *here, const tripoint_bub_ms &p )
 {
+    ccb::sim::WorldRuntime *rt = here != nullptr &&
+                                 here->world() != nullptr ? here->world() : &runtime();
+    const time_point now = calendar::now( rt );
     return !is_sheltered( here, p ) &&
-           incident_sun_irradiance( current_weather( *( here != nullptr &&
-                   here->world() != nullptr ? here->world() : &runtime() )->weather(), here->get_abs( p ),
-                   calendar::turn ),
-                                    calendar::turn ) > irradiance::minimal;
+           incident_sun_irradiance( current_weather( *rt->weather(), here->get_abs( p ), now ),
+                                    now ) > irradiance::minimal;
 }
 
 bool game::is_sheltered( const tripoint_bub_ms &p )

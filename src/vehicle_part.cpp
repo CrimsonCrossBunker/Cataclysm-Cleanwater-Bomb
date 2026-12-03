@@ -83,7 +83,7 @@ const item &vehicle_part::get_base() const
     return base;
 }
 
-std::vector<item> vehicle_part::get_salvageable() const
+std::vector<item> vehicle_part::get_salvageable( time_point turn ) const
 {
     std::vector<item> tmp;
     if( has_flag( vp_flag::unsalvageable_flag ) ) {
@@ -96,7 +96,7 @@ std::vector<item> vehicle_part::get_salvageable() const
     const requirement_data reqs = info().install_requirements();
     for( const auto &altercomps : reqs.get_components() ) {
         const item_comp &comp = altercomps.front();
-        item newit( comp.type, calendar::turn );
+        item newit( comp.type, turn );
         if( base.typeId() != comp.type && !newit.has_flag( flag_UNRECOVERABLE ) ) {
             int compcount = comp.count;
             ccb::domains::items::compress_charges_or_liquid( newit,  compcount );
@@ -401,7 +401,7 @@ int vehicle_part::remaining_ammo_capacity() const
     return ccb::domains::items::remaining_ammo_capacity( base );
 }
 
-int vehicle_part::ammo_set( const itype_id &ammo, int qty )
+int vehicle_part::ammo_set( const itype_id &ammo, int qty, time_point turn )
 {
     // We often check if ammo is set to see if tank is empty, if qty == 0 don't set ammo
     if( is_tank() && qty != 0 ) {
@@ -411,7 +411,7 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty )
             const int limit = item_capacity( ammo );
             // assuming "ammo" isn't really going into a magazine as this is a vehicle part
             const int amount = qty > 0 ? std::min( qty, limit ) : limit;
-            base.put_in( item( ammo, calendar::turn, amount ), pocket_type::CONTAINER );
+            base.put_in( item( ammo, turn, amount ), pocket_type::CONTAINER );
             return amount;
         }
     }

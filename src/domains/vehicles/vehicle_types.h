@@ -84,7 +84,7 @@ enum veh_coll_type : int {
 };
 
 struct smart_controller_cache {
-    time_point created = calendar::turn;
+    time_point created = calendar::turn_zero;
     time_point gas_engine_last_turned_on = calendar::start_of_cataclysm;
     bool gas_engine_shutdown_forbidden = false;
     int velocity = 0;

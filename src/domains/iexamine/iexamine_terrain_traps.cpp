@@ -541,7 +541,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
             ( *( you.world() != nullptr &&
                  you.world()->timed_events() != nullptr ? you.world()->timed_events() :
                  g->runtime().timed_events() ) ).add( timed_event_type::SPAWN_WYRMS,
-                         calendar::turn + rng( 30_seconds, 60_seconds ) );
+                         calendar::now( you.world() ) + rng( 30_seconds, 60_seconds ) );
         } else {
             none( you, examp );
             add_msg( _( "You decided to leave the petrified eye on the pedestal…" ) );
@@ -563,7 +563,8 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         here.i_clear( examp );
         ( *( you.world() != nullptr &&
              you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN,
+                     calendar::now( you.world() ) + 10_seconds );
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
         if( ccb::sim::prompts::confirm_iexamine_yn(
@@ -573,7 +574,8 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
             here.ter_set( examp, ter_t_dirt );
             ( *( you.world() != nullptr &&
                  you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-                 g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+                 g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN,
+                         calendar::now( you.world() ) + 10_seconds );
             return;
         }
         add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
@@ -687,5 +689,6 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
     add_msg( m_warning, _( "You hear the rumble of rock shifting." ) );
     ( *( you.world() != nullptr &&
          you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-         g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_SPAWN, calendar::turn + 3_turns );
+         g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_SPAWN,
+                 calendar::now( you.world() ) + 3_turns );
 }

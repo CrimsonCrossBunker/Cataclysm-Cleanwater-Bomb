@@ -233,13 +233,15 @@ float ccb::domains::character::maximum_exertion_level( const Character &char_sel
     }
 }
 
-float ccb::domains::character::exertion_adjusted_move_multiplier( const Character &char_self,  float level )
+float ccb::domains::character::exertion_adjusted_move_multiplier( const Character &char_self,
+        float level )
 {
     // The default value for level is -1.0
     // And any values we get that are negative or 0
     // will cause incorrect behavior
     if( level <= 0 ) {
-        level = char_self.metabolism().activity_history.activity( char_self.in_sleep_state() );
+        level = char_self.metabolism().activity_history.activity( calendar::now( char_self.world() ),
+                char_self.in_sleep_state() );
     }
     const float max = ccb::domains::character::maximum_exertion_level( char_self );
     if( level < max ) {

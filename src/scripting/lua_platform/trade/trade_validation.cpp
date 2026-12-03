@@ -530,7 +530,7 @@ std::optional<game_handle_error> validate_quote_header_and_participants(
             "stale_world", "The TradeQuoteToken belongs to another world"
         };
     }
-    if( to_turn<std::int64_t>( calendar::turn ) >= snapshot.expires_turn ) {
+    if( to_turn<std::int64_t>( calendar::now( snapshot.world_runtime ) ) >= snapshot.expires_turn ) {
         return game_handle_error{
             "expired_quote", "The TradeQuoteToken has passed its expiry turn"
         };

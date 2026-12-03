@@ -556,7 +556,7 @@ bool unload_item_pockets_batch( Character &you, map &here, const tripoint_bub_ms
             // Ammo belt linkage: create one link item per magazine,
             // keeping the same individual-dispersion behavior as before.
             if( ccb::domains::items::is_ammo_belt( *( it ) ) && it->type->magazine->linkage ) {
-                item link( *it->type->magazine->linkage, calendar::turn, contained->count() );
+                item link( *it->type->magazine->linkage, calendar::now( you.world() ), contained->count() );
                 zone_sorting::add_item( vpr_src, src_bub, link );
             }
             items_to_collect.push_back( contained );

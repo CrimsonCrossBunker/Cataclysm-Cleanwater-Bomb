@@ -667,13 +667,15 @@ void editmap_ui::draw_current_point_info()
                                                     here.get_abs( current_origin ).to_string() ) );
     */
     ImGui::Separator();
-    draw_symbol_and_info( terrain_type.color(), terrain_type.symbol(), draw_color,
+    draw_symbol_and_info( terrain_type.color( calendar::turn ), terrain_type.symbol( calendar::turn ),
+                          draw_color,
                           string_format( _( " Terrain: %s (#%d); move cost %d" ),
                                          terrain_type.id.str(), t.to_i(), terrain_type.movecost ) );
 
     const furn_id &f = here.furn( current_point );
     if( f.to_i() > 0 ) {
-        draw_symbol_and_info( furniture_type.color(), furniture_type.symbol(), draw_color,
+        draw_symbol_and_info( furniture_type.color( calendar::turn ),
+                              furniture_type.symbol( calendar::turn ), draw_color,
                               string_format( _( " Furniture: %s (#%d); move cost %d; move strength %d" ),
                                              furniture_type.id.str(), f.to_i(), furniture_type.movecost, furniture_type.move_str_req ) );
     }
@@ -777,13 +779,13 @@ static int symbol( const T_t &t );
 template<>
 int symbol( const ter_t &t )
 {
-    return t.symbol();
+    return t.symbol( calendar::turn );
 }
 
 template<>
 int symbol( const furn_t &t )
 {
-    return t.symbol();
+    return t.symbol( calendar::turn );
 }
 
 template<>
@@ -831,13 +833,13 @@ static nc_color color( const T_t &t );
 template<>
 nc_color color( const ter_t &t )
 {
-    return t.color();
+    return t.color( calendar::turn );
 }
 
 template<>
 nc_color color( const furn_t &t )
 {
-    return t.color();
+    return t.color( calendar::turn );
 }
 
 template<>
@@ -896,10 +898,11 @@ void apply<ter_t>( const ter_t &t, const editmap_brush &brush )
     int altb = -1;
     const ter_id &sel_ter = t.id.id();
     if( brush.shape_basic_brush == editmap_rect ) {
-        if( t.symbol() == LINE_XOXO || t.symbol() == '|' ) {
+        const time_point now = calendar::turn;
+        if( t.symbol( now ) == LINE_XOXO || t.symbol( now ) == '|' ) {
             isvert = true;
             teralt = get_alt_ter( isvert, sel_ter );
-        } else if( t.symbol() == LINE_OXOX || t.symbol() == '-' ) {
+        } else if( t.symbol( now ) == LINE_OXOX || t.symbol( now ) == '-' ) {
             teralt = get_alt_ter( isvert, sel_ter );
         }
         if( teralt != undefined_ter_id ) {

@@ -244,7 +244,7 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
                         ( *( here.world() != nullptr ? *here.world() : g->runtime() ).weather() ).get_temperature( tile ) );
             }
         } else {
-            value = here.prepare_spawn_item( tile, type, charges, calendar::turn );
+            value = here.prepare_spawn_item( tile, type, charges, calendar::now( here.world() ) );
         }
         if( value ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *value ) );
@@ -286,7 +286,9 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
     const bool marloss = flower.has_examine( iexamine::flower_marloss );
     const bool nectar = !cactus && iexamine_helper::can_drink_nectar( who );
     if( !( poppy || cactus || dahlia || marloss ) ||
-        ( !marloss && season_of_year( calendar::turn ) == WINTER ) ||
+        ( !marloss &&
+          season_of_year( calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) == WINTER )
+        ||
         ( command.drink && !nectar ) || ( nectar && !command.drink ) ||
         ( !command.pick && !command.drink ) || ( dahlia && nectar && command.pick ) ) {
         return false;
@@ -327,7 +329,7 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         if( poppy ) {
             who.add_msg_if_player( _( "You slowly suck up the nectar." ) );
             who.assign_activity( consume_activity_actor( item( itype_id( "poppy_nectar" ),
-                                 calendar::turn, 1 ) ) );
+                                 calendar::now( who.world() != nullptr ? who.world() : here.world() ), 1 ) ) );
             if( !lifetime || !context || who.pos_abs() != origin ||
                 who.mind().activity.id() != activity_id( "ACT_CONSUME" ) ) {
                 return true;
@@ -358,9 +360,9 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         if( resist < 10 ) {
             who.add_msg_if_player( m_warning, _( "This flower has a heady aroma." ) );
         }
-        const weather_sum recent = sum_conditions( *( who.world() != nullptr ? *who.world() :
-            g->runtime() ).weather(),
-            calendar::turn - 10_minutes, calendar::turn, origin );
+        const ccb::sim::WorldRuntime &rt = who.world() != nullptr ? *who.world() : g->runtime();
+        const time_point now = calendar::now( rt );
+        const weather_sum recent = sum_conditions( *rt.weather(), now - 10_minutes, now, origin );
         if( one_in( recent.rain_amount > 1 ? 6 : 3 ) && resist < 5 ) {
             who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
             who.fall_asleep( 2_hours );

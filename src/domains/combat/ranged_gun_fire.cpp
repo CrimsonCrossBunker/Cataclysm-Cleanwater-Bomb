@@ -541,7 +541,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
     const bool selected_burst = mode.full_auto() && burst_rounds > 0;
     const bool timed_burst = mode.fixed_burst() || selected_burst;
     const int planned = selected_burst ? roll_firearm_burst_rounds( *this, gun, burst_rounds )
-                        : mode.start_firing( calendar::turn );
+                        : mode.start_firing( calendar::now( world() != nullptr ? world() : here.world() ) );
     const int shots = timed_burst ? std::min( planned, ccb::domains::items::shots_remaining( gun,  here, this ) ) : planned;
     if( mode.full_auto() && !selected_burst ) {
         set_moves( std::min( get_moves(), 0 ) );

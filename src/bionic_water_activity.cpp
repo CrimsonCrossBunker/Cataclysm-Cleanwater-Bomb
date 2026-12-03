@@ -37,9 +37,9 @@ int remaining_water( const item &corpse )
             corpse.volume() / 500_ml ) ) );
 }
 
-item water_from_corpse( const item &corpse )
+item water_from_corpse( const item &corpse, const time_point &now )
 {
-    item water( itype_id( "water_clean" ), calendar::turn, remaining_water( corpse ) );
+    item water( itype_id( "water_clean" ), now, remaining_water( corpse ) );
     ccb::domains::items::set_item_temperature( water,  corpse.temperature );
     return water;
 }
@@ -120,7 +120,8 @@ std::optional<item> bionic_water_activity_actor::preview( Character &who ) const
 {
     const item_location target = resolve_bionic_water_source( who, corpse );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    return target ? std::make_optional( water_from_corpse( *target ) ) : std::nullopt;
+    return target ? std::make_optional( water_from_corpse( *target,
+                                        calendar::now( who.world() ) ) ) : std::nullopt;
 }
 
 int64_t bionic_water_activity_actor::source_uid() const
@@ -143,7 +144,7 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
         return false;
     }
     item_location target = resolve_bionic_water_source( who, corpse );
-    item water = water_from_corpse( *target );
+    item water = water_from_corpse( *target, calendar::now( who.world() ) );
     if( !water.made_of( phase_id::LIQUID ) ) {
         // The ordinary-item fallback in receive_unloaded_item does not drain
         // charges. Frozen water must retain the native liquid-handler refusal.

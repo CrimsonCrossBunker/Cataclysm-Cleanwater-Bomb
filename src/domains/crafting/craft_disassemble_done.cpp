@@ -147,7 +147,8 @@ struct disassembly_roll_output {
 
 bool populate_default_disassembly_components(
     const recipe &dis, const requirement_data &dis_requirements,
-    const item &dis_item, const int quantity, item_components &components )
+    const item &dis_item, const int quantity, item_components &components,
+    const time_point &now )
 {
     if( !components.empty() ) {
         return true;
@@ -155,7 +156,7 @@ bool populate_default_disassembly_components(
     for( const auto &altercomps : dis_requirements.get_components() ) {
         const item_comp &comp = altercomps.front();
         int compcount = comp.count;
-        item newit( comp.type, calendar::turn );
+        item newit( comp.type, now );
         if( dis_item.count_by_charges() ) {
             const int64_t total = static_cast<int64_t>( compcount ) * quantity;
             if( total < 0 || total > INT_MAX ) {
@@ -223,7 +224,8 @@ disassembly_roll_output roll_disassembly_recovery(
             if( dis_item.is_filthy() ) {
                 act_item.set_flag( flag_FILTHY );
             }
-            ccb::domains::items::set_relative_rot( act_item, ccb::domains::items::get_relative_rot( dis_item ) );
+            ccb::domains::items::set_relative_rot( act_item, ccb::domains::items::get_relative_rot( dis_item ),
+                                                   calendar::now( char_self.world() ) );
             act_item.set_owner( char_self );
             if( ret_val<item> removed = dis_item.components.remove( newit.typeId() ); removed.success() ) {
                 act_item = removed.value();
@@ -325,7 +327,9 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
     const tripoint_bub_ms loc = target.pos_bub( here );
     item dis_item = target.get_item()->components.only_item();
     item_components components = dis_item.components;
-    if( !populate_default_disassembly_components( dis, dis_requirements, dis_item, quantity, components ) ) {
+    const time_point now = calendar::now( char_self.world() );
+    if( !populate_default_disassembly_components( dis, dis_requirements, dis_item, quantity,
+            components, now ) ) {
         return {};
     }
 
@@ -439,13 +443,13 @@ void remove_ammo( item &dis_item, Character &p )
         return;
     }
     if( dis_item.is_gun() && !dis_item.ammo_current().is_null() ) {
-        item ammodrop( dis_item.ammo_current(), calendar::turn );
+        item ammodrop( dis_item.ammo_current(), calendar::now( p.world() ) );
         ammodrop.charges = dis_item.charges;
         drop_or_handle( ammodrop, p );
         dis_item.charges = 0;
     }
     if( dis_item.is_tool() && dis_item.charges > 0 && !dis_item.ammo_current().is_null() ) {
-        item ammodrop( dis_item.ammo_current(), calendar::turn );
+        item ammodrop( dis_item.ammo_current(), calendar::now( p.world() ) );
         ammodrop.charges = dis_item.charges;
         if( dis_item.ammo_current() == itype_plut_cell ) {
             ammodrop.charges /= PLUTONIUM_CHARGES;

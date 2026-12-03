@@ -90,7 +90,7 @@ int om_harvest_ter( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_id &t,
                 const std::optional<map_ter_bash_info> &bash = ter_tgt.bash;
                 if( bash ) {
                     for( const item &itm : item_group::items_from( ter_tgt.bash->drop_group,
-                            calendar::turn ) ) {
+                            calendar::now( comp.world() ) ) ) {
                         comp.companion_mission_inv.push_back( itm );
                     }
                     harvested++;
@@ -155,7 +155,7 @@ int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate
         const ter_id &t = target_bay.ter( p );
         if( t == ter_t_trunk || t == ter_t_stump ) {
             target_bay.ter_set( p, ter_t_dirt );
-            target_bay.spawn_item( p, itype_log, rng( 2, 3 ), 0, calendar::turn );
+            target_bay.spawn_item( p, itype_log, rng( 2, 3 ), 0, calendar::now( target_bay.world() ) );
             harvested++;
         }
     }

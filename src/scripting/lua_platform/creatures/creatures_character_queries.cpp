@@ -247,7 +247,7 @@ sol::table character_consumption_count(
     int count = 0;
     for( const consumption_event &event :
          character->metabolism().consumption_history ) {
-        if( event.time > calendar::turn - window &&
+        if( event.time > calendar::now( character->world() ) - window &&
             ( !item_type ||
               canonical_consumption_id( event.type_id ) == *item_type ) ) {
             ++count;

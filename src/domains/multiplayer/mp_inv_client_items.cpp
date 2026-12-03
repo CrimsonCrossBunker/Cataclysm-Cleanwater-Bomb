@@ -36,6 +36,7 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -133,14 +134,15 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
-            ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return true;
         }
     }
     item_activation_choices choices = selected_choices ? *selected_choices : item_activation_choices{};
-    if( selected_choices && !valid_item_activation_choices( *source, method, choices ) ) {
+    if( selected_choices &&
+        !valid_item_activation_choices( *source, method, choices, calendar::now( who.world() ) ) ) {
         return true;
     }
     const bool starting_fire = method == "firestarter";

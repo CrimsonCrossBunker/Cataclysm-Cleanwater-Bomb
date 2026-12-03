@@ -285,14 +285,14 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
     if( time_left > half_op_duration ) {
         if( !bps.empty() ) {
             for( const bodypart_id &bp : bps ) {
-                if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+                if( calendar::once_every( who.world(), message_freq ) && u_see && autodoc ) {
                     who.add_msg_player_or_npc( m_info,
                                                _( "The Autodoc is meticulously cutting your %s open." ),
                                                _( "The Autodoc is meticulously cutting <npcname>'s %s open." ),
                                                body_part_name_accusative( bp ) );
                 }
             }
-        } else if( calendar::once_every( message_freq ) && u_see ) {
+        } else if( calendar::once_every( who.world(), message_freq ) && u_see ) {
             who.add_msg_player_or_npc( m_info,
                                        _( "The Autodoc is meticulously cutting you open." ),
                                        _( "The Autodoc is meticulously cutting <npcname> open." ) );
@@ -306,19 +306,19 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
     } else if( result > 0 ) {
         if( !bps.empty() ) {
             for( const bodypart_id &bp : bps ) {
-                if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+                if( calendar::once_every( who.world(), message_freq ) && u_see && autodoc ) {
                     who.add_msg_player_or_npc( m_info,
                                                _( "The Autodoc is stitching your %s back up." ),
                                                _( "The Autodoc is stitching <npcname>'s %s back up." ),
                                                body_part_name_accusative( bp ) );
                 }
             }
-        } else if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+        } else if( calendar::once_every( who.world(), message_freq ) && u_see && autodoc ) {
             who.add_msg_player_or_npc( m_info,
                                        _( "The Autodoc is stitching you back up." ),
                                        _( "The Autodoc is stitching <npcname> back up." ) );
         }
-    } else if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+    } else if( calendar::once_every( who.world(), message_freq ) && u_see && autodoc ) {
         who.add_msg_player_or_npc( m_bad,
                                    _( "The Autodoc is moving erratically through the rest of its program, not actually stitching your wounds." ),
                                    _( "The Autodoc is moving erratically through the rest of its program, not actually stitching <npcname>'s wounds." ) );

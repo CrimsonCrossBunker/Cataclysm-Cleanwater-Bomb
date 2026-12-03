@@ -121,11 +121,14 @@ static const quality_id qual_BOIL( "BOIL" );
 static const trait_id trait_BURROW( "BURROW" );
 static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
 
-bool ccb::domains::character::check_eligible_containers_for_crafting( const Character &char_self,  const recipe &rec, int batch_size )
+bool ccb::domains::character::check_eligible_containers_for_crafting( const Character &char_self,
+        const recipe &rec, int batch_size )
 {
-    std::vector<const item *> conts = ccb::domains::character::get_eligible_containers_for_crafting( char_self );
-    const std::vector<item> res = rec.create_results( batch_size );
-    const std::vector<item> bps = rec.create_byproducts( batch_size );
+    std::vector<const item *> conts = ccb::domains::character::get_eligible_containers_for_crafting(
+                                          char_self );
+    const time_point now = calendar::now( char_self.world() );
+    const std::vector<item> res = rec.create_results( batch_size, nullptr, now );
+    const std::vector<item> bps = rec.create_byproducts( batch_size, now );
     std::vector<item> all;
     all.reserve( res.size() + bps.size() );
     all.insert( all.end(), res.begin(), res.end() );
@@ -311,10 +314,12 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         inv_pos = pos_bub( *here );
     }
     const uint64_t reservation_generation = get_craft_reservations().generation();
+    const time_point now = calendar::now( world() != nullptr ? world() : ( here != nullptr ?
+                                          here->world() : nullptr ) );
     if( inventory_.crafting_cache.valid
         && moves == inventory_.crafting_cache.moves
         && radius == inventory_.crafting_cache.radius
-        && calendar::turn == inventory_.crafting_cache.time
+        && now == inventory_.crafting_cache.time
         && inv_pos == inventory_.crafting_cache.position
         && reservation_generation == inventory_.crafting_cache.reservation_generation
       ) {
@@ -365,7 +370,7 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
     inventory_.crafting_cache.valid = true;
     inventory_.crafting_cache.reservation_generation = reservation_generation;
     inventory_.crafting_cache.moves = moves;
-    inventory_.crafting_cache.time = calendar::turn;
+    inventory_.crafting_cache.time = now;
     inventory_.crafting_cache.position = inv_pos;
     inventory_.crafting_cache.radius = radius;
     return *inventory_.crafting_cache.crafting_inventory;

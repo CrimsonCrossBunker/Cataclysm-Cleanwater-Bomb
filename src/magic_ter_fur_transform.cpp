@@ -72,7 +72,7 @@ void sync_plant_seed_after_furniture_transform( map &m, const tripoint_bub_ms &l
     const time_duration threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
                                     new_stage_idx );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
-                                            growth_multiplier );
+                                            growth_multiplier, calendar::now( m.world() ) );
 
     // Effective growth time is stored in base growth units.  CROP_GROWTH_SPEED only
     // affects how fast those units accumulate during natural growth, so the

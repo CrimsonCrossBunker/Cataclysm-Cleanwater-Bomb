@@ -136,11 +136,13 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
     if( here.veh_at( pos ) ) {
         return false;
     }
-    if( !calendar::once_every( 1_seconds ) ) {
+    if( !calendar::once_every( here.world(), 1_seconds ) ) {
         return false;
     }
-    int age_in_hours = to_hours<int>( ccb::domains::items::age( item_self ) );
-    age_in_hours -= static_cast<int>( static_cast<float>( item_self.burnt ) / ( item_self.volume() / 250_ml ) );
+    int age_in_hours = to_hours<int>( ccb::domains::items::age( item_self,
+                                      calendar::now( here.world() ) ) );
+    age_in_hours -= static_cast<int>( static_cast<float>( item_self.burnt ) /
+                                      ( item_self.volume() / 250_ml ) );
     if( item_self.damage_level() > 0 ) {
         age_in_hours /= ( item_self.damage_level() + 1 );
     }
@@ -148,7 +150,7 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
 
     // Arbitrary limit allowing you to take breaks to eat, instruct companions, etc., but not long enough to
     // easily be abused to keep corpses from rising as a strategy.
-    bool butchery_block = calendar::turn - ( calendar::start_of_cataclysm +
+    bool butchery_block = calendar::now( here.world() ) - ( calendar::start_of_cataclysm +
         time_duration::from_turns<double>(
             item_self.get_var( butcher_progress_time_var(), 0.0 ) ) ) < 30_minutes;
     if( age_in_hours > 6 && !butchery_block && ( rez_factor <= 0 || one_in( rez_factor ) ) ) {

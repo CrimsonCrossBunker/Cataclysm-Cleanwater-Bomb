@@ -341,9 +341,8 @@ time_point achievement::time_bound::target() const
     return epoch_to_time_point( epoch_ ) + period_;
 }
 
-achievement_completion achievement::time_bound::completed() const
+achievement_completion achievement::time_bound::completed( const time_point &now ) const
 {
-    time_point now = calendar::turn;
     switch( comparison_ ) {
         case achievement_comparison::equal:
             if( now == target() ) {
@@ -390,10 +389,9 @@ bool achievement::time_bound::becomes_false() const
     cata_fatal( "Invalid achievement_comparison" );
 }
 
-std::string achievement::time_bound::ui_text( bool is_conduct ) const
+std::string achievement::time_bound::ui_text( bool is_conduct, const time_point &now ) const
 {
-    time_point now = calendar::turn;
-    achievement_completion comp = completed();
+    achievement_completion comp = completed( now );
 
     nc_color c = color_from_completion( is_conduct, comp, false );
 
@@ -641,7 +639,7 @@ std::string enum_to_string<achievement_completion>( achievement_completion data 
 
 } // namespace io
 
-std::string achievement_state::ui_text( const achievement *ach ) const
+std::string achievement_state::ui_text( const achievement *ach, const time_point &now ) const
 {
     // First: the achievement name and description
     nc_color c = color_from_completion( ach->is_conduct(), completion, false );
@@ -662,7 +660,7 @@ std::string achievement_state::ui_text( const achievement *ach ) const
     } else {
         // Next: the time constraint
         if( ach->time_constraint() ) {
-            result += "  " + ach->time_constraint()->ui_text( ach->is_conduct() ) + "\n";
+            result += "  " + ach->time_constraint()->ui_text( ach->is_conduct(), now ) + "\n";
         }
     }
 
@@ -723,7 +721,8 @@ void achievement_tracker::set_requirement( requirement_watcher *watcher, bool is
 
     achievement_completion time_comp =
         achievement_->time_constraint() ?
-        achievement_->time_constraint()->completed() : achievement_completion::completed;
+        achievement_->time_constraint()->completed( calendar::now( tracker_->world() ) ) :
+        achievement_completion::completed;
 
     if( sorted_watchers_[false].empty() && time_comp == achievement_completion::completed &&
         !achievement_->is_conduct() ) {
@@ -744,7 +743,8 @@ void achievement_tracker::set_requirement( requirement_watcher *watcher, bool is
 bool achievement_tracker::time_is_expired() const
 {
     return achievement_->time_constraint() &&
-           achievement_->time_constraint()->completed() == achievement_completion::failed;
+           achievement_->time_constraint()->completed( calendar::now( tracker_->world() ) ) ==
+           achievement_completion::failed;
 }
 
 std::vector<cata_variant> achievement_tracker::current_values() const
@@ -765,7 +765,7 @@ std::string achievement_tracker::ui_text() const
             achievement_completion::failed,
             achievement_->time_constraint()->target(),
             current_values()
-        } .ui_text( achievement_ );
+        } .ui_text( achievement_, calendar::now( tracker_->world() ) );
     }
 
     // First: the achievement name and description
@@ -797,7 +797,8 @@ std::string achievement_tracker::ui_text() const
 
     // Next: the time constraint
     if( achievement_->time_constraint() ) {
-        result += "  " + achievement_->time_constraint()->ui_text( achievement_->is_conduct() ) +
+        const time_point now = calendar::now( tracker_->world() );
+        result += "  " + achievement_->time_constraint()->ui_text( achievement_->is_conduct(), now ) +
                   "\n";
     }
 
@@ -847,7 +848,7 @@ void achievements_tracker::report_achievement( const achievement *a, achievement
         a->id,
     achievement_state{
         comp,
-        calendar::turn,
+        calendar::now( world() ),
         tracker_it->second.current_values()
     }
     );
@@ -957,7 +958,7 @@ std::string achievements_tracker::ui_text_for( const achievement *ach ) const
 {
     auto state_it = achievements_status_.find( ach->id );
     if( state_it != achievements_status_.end() ) {
-        return state_it->second.ui_text( ach );
+        return state_it->second.ui_text( ach, calendar::now( world() ) );
     }
     auto tracker_it = trackers_.find( ach->id );
     if( tracker_it == trackers_.end() ) {

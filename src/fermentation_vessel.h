@@ -9,6 +9,7 @@
 #include "item_unload.h"
 #include "tool_activity_target.h"
 #include "type_id.h"
+#include "calendar.h"
 #include "units.h"
 
 class Character;
@@ -39,7 +40,7 @@ struct command {
 units::volume capacity( const furn_id &vessel );
 bool accepts( const furn_id &vessel, const item &input );
 time_duration duration( const furn_id &vessel, const item &input );
-int gas_days_available( const item &input );
+int gas_days_available( const item &input, const time_point &now );
 command capture( const Character &who, map &here, const tripoint_bub_ms &pos, operation action,
                  const item *batch = nullptr );
 bool execute( Character &who, map &here, const command &request );

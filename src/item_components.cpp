@@ -119,12 +119,13 @@ item item_components::get_and_remove_random_entry()
     return ret;
 }
 
-static void adjust_new_comp( item &new_comp, bool is_cooked )
+static void adjust_new_comp( item &new_comp, bool is_cooked, const time_point &now )
 {
     if( new_comp.is_comestible() && !new_comp.get_comestible()->cooks_like.is_empty() ) {
         const double relative_rot = ccb::domains::items::get_relative_rot( new_comp );
-        new_comp = item( new_comp.get_comestible()->cooks_like, ccb::domains::items::birthday( new_comp ), new_comp.charges );
-        ccb::domains::items::set_relative_rot( new_comp,  relative_rot );
+        new_comp = item( new_comp.get_comestible()->cooks_like, ccb::domains::items::birthday( new_comp ),
+                         new_comp.charges );
+        ccb::domains::items::set_relative_rot( new_comp,  relative_rot, now );
     }
 
     if( is_cooked ) {
@@ -133,7 +134,7 @@ static void adjust_new_comp( item &new_comp, bool is_cooked )
 }
 
 item_components item_components::split( const int batch_size, const size_t offset,
-                                        const bool is_cooked )
+                                        const bool is_cooked, const time_point &now )
 {
     item_components ret;
 
@@ -152,7 +153,7 @@ item_components item_components::split( const int batch_size, const size_t offse
                 return item_components();
             }
 
-            adjust_new_comp( new_comp, is_cooked );
+            adjust_new_comp( new_comp, is_cooked, now );
 
             new_comp.charges /= batch_size;
             ret.add( new_comp );
@@ -164,7 +165,7 @@ item_components item_components::split( const int batch_size, const size_t offse
 
             for( size_t i = offset; i < tvp.second.size(); i += batch_size ) {
                 item new_comp( tvp.second[i] );
-                adjust_new_comp( new_comp, is_cooked );
+                adjust_new_comp( new_comp, is_cooked, now );
                 ret.add( new_comp );
             }
         }

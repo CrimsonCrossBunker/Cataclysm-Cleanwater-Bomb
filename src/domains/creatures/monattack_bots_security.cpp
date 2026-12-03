@@ -162,8 +162,9 @@ bool mattack::photograph( monster *z )
         return true;
     }
 
-    ( *( here.world() != nullptr ? *here.world() : g->runtime() ).timed_events() ).add(
-        timed_event_type::ROBOT_ATTACK, calendar::turn + rng( 15_turns, 30_turns ),
+    ccb::sim::WorldRuntime &rt = here.world() != nullptr ? *here.world() : g->runtime();
+    ( *rt.timed_events() ).add(
+        timed_event_type::ROBOT_ATTACK, calendar::now( rt ) + rng( 15_turns, 30_turns ),
         0, player_character.pos_abs() );
     z->add_effect( effect_source::empty(), effect_eyebot_assisted, 6_hours );
     z->add_effect( effect_source::empty(), effect_eyebot_depleted, 1_minutes, true, 0 );
@@ -369,7 +370,7 @@ bool mattack::searchlight( monster *z )
         init_searchlight_lamps( z, here, pos, zpos, max_lamp_count );
     }
 
-    if( calendar::once_every( 10_minutes ) ) {
+    if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 10_minutes ) ) {
         bool generator_ok = false;
         for( int x = zpos.x() - 24; x < zpos.x() + 24; x++ ) {
             for( int y = zpos.y() - 24; y < zpos.y() + 24; y++ ) {
@@ -453,7 +454,7 @@ bool mattack::copbot( monster *z )
 bool mattack::generator( monster *z )
 {
     sounds::sound( z->pos_bub(), 100, sounds::sound_t::activity, "hmmmm" );
-    if( calendar::once_every( 1_minutes ) && z->get_hp() < z->get_hp_max() ) {
+    if( calendar::once_every( z->world(), 1_minutes ) && z->get_hp() < z->get_hp_max() ) {
         z->heal( 1 );
     }
 

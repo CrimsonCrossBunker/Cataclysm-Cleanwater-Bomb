@@ -173,8 +173,8 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
     if( stage == DO ) {
         //to end this activity, THINK stage must resolve all zone tiles
-        if( zero_move_turn != calendar::turn ) {
-            zero_move_turn = calendar::turn;
+        if( zero_move_turn != calendar::now( you.world() ) ) {
+            zero_move_turn = calendar::now( you.world() );
             zero_move_dispatches = 0;
         }
         const int moves_before = you.get_moves();

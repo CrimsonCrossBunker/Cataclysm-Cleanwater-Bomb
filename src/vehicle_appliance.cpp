@@ -399,7 +399,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
         if( kind == "AUTO_COOKER" ) {
             reset_cooking( i );
         } else {
-            ccb::domains::items::set_age( i,  0_turns );
+            ccb::domains::items::set_age( i,  0_turns, calendar::now( here.world() ) );
         }
     }
     if( kind == "AUTOCLAVE" || needs_detergent( kind ) ) {

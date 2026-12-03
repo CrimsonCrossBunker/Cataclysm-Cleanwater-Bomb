@@ -877,7 +877,7 @@ scent_trace overmapbuffer::scent_at( const tripoint_abs_omt &p )
 void overmapbuffer::set_scent( const tripoint_abs_omt &loc, int strength )
 {
     const overmap_with_local_coords om_loc = get_om_global( loc );
-    scent_trace new_scent( calendar::turn, strength );
+    scent_trace new_scent( calendar::now( world() ), strength );
     om_loc.om->set_scent( loc, new_scent );
 }
 
@@ -1840,6 +1840,7 @@ void overmapbuffer::clear_camps( const point_abs_omt &p )
 void overmapbuffer::insert_npc( const shared_ptr_fast<npc> &who )
 {
     cata_assert( who );
+    who->bind_world( world() );
     const character_id id = who->getID();
     if( id.is_valid() ) {
         // Remove every other loaded instance before inserting a replacement.

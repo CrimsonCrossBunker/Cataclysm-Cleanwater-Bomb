@@ -28,6 +28,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
+#include "calendar.h"
 
 void salvage_selection::serialize( JsonOut &out ) const
 {
@@ -82,17 +83,18 @@ bool query_item_activation_choices( const item_location &location, const std::st
     if( method.empty() ) {
         return supports_owned_item_activation( source, method );
     }
+    ccb::sim::WorldRuntime *rt = g != nullptr ? &g->runtime() : nullptr;
     if( method == "LUMBER" ) {
-        return query_lumber_choices( g->runtime().u(), choices );
+        return query_lumber_choices( rt->u(), choices );
     }
     if( method == "link_up" ) {
         const use_function *use = source.type->get_use( method );
         const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
         cable_link_selection selection;
-        avatar &you = g->runtime().u();
+        avatar &you = rt->u();
         map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
                     ? you.world()->current_map()
-                    : g->runtime().current_map();
+                    : rt->current_map();
         if( !link || !link->query_cable_link_choices( you, here, location, selection ) ) {
             return false;
         }
@@ -100,7 +102,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
         return true;
     }
     if( method == "REMOTEVEH" ) {
-        return query_remote_vehicle_choices( g->runtime().u(), source, choices );
+        return query_remote_vehicle_choices( rt->u(), source, choices );
     }
     if( method == "RADIOCONTROL" ) {
         const int choice = iuse::query_radiocontrol( source );
@@ -108,19 +110,20 @@ bool query_item_activation_choices( const item_location &location, const std::st
             return false;
         }
         choices.radio = choice;
-        return valid_item_activation_choices( source, method, choices );
+        return valid_item_activation_choices( source, method, choices, calendar::now( rt ) );
     }
     const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     if( method == "salvage" ) {
         const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
-        return actor && actor->query_salvage_choices( g->runtime().u(), source, choices );
+        return actor && actor->query_salvage_choices( rt->u(), source, choices );
     }
     return use && use->get_actor_ptr() && use->get_actor_ptr()->query_activation_choices( choices );
 }
 
 bool valid_item_activation_choices( const item &source, const std::string &method,
-                                    const item_activation_choices &choices )
+                                    const item_activation_choices &choices,
+                                    const time_point &now )
 {
     if( choices.cable_link && method != "link_up" ) {
         return false;
@@ -130,7 +133,8 @@ bool valid_item_activation_choices( const item &source, const std::string &metho
     }
     const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
-    return use && use->get_actor_ptr() && use->get_actor_ptr()->valid_activation_choices( choices );
+    return use && use->get_actor_ptr() &&
+           use->get_actor_ptr()->valid_activation_choices( choices, now );
 }
 
 static bool activate_owned_item( Character &who, item_location source,
@@ -144,8 +148,9 @@ static bool activate_owned_item( Character &who, item_location source,
     const character_action_guard lifetime( who );
     if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||
-        ( examine_pry ? ccb::domains::items::get_quality( *(source),  quality_id( "PRY" ) ) < 1 :
-          !valid_item_activation_choices( *source, method, choices ) ) || source->is_broken() ||
+        ( examine_pry ? ccb::domains::items::get_quality( *( source ),  quality_id( "PRY" ) ) < 1 :
+          !valid_item_activation_choices( *source, method, choices, calendar::now( who.world() ) ) ) ||
+        source->is_broken() ||
         who.has_effect( efftype_id( "incorporeal" ) ) || !here.inbounds( target ) ||
         rl_dist( who.pos_abs(), target ) > 1 ||
         ( !source->is_owned_by( who, true ) && !allow_theft ) ) {

@@ -91,13 +91,16 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
 {
     static time_point last_alc_dream = calendar::turn_zero;
     static time_point last_dia_dream = calendar::turn_zero;
-    const bool recent_dream = ( is_alcohol && ( calendar::turn - last_alc_dream < 2_hours ) ) ||
-                              ( !is_alcohol && ( calendar::turn - last_dia_dream < 2_hours ) );
+    const bool recent_dream = ( is_alcohol &&
+                                ( calendar::now( u.world() ) - last_alc_dream < 2_hours ) ) ||
+                              ( !is_alcohol && ( calendar::now( u.world() ) - last_dia_dream < 2_hours ) );
     const morale_type morale_type = is_alcohol ? morale_craving_alcohol :
                                     morale_craving_diazepam;
     bool ret = false;
-    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
-    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction",
+            "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction",
+            "Addiction", -1 );
     if( x_in_y( in, to_turns<int>( 2_hours ) ) ) {
         u.mod_daily_health( -1, -in * 10 );
         ret = true;
@@ -113,9 +116,9 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
         ret = true;
         if( u.in_sleep_state() ) {
             if( is_alcohol ) {
-                last_alc_dream = calendar::turn;
+                last_alc_dream = calendar::now( u.world() );
             } else {
-                last_dia_dream = calendar::turn;
+                last_dia_dream = calendar::now( u.world() );
             }
         }
     } else if( rng( 8, 300 ) < in && ( !u.in_sleep_state() || !recent_dream ) ) {
@@ -130,9 +133,9 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
         ret = true;
         if( u.in_sleep_state() ) {
             if( is_alcohol ) {
-                last_alc_dream = calendar::turn;
+                last_alc_dream = calendar::now( u.world() );
             } else {
-                last_dia_dream = calendar::turn;
+                last_dia_dream = calendar::now( u.world() );
             }
         }
     } else if( !u.has_effect( effect_hallu ) && rng( 10, 1600 ) < in ) {
@@ -146,8 +149,9 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
 {
     static time_point last_coke_dream = calendar::turn_zero;
     static time_point last_crack_dream = calendar::turn_zero;
-    const bool recent_dream = ( is_crack && ( calendar::turn - last_crack_dream < 2_hours ) ) ||
-                              ( !is_crack && ( calendar::turn - last_coke_dream < 2_hours ) );
+    const bool recent_dream = ( is_crack &&
+                                ( calendar::now( u.world() ) - last_crack_dream < 2_hours ) ) ||
+                              ( !is_crack && ( calendar::now( u.world() ) - last_coke_dream < 2_hours ) );
     const std::string cur_msg =
         !is_crack ?
         ( u.in_sleep_state() ? "addict_coke_asleep" : "addict_coke_awake" ) :
@@ -163,9 +167,9 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
         ret = true;
         if( u.in_sleep_state() ) {
             if( is_crack ) {
-                last_crack_dream = calendar::turn;
+                last_crack_dream = calendar::now( u.world() );
             } else {
-                last_coke_dream = calendar::turn;
+                last_coke_dream = calendar::now( u.world() );
             }
         }
     };
@@ -198,9 +202,10 @@ static bool nicotine_effect( Character &u, addiction &add )
     static time_point last_dream = calendar::turn_zero;
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
-    if( one_in( 2000 - 20 * in ) && ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+    if( one_in( 2000 - 20 * in ) && ( !u.in_sleep_state() ||
+                                      calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const bool strong = rng( 0, 6 ) < in;
         const std::string msg =
@@ -237,9 +242,10 @@ static bool cannabis_effect( Character &u, addiction &add )
 
     bool ret = false;
 
-    if( x_in_y( in, 80 ) && ( !u.in_sleep_state() || calendar::turn - last_dream > 3_hours ) ) {
+    if( x_in_y( in, 80 ) && ( !u.in_sleep_state() ||
+                              calendar::now( u.world() ) - last_dream > 3_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const bool strong = rng( 0, 14 ) < in;
         const std::string msg =
@@ -307,7 +313,7 @@ static bool opiate_effect( Character &u, addiction &add )
     }
     static time_point last_dream = calendar::turn_zero;
     const int in = std::min( 20, add.intensity );
-    if( calendar::once_every( time_duration::from_turns( 100 - in * 4 ) ) &&
+    if( calendar::once_every( u.world(), time_duration::from_turns( 100 - in * 4 ) ) &&
         u.get_painkiller() > 20 - in ) {
         // Tolerance increases!
         u.mod_painkiller( -1 );
@@ -328,9 +334,9 @@ static bool opiate_effect( Character &u, addiction &add )
         u.mod_daily_health( -1, -in * 30 );
     }
     if( one_in( 20 ) && dice( 2, 20 ) < in &&
-        ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+        ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const std::string msg =
             u.in_sleep_state() ? "addict_opiate_mild_asleep" : "addict_opiate_mild_awake";
@@ -339,9 +345,9 @@ static bool opiate_effect( Character &u, addiction &add )
         u.add_morale( morale_craving_opiate, -40, -10 * in );
         u.add_effect( effect_shakes, 2_minutes + in * 30_seconds );
     } else if( one_in( 20 ) && dice( 2, 30 ) < in &&
-               ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+               ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const std::string msg =
             u.in_sleep_state() ? "addict_opiate_strong_asleep" : "addict_opiate_strong_awake";
@@ -377,9 +383,10 @@ static bool amphetamine_effect( Character &u, addiction &add )
         u.mod_daily_health( -1, -in );
         ret = true;
     }
-    if( dice( 2, 100 ) < in && ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+    if( dice( 2, 100 ) < in && ( !u.in_sleep_state() ||
+                                 calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_mild_asleep" : "addict_amphetamine_mild_awake";
@@ -388,9 +395,9 @@ static bool amphetamine_effect( Character &u, addiction &add )
         u.add_morale( morale_craving_speed, -25, -20 * in );
         ret = true;
     } else if( one_in( 10 ) && dice( 2, 80 ) < in &&
-               ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+               ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_strong_asleep" : "addict_amphetamine_strong_awake";
@@ -400,9 +407,9 @@ static bool amphetamine_effect( Character &u, addiction &add )
         u.add_effect( effect_shakes, in * 2_minutes );
         ret = true;
     } else if( one_in( 50 ) && dice( 2, 100 ) < in &&
-               ( !u.in_sleep_state() || calendar::turn - last_dream > 2_hours ) ) {
+               ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
-            last_dream = calendar::turn;
+            last_dream = calendar::now( u.world() );
         }
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_paralysis_asleep" : "addict_amphetamine_paralysis_awake";
