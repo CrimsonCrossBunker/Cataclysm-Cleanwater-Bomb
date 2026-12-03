@@ -21,6 +21,15 @@ float water_wave_height( vec2 position, vec2 flow, float time, float amplitude, 
     return height * amplitude;
 }
 
+float water_surface_wave_height( vec2 position, vec2 flow, float time, float amplitude,
+                                 float wind, float depth )
+{
+    // Wave troughs fade out over the shore instead of crossing above-water ground.
+    // The 0.18 shallow depth exceeds the largest possible wave displacement.
+    float clearance = smoothstep( 0.0, 0.18, depth );
+    return water_wave_height( position, flow, time, amplitude * clearance, wind );
+}
+
 vec2 water_rain_gradient( vec2 position, float time, float strength )
 {
     if( strength < 0.001 ) {

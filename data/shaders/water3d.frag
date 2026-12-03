@@ -7,6 +7,8 @@
 layout(set = 2, binding = 0) uniform sampler2D scene_tex;
 layout(set = 2, binding = 1) uniform sampler2D depth_tex;
 layout(set = 2, binding = 2) uniform sampler2D material_tex;
+layout(set = 2, binding = 3) uniform sampler2D height_tex;
+layout(set = 2, binding = 4) uniform sampler2D grid_material_tex;
 
 layout(set = 3, binding = 0) uniform WaterUBO {
     mat4 view_proj;
@@ -22,7 +24,10 @@ layout(set = 3, binding = 0) uniform WaterUBO {
     vec4 weather_params; // x = fog strength, y = rain strength
     vec4 flow;          // xy = world wind direction, z = normalized speed
     vec4 sunlight_color; // rgb = direct sun tint, w = direct-light gain
+    vec4 height_mapping;
 };
+
+#include "heightfield3d.glsl"
 
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 out_color;
@@ -148,6 +153,8 @@ void main()
     float view_depth = linear_depth( depth );
     vec3 position = world_position( v_uv, depth );
     vec2 world_xy = position.xy + cloud_mapping.xy;
+    float water_depth = height_mapping.w > 0.5 ? terrain_water_depth_at( position.xy ) : 0.0;
+    float absorption = 1.0 - exp( -water_depth * 2.2 );
     vec3 normal = water_wave_normal( world_xy, flow.xy, water_params.x, water_params.y,
                                      flow.z, weather_params.y );
     vec3 view_direction = normalize( position - eye_pos.xyz );
@@ -161,7 +168,8 @@ void main()
     if( refracted_scene_depth >= view_depth - 0.03 ) {
         refracted = texture( scene_tex, refracted_uv ).rgb;
     }
-    vec3 base = refracted * vec3( 0.82, 0.93, 0.96 );
+    vec3 absorption_tint = mix( vec3( 0.82, 0.93, 0.96 ), vec3( 0.42, 0.68, 0.78 ), absorption );
+    vec3 base = refracted * absorption_tint;
 
     vec3 reflected_direction = normalize( reflect( view_direction, normal ) );
     vec3 reflected_sun;

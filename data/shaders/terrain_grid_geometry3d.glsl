@@ -53,17 +53,17 @@ terrain_grid_vertex_data decode_terrain_grid_vertex( int vertex_index )
     result.flags = 0.0;
     if( !side ) {
         result.world = vec3( world_xy,
-                             height_mapping.z + terrain_tile_corner_height( tile, world_xy ) );
+                             height_mapping.z + terrain_bed_corner_height( tile, world_xy ) );
         result.uv = local;
-        result.normal = terrain_tile_normal( tile, world_xy );
+        result.normal = terrain_bed_normal( tile, world_xy );
         return result;
     }
 
     ivec2 step = directions[direction];
-    result.flags = texelFetch( grid_material_tex, ivec2( tile.x * 4 + 2, tile.y ), 0 ).x;
+    result.flags = texelFetch( grid_material_tex, ivec2( tile.x * 5 + 2, tile.y ), 0 ).x;
     ivec2 neighbour_tile = tile + step;
-    float top_z = terrain_tile_corner_height( tile, world_xy );
-    float neighbour_z = terrain_tile_corner_height( neighbour_tile, world_xy );
+    float top_z = terrain_bed_corner_height( tile, world_xy );
+    float neighbour_z = terrain_bed_corner_height( neighbour_tile, world_xy );
     float bottom_z = min( top_z, neighbour_z );
     result.world = vec3( world_xy, height_mapping.z + ( top ? top_z : bottom_z ) );
     result.uv = vec2( float( end ), top ? 0.0 : ( top_z - bottom_z ) / max( params.y, 0.001 ) );

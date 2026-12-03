@@ -141,15 +141,32 @@ constexpr int TERRAIN_HEIGHT_ORIGIN = -FAR_SUBMAP_RADIUS - TERRAIN_HEIGHT_MARGIN
 constexpr size_t TERRAIN_HEIGHT_SAMPLE_COUNT = static_cast<size_t>( TERRAIN_HEIGHT_SIZE ) *
         TERRAIN_HEIGHT_SIZE;
 constexpr size_t TERRAIN_HEIGHT_BYTES = TERRAIN_HEIGHT_SAMPLE_COUNT * sizeof( float );
-constexpr int TERRAIN_GRID_MATERIAL_FLOATS = 16;
+constexpr int TERRAIN_GRID_MATERIAL_FLOATS = 20;
 constexpr size_t TERRAIN_GRID_MATERIAL_BYTES = TERRAIN_HEIGHT_SAMPLE_COUNT *
         TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
 // Adjacent display-height differences above this become vertical soil faces.
 // 0.75 display units is about 1.15 metres at the current elevation scale.
 constexpr float TERRAIN_CLIFF_HEIGHT_DIFF = 0.75f;
 constexpr float TERRAIN_CLIFF_EPSILON = 0.001f;
+// The water surface stays on the natural terrain height. These offsets lower
+// only its bed, leaving room for wave troughs and readable shallow/deep slopes.
+constexpr float SHALLOW_WATER_DEPTH = 0.18f;
+constexpr float DEEP_WATER_DEPTH = 0.65f;
 constexpr int WATER_FLAG = 1 << 14;
 constexpr int SHADOW_ONLY_FLAG = 1 << 15;
+
+float terrain_water_depth( const ter_t &terrain )
+{
+    const bool water = terrain.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
+                       terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
+                       terrain.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ||
+                       terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER );
+    if( !water ) {
+        return 0.0f;
+    }
+    return terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ? DEEP_WATER_DEPTH :
+           SHALLOW_WATER_DEPTH;
+}
 
 struct terrain_height_state {
     bool enabled = false;
@@ -1328,7 +1345,7 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         ci.type = SDL_GPU_TEXTURETYPE_2D;
         ci.format = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
         ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        ci.width = TERRAIN_HEIGHT_SIZE * 4;
+        ci.width = TERRAIN_HEIGHT_SIZE * 5;
         ci.height = TERRAIN_HEIGHT_SIZE;
         ci.layer_count_or_depth = 1;
         ci.num_levels = 1;
@@ -1417,13 +1434,13 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
     SDL_GPUTextureTransferInfo material_src{};
     material_src.transfer_buffer = slot.terrain_grid_material_tb;
     material_src.offset = static_cast<Uint32>( material_offset );
-    material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 4;
+    material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 5;
     material_src.rows_per_layer = TERRAIN_HEIGHT_SIZE;
     SDL_GPUTextureRegion material_dst{};
     material_dst.texture = slot.terrain_grid_material_tex;
-    material_dst.x = g_terrain_grid.min_x * 4;
+    material_dst.x = g_terrain_grid.min_x * 5;
     material_dst.y = g_terrain_grid.min_y;
-    material_dst.w = width * 4;
+    material_dst.w = width * 5;
     material_dst.h = height;
     material_dst.d = 1;
     SDL_UploadToGPUTexture( copy, &material_src, &material_dst, false );
@@ -2622,7 +2639,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *post_bloom_fs = load_shader( device, "tonemap3d_bloom.frag",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
     SDL_GPUShader *water_fs = load_shader( device, "water3d.frag",
-                                           SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3 );
+                                           SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5 );
     SDL_GPUShader *precipitation_vs = load_shader( device, "precipitation3d.vert",
                                       SDL_GPU_SHADERSTAGE_VERTEX, 1 );
     SDL_GPUShader *precipitation_fs = load_shader( device, "precipitation3d.frag",
@@ -3512,7 +3529,8 @@ std::vector<Uint32> &terrain_grid_bucket_for( SDL_Texture *atlas )
     return g_terrain_grid.buckets[index].indices;
 }
 
-void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade )
+void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade,
+                                  const float water_depth = 0.0f )
 {
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
@@ -3534,6 +3552,7 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     }
     out[14] = 1.0f;
     out[15] = static_cast<float>( g_terrain_grid.serial );
+    out[16] = std::max( water_depth, 0.0f );
     g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
     g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
     g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
@@ -3545,7 +3564,7 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
                        const bool ghost = false, const float saturation = 1.0f,
                        const bool memory = false, const bool lod = false,
                        const std::array<float, 4> &emission = {}, const bool water = false,
-                       const graded_surface *grade = nullptr )
+                       const graded_surface *grade = nullptr, const float water_depth = 0.0f )
 {
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
@@ -3569,7 +3588,7 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     out[9] = emission[0];
     out[10] = emission[1];
     out[11] = emission[2];
-    register_grid_ground_height( dx, dy, grade );
+    register_grid_ground_height( dx, dy, grade, water_depth );
 
     const Uint32 v00 = cell * 4;
     const Uint32 v10 = v00 + 1;
@@ -3585,18 +3604,50 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     ++g_profile.height_instances;
 }
 
+float terrain_grid_water_depth( const int x, const int y )
+{
+    if( !terrain_height_enabled() ) {
+        return 0.0f;
+    }
+    const int cx = std::clamp( x, 0, TERRAIN_HEIGHT_SIZE - 2 );
+    const int cy = std::clamp( y, 0, TERRAIN_HEIGHT_SIZE - 2 );
+    const size_t material = ( static_cast<size_t>( cy ) * TERRAIN_HEIGHT_SIZE + cx ) *
+                            TERRAIN_GRID_MATERIAL_FLOATS;
+    const float *data = g_terrain_grid.materials.data() + material;
+    return data[14] > 0.5f ? std::max( data[16], 0.0f ) : 0.0f;
+}
+
+// CPU counterpart of terrain_water_depth_at. Tile-centre depths interpolate
+// across shared edges, so shallow/deep transitions stay continuous on both sides.
+float sample_terrain_water_depth( const float x, const float y )
+{
+    const float gx = x - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    const float gy = y - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    const int x0 = static_cast<int>( std::floor( gx ) );
+    const int y0 = static_cast<int>( std::floor( gy ) );
+    const float fx = gx - std::floor( gx );
+    const float fy = gy - std::floor( gy );
+    const float top = terrain_grid_water_depth( x0, y0 ) * ( 1.0f - fx ) +
+                      terrain_grid_water_depth( x0 + 1, y0 ) * fx;
+    const float bottom = terrain_grid_water_depth( x0, y0 + 1 ) * ( 1.0f - fx ) +
+                         terrain_grid_water_depth( x0 + 1, y0 + 1 ) * fx;
+    return top * ( 1.0f - fy ) + bottom * fy;
+}
+
 float terrain_grid_corner_height( const int x, const int y, const int corner_x, const int corner_y )
 {
+    const float world_x = static_cast<float>( x + TERRAIN_HEIGHT_ORIGIN + corner_x );
+    const float world_y = static_cast<float>( y + TERRAIN_HEIGHT_ORIGIN + corner_y );
+    float height = sample_terrain_height( world_x, world_y );
     if( x >= 0 && y >= 0 && x + 1 < TERRAIN_HEIGHT_SIZE && y + 1 < TERRAIN_HEIGHT_SIZE ) {
         const size_t material = ( static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x ) *
                                 TERRAIN_GRID_MATERIAL_FLOATS;
         const float *data = g_terrain_grid.materials.data() + material;
         if( data[14] > 0.5f && data[13] > 0.5f ) {
-            return data[12];
+            height = data[12];
         }
     }
-    return sample_terrain_height( static_cast<float>( x + TERRAIN_HEIGHT_ORIGIN + corner_x ),
-                                  static_cast<float>( y + TERRAIN_HEIGHT_ORIGIN + corner_y ) );
+    return height - sample_terrain_water_depth( world_x, world_y );
 }
 
 void build_terrain_cliffs()
@@ -3788,6 +3839,14 @@ void mark_terrain_height( std::vector<float> &out )
     if( out.size() >= stride ) {
         out[out.size() - stride + 14] += static_cast<float>( TERRAIN_HEIGHT_FLAG );
         ++g_profile.height_instances;
+    }
+}
+
+void mark_water_surface( std::vector<float> &out )
+{
+    constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
+    if( out.size() >= stride ) {
+        out[out.size() - stride + 14] += static_cast<float>( WATER_FLAG );
     }
 }
 
@@ -4469,10 +4528,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         bool no_floor = false;
         bool draw_floor = false;
         bool floor_overlay = false;
+        bool ground_background = false;
         bool is_tree = false;
         bool is_shrub = false;
         bool is_wall = false;
         bool is_water = false;
+        float water_depth = 0.0f;
         bool sun_transparent = false;
         bool sun_portal = false;
     };
@@ -4495,10 +4556,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         traits.draw_floor = !traits.no_floor && !skip_untextured_terrain_surface( t );
         traits.is_tree = t.has_flag( "TREE" );
         traits.is_shrub = t.has_flag( "SHRUB" );
-        traits.is_water = t.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
-                          t.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
-                          t.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ||
-                          t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER );
+        traits.water_depth = terrain_water_depth( t );
+        traits.is_water = traits.water_depth > 0.0f;
         const bool is_panel = door_or_window( t ) || wall_opening( t );
         const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
         const bool is_upright = upright_equipment_terrain( t );
@@ -4512,6 +4571,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         lookup_sprite_layers_3d( tiles, id.id().str(), TILE_CATEGORY::TERRAIN, p,
                                  subtile, rota, traits.is_wall, layers );
         traits.ground_sprite = layers.bg_tex ? layers.bg : layers.fg;
+        traits.ground_background = layers.bg_tex;
         traits.ground_sprite.u0 = traits.ground_sprite.gu0;
         traits.ground_sprite.v0 = traits.ground_sprite.gv0;
         traits.ground_sprite.u1 = traits.ground_sprite.gu1;
@@ -4546,15 +4606,32 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( traits.draw_floor && count < MAX_DRAW_INSTANCES )
         {
             const auto &color = traits.ground_color;
-            if( deform_floor && !traits.is_water ) {
+            const bool separate_water_surface = deform_floor && traits.is_water && traits.floor_overlay;
+            if( deform_floor && traits.is_water ) {
+                sprite_info bed_sprite = traits.ground_background ? traits.ground_sprite :
+                                           g_cliff_sprite;
+                bed_sprite.u0 = bed_sprite.gu0;
+                bed_sprite.v0 = bed_sprite.gv0;
+                bed_sprite.u1 = bed_sprite.gu1;
+                bed_sprite.v1 = bed_sprite.gv1;
+                const auto &bed_color = traits.ground_background ? color : g_cliff_color;
+                push_grid_ground( d.x, d.y, bed_sprite, bed_color[0], bed_color[1], bed_color[2],
+                                  0, false, 1.0f, false, true, {}, false, grade, traits.water_depth );
+            }
+            if( separate_water_surface ) {
+                // The foreground below is the sole surface. The old background
+                // plane would occlude every wave trough just 0.005 units down.
+            } else if( deform_floor && !traits.is_water ) {
                 push_grid_ground( d.x, d.y, traits.ground_sprite, color[0], color[1], color[2],
                                   0, false, 1.0f, false, true, {}, false, grade );
             } else if( deform_floor ) {
-                register_grid_ground_height( d.x, d.y, grade );
                 std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.ground_sprite.atlas );
                 push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
                                    wz - 0.001f, 1.0f, 1.0f, 1.0f, traits.ground_sprite,
                                    color[0], color[1], color[2], true );
+                if( traits.is_water ) {
+                    mark_water_surface( v );
+                }
                 mark_terrain_height( v );
             } else {
                 std::vector<float> &v = bucket_for( MODE_BOX, traits.ground_sprite.atlas );
@@ -4562,7 +4639,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK,
                                    traits.ground_sprite, color[0], color[1], color[2], true );
             }
-            ++count;
+            if( !separate_water_surface ) {
+                ++count;
+            }
             drew = true;
         }
         if( traits.floor_overlay && count < MAX_DRAW_INSTANCES )
@@ -4573,6 +4652,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                wz + 0.004f, 1.0f, 1.0f, 1.0f, traits.object_sprite,
                                color[0], color[1], color[2] );
             if( deform_floor ) {
+                if( traits.is_water ) {
+                    mark_water_surface( v );
+                }
                 mark_terrain_height( v );
             }
             ++count;
@@ -5337,10 +5419,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 const bool deform_floor = terrain_height_enabled() && p.z() == 0;
                 const std::array<float, 4> terrain_emission = emission_from_light(
                             t->light_emitted, t->light_color );
-                const bool is_water = t->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
-                                      t->has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
-                                      t->has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ||
-                                      t->has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER );
+                const float water_depth = terrain_water_depth( *t );
+                const bool is_water = water_depth > 0.0f;
                 // A floor-blocked cell exposes only its wall face. The shared
                 // classifier and wall-specific light query must both pass;
                 // nothing else in this cell becomes visible through this path.
@@ -5561,7 +5641,24 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     // the base-id / wood-floor fallbacks have no connection
                     // rotation: only a shaped fg sprite carries one
                     const int ground_rot4 = ( !btex && !dtex ) ? frot4 : 0;
-                    if( plain_floor && !btex && !dtex && ground_spr.has_transparency ) {
+                    const bool separate_water_surface = deform_floor && is_water && plain_floor &&
+                                                        ftex && btex && !roof_unseen && !ghost;
+                    if( deform_floor && is_water ) {
+                        sprite_info bed_sprite = btex ? ground_spr : g_cliff_sprite;
+                        bed_sprite.u0 = bed_sprite.gu0;
+                        bed_sprite.v0 = bed_sprite.gv0;
+                        bed_sprite.u1 = bed_sprite.gu1;
+                        bed_sprite.v1 = bed_sprite.gv1;
+                        const float br = btex ? gr : g_cliff_color[0];
+                        const float bg = btex ? gg : g_cliff_color[1];
+                        const float bb = btex ? gb : g_cliff_color[2];
+                        push_grid_ground( dx, dy, bed_sprite, br, bg, bb, 0, ghost, tone.sat,
+                                          false, false, {}, false, active_grade, water_depth );
+                    }
+                    if( separate_water_surface ) {
+                        // The foreground below is the sole surface. Keeping the
+                        // old opaque background here cuts every wave trough into stripes.
+                    } else if( plain_floor && !btex && !dtex && ground_spr.has_transparency ) {
                         // transparent floor sprite with no bg (roof corner trim):
                         // a flat cutout quad — a box's side faces would sample the
                         // sprite's transparent rows and leave dark seams
@@ -5589,14 +5686,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, ghost, tone.sat,
                                               false, false, terrain_emission, false, active_grade );
                         } else if( deform_floor ) {
-                            register_grid_ground_height( dx, dy, active_grade );
                             std::vector<float> &v = bucket_for( MODE_FLATQUAD,
                                                                 ground_tex ? gspr.atlas : nullptr );
                             push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
                                            wz - 0.001f, 1.0f, 1.0f, 1.0f, gspr,
                                            gr, gg, gb, true, ground_rot4, false, -1.0f, ghost,
                                            tone.sat, false, false, false, 0, terrain_emission,
-                                           is_water && !btex && !dtex );
+                                           is_water );
                             mark_terrain_height( v );
                         } else {
                             std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
@@ -8343,8 +8439,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         std::array<float, 4> weather_params;
         std::array<float, 4> flow;
         std::array<float, 4> sunlight_color;
+        std::array<float, 4> height_mapping;
     };
-    static_assert( sizeof( water_uniforms ) == 16 * 16, "water fragment UBO must match std140" );
+    static_assert( sizeof( water_uniforms ) == 17 * 16, "water fragment UBO must match std140" );
     water_uniforms water_ub{};
     water_ub.view_proj = mvp;
     water_ub.eye_pos = sky_ub.eye_pos;
@@ -8363,6 +8460,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     };
     water_ub.weather_params = { fog_strength, weather_state.rain, 0.0f, 0.0f };
     water_ub.flow = uniforms.water_flow;
+    water_ub.height_mapping = uniforms.height_mapping;
 
     // fragment-shader uniforms: the camera->player occlusion mask. walls and
     // roofs on the eye-to-player segment fade out with a soft dithered edge so
@@ -9241,14 +9339,20 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         water_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
         SDL_GPURenderPass *water_pass = SDL_BeginGPURenderPass( cmd, &water_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( water_pass, g_ctx.water_pipeline );
-        SDL_GPUTextureSamplerBinding water_samplers[3]{};
+        SDL_GPUTextureSamplerBinding water_samplers[5]{};
         water_samplers[0].texture = slot.hdr_tex;
         water_samplers[0].sampler = g_ctx.linear_sampler;
         water_samplers[1].texture = slot.depth_tex;
         water_samplers[1].sampler = g_ctx.sampler;
         water_samplers[2].texture = slot.emissive_tex;
         water_samplers[2].sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( water_pass, 0, water_samplers, 3 );
+        water_samplers[3].texture = slot.terrain_height_tex ? slot.terrain_height_tex :
+                                    g_ctx.fallback_tex;
+        water_samplers[3].sampler = g_ctx.sampler;
+        water_samplers[4].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                                    g_ctx.fallback_tex;
+        water_samplers[4].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( water_pass, 0, water_samplers, 5 );
         SDL_PushGPUFragmentUniformData( cmd, 0, &water_ub, sizeof( water_ub ) );
         SDL_DrawGPUPrimitives( water_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( water_pass );

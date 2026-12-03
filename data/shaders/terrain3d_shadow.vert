@@ -114,8 +114,10 @@ void main()
     }
     if( water_vertex.w > 0.0 && ( flags & 16384 ) != 0 &&
         ( mode == 5 || ( mode == 0 && a_aux.z > 0.5 ) ) ) {
-        world.z += water_wave_height( world.xy + water_vertex.xy, water_flow.xy,
-                                      water_vertex.z, water_vertex.w, water_flow.z );
+        float water_depth = height_mapping.w > 0.5 && ( flags & 262144 ) != 0
+                            ? terrain_water_depth_at( world.xy ) : 1.0;
+        world.z += water_surface_wave_height( world.xy + water_vertex.xy, water_flow.xy,
+                                              water_vertex.z, water_vertex.w, water_flow.z, water_depth );
     }
     if( ( flags & 16384 ) != 0 &&
         !( ( mode == 0 && a_aux.z > 0.5 ) || mode == 5 ) ) {

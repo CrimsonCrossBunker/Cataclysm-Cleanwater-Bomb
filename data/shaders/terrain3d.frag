@@ -272,8 +272,8 @@ void main()
     } else if( v_grid > 0.5 ) {
         ivec2 tile = ivec2( floor( v_world.xy - grid_mapping.xy ) );
         ivec2 texture_size = textureSize( grid_material_tex, 0 );
-        tile = clamp( tile, ivec2( 0 ), ivec2( texture_size.x / 4, texture_size.y ) - 1 );
-        int material_x = tile.x * 4;
+        tile = clamp( tile, ivec2( 0 ), ivec2( texture_size.x / 5, texture_size.y ) - 1 );
+        int material_x = tile.x * 5;
         vec4 uv_rect = texelFetch( grid_material_tex, ivec2( material_x, tile.y ), 0 );
         instance_color = texelFetch( grid_material_tex, ivec2( material_x + 1, tile.y ), 0 );
         vec4 packed = texelFetch( grid_material_tex, ivec2( material_x + 2, tile.y ), 0 );
