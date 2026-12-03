@@ -60,7 +60,6 @@
 #include "weakpoint.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
-static const flag_id flag_FROZEN( "FROZEN" );
 static const quality_id qual_SAW_M( "SAW_M" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
 static const activity_id ACT_BUTCHER_FULL( "ACT_BUTCHER_FULL" );
