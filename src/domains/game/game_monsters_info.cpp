@@ -73,7 +73,9 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
+#include "game.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
@@ -540,7 +542,7 @@ void game::cleanup_dead()
             if( ( *it )->is_dead() ) {
                 sim_world().u.get_mon_visible().remove_npc( ( *it ).get() );
                 remove_npc_follower( ( *it )->getID() );
-                overmap_buffer.remove_npc( ( *it )->getID() );
+                runtime().overmaps()->remove_npc( ( *it )->getID() );
                 it = sim_world().critter_tracker->active_npc.erase( it );
             } else {
                 ++it;

@@ -595,7 +595,9 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
         js.start_array();
         int npc_count = 0;
         const tripoint_bub_ms center = you.pos_bub();
-        for( const shared_ptr_fast<npc> &guy : overmap_buffer.get_npcs_near_player( radius ) ) {
+        overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
+                             *g->runtime().overmaps();
+        for( const shared_ptr_fast<npc> &guy : omb.get_npcs_near_player( radius ) ) {
             if( !guy || guy->is_dead() ) {
                 continue;
             }
@@ -781,7 +783,8 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
             existing_ids.insert( existing.getID().get_value() );
         }
     }
-    for( const shared_ptr_fast<npc> &existing : overmap_buffer.get_npcs_near_player( 6 ) ) {
+    overmapbuffer &omb = *g->runtime().overmaps();
+    for( const shared_ptr_fast<npc> &existing : omb.get_npcs_near_player( 6 ) ) {
         if( existing && existing->getID().is_valid() ) {
             existing_ids.insert( existing->getID().get_value() );
         }
@@ -802,7 +805,7 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
         }
     }
     if( placed == nullptr ) {
-        for( const shared_ptr_fast<npc> &cand : overmap_buffer.get_npcs_near_player( 6 ) ) {
+        for( const shared_ptr_fast<npc> &cand : omb.get_npcs_near_player( 6 ) ) {
             if( cand && cand->getID().is_valid() && !cand->is_dead() &&
                 existing_ids.count( cand->getID().get_value() ) == 0 ) {
                 placed = cand.get();

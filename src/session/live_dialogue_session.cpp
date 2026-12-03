@@ -14,6 +14,7 @@
 #include "memory_fast.h"
 #include "npc.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 
 namespace ccb::session
@@ -131,7 +132,7 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
             return std::nullopt;
         }
         const character_id cid( static_cast<int>( preferred_npc_id ) );
-        const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+        const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
         if( !guy || guy->is_dead_state() ) {
             err = "Target NPC not found or dead";
             return std::nullopt;

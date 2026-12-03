@@ -66,7 +66,7 @@ bool prepare_terrain_snapshot(
         error = "Platform terrain transaction received an invalid terrain";
         return false;
     }
-    const overmap_with_local_coords target = overmap_buffer.get_existing_om_global( omt_pos );
+    const overmap_with_local_coords target = g->runtime().overmaps()->get_existing_om_global( omt_pos );
     if( !target.om ) {
         error = "Platform terrain transaction target overmap is not loaded";
         return false;
@@ -91,8 +91,7 @@ bool capture_submap_snapshots(
     std::vector<tx_submap_snapshot> &snapshots,
     std::string &error )
 {
-    mapbuffer *const mb = overmap_buffer.world() != nullptr ? overmap_buffer.world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
     if( mb == nullptr ) {
         error = "Platform mapgen transaction target submap storage is unavailable";
         return false;
@@ -143,8 +142,7 @@ bool rollback_transactional_update(
             restored = false;
         }
     }
-    ccb::sim::WorldRuntime *const rt = overmap_buffer.world() != nullptr ? overmap_buffer.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     mapbuffer *const mb = rt != nullptr ? rt->submaps() : nullptr;
     for( tx_submap_snapshot &snapshot : snapshots ) {
         submap *target = mb != nullptr ? mb->lookup_submap( snapshot.position ) : nullptr;
@@ -448,8 +446,7 @@ bool platform_transaction_safe(
     footprint.min_z = -OVERMAP_DEPTH;
     footprint.max_z = OVERMAP_HEIGHT;
     footprint.complete_omt_z_stack = true;
-    mapbuffer *const mb = overmap_buffer.world() != nullptr ? overmap_buffer.world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
     if( mb == nullptr ) {
         error = "Platform mapgen transaction target submap storage is unavailable";
         footprint = {};

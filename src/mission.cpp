@@ -50,6 +50,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -916,7 +917,10 @@ bool mission::is_complete( const character_id &_npc_id,
         }
 
         case MGOAL_GO_TO_TYPE: {
-            const oter_id cur_ter = overmap_buffer.ter( player_character.pos_abs_omt() );
+            overmapbuffer &omb = ( player_character.world() != nullptr &&
+                                   player_character.world()->overmaps() != nullptr ) ?
+                                 *player_character.world()->overmaps() : *g->runtime().overmaps();
+            const oter_id cur_ter = omb.ter( player_character.pos_abs_omt() );
             return ( cur_ter->get_type_id() == oter_type_str_id( type->target_id.str() ) );
         }
 
@@ -964,7 +968,10 @@ bool mission::is_complete( const character_id &_npc_id,
         }
 
         case MGOAL_RECRUIT_NPC_CLASS: {
-            const auto npcs = overmap_buffer.get_npcs_near( player_character.pos_abs_sm(), 100 );
+            overmapbuffer &omb = ( player_character.world() != nullptr &&
+                                   player_character.world()->overmaps() != nullptr ) ?
+                                 *player_character.world()->overmaps() : *g->runtime().overmaps();
+            const auto npcs = omb.get_npcs_near( player_character.pos_abs_sm(), 100 );
             for( const auto &npc : npcs ) {
                 if( npc->myclass == recruit_class && npc->get_attitude() == NPCATT_FOLLOW ) {
                     return true;

@@ -16,6 +16,7 @@
 #include "color.h"
 #include "debug.h"
 #include "faction.h"
+#include "game.h"
 #include "mapgen_functions.h"
 #include "npc.h"
 #include "overmap.h"
@@ -24,6 +25,7 @@
 #include "recipe_dictionary.h"
 #include "recipe_groups.h"
 #include "requirements.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 
@@ -141,7 +143,9 @@ void basecamp::define_camp( const tripoint_abs_omt &p, std::string_view camp_typ
 #endif
     }
     omt_pos = p;
-    const oter_id &omt_ref = overmap_buffer.ter( omt_pos );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    const oter_id &omt_ref = omb.ter( omt_pos );
     // purging the regions guarantees all entries will start with faction_base_
     for( const std::pair<std::string, tripoint_abs_omt> &expansion :
          talk_function::om_building_region( omt_pos, 1, true ) ) {
@@ -158,7 +162,7 @@ void basecamp::define_camp( const tripoint_abs_omt &p, std::string_view camp_typ
         if( player_founded ) {
             const oter_id bcid( direction.empty() ? "faction_base_camp_0" : "faction_base_camp_new_0" +
                                 direction );
-            overmap_buffer.ter_set( omt_pos, bcid );
+            omb.ter_set( omt_pos, bcid );
         }
         update_provides( base_camps::faction_encode_abs( e, 0 ),
                          expansions[base_camps::base_dir] );

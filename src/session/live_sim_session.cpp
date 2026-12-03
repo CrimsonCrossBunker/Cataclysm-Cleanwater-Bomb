@@ -37,7 +37,7 @@ Character *resolve_live_character( const protocol::actor_handle actor )
     if( you.getID() == cid ) {
         return you.is_dead_state() ? nullptr : &you;
     }
-    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
     return ( guy && !guy->is_dead_state() ) ? guy.get() : nullptr;
 }
 

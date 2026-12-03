@@ -16,8 +16,10 @@
 #include "map.h"
 #include "omdata.h"
 #include "overmapbuffer.h"
+#include "game.h"
 #include "point.h"
 #include "regional_settings.h"
+#include "sim/world/world_runtime.h"
 #include "domains/map/map_world_ops.h"
 
 void mapgen_arguments::merge( const mapgen_arguments &other )
@@ -64,21 +66,27 @@ mapgendata::mapgendata( map &mp, dummy_settings_t )
     std::fill( std::begin( t_nesw ), std::end( t_nesw ), any );
 }
 
+static overmapbuffer &resolve_overmaps( const map &mp )
+{
+    return ( mp.world() != nullptr && mp.world()->overmaps() != nullptr ) ?
+           *mp.world()->overmaps() : *g->runtime().overmaps();
+}
+
 mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float density,
                         const time_point &when, ::mission *const miss )
     : pos_( over )
-    , terrain_type_( overmap_buffer.ter( over ) )
+    , terrain_type_( resolve_overmaps( mp ).ter( over ) )
     , density_( density )
     , when_( when )
     , mission_( miss )
-    , predecessors_( overmap_buffer.predecessors( over ) )
-    , t_above( overmap_buffer.ter( over + tripoint::above ) )
-    , t_below( overmap_buffer.ter( over + tripoint::below ) )
-    , region( overmap_buffer.get_settings( over ) )
+    , predecessors_( resolve_overmaps( mp ).predecessors( over ) )
+    , t_above( resolve_overmaps( mp ).ter( over + tripoint::above ) )
+    , t_below( resolve_overmaps( mp ).ter( over + tripoint::below ) )
+    , region( resolve_overmaps( mp ).get_settings( over ) )
     , m( mp )
     , default_groundcover( region.default_groundcover )
 {
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = resolve_overmaps( mp );
     bool ignore_rotation = terrain_type_->has_flag( oter_flags::ignore_rotation_for_adjacency );
     int rotation = ignore_rotation ? 0 : terrain_type_->get_rotation();
     auto set_neighbour = [&]( int index, direction dir ) {

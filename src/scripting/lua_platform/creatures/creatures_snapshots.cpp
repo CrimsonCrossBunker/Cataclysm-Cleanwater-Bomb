@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -148,8 +149,11 @@ static sol::table snapshot_character(
 
     sol::table environment = lua.create_table();
     environment["outside"] = is_creature_outside( character );
+    overmapbuffer &omb = ( character.world() && character.world()->overmaps() )
+                         ? *character.world()->overmaps()
+                         : *g->runtime().overmaps();
     environment["safe_space"] =
-        overmap_buffer.is_safe( character.pos_abs_omt() ) &&
+        omb.is_safe( character.pos_abs_omt() ) &&
         character.is_in_safe_space();
     const std::pair<int, int> climate_control = character.climate_control_strength();
     environment["climate_control_heat"] = climate_control.first;

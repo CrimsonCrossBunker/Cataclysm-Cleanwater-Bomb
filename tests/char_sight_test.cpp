@@ -9,6 +9,7 @@
 #include "flag.h"
 #include "game.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lightmap.h"
 #include "map.h"
 #include "map_helpers.h"

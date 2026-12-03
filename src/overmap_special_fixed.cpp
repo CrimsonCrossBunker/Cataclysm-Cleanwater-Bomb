@@ -19,11 +19,13 @@
 #include "debug.h"
 #include "line.h"
 #include "map.h"
+#include "game.h"
 #include "mapgen_functions.h"
 #include "overmap.h"
 #include "overmap_connection.h"
 #include "overmapbuffer.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 
 void fixed_overmap_special_data::finalize(
     const std::string &,
@@ -278,7 +280,9 @@ special_placement_result fixed_overmap_special_data::place(
                 // This always results in z=0, but pos() doesn't return z-level information...
                 tripoint_abs_omt camp_loc =  {project_combine( om.pos(), location.xy() ), 0};
                 get_map().add_camp( camp_loc, "faction_camp", false );
-                std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_loc.xy() );
+                overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
+                                     *om.world()->overmaps() : *g->runtime().overmaps();
+                std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
                 if( !bcp ) {
                     debugmsg( "Camp placement during special generation failed at %s", camp_loc.to_string() );
                 } else {

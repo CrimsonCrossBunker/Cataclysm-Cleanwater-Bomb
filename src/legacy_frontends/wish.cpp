@@ -39,6 +39,7 @@
 #include "item_factory.h"
 #include "item_group.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "localized_comparator.h"
 #include "map.h"
 #include "memory_fast.h"

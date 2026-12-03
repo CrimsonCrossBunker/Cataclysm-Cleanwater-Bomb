@@ -380,7 +380,10 @@ talk_effect_fun_t::func f_signal_hordes( const JsonObject &jo, std::string_view 
         tripoint_abs_ms loc_ms = read_var_value( var, d ).tripoint();
         tripoint_abs_sm loc_sm = project_to < coords::sm > ( loc_ms );
 
-        overmap_buffer.signal_hordes( loc_sm, signal_power.evaluate( d ) );
+        ccb::sim::WorldRuntime *rt = dialogue_runtime( d, false );
+        if( rt && rt->overmaps() ) {
+            rt->overmaps()->signal_hordes( loc_sm, signal_power.evaluate( d ) );
+        }
     };
 }
 

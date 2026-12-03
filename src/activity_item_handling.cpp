@@ -96,6 +96,8 @@
 #include "vpart_range.h"
 #include "weather.h"
 
+#include "sim/world/world_runtime.h"
+
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -345,10 +347,13 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
         return it.is_favorite;
     }, pocket_type::CONTAINER ) ) ) {
             const tripoint_abs_omt your_pos = you.pos_abs_omt();
-            if( !overmap_buffer.has_note( your_pos ) ) {
-                overmap_buffer.add_note( your_pos, it.display_name() );
+            overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
+                                 ? *you.world()->overmaps()
+                                 : *g->runtime().overmaps();
+            if( !omb.has_note( your_pos ) ) {
+                omb.add_note( your_pos, it.display_name() );
             } else {
-                overmap_buffer.add_note( your_pos, overmap_buffer.note( your_pos ) + "; " + it.display_name() );
+                omb.add_note( your_pos, omb.note( your_pos ) + "; " + it.display_name() );
             }
         }
     } else {

@@ -15,6 +15,8 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "rng.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "text_snippets.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -156,7 +158,9 @@ class jmapgen_sign : public jmapgen_piece_with_has_vehicle_collision
             if( !signtext.empty() ) {
                 std::string cityname = "illegible city name";
                 tripoint_abs_sm abs_sub = dat.m.get_abs_sub();
-                const city *c = overmap_buffer.closest_city( abs_sub ).city;
+                overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
+                                     *dat.m.world()->overmaps() : *g->runtime().overmaps();
+                const city *c = omb.closest_city( abs_sub ).city;
                 if( c != nullptr ) {
                     cityname = c->name;
                 }
@@ -200,7 +204,9 @@ class jmapgen_graffiti : public jmapgen_piece
             if( !graffiti.empty() ) {
                 std::string cityname = "illegible city name";
                 tripoint_abs_sm abs_sub = dat.m.get_abs_sub();
-                const city *c = overmap_buffer.closest_city( abs_sub ).city;
+                overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
+                                     *dat.m.world()->overmaps() : *g->runtime().overmaps();
+                const city *c = omb.closest_city( abs_sub ).city;
                 if( c != nullptr ) {
                     cityname = c->name;
                 }

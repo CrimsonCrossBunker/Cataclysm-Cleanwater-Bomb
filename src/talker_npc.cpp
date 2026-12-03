@@ -43,6 +43,7 @@
 #include "pimpl.h"
 #include "player_activity.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -1156,7 +1157,9 @@ bool talker_npc_const::is_safe() const
 void talker_npc::die( map *here )
 {
     me_npc->die( here, nullptr );
-    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( me_npc->getID() );
+    overmapbuffer &omb = ( me_npc->world() && me_npc->world()->overmaps() ) ?
+                         *me_npc->world()->overmaps() : *g->runtime().overmaps();
+    const shared_ptr_fast<npc> guy = omb.find_npc( me_npc->getID() );
     if( guy && !guy->is_dead() ) {
         guy->marked_for_death = true;
     }

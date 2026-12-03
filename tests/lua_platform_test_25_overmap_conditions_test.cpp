@@ -30,6 +30,7 @@ extern "C" {
 #include "condition.h"
 #include "global_vars.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 

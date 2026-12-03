@@ -155,6 +155,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "zzip.h"
 #include "zzip_stack.h"

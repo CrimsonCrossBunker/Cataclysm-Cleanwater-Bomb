@@ -137,6 +137,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const itype_id itype_petrified_eye( "petrified_eye" );
@@ -425,8 +427,13 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
 {
     g->validate_camps();
     map &here = get_map();
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : ( ( you.world() && you.world()->overmaps() )
+                             ? *you.world()->overmaps()
+                             : *g->runtime().overmaps() );
     point_abs_omt omt( coords::project_to<coords::omt>( here.get_abs( examp ) ).xy() );
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( omt );
+    std::optional<basecamp *> bcp = omb.find_camp( omt );
     if( bcp ) {
         basecamp *temp_camp = *bcp;
         if( !temp_camp->allowed_access_by( you ) ) {
@@ -434,7 +441,7 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                 return; // One day, NPCs may be able to use bulletin boards
             }
             // Checks the reality bubble for NPCs
-            std::vector<shared_ptr_fast<npc>> nearby_npcs = overmap_buffer.get_npcs_near_player( HALF_MAPSIZE );
+            std::vector<shared_ptr_fast<npc>> nearby_npcs = omb.get_npcs_near_player( HALF_MAPSIZE );
             bool unoccupied_camp = true;
             for( npc_ptr &some_guy : nearby_npcs ) {
                 if( !some_guy ) {

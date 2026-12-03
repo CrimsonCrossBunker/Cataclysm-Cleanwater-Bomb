@@ -7,6 +7,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -233,8 +234,10 @@ void npc::on_move( const tripoint_abs_ms &old_pos )
     const point_abs_om pos_om_old = project_to<coords::om>( old_pos.xy() );
     const point_abs_om pos_om_new = project_to<coords::om>( pos_abs().xy() );
     if( !is_fake() && pos_om_old != pos_om_new ) {
-        overmap &om_old = overmap_buffer.get( pos_om_old );
-        overmap &om_new = overmap_buffer.get( pos_om_new );
+        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                             *g->runtime().overmaps();
+        overmap &om_old = omb.get( pos_om_old );
+        overmap &om_new = omb.get( pos_om_new );
         if( !unique_id.empty() ) {
             g->update_unique_npc_location( unique_id, pos_om_new );
         }
@@ -257,8 +260,10 @@ void npc::travel_overmap( const tripoint_abs_omt &pos )
         reach_omt_destination();
     }
     if( !is_fake() && pos_om_old != pos_om_new ) {
-        overmap &om_old = overmap_buffer.get( pos_om_old );
-        overmap &om_new = overmap_buffer.get( pos_om_new );
+        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                             *g->runtime().overmaps();
+        overmap &om_old = omb.get( pos_om_old );
+        overmap &om_new = omb.get( pos_om_new );
         if( const auto ptr = om_old.erase_npc( getID() ) ) {
             om_new.insert_npc( ptr );
         } else {
@@ -399,8 +404,10 @@ void npc::die( map *here, Creature *nkiller )
         }
     }
 
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
     if( assigned_camp ) {
-        std::optional<basecamp *> bcp = overmap_buffer.find_camp( ( *assigned_camp ).xy() );
+        std::optional<basecamp *> bcp = omb.find_camp( ( *assigned_camp ).xy() );
         if( bcp ) {
             ( *bcp )->remove_assignee( getID() );
         }
@@ -431,10 +438,10 @@ void npc::die( map *here, Creature *nkiller )
         }
     }
     dead = true;
-    overmap_buffer.foreach_loaded_camp( [this]( basecamp & camp ) {
+    omb.foreach_loaded_camp( [this]( basecamp & camp ) {
         camp.platform_retire_tasks_for_worker( *this );
     } );
-    overmap_buffer.platform_unregister_npc( *this );
+    omb.platform_unregister_npc( *this );
     retire_npc_lifetime( *this );
     const safe_reference<Creature> self_ref = get_safe_reference();
     Character::die( here, nkiller );
@@ -479,10 +486,12 @@ void npc::on_unload()
     // active map.  Retire the actor-bound handle lifetime and release only
     // the ephemeral live reservation; the durable Platform task record must
     // survive until this stable NPC id is reconciled after load.
-    overmap_buffer.foreach_loaded_camp( [this]( basecamp & camp ) {
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
+    omb.foreach_loaded_camp( [this]( basecamp & camp ) {
         camp.platform_release_worker_reservation( *this );
     } );
-    overmap_buffer.platform_unregister_npc( *this );
+    omb.platform_unregister_npc( *this );
     retire_npc_lifetime( *this );
 }
 
@@ -622,8 +631,10 @@ void npc::on_load( map *here )
         return;
     }
     activate_npc_lifetime( *this );
-    overmap_buffer.platform_register_npc( *this );
-    overmap_buffer.reconcile_platform_camp_tasks();
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
+    omb.platform_register_npc( *this );
+    omb.reconcile_platform_camp_tasks();
 
     const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "creature", static_cast<const Creature *>( this ) },

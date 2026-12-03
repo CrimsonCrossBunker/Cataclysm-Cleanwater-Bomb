@@ -4,6 +4,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -164,10 +165,12 @@ void npc::worker_downtime()
     } else {
         // find a chair
         if( !is_mounted() ) {
+            overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                                 *g->runtime().overmaps();
             for( const tripoint_bub_ms &elem : here.points_in_radius( pos_bub(), 30 ) ) {
                 if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, elem ) && !creatures.creature_at( elem ) &&
                     could_move_onto( elem ) && !!assigned_camp ) {
-                    std::optional<basecamp *> camp = overmap_buffer.find_camp( assigned_camp->xy() );
+                    std::optional<basecamp *> camp = omb.find_camp( assigned_camp->xy() );
                     if( !!camp && !!( *camp ) &&
                         ( *camp )->point_within_camp( project_to<coords::omt>( here.get_abs( elem ) ) ) ) {
                         // this one will do
@@ -451,13 +454,15 @@ void npc::set_omt_destination()
     tripoint_abs_omt surface_omt_loc = pos_abs_omt();
     // We need that, otherwise find_closest won't work properly
     surface_omt_loc.z() = 0;
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
 
     decide_needs();
     if( needs.empty() ) { // We don't need anything in particular.
         needs.push_back( need_none );
 
         // also, don't bother looking if the city_size is 0, just go somewhere at random
-        const int city_size = overmap_buffer.get_settings(
+        const int city_size = omb.get_settings(
                                   this->pos_abs_omt() ).get_settings_city().city_size;
         if( city_size == 0 ) {
             goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
@@ -489,18 +494,18 @@ void npc::set_omt_destination()
             // overmap_buffer.get_travel_path waste a lot of time
             find_params.min_z = surface_omt_loc.z();
             find_params.max_z = surface_omt_loc.z();
-            goal = overmap_buffer.find_closest( surface_omt_loc, find_params );
+            goal = omb.find_closest( surface_omt_loc, find_params );
             npc_need_goal_cache &cache = goal_cache[fulfill];
             cache.goal = goal;
             cache.omt_loc = surface_omt_loc;
         }
         mind_.omt_path.clear();
         if( !goal.is_invalid() ) {
-            mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+            mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
                 overmap_path_params::for_npc() ).points;
         }
         if( !mind_.omt_path.empty() ) {
-            dest_type = overmap_buffer.ter( goal )->get_type_id().str();
+            dest_type = omb.ter( goal )->get_type_id().str();
             break;
         }
     }
@@ -508,12 +513,12 @@ void npc::set_omt_destination()
     // couldn't find any places to go, so go somewhere.
     if( goal.is_invalid() || mind_.omt_path.empty() ) {
         goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
-        mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+        mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
             overmap_path_params::for_npc() ).points;
         // try one more time
         if( mind_.omt_path.empty() ) {
             goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
-            mind_.omt_path = overmap_buffer.get_travel_path( surface_omt_loc, goal,
+            mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
                 overmap_path_params::for_npc() ).points;
         }
         if( mind_.omt_path.empty() ) {
@@ -570,7 +575,9 @@ void npc::go_to_omt_destination()
                 goal = *assigned_camp;
                 tripoint_abs_omt surface = pos_abs_omt();
                 surface.z() = 0;
-                mind_.omt_path = overmap_buffer.get_travel_path( surface, *assigned_camp,
+                overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                                     *g->runtime().overmaps();
+                mind_.omt_path = omb.get_travel_path( surface, *assigned_camp,
                     overmap_path_params::for_npc() ).points;
             } else if( !is_player_ally() ) {
                 set_omt_destination();

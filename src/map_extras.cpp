@@ -58,6 +58,8 @@
 #include "vpart_range.h"
 #include "weighted_list.h"
 #include "domains/map/map_destruction_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -761,10 +763,11 @@ static bool resolve_roadworks_orientation( const tripoint_abs_sm &abs_sub, bool 
         int &turns )
 {
     const tripoint_abs_omt abs_omt( coords::project_to<coords::omt>( abs_sub ) );
-    const oter_id &north = overmap_buffer.ter( abs_omt + point::north );
-    const oter_id &south = overmap_buffer.ter( abs_omt + point::south );
-    const oter_id &west = overmap_buffer.ter( abs_omt + point::west );
-    const oter_id &east = overmap_buffer.ter( abs_omt + point::east );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const oter_id &north = omb.ter( abs_omt + point::north );
+    const oter_id &south = omb.ter( abs_omt + point::south );
+    const oter_id &west = omb.ter( abs_omt + point::west );
+    const oter_id &east = omb.ter( abs_omt + point::east );
 
     const bool road_at_north = north->get_type_id() == oter_type_road;
     const bool road_at_south = south->get_type_id() == oter_type_road;
@@ -1073,14 +1076,15 @@ static bool mx_corpses( map &m, const tripoint_abs_sm &abs_sub )
 
 static bool city_has_fungal_zone( const tripoint_abs_sm &abs_sub )
 {
-    const city_reference city_ref = overmap_buffer.closest_city( abs_sub );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const city_reference city_ref = omb.closest_city( abs_sub );
     if( !city_ref ) {
         return false;
     }
 
     const tripoint_abs_omt city_center = project_to<coords::omt>( city_ref.abs_sm_pos );
     for( const tripoint_abs_omt &omt : points_in_radius( city_center, city_ref.city->size ) ) {
-        if( overmap_buffer.extra( omt ) == map_extra_mx_fungal_zone ) {
+        if( omb.extra( omt ) == map_extra_mx_fungal_zone ) {
             return true;
         }
     }
@@ -1211,7 +1215,9 @@ void apply_function( const map_extra_id &id, map &m, const tripoint_abs_sm &abs_
         return;
     }
 
-    overmap_buffer.add_extra( project_to<coords::omt>( abs_sub ), id );
+    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
+                         *m.world()->overmaps() : *g->runtime().overmaps();
+    omb.add_extra( project_to<coords::omt>( abs_sub ), id );
 }
 
 void apply_function( const map_extra_id &id, tinymap &m, const tripoint_abs_omt &abs_omt )
@@ -1249,7 +1255,9 @@ void apply_function( const map_extra_id &id, tinymap &m, const tripoint_abs_omt 
         return;
     }
 
-    overmap_buffer.add_extra( abs_omt, id );
+    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
+                         *m.world()->overmaps() : *g->runtime().overmaps();
+    omb.add_extra( abs_omt, id );
 }
 
 FunctionMap all_functions()

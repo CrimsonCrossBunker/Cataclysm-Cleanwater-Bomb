@@ -63,6 +63,7 @@
 #include "lua_platform_runtime.h"
 #include "map.h"
 #include "map_iterator.h"
+#include "sim/world/world_runtime.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -290,12 +291,14 @@ void ccb::domains::vehicles::autopilot::toggle_autopilot( vehicle &veh_self,  ma
 
 void vehicle::toggle_tracking()
 {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     if( tracking_on ) {
-        overmap_buffer.remove_vehicle( this );
+        omb.remove_vehicle( this );
         tracking_on = false;
         add_msg( _( "You stop keeping track of the vehicle position." ) );
     } else {
-        overmap_buffer.add_vehicle( this );
+        omb.add_vehicle( this );
         tracking_on = true;
         add_msg( _( "You start keeping track of this vehicle's position." ) );
     }

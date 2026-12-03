@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -41,7 +42,9 @@ void handle_missing_plant_seed( map &map_self, const tripoint_bub_ms &p,
 {
     const tripoint_abs_ms ms_pos( map_self.get_abs( p ) );
     const tripoint_abs_sm sm_pos = project_to<coords::sm>( ms_pos );
-    const oter_id ot = overmap_buffer.ter( project_to<coords::omt>( ms_pos ) );
+    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
+                         *map_self.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id ot = omb.ter( project_to<coords::omt>( ms_pos ) );
     dbg( D_ERROR ) << "plant furniture has no seed item.  "
                    << "furniture: " << initial_furn.id.str()
                    << ", submap absolute: " << sm_pos

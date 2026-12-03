@@ -10,6 +10,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "game.h"
 #include "game_constants.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -24,6 +25,7 @@
 #include "overmap.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const skill_id skill_construction( "construction" );
 static const skill_id skill_gun( "gun" );
@@ -170,12 +172,14 @@ static std::optional<basecamp *> get_basecamp( npc &p,
         std::string_view camp_type = "default" )
 {
     tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( omt_pos.xy() );
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
+    std::optional<basecamp *> bcp = omb.find_camp( omt_pos.xy() );
     if( bcp ) {
         return bcp;
     }
     get_map().add_camp( omt_pos, "faction_camp" );
-    bcp = overmap_buffer.find_camp( omt_pos.xy() );
+    bcp = omb.find_camp( omt_pos.xy() );
     if( !bcp ) {
         return std::nullopt;
     }
@@ -189,8 +193,10 @@ static std::optional<basecamp *> get_basecamp( npc &p,
 void talk_function::start_camp( npc &p )
 {
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    const oter_id &omt_ref = overmap_buffer.ter( omt_pos );
-    const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( omt_pos );
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id &omt_ref = omb.ter( omt_pos );
+    const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( omt_pos );
     const auto &pos_camps = recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ref,
         maybe_args );
     if( pos_camps.empty() ) {
@@ -213,7 +219,7 @@ void talk_function::start_camp( npc &p )
     for( const auto &om_near : om_building_region( omt_pos, 3 ) ) {
         const oter_id &om_type = oter_id( om_near.first );
         if( is_ot_match( "faction_base", om_type, ot_match_type::contains ) ||
-            overmap_buffer.has_camp( om_near.second ) ) {
+            omb.has_camp( om_near.second ) ) {
             ccb::sim::prompts::notify_gameplay_popup( "talk_function::start_camp", _( "You are too close to another camp!" ) );
             return;
         }
@@ -499,7 +505,7 @@ std::string talk_function::name_mission_tabs(
     if( role_id != base_camps::id ) {
         return cur_title;
     }
-    std::optional<basecamp *> temp_camp = overmap_buffer.find_camp( omt_pos.xy() );
+    std::optional<basecamp *> temp_camp = g->runtime().overmaps()->find_camp( omt_pos.xy() );
     if( !temp_camp ) {
         return cur_title;
     }

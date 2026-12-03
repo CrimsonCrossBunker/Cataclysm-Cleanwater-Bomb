@@ -72,7 +72,9 @@
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "overmap.h"
+#include "game.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
@@ -390,7 +392,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         tmp->normalize();
         tmp->load_npc_template( npc_template_cyborg_rescued );
         tmp->spawn_at_precise( here.get_abs( couch_pos ) );
-        overmap_buffer.insert_npc( tmp );
+        runtime().overmaps()->insert_npc( tmp );
         tmp->hurtall( dmg_lvl * 10, nullptr );
         tmp->add_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
         load_npcs();

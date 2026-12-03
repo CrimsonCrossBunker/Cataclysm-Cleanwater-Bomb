@@ -147,7 +147,11 @@ conditional_t::func f_npc_allies_global( const JsonObject &jo, std::string_view 
 {
     dbl_or_var dov = get_dbl_or_var( jo, member );
     return [dov]( const_dialogue const & d ) {
-        const auto all_npcs = overmap_buffer.get_overmap_npcs();
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr ) {
+            return 0 >= static_cast<std::vector<npc *>::size_type>( dov.evaluate( d ) );
+        }
+        const auto all_npcs = omb->get_overmap_npcs();
         const size_t count = std::count_if( all_npcs.begin(),
         all_npcs.end(), []( const shared_ptr_fast<npc> &ptr ) {
             return ptr.get()->is_player_ally() && !ptr.get()->hallucination && !ptr.get()->is_dead();
@@ -414,7 +418,8 @@ conditional_t::func f_follower_present( const JsonObject &jo, std::string_view m
 conditional_t::func f_at_safe_space( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        return overmap_buffer.is_safe( d.const_actor( is_npc )->pos_abs_omt() ) &&
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        return omb != nullptr && omb->is_safe( d.const_actor( is_npc )->pos_abs_omt() ) &&
                d.const_actor( is_npc )->is_safe();
     };
 }
@@ -535,13 +540,19 @@ conditional_t::func f_math( const JsonObject &jo, std::string_view member )
 conditional_t::func f_u_has_camp()
 {
     return []( const_dialogue const & ) {
-        for( const tripoint_abs_omt &camp_tripoint : get_player_character().identity().camps ) {
-            std::optional<basecamp *> camp = overmap_buffer.find_camp( camp_tripoint.xy() );
+        const Character &pc = get_player_character();
+        overmapbuffer *omb = ( pc.world() && pc.world()->overmaps() ) ? pc.world()->overmaps() :
+                             ( g ? g->runtime().overmaps() : nullptr );
+        if( omb == nullptr ) {
+            return false;
+        }
+        for( const tripoint_abs_omt &camp_tripoint : pc.identity().camps ) {
+            std::optional<basecamp *> camp = omb->find_camp( camp_tripoint.xy() );
             if( !camp ) {
                 continue;
             }
             basecamp *bcp = *camp;
-            if( bcp->get_owner() == get_player_character().get_faction()->id ) {
+            if( bcp->get_owner() == pc.get_faction()->id ) {
                 return true;
             }
         }

@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
@@ -165,10 +166,12 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
 void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_rel_sm &gp, bool ignore_sight, bool spawn_nonlocal )
 {
     const tripoint_abs_sm submap_pos( gp + map_self.abs_sub.xy() );
+    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
+                         *map_self.world()->overmaps() : *g->runtime().overmaps();
     // Load unloaded monsters
-    overmap_buffer.spawn_monster( submap_pos, spawn_nonlocal );
+    omb.spawn_monster( submap_pos, spawn_nonlocal );
     // Only spawn new monsters after existing monsters are loaded.
-    std::vector<mongroup *> groups = overmap_buffer.groups_at( submap_pos );
+    std::vector<mongroup *> groups = omb.groups_at( submap_pos );
     for( mongroup *&mgp : groups ) {
         ccb::domains::maps::spawn_monsters_submap_group( map_self,  gp, *mgp, ignore_sight );
     }

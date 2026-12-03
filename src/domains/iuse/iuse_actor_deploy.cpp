@@ -121,6 +121,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -520,14 +522,18 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
                                        const std::pair<std::string, ot_match_type> &target,
                                        int reveal_distance ) const
 {
-    const auto places = overmap_buffer.find_all( center, target.first, radius, false,
-        target.second );
+    Character &you = get_avatar();
+    overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
+                         ? *you.world()->overmaps()
+                         : *g->runtime().overmaps();
+    const auto places = omb.find_all( center, target.first, radius, false,
+                                      target.second );
     for( const tripoint_abs_omt &place : places ) {
-        if( overmap_buffer.seen( place ) != om_vision_level::full ) {
+        if( omb.seen( place ) != om_vision_level::full ) {
             // Should be replaced with the character using the item passed as an argument if NPCs ever learn to use maps
-            get_avatar().progression().map_revealed_omts.emplace( place );
+            you.progression().map_revealed_omts.emplace( place );
         }
-        overmap_buffer.reveal( place, reveal_distance );
+        omb.reveal( place, reveal_distance );
     }
 }
 
@@ -562,7 +568,10 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     if( !map_pos_ms.is_invalid() ) {
         const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
         const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
-        closest_city = overmap_buffer.closest_city( map_pos );
+        overmapbuffer &omb = ( p && p->world() && p->world()->overmaps() )
+                             ? *p->world()->overmaps()
+                             : *g->runtime().overmaps();
+        closest_city = omb.closest_city( map_pos );
     }
     if( closest_city.city == nullptr ) {
         p->add_msg_if_player( _( "The %s is unreadable." ), it.tname() );

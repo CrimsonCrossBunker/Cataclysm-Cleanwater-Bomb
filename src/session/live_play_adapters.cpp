@@ -83,7 +83,7 @@ Character *resolve_actor( actor_handle actor, std::string &err )
     if( you.getID() == cid ) {
         return you.is_dead_state() ? fail_ptr( err, "Actor is dead" ) : &you;
     }
-    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
     return ( guy && !guy->is_dead_state() ) ? guy.get() : fail_ptr( err, "Actor not found" );
 }
 

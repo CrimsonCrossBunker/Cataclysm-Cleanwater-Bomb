@@ -28,6 +28,7 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -38,6 +39,7 @@ extern "C" {
 #include "overmapbuffer.h"
 #include "point.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
@@ -697,10 +699,12 @@ bool matches_filters(
             terrain, options.exclude_types ) ) {
         return false;
     }
-    if( options.special &&
-        !overmap_buffer.check_overmap_special_type_existing(
-            overmap_special_id( *options.special ), position ) ) {
-        return false;
+    if( options.special ) {
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr || !omb->check_overmap_special_type_existing(
+                overmap_special_id( *options.special ), position ) ) {
+            return false;
+        }
     }
     const bool seen =
         vision != om_vision_level::unseen;

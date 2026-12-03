@@ -63,6 +63,7 @@
 #include "npc.h"
 #include "options.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "pickup.h"
 #include "pimpl.h"
 #include "point.h"
@@ -1647,7 +1648,10 @@ void spell_effect::map( const spell &sp, Creature &caster, const tripoint_bub_ms
         return;
     }
     const tripoint_abs_omt center = caster.pos_abs_omt();
-    overmap_buffer.reveal( center.xy(), sp.aoe( caster ), center.z() );
+    overmapbuffer &omb = ( caster.world() && caster.world()->overmaps() )
+                         ? *caster.world()->overmaps()
+                         : *g->runtime().overmaps();
+    omb.reveal( center.xy(), sp.aoe( caster ), center.z() );
 }
 
 void spell_effect::morale( const spell &sp, Creature &caster, const tripoint_bub_ms &target )

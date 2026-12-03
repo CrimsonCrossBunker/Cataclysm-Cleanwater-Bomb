@@ -39,6 +39,7 @@
 #include "itype.h"
 #include "map.h"
 #include "map_field.h"
+#include "sim/world/world_runtime.h"
 #include "sim/map/field_rule_registry.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -471,7 +472,9 @@ If you need to insert a new field behavior per unit time add a case statement in
 void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const current_submap,
                                     const tripoint_bub_sm &submap, scent_map &scents )
 {
-    const oter_id &om_ter = overmap_buffer.ter( coords::project_to<coords::omt>(
+    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
+                         *map_self.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id &om_ter = omb.ter( coords::project_to<coords::omt>(
                                 map_self.abs_sub + rebase_rel( submap ) ) );
     scent_block sblk( submap, scents );
 

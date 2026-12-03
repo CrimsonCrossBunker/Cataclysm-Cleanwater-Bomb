@@ -43,6 +43,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safemode_ui.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "trap.h"
@@ -487,7 +488,9 @@ static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &sourc
 {
     const int vol = cluster.volume - get_weather().weather_id->sound_attn;
     if( const int signal = get_signal_for_hordes( cluster ); signal > 0 ) {
-        overmap_buffer.signal_hordes( project_to<coords::sm>( source ), signal );
+        overmapbuffer &omb = ( primary.world() && primary.world()->overmaps() ) ?
+                             *primary.world()->overmaps() : *g->runtime().overmaps();
+        omb.signal_hordes( project_to<coords::sm>( source ), signal );
     }
     const tripoint_bub_ms primary_source = primary.get_bub( source );
     const auto &session = g->multiplayer_session();

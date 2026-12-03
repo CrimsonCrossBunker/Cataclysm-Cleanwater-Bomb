@@ -1,5 +1,6 @@
 #include "bionics.h"
 #include "domains/systems/systems_internal.h"
+#include "game.h"
 
 #include "radio_car_control.h"
 #include <flat_set.h>
@@ -82,6 +83,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -274,9 +276,11 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
         }
         weather_manager &weather = get_weather();
+        overmapbuffer &omb = ( ch.world() && ch.world()->overmaps() ) ? *ch.world()->overmaps() :
+                             *g->runtime().overmaps();
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
-                              overmap_buffer.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
-                              g->is_sheltered( ch.pos_bub() ) );
+            omb.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
+            g->is_sheltered( ch.pos_bub() ) );
         energy_gain = 1_kJ * windpower;
     }
     return true;

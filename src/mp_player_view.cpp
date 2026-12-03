@@ -28,6 +28,7 @@
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -96,9 +97,10 @@ void remove_player_view( player_view &view )
     if( actor && g->shared_from( *actor ) ) {
         g->remove_npc( id );
     }
-    const auto retained = overmap_buffer.find_npc( id );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const auto retained = omb.find_npc( id );
     if( view.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
-        overmap_buffer.remove_npc( id );
+        omb.remove_npc( id );
     }
     view.actor.reset();
 }
@@ -131,7 +133,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
         fresh->spawn_at_precise( position );
         view.actor.bind_view( *fresh, g->npc_lifetimes() );
         created = true;
-        overmap_buffer.insert_npc( fresh );
+        g->runtime().overmaps()->insert_npc( fresh );
         g->load_npcs();
         actor = fresh.get();
     }
@@ -288,9 +290,10 @@ void remove_npc_view( npc_view &view )
     if( actor && g->shared_from( *actor ) ) {
         g->remove_npc( id );
     }
-    const auto retained = overmap_buffer.find_npc( id );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const auto retained = omb.find_npc( id );
     if( view.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
-        overmap_buffer.remove_npc( id );
+        omb.remove_npc( id );
     }
     view.actor.reset();
     view.host_id = character_id();
@@ -323,7 +326,8 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
         fresh->normalize();
         character_id local_id = host_id;
         if( !local_id.is_valid() || local_id == get_avatar().getID() ||
-            g->find_npc( local_id ) != nullptr || overmap_buffer.find_npc( local_id ) != nullptr ) {
+            g->find_npc( local_id ) != nullptr ||
+            g->runtime().overmaps()->find_npc( local_id ) != nullptr ) {
             local_id = g->assign_npc_id();
         } else {
             g->observe_npc_id( local_id );
@@ -335,7 +339,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
         view.actor.bind_view( *fresh, g->npc_lifetimes() );
         view.host_id = host_id;
         created = true;
-        overmap_buffer.insert_npc( fresh );
+        g->runtime().overmaps()->insert_npc( fresh );
         g->load_npcs();
         actor = fresh.get();
     }

@@ -143,6 +143,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -277,8 +279,11 @@ static void append_photo_background_and_meta(
     }
 
     tripoint_abs_omt omp( coords::project_to<coords::omt>( here.get_abs( aim_point ) ) );
-    const oter_id &cur_ter = overmap_buffer.ter( omp );
-    om_vision_level vision = overmap_buffer.seen( omp );
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : *g->runtime().overmaps();
+    const oter_id &cur_ter = omb.ter( omp );
+    om_vision_level vision = omb.seen( omp );
     std::string overmap_desc = string_format( _( "In the background you can see a %s." ),
                                colorize( cur_ter->get_name( vision ), cur_ter->get_color( vision ) ) );
     if( outside_tiles_num == total_tiles_num ) {

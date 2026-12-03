@@ -135,6 +135,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 
@@ -354,10 +356,11 @@ void iexamine::atm( Character &you, const tripoint_bub_ms & )
 
 namespace
 {
-int _get_rot_delta( tripoint_abs_omt const &this_omt, tripoint_abs_omt const &that_omt )
+int _get_rot_delta( overmapbuffer &omb, tripoint_abs_omt const &this_omt,
+                    tripoint_abs_omt const &that_omt )
 {
-    om_direction::type const this_dir = overmap_buffer.ter( that_omt )->get_dir();
-    om_direction::type const that_dir = overmap_buffer.ter( this_omt )->get_dir();
+    om_direction::type const this_dir = omb.ter( that_omt )->get_dir();
+    om_direction::type const that_dir = omb.ter( this_omt )->get_dir();
     int const diff = static_cast<int>( this_dir ) - static_cast<int>( that_dir );
     return diff >= 0 ? diff : 4 + diff;
 }
@@ -375,6 +378,9 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
                             tripoint_bub_ms const &sm_orig )
 {
     map &here = get_map();
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : *g->runtime().overmaps();
     struct floor_entry {
         int retval = 0;
         bool enabled = true;
@@ -384,11 +390,11 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
     for( int z = OVERMAP_HEIGHT; z >= -OVERMAP_DEPTH; z-- ) {
         tripoint_abs_omt const that_omt( this_omt.xy(), z );
         tripoint_bub_ms const zp =
-            _rotate_point_sm( { examp.xy(), z}, _get_rot_delta( this_omt, that_omt ),
+            _rotate_point_sm( { examp.xy(), z}, _get_rot_delta( omb, this_omt, that_omt ),
                               sm_orig );
 
         if( here.ter( zp )->has_examine( iexamine::elevator ) ) {
-            std::string const omt_name = overmap_buffer.ter_existing( that_omt )->get_name(
+            std::string const omt_name = omb.ter_existing( that_omt )->get_name(
                                              om_vision_level::full );
             std::string const name = string_format(
                                          "%i %s%s", z, omt_name, z == examp.z() ? _( " (this floor)" ) : std::string() );
@@ -488,7 +494,12 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
             you, elevator_position, elevator_destination ) ) {
         return;
     }
-    int const erot = _get_rot_delta( this_omt, that_omt );
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : ( ( you.world() && you.world()->overmaps() )
+                             ? *you.world()->overmaps()
+                             : *g->runtime().overmaps() );
+    int const erot = _get_rot_delta( omb, this_omt, that_omt );
     std::vector<tripoint_bub_ms> that_elevator;
     std::transform( this_elevator.begin(), this_elevator.end(), std::back_inserter( that_elevator ),
     [&erot, &sm_orig, &movez]( tripoint_bub_ms const & p ) {

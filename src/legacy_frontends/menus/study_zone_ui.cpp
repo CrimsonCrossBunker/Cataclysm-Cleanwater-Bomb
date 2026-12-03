@@ -19,6 +19,7 @@
 #include "game.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "localized_comparator.h"
 #include "memory_fast.h"
 #include "npc.h"

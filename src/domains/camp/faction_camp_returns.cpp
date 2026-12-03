@@ -24,6 +24,7 @@
 #include "translations.h"
 #include "npctalk.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const item_group_id
 Item_spawn_data_foraging_faction_camp_autumn( "foraging_faction_camp_autumn" );
@@ -273,7 +274,9 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
     update_provides( bldg, e->second );
     update_resources( bldg );
     if( oter_str_id( bldg ).is_valid() ) {
-        overmap_buffer.ter_set( upos, oter_id( bldg ) );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        omb.ter_set( upos, oter_id( bldg ) );
     }
     const std::string msg = _( "returns from upgrading the camp having earned a bit of "
                                "experience…" );
@@ -536,7 +539,9 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
                     "survive_random_encounter",
                     _( "(You wonder if your companions are fit to work on their own…)" ) );
             }
-            overmap_buffer.remove_npc( comp.getID() );
+            overmapbuffer &omb = ( comp.world() != nullptr && comp.world()->overmaps() != nullptr ) ?
+                                 *comp.world()->overmaps() : *g->runtime().overmaps();
+            omb.remove_npc( comp.getID() );
             return false;
         }
     }

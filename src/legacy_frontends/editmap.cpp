@@ -51,6 +51,7 @@
 #include "options.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "scent_map.h"

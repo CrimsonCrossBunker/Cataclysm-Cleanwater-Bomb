@@ -148,11 +148,12 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     }
     map &here = get_map();
     avatar &player = sim_world().u;
+    overmapbuffer &omb = *runtime().overmaps();
     std::vector<npc_ptr> moving_npcs;
     moving_npcs.reserve( npc_travellers.size() );
     if( !npc_travellers.empty() ) {
         int traveller_count = npc_travellers.size();
-        overmap &old_om = overmap_buffer.get( project_to<coords::om>( player.pos_abs().xy() ) );
+        overmap &old_om = omb.get( project_to<coords::om>( player.pos_abs().xy() ) );
         for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
             // skip unloading a traveller
             bool skip = false;
@@ -213,7 +214,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     dimension_id previous_dimension = sim_world().dimension_prefix;
     sim_world().dimension_prefix = dimension_destination;
     // Clear the previous dimension before loading the destination's global state.
-    overmap_buffer.clear();
+    omb.clear();
     // Load in data specific to the dimension (like weather)
     load_dimension_data();
 
@@ -222,9 +223,9 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     // hack to prevent crashes from temperature checks
     // This returns to false in 'on_turn()' so it should be fine?
     sim_world().swapping_dimensions = true;
-    overmap_buffer.init_region_layout();
+    omb.init_region_layout();
     // load/create new overmap
-    overmap &new_om = overmap_buffer.get( project_to<coords::om>( player.pos_abs().xy() ) );
+    overmap &new_om = omb.get( project_to<coords::om>( player.pos_abs().xy() ) );
     // insert travelled NPCs
     for( const npc_ptr &guy : moving_npcs ) {
         new_om.insert_npc( guy );
@@ -315,7 +316,7 @@ void game::vertical_notes( int z_before, int z_after )
     // Figure out where we know there are up/down connectors
     // Fill in all the tiles we know about (e.g. subway stations)
     static const int REVEAL_RADIUS = 40;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     for( const tripoint_abs_omt &p : points_in_radius( sim_world().u.pos_abs_omt(), REVEAL_RADIUS ) ) {
         const tripoint_abs_omt cursp_before( p.xy(), z_before );
         const tripoint_abs_omt cursp_after( p.xy(), z_after );
@@ -562,7 +563,7 @@ void game::update_overmap_seen()
     const tripoint_abs_omt ompos = sim_world().u.pos_abs_omt();
     const int dist = ccb::domains::character::overmap_modified_sight_range( sim_world().u,  light_level( sim_world().u.posz() ) );
     const int dist_squared = dist * dist;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     // We can always see where we're standing
     omb.set_seen( ompos, om_vision_level::full );
     for( const tripoint_abs_omt &p : points_in_radius( ompos, dist ) ) {

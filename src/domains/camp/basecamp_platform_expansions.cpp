@@ -9,10 +9,12 @@
 #include <vector>
 
 #include "faction_camp.h"
+#include "game.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "recipe.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::camp_split;
 
@@ -98,8 +100,10 @@ bool basecamp::platform_validate_expansion_placement(
     // A Platform preflight must observe an existing OMT.  Calling the
     // overmapbuffer accessor that generates an OMT here would mutate the world
     // even when a later eligibility check rejects the request.
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     const overmap_with_local_coords target =
-        overmap_buffer.get_existing_om_global( position );
+        omb.get_existing_om_global( position );
     if( !target.om ) {
         error = "the target OMT is not loaded for expansion placement";
         return false;
@@ -177,7 +181,9 @@ bool basecamp::platform_validate_upgrade_target(
         return false;
     }
     const expansion_data &target = legacy_it->second;
-    const oter_id &actual_terrain = overmap_buffer.ter_existing( expected_position );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    const oter_id &actual_terrain = omb.ter_existing( expected_position );
     if( !actual_terrain.is_valid() || actual_terrain.id().str() != work.target_terrain ) {
         error = "upgrade_work target terrain changed since the task was created";
         return false;
@@ -301,8 +307,10 @@ basecamp_platform_upgrade_commit_state basecamp::platform_upgrade_commit_state(
         error = "upgrade_work applying marker has no authoritative target metadata";
         return basecamp_platform_upgrade_commit_state::unknown;
     }
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     const overmap_with_local_coords target =
-        overmap_buffer.get_existing_om_global( work.target_position );
+        omb.get_existing_om_global( work.target_position );
     if( !target.om ) {
         error = "upgrade_work applying marker target terrain is not loaded";
         return basecamp_platform_upgrade_commit_state::unknown;

@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -7,6 +8,14 @@ namespace cata::lua_platform::npcs_detail
 
 namespace
 {
+
+overmapbuffer &actor_overmaps( const Character &who )
+{
+    if( who.world() && who.world()->overmaps() ) {
+        return *who.world()->overmaps();
+    }
+    return *g->runtime().overmaps();
+}
 
 tripoint_abs_omt require_npc_goal_position(
     const script_tripoint_coord &requested,
@@ -77,7 +86,7 @@ sol::table plan_npc_travel(
         return make_game_value_result(
                    state, sol::make_object( state, std::move( value ) ) );
     }
-    const auto path = overmap_buffer.get_travel_path(
+    const auto path = actor_overmaps( *entry ).get_travel_path(
                           entry->pos_abs_omt(), destination,
                           overmap_path_params::for_npc() ).points;
     if( path.empty() ) {
@@ -131,14 +140,15 @@ sol::table list_npc_destinations(
     const tripoint_abs_omt npc_position = entry->pos_abs_omt();
     std::vector<npc_destination_entry> destinations;
     destinations.reserve( player.identity().camps.size() + 2 );
+    overmapbuffer &omb = actor_overmaps( *entry );
 
     for( const tripoint_abs_omt &camp_position : player.identity().camps ) {
         if( camp_position == npc_position ||
-            overmap_buffer.seen( camp_position ) == om_vision_level::unseen ) {
+            omb.seen( camp_position ) == om_vision_level::unseen ) {
             continue;
         }
         const std::optional<basecamp *> camp =
-            overmap_buffer.find_camp( camp_position.xy() );
+            omb.find_camp( camp_position.xy() );
         if( !camp || *camp == nullptr || !( *camp )->is_valid() ) {
             continue;
         }
@@ -221,7 +231,7 @@ sol::table set_npc_goal(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const auto path = overmap_buffer.get_travel_path(
+    const auto path = actor_overmaps( *entry ).get_travel_path(
                           entry->pos_abs_omt(), destination,
                           overmap_path_params::for_npc() ).points;
     const bool invalid = destination == tripoint_abs_omt() ||

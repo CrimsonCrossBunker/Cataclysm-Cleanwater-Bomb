@@ -13,7 +13,9 @@
 #include "recipe.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "game.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const oter_type_str_id oter_type_field( "field" );
 static const oter_type_str_id oter_type_forest( "forest" );
@@ -286,11 +288,12 @@ void populate_salt_pipe_path_map(
         oter_type_forest, oter_type_forest_thick, oter_type_forest_trail,
         oter_type_field, oter_type_road
     };
+    overmapbuffer &omb = *g->runtime().overmaps();
     for( int i = -max_salt_water_pipe_distance; i <= max_salt_water_pipe_distance; i++ ) {
         for( int k = -max_salt_water_pipe_distance; k <= max_salt_water_pipe_distance; k++ ) {
             tripoint_abs_omt tile = tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + i,
                 omt_pos.y() + dir.y() + connection_dir.y() + k, omt_pos.z() );
-            const oter_type_str_id &omt_ref = overmap_buffer.ter( tile )->get_type_id();
+            const oter_type_str_id &omt_ref = omb.ter( tile )->get_type_id();
             if( allowed_locations.find( omt_ref ) != allowed_locations.end() ) {
                 path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] = salt_pipe_legal;
             } else if( omt_ref == allowed_start_location ) {

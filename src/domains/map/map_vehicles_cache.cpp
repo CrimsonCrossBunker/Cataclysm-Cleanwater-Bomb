@@ -353,7 +353,11 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
             current_submap->vehicles.erase( current_submap->vehicles.begin() + i );
             ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, current_submap );
             if( veh->tracking_on ) {
-                overmap_buffer.remove_vehicle( veh );
+                overmapbuffer &omb = ( veh->world() != nullptr && veh->world()->overmaps() != nullptr ) ?
+                                     *veh->world()->overmaps() :
+                                     ( ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
+                                       *map_self.world()->overmaps() : *g->runtime().overmaps() );
+                omb.remove_vehicle( veh );
             }
             map_self.dirty_vehicle_list.erase( veh );
             ccb::domains::maps::rebuild_vehicle_level_caches( map_self );

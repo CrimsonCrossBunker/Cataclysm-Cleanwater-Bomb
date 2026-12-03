@@ -1,6 +1,7 @@
 #include "domains/npc/npc_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/creatures/ai_planner.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_npc_flee_player( "npc_flee_player" );
@@ -310,7 +311,9 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
             who.goal = *who.assigned_camp;
             tripoint_abs_omt surface = who.pos_abs_omt();
             surface.z() = 0;
-            who.mind().omt_path = overmap_buffer.get_travel_path(
+            overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
+                                 *g->runtime().overmaps();
+            who.mind().omt_path = omb.get_travel_path(
                                       surface, *who.assigned_camp,
                                       overmap_path_params::for_npc() ).points;
         }

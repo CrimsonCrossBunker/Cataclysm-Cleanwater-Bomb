@@ -1,5 +1,6 @@
 #include "condition.h"
 #include "domains/systems/systems_internal.h"
+#include "game.h"
 
 #include <algorithm>
 #include <array>
@@ -63,6 +64,7 @@
 #include "profession.h"
 #include "recipe_groups.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -86,20 +88,24 @@ conditional_t::func f_at_om_location( const JsonObject &jo, std::string_view mem
 {
     str_or_var location = get_str_or_var( jo.get_member( member ), member, true );
     return [location, is_npc]( const_dialogue const & d ) {
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr ) {
+            return false;
+        }
         const tripoint_abs_omt omt_pos = d.const_actor( is_npc )->pos_abs_omt();
-        const oter_id &omt_ter = overmap_buffer.ter( omt_pos );
+        const oter_id &omt_ter = omb->ter( omt_pos );
         const std::string &omt_str = omt_ter.id().str();
         std::string location_value = location.evaluate( d );
 
         if( location_value == "FACTION_CAMP_ANY" ) {
-            std::optional<basecamp *> bcp = overmap_buffer.find_camp( omt_pos.xy() );
+            std::optional<basecamp *> bcp = omb->find_camp( omt_pos.xy() );
             if( bcp ) {
                 return true;
             }
             // TODO: legacy check to be removed once primitive field camp OMTs have been purged
             return omt_str.find( "faction_base_camp" ) != std::string::npos;
         } else if( location_value == "FACTION_CAMP_START" ) {
-            const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( omt_pos );
+            const std::optional<mapgen_arguments> *maybe_args = omb->mapgen_args( omt_pos );
             return !recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ter, maybe_args ).empty();
         } else {
             return oter_no_dir_or_connections( omt_ter ) == location_value;
@@ -116,6 +122,10 @@ conditional_t::func f_overmap_at_point( const JsonObject &jo, std::string_view m
     optional( jo, false, "point", loc_var );
 
     return [loc_var, location]( const_dialogue const & d ) {
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr ) {
+            return false;
+        }
         tripoint_abs_ms target_location;
         if( loc_var.has_value() ) {
             target_location = read_var_value( *loc_var, d ).tripoint();
@@ -123,7 +133,7 @@ conditional_t::func f_overmap_at_point( const JsonObject &jo, std::string_view m
             target_location = d.const_actor( false )->pos_abs();
         }
         tripoint_abs_omt omt_pos = project_to<coords::omt>( target_location );
-        const oter_id &omt_ter = overmap_buffer.ter( omt_pos );
+        const oter_id &omt_ter = omb->ter( omt_pos );
         std::string location_value = location.evaluate( d );
 
         return oter_no_dir_or_connections( omt_ter ) == location_value;
@@ -136,6 +146,10 @@ conditional_t::func f_near_om_location( const JsonObject &jo, std::string_view m
     str_or_var location = get_str_or_var( jo.get_member( member ), member, true );
     const dbl_or_var range = get_dbl_or_var( jo, "range", false, 1 );
     return [location, range, is_npc]( const_dialogue const & d ) {
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr ) {
+            return false;
+        }
         const tripoint_abs_omt omt_pos = d.const_actor( is_npc )->pos_abs_omt();
         // A literal location is the same for every tile, so evaluate and classify it once.
         // A variable or function location is still evaluated for each tile, after that
@@ -155,13 +169,13 @@ conditional_t::func f_near_om_location( const JsonObject &jo, std::string_view m
         }
         for( const tripoint_abs_omt &curr_pos : points_in_radius( omt_pos,
                 range.evaluate( d ) ) ) {
-            const oter_id &omt_ter = overmap_buffer.ter( curr_pos );
+            const oter_id &omt_ter = omb->ter( curr_pos );
             if( !constant_location ) {
                 evaluate_location();
             }
 
             if( camp_any ) {
-                std::optional<basecamp *> bcp = overmap_buffer.find_camp( curr_pos.xy() );
+                std::optional<basecamp *> bcp = omb->find_camp( curr_pos.xy() );
                 if( bcp ) {
                     return true;
                 }
@@ -170,7 +184,7 @@ conditional_t::func f_near_om_location( const JsonObject &jo, std::string_view m
                     return true;
                 }
             } else if( camp_start ) {
-                const auto *maybe_args = overmap_buffer.mapgen_args( omt_pos );
+                const auto *maybe_args = omb->mapgen_args( omt_pos );
                 if( !recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ter,
                                                       maybe_args ).empty() ) {
                     return true;
@@ -622,7 +636,8 @@ conditional_t::func f_map_in_city( const JsonObject &jo, std::string_view member
             return false;
         }
 
-        return overmap_buffer.is_in_city( target_pos );
+        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        return omb != nullptr && omb->is_in_city( target_pos );
     };
 }
 

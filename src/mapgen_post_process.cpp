@@ -28,6 +28,8 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "rng.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -686,9 +688,11 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
             all_points_in_map.push_back( current_tile );
         }
     }
-    bool above_open_air = overmap_buffer.ter( tripoint_abs_omt( p.x(), p.y(),
+    overmapbuffer &omb = ( md.world() != nullptr && md.world()->overmaps() != nullptr ) ?
+                         *md.world()->overmaps() : *g->runtime().overmaps();
+    bool above_open_air = omb.ter( tripoint_abs_omt( p.x(), p.y(),
         p.z() + 1 ) ) == oter_open_air;
-    bool above_ruined = overmap_buffer.ter( tripoint_abs_omt( p.x(), p.y(),
+    bool above_ruined = omb.ter( tripoint_abs_omt( p.x(), p.y(),
         p.z() + 1 ) ) == oter_afs_ruins_dynamic;
 
     // applied -> fully ruined, skipped -> smashed-up, otherwise 50% roll.
@@ -703,7 +707,7 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
 
     //fully ruined
     if( ( full_ruin_roll && above_open_air ) || above_ruined ) {
-        overmap_buffer.ter_set( p, oter_afs_ruins_dynamic );
+        omb.ter_set( p, oter_afs_ruins_dynamic );
 
         for( const tripoint_bub_ms &current_tile : all_points_in_map ) {
             if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ||

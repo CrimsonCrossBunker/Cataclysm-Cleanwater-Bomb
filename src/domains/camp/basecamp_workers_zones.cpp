@@ -14,6 +14,7 @@
 #include "game_constants.h"
 #include "map_iterator.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "vehicle.h"
 #include "mapdata.h"
 #include "domains/items/item_firearm_ops.h"
@@ -28,7 +29,9 @@ static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
 void basecamp::reset_camp_workers()
 {
     camp_workers.clear();
-    for( const auto &elem : overmap_buffer.get_companion_mission_npcs() ) {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    for( const auto &elem : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = elem->get_companion_mission();
         if( c_mission.position == omt_pos && c_mission.role_id == "FACTION_CAMP" ) {
             camp_workers.push_back( elem );
@@ -38,7 +41,9 @@ void basecamp::reset_camp_workers()
 
 void basecamp::add_assignee( character_id id )
 {
-    npc_ptr npc_to_add = overmap_buffer.find_npc( id );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    npc_ptr npc_to_add = omb.find_npc( id );
     if( !npc_to_add ) {
         debugmsg( "cant find npc to assign to basecamp, on the overmap_buffer" );
         return;
@@ -101,7 +106,9 @@ std::size_t basecamp::exact_worker_count() const noexcept
 
 void basecamp::remove_assignee( character_id id )
 {
-    npc_ptr npc_to_remove = overmap_buffer.find_npc( id );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    npc_ptr npc_to_remove = omb.find_npc( id );
     if( !npc_to_remove ) {
         debugmsg( "cant find npc to remove from basecamp, on the overmap_buffer" );
         return;
@@ -121,8 +128,10 @@ void basecamp::validate_assignees()
             ++iter;
         }
     }
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     for( character_id elem : g->get_follower_list() ) {
-        npc_ptr npc_to_add = overmap_buffer.find_npc( elem );
+        npc_ptr npc_to_add = omb.find_npc( elem );
         if( !npc_to_add ) {
             continue;
         }

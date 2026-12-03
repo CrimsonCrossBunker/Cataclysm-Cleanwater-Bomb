@@ -47,6 +47,7 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const pp_generator_id pp_generator_aftershock_ruin( "aftershock_ruin" );
 static const pp_generator_id pp_generator_riot_damage( "riot_damage" );
@@ -76,7 +77,9 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                 if( !generated.at( grid_pos ) || !save_results ) {
                     m.setsubmap( grid_pos, new submap() );
 
-                    const std::optional<ter_str_id> ter = overmap_buffer.ter( { p.xy(), gridz } )->get_uniform_terrain();
+                    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
+                                         *m.world()->overmaps() : *g->runtime().overmaps();
+                    const std::optional<ter_str_id> ter = omb.ter( { p.xy(), gridz } )->get_uniform_terrain();
                     if( ter ) {
                         m.getsubmap( grid_pos )->set_all_ter( *ter, true );
                         m.getsubmap( grid_pos )->last_touched = calendar::turn;
@@ -92,8 +95,10 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
 void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const int gridz,
                                      const oter_id &terrain_type, const mapgendata &dat )
 {
+    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
+                         *m.world()->overmaps() : *g->runtime().overmaps();
     const region_settings_map_extras &settings_mx =
-        overmap_buffer.get_settings( p ).get_settings_map_extras();
+        omb.get_settings( p ).get_settings_map_extras();
     auto mx_iter = settings_mx.extras.find( map_extra_collection_id( terrain_type->get_extras() ) );
     if( mx_iter != settings_mx.extras.end() ) {
         const map_extra_collection &this_ex = **mx_iter;
@@ -157,10 +162,12 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
                                 mapgendata &dat )
 {
     const tripoint_abs_omt omt_point = { p.x(), p.y(), gridz };
-    oter_id omt = overmap_buffer.ter( omt_point );
+    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
+                         *m.world()->overmaps() : *g->runtime().overmaps();
+    oter_id omt = omb.ter( omt_point );
     std::vector<pp_resolved_generator> *stored_decisions =
-        overmap_buffer.pp_decisions( omt_point );
-    if( omt->has_flag( oter_flags::road ) && overmap_buffer.is_in_city( omt_point ) ) {
+        omb.pp_decisions( omt_point );
+    if( omt->has_flag( oter_flags::road ) && omb.is_in_city( omt_point ) ) {
         pp_generator_riot_damage_road.obj().execute( m, omt_point, nullptr );
     } else if( !omt->get_post_process_generators().empty() ) {
         for( const pp_generator_id &gen_id : omt->get_post_process_generators() ) {
@@ -224,7 +231,9 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
             continue;
         }
 
-        const oter_id &terrain_type = overmap_buffer.ter( tripoint_abs_omt( p.xy(), gridz ) );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        const oter_id &terrain_type = omb.ter( tripoint_abs_omt( p.xy(), gridz ) );
 
         for( int gridx = 0; gridx <= 1; gridx++ ) {
             for( int gridy = 0; gridy <= 1; gridy++ ) {
@@ -243,7 +252,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         float density = 0.0f;
         for( int i = -MON_RADIUS; i <= MON_RADIUS; i++ ) {
             for( int j = -MON_RADIUS; j <= MON_RADIUS; j++ ) {
-                density += overmap_buffer.ter( { p.x() + i, p.y() + j, gridz } )->get_mondensity();
+                density += omb.ter( { p.x() + i, p.y() + j, gridz } )->get_mondensity();
             }
         }
         density = density / 100;

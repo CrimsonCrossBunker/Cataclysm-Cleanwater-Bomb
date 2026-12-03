@@ -168,7 +168,7 @@ static std::optional<std::string> restore_player( const player_credentials &play
             legacy_json.allow_omitted_members();
             const character_id id( legacy_json.get_int( "id" ) );
             if( id == get_avatar().getID() || g->critter_by_id<npc>( id ) ||
-                overmap_buffer.find_npc( id ) ) {
+                g->runtime().overmaps()->find_npc( id ) ) {
                 throw std::runtime_error( "Legacy actor ID is still occupied; association refused" );
             }
             store.import_legacy( player, source );
@@ -273,7 +273,8 @@ void mp_cleanup_stale_npcs()
         g->remove_npc( id );
     }
     std::vector<character_id> stored;
-    for( const auto &candidate : overmap_buffer.get_npcs_near_player( 500 ) ) {
+    overmapbuffer &omb = *g->runtime().overmaps();
+    for( const auto &candidate : omb.get_npcs_near_player( 500 ) ) {
         if( candidate && is_player_proxy( *candidate ) ) {
             release_guest_seat( *candidate );
             g->remove_npc_follower( candidate->getID() );
@@ -281,7 +282,7 @@ void mp_cleanup_stale_npcs()
         }
     }
     for( character_id id : stored ) {
-        overmap_buffer.remove_npc( id );
+        omb.remove_npc( id );
     }
     if( !active.empty() || !stored.empty() ) {
         g->cleanup_dead();
@@ -317,13 +318,14 @@ void mp_cull_local_npcs()
         }
         to_remove.push_back( n.getID() );
     }
+    overmapbuffer &omb = *g->runtime().overmaps();
     for( const character_id &id : to_remove ) {
         if( const npc *n = g->critter_by_id<npc>( id ) ) {
             mp_log( "[cdda-mp] CLI-NPC-CULL-LOCAL: id=" +
                     std::to_string( id.get_value() ) + " name=\"" + n->identity().name + "\"" );
         }
         g->remove_npc( id );             // active (loaded) copy
-        overmap_buffer.remove_npc( id ); // overmap copy, so it can't re-load
+        omb.remove_npc( id ); // overmap copy, so it can't re-load
     }
     if( !to_remove.empty() ) {
         g->cleanup_dead();
@@ -344,7 +346,8 @@ shared_ptr_fast<npc> build_remote_player_actor( const avatar &u,
         const std::string dimension = remote->get_value( "mp_saved_dimension" ).str();
         saved_in_current_dimension = dimension.empty() || dimension == g->get_dimension_prefix().str();
         if( remote->is_dead_state() || !remote->getID().is_valid() || remote->getID() == u.getID() ||
-            overmap_buffer.find_npc( remote->getID() ) || g->critter_by_id<npc>( remote->getID() ) ) {
+            g->runtime().overmaps()->find_npc( remote->getID() ) ||
+            g->critter_by_id<npc>( remote->getID() ) ) {
             throw std::runtime_error( "Saved multiplayer actor ID is already in use" );
         }
         g->observe_npc_id( remote->getID() );
@@ -505,17 +508,18 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     remote->set_value( "mp_saved_dimension", g->get_dimension_prefix().str() );
     recipient.credentials = player;
 
+    overmapbuffer &omb = *g->runtime().overmaps();
     const on_out_of_scope rollback( [&]() {
         if( !published ) {
             if( g->shared_from( *remote ) ) {
                 g->remove_npc( remote->getID() );
             }
-            if( overmap_buffer.find_npc( remote->getID() ).get() == remote.get() ) {
-                overmap_buffer.remove_npc( remote->getID() );
+            if( omb.find_npc( remote->getID() ).get() == remote.get() ) {
+                omb.remove_npc( remote->getID() );
             }
         }
     } );
-    overmap_buffer.insert_npc( remote );
+    omb.insert_npc( remote );
     g->load_npcs( spawn_map );
     if( !g->shared_from( *remote ) ) {
         throw std::runtime_error( "Could not activate the multiplayer actor at its selected tile" );
@@ -554,9 +558,10 @@ void release_remote_player( remote_player_session &recipient )
     // found" debugmsg — a BLOCKING modal popup on the host EVERY time the client
     // disconnects ("client quit drags the host down", 2026-06-21). find_npc()
     // returns null without complaint, so we only remove when it's actually there.
-    const auto retained = overmap_buffer.find_npc( recipient.actor.id() );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const auto retained = omb.find_npc( recipient.actor.id() );
     if( recipient.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
-        overmap_buffer.remove_npc( recipient.actor.id() );
+        omb.remove_npc( recipient.actor.id() );
     }
 
     recipient.connected = false;

@@ -58,6 +58,8 @@
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "explosion.h"
 #include "faction.h"
 #include "field_type.h"
@@ -484,7 +486,9 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
 
     if( !veh_self.wind_turbines.empty() ) {
         // Same TODO as update_time: uses current wind, not weather backfill
-        const oter_id &cur_om_ter = overmap_buffer.ter( veh_self.pos_abs_omt() );
+        overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
+                             *veh_self.world()->overmaps() : *g->runtime().overmaps();
+        const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
         weather_manager &weather = get_weather();
         units::power epower = 0_W;
         for( const int p : veh_self.wind_turbines ) {

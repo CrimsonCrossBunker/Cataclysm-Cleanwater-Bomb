@@ -48,7 +48,9 @@
 #include "npctrade.h"
 #include "omdata.h"
 #include "overmap.h"
+#include "game.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "rng.h"
@@ -336,7 +338,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
 bool game::spawn_hallucination( const tripoint_bub_ms &p )
 {
     map &here = get_map();
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
 
     //Don't spawn hallucinations on open air
     if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
@@ -411,7 +413,7 @@ void game::despawn_monster( monster &critter )
     if( !critter.is_hallucination() ) {
         // despawn_monster saves a copy of the monster in the overmap, so
         // this must be called after on_unload (which updates state)
-        overmap_buffer.despawn_monster( critter );
+        runtime().overmaps()->despawn_monster( critter );
     }
     remove_zombie( critter );
     // simulate it being dead so further processing of it (e.g. in monmove) will yield

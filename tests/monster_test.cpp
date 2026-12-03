@@ -33,6 +33,7 @@
 #include "horde_entity.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "map.h"
 #include "map_helpers.h"

@@ -458,7 +458,7 @@ bool game::start_game()
     init_autosave();
     //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game
     sim_world().dimension_prefix = dimension_world_default;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     omb.init_region_layout();
 
     ccb::sim::prompts::ScopedGameplayWorldGenWait world_gen_wait(
@@ -568,6 +568,7 @@ vehicle *game::place_vehicle_nearby(
             search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
         }
     }
+    overmapbuffer &omb = *runtime().overmaps();
     for( const std::string &search_type : search_types ) {
         omt_find_params find_params;
         find_params.types.emplace_back( search_type, ot_match_type::type );
@@ -576,7 +577,7 @@ vehicle *game::place_vehicle_nearby(
         find_params.search_range = max_distance;
         // if player spawns underground, park their car on the surface.
         const tripoint_abs_omt omt_origin( origin, 0 );
-        for( const tripoint_abs_omt &goal : overmap_buffer.find_all( omt_origin, find_params ) ) {
+        for( const tripoint_abs_omt &goal : omb.find_all( omt_origin, find_params ) ) {
             // try place vehicle there.
             vehicle_spawn_map target_map( map_size, &runtime() );
             const int offset = map_size / 2 - 1;

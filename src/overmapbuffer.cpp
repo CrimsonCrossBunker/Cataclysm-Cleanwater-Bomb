@@ -76,8 +76,6 @@ static int omt_to_sm_copy( int a )
     return 2 * a;
 }
 
-overmapbuffer overmap_buffer;
-
 overmapbuffer::overmapbuffer()
     : last_requested_overmap( nullptr )
 {
@@ -533,7 +531,7 @@ bool overmapbuffer::distance_limit_line( const int distance, const tripoint_abs_
 
 bool overmapbuffer::has_horde( const tripoint_abs_omt &p )
 {
-    for( mongroup * const &m : overmap_buffer.monsters_at( p ) ) {
+    for( mongroup * const &m : monsters_at( p ) ) {
         if( m->horde ) {
             return true;
         }
@@ -545,8 +543,7 @@ bool overmapbuffer::has_horde( const tripoint_abs_omt &p )
 int overmapbuffer::get_horde_size( const tripoint_abs_omt &p, int filter )
 {
     int horde_size = 0;
-    std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> hordes = overmap_buffer.hordes_at(
-            p, filter );
+    std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> hordes = hordes_at( p, filter );
     for( std::unordered_map<tripoint_abs_ms, horde_entity> *horde_group : hordes ) {
         horde_size += horde_group->size();
     }
@@ -598,7 +595,7 @@ std::vector<om_vehicle> overmapbuffer::get_vehicle( const tripoint_abs_omt &p )
 std::string overmapbuffer::get_vehicle_ter_sym( const tripoint_abs_omt &omt )
 {
     std::string ter_sym;
-    std::vector<om_vehicle> vehicles = overmap_buffer.get_vehicle( omt );
+    std::vector<om_vehicle> vehicles = get_vehicle( omt );
     int distance = std::max( OVERMAP_DEPTH, OVERMAP_HEIGHT ) + 1;
     for( om_vehicle vehicle : vehicles ) {
         int temp_distance = std::abs( vehicle.p.z() - omt.z() );
@@ -620,7 +617,7 @@ std::string overmapbuffer::get_vehicle_ter_sym( const tripoint_abs_omt &omt )
 std::string overmapbuffer::get_vehicle_tile_id( const tripoint_abs_omt &omt )
 {
     std::string tile_id;
-    std::vector<om_vehicle> vehicles = overmap_buffer.get_vehicle( omt );
+    std::vector<om_vehicle> vehicles = get_vehicle( omt );
     int distance = std::max( OVERMAP_DEPTH, OVERMAP_HEIGHT ) + 1;
     for( om_vehicle vehicle : vehicles ) {
         int temp_distance = std::abs( vehicle.p.z() - omt.z() );
@@ -1164,22 +1161,23 @@ overmap_path_params overmap_path_params::flatten_pathfinding_costs( overmap_path
     return ret;
 }
 
-static int get_terrain_cost( const tripoint_abs_omt &omt_pos, const overmap_path_params &params )
+static int get_terrain_cost( overmapbuffer &omb, const tripoint_abs_omt &omt_pos,
+                             const overmap_path_params &params )
 {
     if( params.only_known_by_player &&
-        !overmap_buffer.seen_more_than( omt_pos, om_vision_level::vague ) ) {
+        !omb.seen_more_than( omt_pos, om_vision_level::vague ) ) {
         return -1;
     }
-    if( params.avoid_danger && overmap_buffer.is_marked_dangerous( omt_pos ) ) {
+    if( params.avoid_danger && omb.is_marked_dangerous( omt_pos ) ) {
         return -1;
     }
-    const oter_id &oter = overmap_buffer.ter_existing( omt_pos );
+    const oter_id &oter = omb.ter_existing( omt_pos );
     return params.get_cost( oter->get_travel_cost_type() );
 }
 
-static bool is_ramp( const tripoint_abs_omt &omt_pos )
+static bool is_ramp( overmapbuffer &omb, const tripoint_abs_omt &omt_pos )
 {
-    const oter_id &oter = overmap_buffer.ter_existing( omt_pos );
+    const oter_id &oter = omb.ter_existing( omt_pos );
     return ( oter->get_type_id() == oter_type_bridgehead_ground ) ||
            ( oter->get_type_id() == oter_type_bridgehead_ramp );
 }
@@ -1192,7 +1190,7 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
     }
 
     const pf::omt_scoring_fn estimate = [&]( tripoint_abs_omt pos ) {
-        int cur_cost = get_terrain_cost( pos, params );
+        int cur_cost = get_terrain_cost( *this, pos, params );
         if( cur_cost < 0 ) {
             if( pos == src ) {
                 cur_cost = 0;
@@ -1200,7 +1198,7 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
                 return pf::omt_score::rejected;
             }
         }
-        return pf::omt_score( cur_cost, is_ramp( pos ) );
+        return pf::omt_score( cur_cost, is_ramp( *this, pos ) );
     };
 
     constexpr int radius = 4 * OMAPX; // radius of search in OMTs = 4 overmaps
@@ -1735,7 +1733,13 @@ void overmapbuffer::populate_followers_vec( std::vector<npc *> &followers,
 {
     followers.clear();
     for( const character_id &elem : g->get_follower_list() ) {
-        shared_ptr_fast<npc> npc_to_get = overmap_buffer.find_npc( elem );
+        shared_ptr_fast<npc> npc_to_get;
+        for( const auto &it : overmaps ) {
+            if( shared_ptr_fast<npc> found = it.second->find_npc( elem ) ) {
+                npc_to_get = std::move( found );
+                break;
+            }
+        }
         if( !npc_to_get ||
             ( only_following && !npc_to_get->is_following() ) ||
             ( ignore_hallu && npc_to_get->is_hallucination() ) ) {

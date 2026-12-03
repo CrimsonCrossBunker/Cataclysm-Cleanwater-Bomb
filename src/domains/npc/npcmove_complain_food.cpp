@@ -2,6 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_armor_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const efftype_id effect_bite( "bite" );
@@ -16,9 +17,11 @@ bool npc::consume_food_from_camp( consume_filter filter )
 {
     Character &player_character = get_player_character();
     std::optional<basecamp *> potential_bc;
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
     for( const tripoint_abs_omt &camp_pos : player_character.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
-            potential_bc = overmap_buffer.find_camp( camp_pos.xy() );
+            potential_bc = omb.find_camp( camp_pos.xy() );
             if( potential_bc ) {
                 break;
             }

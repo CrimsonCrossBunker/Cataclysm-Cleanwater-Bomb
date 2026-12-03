@@ -28,6 +28,7 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -38,6 +39,7 @@ extern "C" {
 #include "overmapbuffer.h"
 #include "point.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
@@ -297,7 +299,8 @@ void register_overmap_query_and_reveal_functions(
         "is_safe",
     [cb]( const script_tripoint_coord & position ) {
         cb.require_read();
-        return overmap_buffer.is_safe(
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        return omb != nullptr && omb->is_safe(
                    require_absolute_omt( position, "services.overmap.is_safe" ) );
     } );
     overmap.set_function(
@@ -328,7 +331,8 @@ void register_overmap_query_and_reveal_functions(
         if( target_pos.z() < -1 ) {
             return false;
         }
-        return overmap_buffer.is_in_city( target_pos );
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        return omb != nullptr && omb->is_in_city( target_pos );
     } );
     overmap.set_function(
         "reveal",

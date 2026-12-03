@@ -21,7 +21,9 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "game.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const item_group_id Item_spawn_data_farming_seeds( "farming_seeds" );
 static const item_group_id Item_spawn_data_forage_autumn( "forage_autumn" );
@@ -83,7 +85,11 @@ bool talk_function::scavenging_patrol_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmap_buffer.remove_npc( comp->getID() );
+                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
+                                     *comp->world()->overmaps() :
+                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                omb.remove_npc( comp->getID() );
                 return false;
             }
         }
@@ -150,7 +156,11 @@ bool talk_function::scavenging_raid_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmap_buffer.remove_npc( comp->getID() );
+                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
+                                     *comp->world()->overmaps() :
+                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                omb.remove_npc( comp->getID() );
                 return false;
             }
         }
@@ -158,15 +168,17 @@ bool talk_function::scavenging_raid_return( npc &p )
     Character &player_character = get_player_character();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
 
     for( int i = 0; i < rng( 2, 3 ); i++ ) {
-        tripoint_abs_omt site = overmap_buffer.find_closest(
+        tripoint_abs_omt site = omb.find_closest(
                                     loot_location, "house", 0, false, ot_match_type::prefix );
         // Search the entire height of the house, including the basement and roof
         for( int z = -1; z <= OVERMAP_HEIGHT; z++ ) {
             site.z() = z;
 
-            const oter_id &omt_ref = overmap_buffer.ter( site );
+            const oter_id &omt_ref = omb.ter( site );
             // We're past the roof, so we can stop
             if( omt_ref == oter_open_air ) {
                 break;
@@ -186,7 +198,7 @@ bool talk_function::scavenging_raid_return( npc &p )
                 }
             }
 
-            overmap_buffer.reveal( site, 2 );
+            omb.reveal( site, 2 );
             std::set<item> returned_items = loot_building( site, looted_replacement );
             all_returned_items.insert( returned_items.begin(), returned_items.end() );
         }
@@ -272,7 +284,11 @@ bool talk_function::hospital_raid_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmap_buffer.remove_npc( comp->getID() );
+                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
+                                     *comp->world()->overmaps() :
+                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                omb.remove_npc( comp->getID() );
 
                 // Let the player retry if everybody dies
                 get_player_character().set_value(
@@ -284,8 +300,10 @@ bool talk_function::hospital_raid_return( npc &p )
     Character &player_character = get_player_character();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
     for( int i = 0; i < rng( 2, 3 ); i++ ) {
-        tripoint_abs_omt site = overmap_buffer.find_closest(
+        tripoint_abs_omt site = omb.find_closest(
                                     loot_location, "hospital", 0, false, ot_match_type::prefix );
         if( site.is_invalid() ) {
             debugmsg( "No hospitals found." );
@@ -294,7 +312,7 @@ bool talk_function::hospital_raid_return( npc &p )
             for( int z = 0; z <= OVERMAP_HEIGHT; z++ ) {
                 site.z() = z;
 
-                const oter_id &omt_ref = overmap_buffer.ter( site );
+                const oter_id &omt_ref = omb.ter( site );
                 // We're past the roof, so we can stop
                 if( omt_ref == oter_open_air ) {
                     break;
@@ -306,7 +324,7 @@ bool talk_function::hospital_raid_return( npc &p )
                     looted_replacement = oter_looted_hospital_roof;
                 }
 
-                overmap_buffer.reveal( site, 2 );
+                omb.reveal( site, 2 );
                 std::set<item> returned_items = loot_building( site, looted_replacement );
                 all_returned_items.insert( returned_items.begin(), returned_items.end() );
             }
@@ -440,7 +458,11 @@ bool talk_function::carpenter_return( npc &p )
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 _( "I'm sorry, there is nothing we could do." ) );
-            overmap_buffer.remove_npc( comp->getID() );
+            overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
+                                 *comp->world()->overmaps() :
+                                 ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                                   *p.world()->overmaps() : *g->runtime().overmaps() );
+            omb.remove_npc( comp->getID() );
             return false;
         }
     }
@@ -528,7 +550,11 @@ bool talk_function::forage_return( npc &p )
                         "talk_function::forage_return",
                         _( "I fear your companion won't be returning." ) );
                 }
-                overmap_buffer.remove_npc( comp->getID() );
+                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
+                                     *comp->world()->overmaps() :
+                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                omb.remove_npc( comp->getID() );
                 return false;
             }
         }

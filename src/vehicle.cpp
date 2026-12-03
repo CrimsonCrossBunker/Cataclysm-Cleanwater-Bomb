@@ -63,6 +63,7 @@
 #include "event_bus.h"
 #include "explosion.h"
 #include "faction.h"
+#include "sim/world/world_runtime.h"
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
@@ -515,8 +516,10 @@ void vehicle::rename( const std::string &new_name )
 {
     name = new_name;
     if( tracking_on ) {
-        overmap_buffer.remove_vehicle( this );
-        overmap_buffer.add_vehicle( this );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        omb.remove_vehicle( this );
+        omb.add_vehicle( this );
     }
 }
 

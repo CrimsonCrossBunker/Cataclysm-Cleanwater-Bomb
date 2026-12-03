@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -430,10 +431,17 @@ sol::table find_unique_npc(
 
 std::size_t count_npc_allies( const bool global )
 {
-    if( !global ) {
-        return g == nullptr ? 0 : g->allies().size();
+    if( g == nullptr ) {
+        return 0;
     }
-    const auto all_npcs = overmap_buffer.get_overmap_npcs();
+    if( !global ) {
+        return g->allies().size();
+    }
+    overmapbuffer *const omb = g->runtime().overmaps();
+    if( omb == nullptr ) {
+        return 0;
+    }
+    const auto all_npcs = omb->get_overmap_npcs();
     return static_cast<std::size_t>( std::count_if(
                                          all_npcs.begin(), all_npcs.end(),
     []( const auto & entry ) {

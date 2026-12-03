@@ -28,6 +28,7 @@
 #include "point.h"
 #include "profession.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "text_snippets.h"
 #include "translation.h"
@@ -174,7 +175,9 @@ bool tutorial_game::init()
     const tripoint_om_omt lp( 50, 50, 0 );
     // Assume overmap zero
     const tripoint_abs_omt lp_abs = project_combine( point_abs_om(), lp );
-    overmap &starting_om = overmap_buffer.get( point_abs_om() );
+    overmapbuffer &omb = ( player_character.world() && player_character.world()->overmaps() ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    overmap &starting_om = omb.get( point_abs_om() );
     starting_om.place_special_forced( overmap_special_tutorial, lp, om_direction::type::north );
     starting_om.clear_mon_groups();
 

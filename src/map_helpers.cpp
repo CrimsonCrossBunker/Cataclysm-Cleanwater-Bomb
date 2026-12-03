@@ -140,7 +140,7 @@ void clear_zones()
 
 void clear_basecamps()
 {
-    overmap_buffer.clear_camps( get_avatar().pos_abs_omt().xy() );
+    g->runtime().overmaps()->clear_camps( get_avatar().pos_abs_omt().xy() );
 }
 
 static std::bitset<24 * 24> impassable_omt;
@@ -183,11 +183,13 @@ void clear_map_with_vision( int zmin, int zmax, bool with_vision )
     // Set a chunk of overmap passability cache to all passable.
     const tripoint_abs_sm &abs_sub = here.get_abs_sub();
     const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sub );
-    overmap_buffer.clear_mongroups();
+    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
+                         *here.world()->overmaps() : *g->runtime().overmaps();
+    omb.clear_mongroups();
     for( int y = -4; y < 10; ++y ) {
         for( int x = -4; x < 10; ++x ) {
             tripoint_abs_omt this_omt{ abs_omt.x() + x, abs_omt.y() + y, 0 };
-            overmap_buffer.set_passable( this_omt, passable_omt );
+            omb.set_passable( this_omt, passable_omt );
         }
     }
 }
@@ -203,7 +205,7 @@ void clear_map_and_put_player_underground()
 void clear_overmaps()
 {
     // Just drop all generated overmaps.
-    overmap_buffer.clear();
+    g->runtime().overmaps()->clear();
     // Also all generated submaps.
     g->runtime().submaps()->clear();
     // Just make a new map.

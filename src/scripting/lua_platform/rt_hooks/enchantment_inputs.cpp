@@ -16,6 +16,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "proficiency.h"
+#include "sim/world/world_runtime.h"
 #include "weather.h"
 
 namespace cata::lua_platform::detail
@@ -120,36 +121,61 @@ static sol::table capture_enchantment_strings( sol::state &lua, const const_dial
 namespace
 {
 
+overmapbuffer *enchantment_overmaps(
+    ccb::sim::WorldRuntime *speaker_rt, runtime *owner_ptr )
+{
+    if( speaker_rt != nullptr && speaker_rt->overmaps() != nullptr ) {
+        return speaker_rt->overmaps();
+    }
+    ccb::sim::WorldRuntime *const rt = ( owner_ptr != nullptr && owner_ptr->world_runtime != nullptr )
+                                       ? owner_ptr->world_runtime
+                                       : ( g ? &g->runtime() : nullptr );
+    return rt ? rt->overmaps() : nullptr;
+}
+
 void populate_enchantment_overmap_environment(
-    sol::state &lua, const const_talker &speaker,
+    runtime &owner, const const_talker &speaker,
     const enchantment_environment_inputs &requested, sol::table &environment )
 {
     if( !requested.overmap_terrain && !requested.faction_camp &&
         requested.nearby_overmap_terrain.empty() ) {
         return;
     }
+    sol::state &lua = *owner.lua;
     const tripoint_abs_omt overmap_pos = speaker.pos_abs_omt();
     const std::size_t world = runtime_world_generation_storage();
+    const Creature *const speaker_creature = speaker.get_const_creature();
+    ccb::sim::WorldRuntime *const speaker_rt =
+        ( speaker_creature != nullptr && speaker_creature->world() != nullptr )
+        ? speaker_creature->world()
+        : nullptr;
+    runtime *const owner_ptr = &owner;
     // A lookup can generate an overmap. Do it only when the Lua condition
     // actually reads the operand, and keep the original actor position.
     if( requested.overmap_terrain || requested.faction_camp ) {
         sol::table meta = lua.create_table();
-        meta.set_function( "__index", [overmap_pos, world, terrain = requested.overmap_terrain,
+        meta.set_function( "__index", [overmap_pos, world, speaker_rt, owner_ptr,
+                                       terrain = requested.overmap_terrain,
                                        camp = requested.faction_camp]( sol::this_state state, const sol::table &,
         const std::string & key ) -> sol::object {
             if( runtime_world_generation_storage() != world )
             {
                 return sol::make_object( state, sol::nil );
             }
+            overmapbuffer *const omb = enchantment_overmaps( speaker_rt, owner_ptr );
+            if( omb == nullptr )
+            {
+                return sol::make_object( state, sol::nil );
+            }
             if( terrain && key == "overmap_terrain" )
             {
                 return sol::make_object( state, std::string( oter_no_dir_or_connections(
-                            overmap_buffer.ter( overmap_pos ) ) ) );
+                            omb->ter( overmap_pos ) ) ) );
             }
             if( camp && key == "faction_camp" )
             {
-                const std::string id = overmap_buffer.ter( overmap_pos ).id().str();
-                return sol::make_object( state, overmap_buffer.find_camp( overmap_pos.xy() ).has_value() ||
+                const std::string id = omb->ter( overmap_pos ).id().str();
+                return sol::make_object( state, omb->find_camp( overmap_pos.xy() ).has_value() ||
                                          id.find( "faction_base_camp" ) != std::string::npos );
             }
             return sol::make_object( state, sol::nil );
@@ -159,10 +185,16 @@ void populate_enchantment_overmap_environment(
     if( !requested.nearby_overmap_terrain.empty() ) {
         sol::table nearby = lua.create_table();
         sol::table meta = lua.create_table();
-        meta.set_function( "__index", [overmap_pos, world, queries = requested.nearby_overmap_terrain](
+        meta.set_function( "__index", [overmap_pos, world, speaker_rt, owner_ptr,
+                                       queries = requested.nearby_overmap_terrain](
         sol::this_state state, const sol::table &, const std::string & key ) -> sol::object {
             const auto found = queries.find( key );
             if( found == queries.end() || runtime_world_generation_storage() != world )
+            {
+                return sol::make_object( state, sol::nil );
+            }
+            overmapbuffer *const omb = enchantment_overmaps( speaker_rt, owner_ptr );
+            if( omb == nullptr )
             {
                 return sol::make_object( state, sol::nil );
             }
@@ -178,7 +210,7 @@ void populate_enchantment_overmap_environment(
             }
             for( const tripoint_abs_omt &position : points_in_radius( overmap_pos, radius ) )
             {
-                if( oter_no_dir_or_connections( overmap_buffer.ter( position ) ) == key ) {
+                if( oter_no_dir_or_connections( omb->ter( position ) ) == key ) {
                     return sol::make_object( state, true );
                 }
             }
@@ -189,9 +221,10 @@ void populate_enchantment_overmap_environment(
     }
 }
 
-sol::table collect_enchantment_environment( sol::state &lua, const const_talker &speaker,
+sol::table collect_enchantment_environment( runtime &owner, const const_talker &speaker,
         const enchantment_environment_inputs &requested )
 {
+    sol::state &lua = *owner.lua;
     sol::table environment = lua.create_table();
     if( requested.position_z ) {
         environment["position_z"] = speaker.posz();
@@ -259,7 +292,7 @@ sol::table collect_enchantment_environment( sol::state &lua, const const_talker 
             environment["fields"] = std::move( fields );
         }
     }
-    populate_enchantment_overmap_environment( lua, speaker, requested, environment );
+    populate_enchantment_overmap_environment( owner, speaker, requested, environment );
     return environment;
 }
 
@@ -551,10 +584,11 @@ void populate_enchantment_nearby_and_vars( sol::state &lua, sol::table &inputs,
     }
 }
 
-void populate_enchantment_speaker_scalars( sol::state &lua, sol::table &inputs,
+void populate_enchantment_speaker_scalars( runtime &owner, sol::table &inputs,
         const const_talker &speaker,
         const enchantment_character_inputs &requested )
 {
+    sol::state &lua = *owner.lua;
     if( requested.mana ) {
         inputs["mana"] = speaker.mana_cur();
     }
@@ -600,7 +634,7 @@ void populate_enchantment_speaker_scalars( sol::state &lua, sol::table &inputs,
                               "intelligence", speaker.int_cur(), "perception", speaker.per_cur() );
     }
     if( requested.environment ) {
-        inputs["environment"] = collect_enchantment_environment( lua, speaker,
+        inputs["environment"] = collect_enchantment_environment( owner, speaker,
                                 *requested.environment );
     }
     if( requested.move_mode ) {
@@ -638,7 +672,7 @@ sol::table collect_enchantment_character_inputs( runtime &owner,
     populate_enchantment_body_and_vitamins( *owner.lua, inputs, speaker, requested );
     populate_enchantment_nearby_and_vars( *owner.lua, inputs, dialogue, speaker, requested );
     if( speaker ) {
-        populate_enchantment_speaker_scalars( *owner.lua, inputs, *speaker, requested );
+        populate_enchantment_speaker_scalars( owner, inputs, *speaker, requested );
     }
     return inputs;
 }

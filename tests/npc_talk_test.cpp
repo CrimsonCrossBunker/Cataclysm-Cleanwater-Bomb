@@ -54,6 +54,7 @@
     #include "lua_platform_runtime.h"
     #include "lua_platform_sol.h"
 #endif
+#include "legacy_frontends/legacy_world_globals.h"
 #include "magic.h"
 #include "map.h"
 #include "map_helpers.h"

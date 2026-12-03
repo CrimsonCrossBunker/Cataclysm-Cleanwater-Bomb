@@ -3,6 +3,7 @@
 #include "overmap.h" // IWYU pragma: associated
 #include "domains/character/char_movement_ops.h"
 #include "domains/worldgen/overmap_internal.h"
+#include "game.h"
 #include "localized_comparator.h"
 #include "overmap_ui.h"
 #include "sim/world/world_runtime.h"
@@ -22,7 +23,9 @@ std::map<radio_type, std::string> radio_type_names =
 // *** BEGIN overmap FUNCTIONS ***
 overmap::overmap( const point_abs_om &p ) : loc( p )
 {
-    settings = overmap_buffer.get_overmap_region( tripoint_abs_om( p, 0 ) );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    settings = omb.get_overmap_region( tripoint_abs_om( p, 0 ) );
     init_layers();
     hordes.set_location( loc );
 }
@@ -526,7 +529,7 @@ const trait_id trait_DEBUG_CLAIRVOYANCE_disp( "DEBUG_CLAIRVOYANCE" );
 
 bool get_scent_glyph( const tripoint_abs_omt &pos, nc_color &ter_color, std::string &ter_sym )
 {
-    scent_trace possible_scent = overmap_buffer.scent_at( pos );
+    scent_trace possible_scent = g->runtime().overmaps()->scent_at( pos );
     if( possible_scent.creation_time != calendar::before_time_starts ) {
         color_manager &color_list = get_all_colors();
         int i = 0;
@@ -624,7 +627,7 @@ weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
     auto iter = weather_cache.find( pos );
     if( iter == weather_cache.end() ) {
         const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
-        const weather_generator_id &wgen = overmap_buffer.get_settings( pos ).weather;
+        const weather_generator_id &wgen = g->runtime().overmaps()->get_settings( pos ).weather;
         const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, calendar::turn,
             g->get_seed() );
         iter = weather_cache.insert( std::make_pair( pos, weather ) ).first;
@@ -647,15 +650,16 @@ oter_vision::blended_omt oter_vision::get_blended_omt_info( const tripoint_abs_o
         om_vision_level vision )
 {
     std::vector<std::pair<oter_id, om_vision_level>> neighbors;
-    const auto add_to_neighbors = [&vision, &neighbors, &omp]( const tripoint_abs_omt & next ) {
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const auto add_to_neighbors = [&omb, &vision, &neighbors, &omp]( const tripoint_abs_omt & next ) {
         if( next == omp ) {
             return;
         }
-        om_vision_level local_vision = overmap_buffer.seen( next );
+        om_vision_level local_vision = omb.seen( next );
         if( local_vision == om_vision_level::unseen ) {
             return;
         }
-        oter_id ter = overmap_buffer.ter( next );
+        oter_id ter = omb.ter( next );
         if( ter->blends_adjacent( vision ) ) {
             return;
         }
@@ -738,6 +742,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
 {
     std::pair<std::string, nc_color> ret;
+    overmapbuffer &omb = *g->runtime().overmaps();
 
     oter_id cur_ter = oter_str_id::NULL_ID();
     avatar &player_character = get_avatar();
@@ -749,7 +754,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     }
 
     if( args.vision != om_vision_level::unseen ) {
-        cur_ter = overmap_buffer.ter( omp );
+        cur_ter = omb.ter( omp );
     }
 
     const bool debug_horde = uistate.overmap_debug_mongroup ||
@@ -757,7 +762,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     const bool can_see_horde = overmap_ui::get_and_assign_los( args.los, player_character, omp,
         opts.sight_points ) || debug_horde ;
     const bool show_hordes = blink && opts.showhordes && can_see_horde;
-    const int horde_size = show_hordes ? overmap_buffer.get_horde_size( omp,
+    const int horde_size = show_hordes ? omb.get_horde_size( omp,
         horde_map_flavors::active | horde_map_flavors::idle ) : 0;
 
     if( blink && opts.show_pc && !opts.hilite_pc && omp == get_avatar().pos_abs_omt() ) {
@@ -771,10 +776,10 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     } else if( opts.debug_scent && get_scent_glyph( omp, ret.second, ret.first ) ) {
         // get_scent_glyph has changed ret.second and ret.first if omp has a scent
     } else if( blink &&
-               overmap_buffer.distance_limit_line( g->overmap_data.distance, g->overmap_data.origin_pos, omp ) ) {
+               omb.distance_limit_line( g->overmap_data.distance, g->overmap_data.origin_pos, omp ) ) {
         ret.second = c_light_red;
         ret.first = "X";
-    } else if( blink && overmap_buffer.is_marked_dangerous( omp ) ) {
+    } else if( blink && omb.is_marked_dangerous( omp ) ) {
         ret.second = c_red;
         ret.first = "X";
     } else if( ( blink || opts.hilite_mission ) && opts.mission_inbounds && opts.mission_target &&
@@ -792,9 +797,9 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         ret.first = "*";
         ret.second = c_red;
         opts.drawn_mission = true;
-    } else if( blink && uistate.overmap_show_map_notes && overmap_buffer.has_note( omp ) ) {
+    } else if( blink && uistate.overmap_show_map_notes && omb.has_note( omp ) ) {
         std::tie( ret.first, ret.second,
-                  std::ignore ) = overmap_ui::get_note_display_info( overmap_buffer.note( omp ) );
+                  std::ignore ) = overmap_ui::get_note_display_info( omb.note( omp ) );
     } else if( args.vision == om_vision_level::unseen ) {
         ret.second = oter_unexplored_disp.obj().get_color( om_vision_level::full );
         ret.first = oter_unexplored_disp.obj().get_symbol( om_vision_level::full );
@@ -814,9 +819,9 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         ret.first = "&";
     } else if( horde_size >= HORDE_VISIBILITY_SIZE ) {
         ret = oter_horde_symbol_and_color( horde_size );
-    } else if( blink && overmap_buffer.has_vehicle( omp ) ) {
+    } else if( blink && omb.has_vehicle( omp ) ) {
         ret.second = c_cyan;
-        ret.first = overmap_buffer.get_vehicle_ter_sym( omp );
+        ret.first = omb.get_vehicle_ter_sym( omp );
     } else if( !opts.sZoneName.empty() && opts.tripointZone.xy() == omp.xy() ) {
         ret.second = c_yellow;
         ret.first = "Z";
@@ -831,7 +836,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
             oter_forest_disp->get_symbol( args.vision, uistate.overmap_show_land_use_codes ),
             oter_forest_disp->get_color( args.vision, uistate.overmap_show_land_use_codes )
         };
-        if( opts.show_explored && overmap_buffer.is_explored( omp ) ) {
+        if( opts.show_explored && omb.is_explored( omp ) ) {
             ret.second = c_dark_gray;
         }
     } else {
@@ -839,7 +844,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
             cur_ter->get_symbol( args.vision, uistate.overmap_show_land_use_codes ),
             cur_ter->get_color( args.vision, uistate.overmap_show_land_use_codes )
         };
-        if( opts.show_explored && overmap_buffer.is_explored( omp ) ) {
+        if( opts.show_explored && omb.is_explored( omp ) ) {
             ret.second = c_dark_gray;
         }
     }

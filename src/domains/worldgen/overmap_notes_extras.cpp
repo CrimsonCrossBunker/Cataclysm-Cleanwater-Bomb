@@ -1,5 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
@@ -18,21 +19,25 @@ void overmap::insert_npc( const shared_ptr_fast<npc> &who )
         // replacement, not an ordinary overmap relocation.  Retire the old
         // task records before publishing the replacement instance.
         const shared_ptr_fast<npc> &replaced = entry;
-        overmap_buffer.foreach_loaded_camp( [&replaced]( basecamp & camp ) {
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        omb.foreach_loaded_camp( [&replaced]( basecamp & camp ) {
             camp.platform_retire_tasks_for_worker( *replaced );
         } );
-        overmap_buffer.platform_unregister_npc( replaced );
+        omb.platform_unregister_npc( replaced );
         ccb::sim::scripting::domain_script_port().retire_npc_handle_identity( *replaced );
         entry = who;
-        overmap_buffer.platform_register_npc( who );
+        omb.platform_register_npc( who );
         g->set_npcs_dirty();
-        overmap_buffer.reconcile_platform_camp_tasks();
+        omb.reconcile_platform_camp_tasks();
         return;
     }
     npcs.push_back( who );
-    overmap_buffer.platform_register_npc( who );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    omb.platform_register_npc( who );
     g->set_npcs_dirty();
-    overmap_buffer.reconcile_platform_camp_tasks();
+    omb.reconcile_platform_camp_tasks();
 }
 
 shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
@@ -46,7 +51,9 @@ shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
     }
     auto ptr = *iter;
     npcs.erase( iter );
-    overmap_buffer.platform_unregister_npc( ptr );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    omb.platform_unregister_npc( ptr );
     g->set_npcs_dirty();
     return ptr;
 }

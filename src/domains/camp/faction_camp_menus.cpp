@@ -12,6 +12,7 @@
 #include "calendar.h"
 #include "color.h"
 #include "faction.h"
+#include "game.h"
 #include "localized_comparator.h"
 #include "map.h"
 #include "mission_companion.h"
@@ -26,6 +27,7 @@
 #include "game_constants.h"
 #include "visitable.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 
 static const faction_mission_id faction_mission_camp_clearcut( "camp_clearcut" );
 static const faction_mission_id faction_mission_camp_collect_firewood( "camp_collect_firewood" );
@@ -408,15 +410,17 @@ void add_central_survey_missions( basecamp &camp,
     bool free_non_field_found = false;
     bool possible_expansion_found = false;
 
+    overmapbuffer &omb = ( camp.world() != nullptr && camp.world()->overmaps() != nullptr ) ?
+                         *camp.world()->overmaps() : *g->runtime().overmaps();
     for( const auto &dir : base_camps::all_directions ) {
         if( dir.first != base_camps::base_dir && expansions.find( dir.first ) == expansions.end() ) {
-            const oter_id &omt_ref = overmap_buffer.ter( camp.camp_omt_pos() + dir.first );
+            const oter_id &omt_ref = omb.ter( camp.camp_omt_pos() + dir.first );
             if( !free_non_field_found && omt_ref->get_type_id() != oter_type_field ) {
                 free_non_field_found = true;
             }
             if( !possible_expansion_found ) {
                 const std::optional<mapgen_arguments> *maybe_args =
-                    overmap_buffer.mapgen_args( camp.camp_omt_pos() + dir.first );
+                    omb.mapgen_args( camp.camp_omt_pos() + dir.first );
                 possible_expansion_found = recipe_group::has_recipes_by_id( "all_faction_base_expansions",
                     omt_ref, maybe_args );
             }

@@ -66,6 +66,7 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
+#include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "point.h"
 #include "ret_val.h"
@@ -190,8 +191,10 @@ void avatar::control_npc( npc &np, const bool debug )
 void avatar::control_npc_menu( const bool debug )
 {
     std::vector<shared_ptr_fast<npc>> followers;
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
     for( const character_id &elem : g->get_follower_list() ) {
-        shared_ptr_fast<npc> follower = overmap_buffer.find_npc( elem );
+        shared_ptr_fast<npc> follower = omb.find_npc( elem );
         if( follower && !cata_mp::is_player_proxy( *follower ) &&
             !g->player_controls().is_claimed( *follower ) ) {
             followers.emplace_back( follower );

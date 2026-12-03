@@ -13,6 +13,7 @@
 #include "event_bus.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "json.h"
 #include "line.h"
 #include "magic.h"
@@ -39,6 +40,7 @@
 #include "mp_actor_binding.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_asocial_dissatisfied( "asocial_dissatisfied" );
@@ -110,9 +112,12 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
         // FIXME: this is terrible and should be a property instead of a name check...
         return ter.obj().is_wooded() || ter.obj().get_name( om_vision_level::full ) == _( "field" );
     };
+    overmapbuffer &omb = ( who.world() && who.world()->overmaps() )
+                         ? *who.world()->overmaps()
+                         : *g->runtime().overmaps();
     while( !q.empty() ) {
         tripoint_abs_omt tpt = q.front();
-        if( overmap_buffer.reveal( tpt, 3, filter ) ) {
+        if( omb.reveal( tpt, 3, filter ) ) {
             if( who.has_trait( trait_SPIRITUAL ) ) {
                 who.add_morale( morale_tree_communion, 2, 30, 8_hours, 6_hours );
             } else {
@@ -142,7 +147,7 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
                 continue;
             }
             seen.insert( neighbor );
-            if( !overmap_buffer.ter( neighbor ).obj().is_wooded() ) {
+            if( !omb.ter( neighbor ).obj().is_wooded() ) {
                 continue;
             }
             q.push( neighbor );

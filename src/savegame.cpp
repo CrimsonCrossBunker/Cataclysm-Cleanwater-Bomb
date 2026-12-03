@@ -51,6 +51,7 @@
 #include "power_network.h"
 #include "regional_settings.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "stats_tracker.h"
 #include "timed_event.h"
 #include "domains/character/char_movement_ops.h"
@@ -1846,9 +1847,9 @@ void game::unserialize_master( const JsonValue &jv )
         } else if( name == "item_wakeups" ) {
             get_item_wakeups().deserialize( jsin );
         } else if( name == "overmapbuffer" ) {
-            overmap_buffer.global_state.deserialize( jsin );
+            runtime().overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
-            overmap_buffer.deserialize_placed_unique_specials( jsin );
+            runtime().overmaps()->deserialize_placed_unique_specials( jsin );
         }
     }
 }
@@ -1874,9 +1875,9 @@ void game::unserialize_dimension_data( const JsonValue &jv )
         if( name == "weather" ) {
             weather_manager::unserialize_all( jsin );
         } else if( name == "overmapbuffer" ) {
-            overmap_buffer.global_state.deserialize( jsin );
+            runtime().overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
-            overmap_buffer.deserialize_placed_unique_specials( jsin );
+            runtime().overmaps()->deserialize_placed_unique_specials( jsin );
         } else if( name == "power_networks" ) {
             power_networks().deserialize( jsin );
         }
@@ -2093,7 +2094,7 @@ void game::serialize_dimension_data( std::ostream &fout )
         json.start_object();
 
         json.member( "overmapbuffer" );
-        overmap_buffer.global_state.serialize( json );
+        runtime().overmaps()->global_state.serialize( json );
 
         json.member( "weather" );
         weather_manager::serialize_all( json );

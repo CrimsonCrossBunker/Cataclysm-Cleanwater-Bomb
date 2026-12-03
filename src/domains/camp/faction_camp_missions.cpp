@@ -44,6 +44,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "sim/scripting/domain_script_port.h"
@@ -113,8 +114,10 @@ void basecamp::choose_new_leader()
     followers.emplace_back( you, rng( 0, 5 ) +
                             rng( 0, get_avatar().get_skill_level( skill_speech ) * 2 ) );
     int charnum = 0;
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     for( const character_id &elem : g->get_follower_list() ) {
-        shared_ptr_fast<npc> follower = overmap_buffer.find_npc( elem );
+        shared_ptr_fast<npc> follower = omb.find_npc( elem );
         if( follower ) {
             // Yes this is a very barren representation of who gets elected in a democracy. Too bad!
             int popularity = rng( 0, 5 ) + rng( 0, follower->get_skill_level( skill_speech ) * 2 );
@@ -398,7 +401,9 @@ void basecamp::remove_camp( bool remove_from_overmap )
     known_camps.erase( omt_pos );
 
     if( remove_from_overmap ) {
-        overmap_buffer.remove_camp( omt_pos.xy() );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        omb.remove_camp( omt_pos.xy() );
     }
 
     map &here = get_map();
@@ -419,7 +424,9 @@ void basecamp::remove_camp( bool remove_from_overmap )
 void basecamp::abandon_camp()
 {
     validate_assignees();
-    for( npc_ptr &guy : overmap_buffer.get_companion_mission_npcs( 10 ) ) {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    for( npc_ptr &guy : omb.get_companion_mission_npcs( 10 ) ) {
         npc_companion_mission c_mission = guy->get_companion_mission();
         if( c_mission.role_id != base_camps::id ) {
             continue;
@@ -497,7 +504,9 @@ void basecamp::start_menial_labor()
         return;
     }
     const std::optional<int> comp_id = ccb::sim::prompts::companion_choose_by_skills();
-    shared_ptr_fast<npc> comp = comp_id ? overmap_buffer.find_npc( character_id( *comp_id ) ) : nullptr;
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    shared_ptr_fast<npc> comp = comp_id ? omb.find_npc( character_id( *comp_id ) ) : nullptr;
     if( comp == nullptr ) {
         return;
     }

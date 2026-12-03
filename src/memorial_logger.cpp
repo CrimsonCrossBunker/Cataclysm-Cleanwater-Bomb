@@ -53,6 +53,7 @@
 #include "pimpl.h"
 #include "profession.h"
 #include "proficiency.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stats_tracker.h"
 #include "translation.h"
@@ -137,9 +138,12 @@ void memorial_logger::add( std::string_view male_msg,
         return;
     }
 
-    const oter_id &cur_ter = overmap_buffer.get_overmap_count() == 0 ?
+    overmapbuffer *omb = ( player_character.world() && player_character.world()->overmaps() ) ?
+                         player_character.world()->overmaps() :
+                         ( g ? g->runtime().overmaps() : nullptr );
+    const oter_id &cur_ter = ( omb == nullptr || omb->get_overmap_count() == 0 ) ?
                              oter_id() :
-                             overmap_buffer.ter( player_character.pos_abs_omt() );
+                             omb->ter( player_character.pos_abs_omt() );
     const oter_type_str_id cur_oter_type = cur_ter->get_type_id();
     const std::string &oter_name = cur_ter->get_name( om_vision_level::full );
 
@@ -228,8 +232,10 @@ void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
                                          u.identity().prof->gender_appropriate_name( u.identity().male ) );
     }
 
+    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                         *g->runtime().overmaps();
     const std::string locdesc =
-        overmap_buffer.get_description_at( u.pos_abs_sm() );
+        omb.get_description_at( u.pos_abs_sm() );
     //~ First parameter is a pronoun ("He"/"She"), second parameter is a description
     //~ that designates the location relative to its surroundings.
     const std::string kill_place = string_format( _( "%1$s was killed in a %2$s." ),

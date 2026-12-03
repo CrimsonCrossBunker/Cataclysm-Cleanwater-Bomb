@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "game.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -214,7 +215,8 @@ static void emit_advanced_mws_printouts( vehicle &cur_veh, vehicle_part &vp, map
         cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal, calendar::turn_zero ) );
     }
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
+                         *here.world()->overmaps() : *g->runtime().overmaps();
     const std::pair<const char *, itype_id> location_printouts[] = {
         { "unvitrified_orchard", itype_HEW_printout_data_vitrified },
         { "LIXA_surface_1a", itype_HEW_printout_data_lixa },

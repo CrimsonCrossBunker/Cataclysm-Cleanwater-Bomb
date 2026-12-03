@@ -44,6 +44,8 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -68,7 +70,9 @@ void map::place_spawns( const mongroup_id &group, const int chance,
     if( !group.is_valid() ) {
         tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
         omt.z() = z_level;
-        const oter_id &oid = overmap_buffer.ter( omt );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        const oter_id &oid = omb.ter( omt );
         debugmsg( "place_spawns: invalid mongroup '%s', om_terrain = '%s' (%s)", group.c_str(),
                   oid.id().c_str(), oid->get_mapgen_id().c_str() );
         return;
@@ -174,7 +178,9 @@ character_id map::place_npc( const point_bub_ms &p, const string_id<npc_template
     temp->load_npc_template( type );
     temp->spawn_at_precise( get_abs( { p, abs_sub.z() } ) );
     temp->toggle_trait( trait_NPC_STATIC_NPC );
-    overmap_buffer.insert_npc( temp );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    omb.insert_npc( temp );
     return temp->getID();
 }
 
@@ -209,7 +215,9 @@ std::vector<item *> map::place_items(
     }
     if( !item_group::group_is_defined( group_id ) ) {
         const tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
-        const oter_id &oid = overmap_buffer.ter( omt );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        const oter_id &oid = omb.ter( omt );
         debugmsg( "place_items: invalid item group '%s', om_terrain = '%s' (%s)",
                   group_id.c_str(), oid.id().c_str(), oid->get_mapgen_id().c_str() );
         return res;

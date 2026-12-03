@@ -40,6 +40,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_duffelbag( "duffelbag" );
 static const itype_id itype_log( "log" );
@@ -247,9 +248,10 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
 
     tripoint_abs_omt omt_tgt = where;
 
-    const oter_type_str_id &omt_ref = overmap_buffer.ter( omt_tgt )->get_type_id();
+    overmapbuffer &omb = *g->runtime().overmaps();
+    const oter_type_str_id &omt_ref = omb.ter( omt_tgt )->get_type_id();
 
-    if( must_see && overmap_buffer.seen( omt_tgt ) == om_vision_level::unseen ) {
+    if( must_see && omb.seen( omt_tgt ) == om_vision_level::unseen ) {
         errors = true;
         ccb::sim::prompts::notify_gameplay_popup(
             "om_target_tile",
@@ -325,9 +327,11 @@ bool om_set_hide_site( npc &comp, const tripoint_abs_omt &omt_tgt,
 
     target_bay.save();
 
-    overmap_buffer.ter_set( omt_tgt, oter_faction_hide_site_0 );
+    overmapbuffer &omb = ( comp.world() != nullptr && comp.world()->overmaps() != nullptr ) ?
+                         *comp.world()->overmaps() : *g->runtime().overmaps();
+    omb.ter_set( omt_tgt, oter_faction_hide_site_0 );
 
-    overmap_buffer.reveal( omt_tgt.xy(), 3, 0 );
+    omb.reveal( omt_tgt.xy(), 3, 0 );
     return true;
 }
 
@@ -398,7 +402,8 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
         if( last == spt ) {
             break;
         }
-        const pf::simple_path<tripoint_abs_omt> &note_pts = overmap_buffer.get_travel_path( last, spt,
+        overmapbuffer &omb = *g->runtime().overmaps();
+        const pf::simple_path<tripoint_abs_omt> &note_pts = omb.get_travel_path( last, spt,
             overmap_path_params::for_npc() );
         if( note_pts.points.empty() ) {
             debugmsg( "Got empty travel path during mission planning." );
@@ -421,7 +426,7 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
         range -= note_pts.cost / 24;
         last = spt;
 
-        const oter_type_str_id &omt_ref = overmap_buffer.ter( last )->get_type_id();
+        const oter_type_str_id &omt_ref = omb.ter( last )->get_type_id();
 
         if( bounce && omt_ref == oter_type_faction_hide_site_0 ) {
             range = def_range * .75;
@@ -511,8 +516,9 @@ std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building
     const tripoint_abs_omt &omt_pos, int range, bool purge )
 {
     std::vector<std::pair<std::string, tripoint_abs_omt>> om_camp_region;
+    overmapbuffer &omb = *g->runtime().overmaps();
     for( const tripoint_abs_omt &omt_near_pos : points_in_radius( omt_pos, range ) ) {
-        const oter_id &omt_rnear = overmap_buffer.ter( omt_near_pos );
+        const oter_id &omt_rnear = omb.ter( omt_near_pos );
         std::string om_rnear_id = omt_rnear.id().c_str();
         if( !purge || ( om_rnear_id.find( "faction_base_" ) != std::string::npos &&
                         // TODO: this exclusion check can be removed once primitive field camp OMTs have been purged

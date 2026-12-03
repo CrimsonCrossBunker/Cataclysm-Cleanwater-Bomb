@@ -48,6 +48,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flat_set.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "smoking_rack.h"
@@ -108,6 +109,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );
@@ -269,13 +271,14 @@ bool _stacks_location_precise_closest_city( item const &lhs, item const &rhs )
     if( this_loc == that_loc ) {
         return true;
     } else if( this_loc != tripoint_abs_ms::invalid && that_loc != tripoint_abs_ms::invalid ) {
+        overmapbuffer &omb = *g->runtime().overmaps();
         const tripoint_abs_omt this_omt = project_to<coords::omt>( this_loc );
         const tripoint_abs_sm this_sm = project_to<coords::sm>( this_omt );
-        const city_reference this_city = overmap_buffer.closest_city( this_sm );
+        const city_reference this_city = omb.closest_city( this_sm );
 
         const tripoint_abs_omt that_omt = project_to<coords::omt>( that_loc );
         const tripoint_abs_sm that_sm = project_to<coords::sm>( that_omt );
-        const city_reference that_city = overmap_buffer.closest_city( that_sm );
+        const city_reference that_city = omb.closest_city( that_sm );
 
         return this_city.city == that_city.city;
     }

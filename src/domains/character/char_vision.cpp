@@ -112,8 +112,10 @@
 #include "output.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
+#include "game.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
+#include "sim/world/world_runtime.h"
 #include "profession.h"
 #include "proficiency.h"
 #include "recipe_dictionary.h"
@@ -224,9 +226,14 @@ bool ccb::domains::character::overmap_los( const Character &char_self,  const tr
     }
 
     const std::vector<tripoint_abs_omt> line = line_to( ompos, omt );
+    overmapbuffer *omb = ( char_self.world() && char_self.world()->overmaps() ) ?
+                         char_self.world()->overmaps() : ( g ? g->runtime().overmaps() : nullptr );
+    if( !line.empty() && omb == nullptr ) {
+        return false;
+    }
     for( size_t i = 0; i < line.size() && sight_points >= 0; i++ ) {
         const tripoint_abs_omt &pt = line[i];
-        const oter_id &ter = overmap_buffer.ter( pt );
+        const oter_id &ter = omb->ter( pt );
         sight_points -= static_cast<int>( ter->get_see_cost() );
         if( sight_points < 0 ) {
             return false;

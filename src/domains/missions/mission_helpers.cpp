@@ -15,6 +15,8 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "translation.h"
 #include "type_id.h"
@@ -475,7 +477,10 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
                         bool priority, bool possible )
 {
     Character &player_character = get_player_character();
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp(
+    overmapbuffer &omb = ( player_character.world() != nullptr &&
+                           player_character.world()->overmaps() != nullptr ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    std::optional<basecamp *> bcp = omb.find_camp(
                                         player_character.pos_abs_omt().xy() );
     if( bcp.has_value() && bcp.value()->is_hidden( id ) ) {
         return;

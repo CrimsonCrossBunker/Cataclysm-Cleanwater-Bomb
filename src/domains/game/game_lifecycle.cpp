@@ -307,7 +307,7 @@ bool game::reload_active_save( const save_t &save_file )
     // These are world-level and not reset by reset_game_state(); the full
     // main-menu reload clears them via teardown, so do it here too.
     runtime().submaps()->clear();
-    overmap_buffer.clear();
+    runtime().overmaps()->clear();
 
     sim_world().m = map();
 
@@ -551,5 +551,5 @@ overmap &game::get_cur_om() const
     // The player is located in the middle submap of the map.
     const tripoint_abs_sm sm = here.get_abs_sub() + tripoint( HALF_MAPSIZE, HALF_MAPSIZE, 0 );
     const tripoint_abs_om pos_om = project_to<coords::om>( sm );
-    return overmap_buffer.get( pos_om.xy() );
+    return runtime().overmaps()->get( pos_om.xy() );
 }

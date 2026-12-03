@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_pockets_ops.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
@@ -377,7 +378,9 @@ void map::on_unload( const tripoint_rel_sm &loc )
     point_omt_sm offset_within_omt;
     std::tie( omt_abs_origin, offset_within_omt ) = project_remain<coords::omt>( submap_abs_origin );
     // uuuugh this should be const?
-    std::shared_ptr<map_data_summary> const_summary = overmap_buffer.get_omt_summary( omt_abs_origin );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    std::shared_ptr<map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
     if( !const_summary ) {
         return;
     }
@@ -427,7 +430,7 @@ void map::on_unload( const tripoint_rel_sm &loc )
             }
         }
         // TODO: minimize copying?
-        overmap_buffer.set_passable( omt_abs_origin, new_summary->passable );
+        omb.set_passable( omt_abs_origin, new_summary->passable );
     }
 }
 

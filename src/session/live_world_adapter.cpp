@@ -13,6 +13,7 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::session
 {
@@ -66,7 +67,7 @@ bool live_world_adapter::actor_exists( const protocol::actor_handle handle ) con
     if( you.getID() == cid ) {
         return !you.is_dead_state();
     }
-    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
     return guy != nullptr && !guy->is_dead();
 }
 
@@ -84,7 +85,7 @@ std::optional<protocol::world_coord> live_world_adapter::actor_position(
         }
         return to_world_coord( you.pos_abs() );
     }
-    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
     if( !guy || guy->is_dead() ) {
         return std::nullopt;
     }
@@ -118,7 +119,8 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     const tripoint_abs_ms origin_ms( origin.x, origin.y, origin.z );
     const tripoint_abs_sm origin_sm = project_to<coords::sm>( origin_ms );
     const int sm_radius = ( clamped_radius / submap_edge_tiles ) + 2;
-    for( const shared_ptr_fast<npc> &guy : overmap_buffer.get_npcs_near( origin_sm, sm_radius ) ) {
+    for( const shared_ptr_fast<npc> &guy :
+         g->runtime().overmaps()->get_npcs_near( origin_sm, sm_radius ) ) {
         if( !guy || !guy->getID().is_valid() || guy->getID() == avatar_id || guy->is_dead() ) {
             continue;
         }

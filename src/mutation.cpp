@@ -50,6 +50,7 @@
 #include "pimpl.h"
 #include "relic.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "subbodypart.h"
 #include "talker.h"
 #include "text_snippets.h"
@@ -860,7 +861,9 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
                                        Character::trait_data &tdata )
 {
     tdata.powered = false;
-    if( !overmap_buffer.ter( char_self.pos_abs_omt() ).obj().is_wooded() ) {
+    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
+                         *char_self.world()->overmaps() : *g->runtime().overmaps();
+    if( !omb.ter( char_self.pos_abs_omt() ).obj().is_wooded() ) {
         char_self.add_msg_if_player( m_info, _( "You can only do that in a wooded area." ) );
         return;
     }        // Check for adjacent trees.

@@ -15,6 +15,7 @@
 #include "overmap_noise.h"
 #include "point.h"
 #include "regional_settings.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "string_id.h"
 #include "translations.h"
@@ -26,7 +27,7 @@ void print_noise_maps( const tripoint_abs_omt &curs )
 {
     constexpr int WIDTH = 900;
     point_rel_omt offset( WIDTH / 2, WIDTH / 2 );
-    const region_settings &settings = overmap_buffer.get_settings( curs );
+    const region_settings &settings = g->runtime().overmaps()->get_settings( curs );
     om_noise::om_noise_layer_forest forest( curs.xy() - offset, g->get_seed() );
     om_noise::om_noise_layer_floodplain floodplain( curs.xy() - offset, g->get_seed() );
     om_noise::om_noise_layer_lake lake( curs.xy() - offset, g->get_seed() );

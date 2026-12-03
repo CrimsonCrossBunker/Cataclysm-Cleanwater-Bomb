@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -158,8 +159,16 @@ talk_effect_fun_t::func f_npc_goal( const JsonObject &jo, std::string_view membe
         if( guy ) {
             tripoint_abs_omt destination = mission_util::get_om_terrain_pos( dest_params, d );
             guy->goal = destination;
-            guy->mind().omt_path = overmap_buffer.get_travel_path( guy->pos_abs_omt(), guy->goal,
-                overmap_path_params::for_npc() ).points;
+            overmapbuffer *const omb = ( guy->world() && guy->world()->overmaps() )
+                                       ? guy->world()->overmaps()
+                                       : ( g ? g->runtime().overmaps() : nullptr );
+            if( omb != nullptr ) {
+                guy->mind().omt_path = omb->get_travel_path(
+                                           guy->pos_abs_omt(), guy->goal,
+                                           overmap_path_params::for_npc() ).points;
+            } else {
+                guy->mind().omt_path.clear();
+            }
             if( destination == tripoint_abs_omt() || destination.is_invalid() ||
                 guy->mind().omt_path.empty() ) {
                 guy->goal = npc::no_goal_point;

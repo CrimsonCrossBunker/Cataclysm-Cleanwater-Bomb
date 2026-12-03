@@ -369,7 +369,9 @@ ter_id migrate_legacy_water( map &here, const tripoint_abs_ms &p, const ter_id &
     if( !is_legacy_closed_water( tid ) ) {
         return tid;
     }
-    const oter_id omt = overmap_buffer.ter( project_to<coords::omt>( p ) );
+    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
+                         *here.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id omt = omb.ter( project_to<coords::omt>( p ) );
     if( is_core_fresh_water( tid ) &&
         ( is_lake_or_river( omt ) || omt->has_flag( oter_flags::stream ) ) ) {
         return tid;
@@ -439,7 +441,9 @@ tile_water_kind classify_uncached( map &here, const tripoint_abs_ms &p )
         return tile_water_kind::other_water;
     }
 
-    const oter_id omt = overmap_buffer.ter( project_to<coords::omt>( p ) );
+    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
+                         *here.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id omt = omb.ter( project_to<coords::omt>( p ) );
     if( is_core_fresh_water( tid ) &&
         ( is_lake_or_river( omt ) || omt->has_flag( oter_flags::stream ) ) ) {
         return tile_water_kind::natural_fresh;

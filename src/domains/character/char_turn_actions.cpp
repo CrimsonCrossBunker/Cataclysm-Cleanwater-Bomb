@@ -117,8 +117,10 @@
 #include "output.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
+#include "game.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
+#include "sim/world/world_runtime.h"
 #include "profession.h"
 #include "proficiency.h"
 #include "recipe_dictionary.h"
@@ -258,6 +260,8 @@ void update_nomad_overmap_time( Character &guy )
         } else if( guy.has_trait( trait_NOMAD3 ) ) {
             decay_time = 28_days;
         }
+        overmapbuffer &omb = ( guy.world() && guy.world()->overmaps() ) ? *guy.world()->overmaps() :
+                             *g->runtime().overmaps();
         auto &overmap_time = guy.progression().overmap_time;
         auto it = overmap_time.begin();
         while( it != overmap_time.end() ) {
@@ -267,7 +271,7 @@ void update_nomad_overmap_time( Character &guy )
             }
             // Find the amount of time passed since the player touched any of the overmap tile's submaps.
             const tripoint_abs_omt tpt( it->first, 0 );
-            const time_point last_touched = overmap_buffer.scent_at( tpt ).creation_time;
+            const time_point last_touched = omb.scent_at( tpt ).creation_time;
             const time_duration since_visit = now - last_touched;
             // If the player has spent little time in this overmap tile, let it decay after just an hour instead of the usual extended decay time.
             const time_duration modified_decay_time = it->second > 5_minutes ? decay_time : 1_hours;
@@ -610,7 +614,9 @@ void ccb::domains::character::signal_nemesis( Character &char_self )
 #endif
     const tripoint_abs_omt ompos = char_self.pos_abs_omt();
     const tripoint_abs_sm smpos = project_to < coords::sm > ( ompos );
-    overmap_buffer.signal_nemesis( smpos, char_self.getID() );
+    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
+                         *char_self.world()->overmaps() : *g->runtime().overmaps();
+    omb.signal_nemesis( smpos, char_self.getID() );
 }
 
 

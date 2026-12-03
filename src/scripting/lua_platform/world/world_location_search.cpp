@@ -285,12 +285,17 @@ static std::optional<tripoint_abs_ms> find_selector_anchor(
     }
     std::vector<shared_ptr_fast<npc>> nearby_npcs;
     if( selector.kind == location_selector_kind::npc ) {
-        const int submap_radius = std::max(
-                                      1,
-                                      options.target_max_radius / SEEX + 1 );
-        nearby_npcs = overmap_buffer.get_npcs_near(
-                          project_to<coords::sm>( origin ),
-                          submap_radius );
+        overmapbuffer *const omb = ( here.world() && here.world()->overmaps() )
+                                   ? here.world()->overmaps()
+                                   : ( g ? g->runtime().overmaps() : nullptr );
+        if( omb != nullptr ) {
+            const int submap_radius = std::max(
+                                          1,
+                                          options.target_max_radius / SEEX + 1 );
+            nearby_npcs = omb->get_npcs_near(
+                              project_to<coords::sm>( origin ),
+                              submap_radius );
+        }
     }
     for( const tripoint_bub_ms &position :
          here.points_in_radius(

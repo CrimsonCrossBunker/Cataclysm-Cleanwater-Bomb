@@ -45,6 +45,7 @@
 #include "translations.h"
 #include "effect.h"
 #include "filesystem.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -53,6 +54,7 @@
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "pickup.h"
+#include "sim/world/world_runtime.h"
 #include "sleep.h"
 #include "sounds.h"
 #include "mp_pickup.h"
@@ -311,20 +313,21 @@ void mp_handle_note_sync( const std::string &msg )
         const tripoint_abs_omt pos( tripoint( jo.get_int( "x" ), jo.get_int( "y" ),
                                               jo.get_int( "z", 0 ) ) );
         mp_session().replication.applying_remote_note = true;
+        overmapbuffer &omb = *g->runtime().overmaps();
         if( op == "add" ) {
             const std::string text = jo.get_string( "text" );
-            overmap_buffer.add_note( pos, text );
+            omb.add_note( pos, text );
             mp_log( "[cdda-mp] note_sync recv: add at " + std::to_string( pos.x() ) + ","
                     + std::to_string( pos.y() ) + " text=" + text );
             add_msg( m_info, _( "Your partner marked a spot on the map." ) );
         } else if( op == "delete" ) {
-            overmap_buffer.delete_note( pos );
+            omb.delete_note( pos );
             mp_log( "[cdda-mp] note_sync recv: delete at " + std::to_string( pos.x() ) + ","
                     + std::to_string( pos.y() ) );
         } else if( op == "danger" ) {
             const int radius = jo.get_int( "radius", 0 );
             const bool dangerous = jo.get_bool( "dangerous", true );
-            overmap_buffer.mark_note_dangerous( pos, radius, dangerous );
+            omb.mark_note_dangerous( pos, radius, dangerous );
             mp_log( "[cdda-mp] note_sync recv: danger at " + std::to_string( pos.x() ) + ","
                     + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );
             if( dangerous ) {

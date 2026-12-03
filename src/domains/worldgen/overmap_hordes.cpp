@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "sim/world/world_runtime.h"
 
 /**
  * Let the group wander aimlessly, unless behaviour is set to city, in which case it will move to the city center.
@@ -150,7 +151,10 @@ void overmap::move_hordes()
             for( const tripoint_abs_ms &candidate :
                  squares_closer_to( mon->first, mon->second.destination ) ) {
                 // Just filter out cross-level candidates for now.
-                if( candidate.z() == mon->first.z() && overmap_buffer.passable( candidate ) ) {
+                if( candidate.z() == mon->first.z() &&
+                    ( ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                      world()->overmaps()->passable( candidate ) :
+                      g->runtime().overmaps()->passable( candidate ) ) ) {
                     viable_candidates.push_back( candidate );
                 }
             }
@@ -197,13 +201,15 @@ void overmap::move_hordes()
             migrating_hordes.insert( std::move( monster_node ) );
         }
     }
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     while( !migrating_hordes.empty() ) {
         auto monster_node = migrating_hordes.extract( migrating_hordes.begin() );
         point_abs_om dest_omp;
         tripoint_om_sm dest_sm;
         std::tie( dest_omp, dest_sm ) = project_remain<coords::om>( project_to<coords::sm>
             ( monster_node.key() ) );
-        overmap *dest_om = overmap_buffer.get_existing( dest_omp );
+        overmap *dest_om = omb.get_existing( dest_omp );
         if( dest_om == nullptr ) {
             debugmsg( "A horde entity tried to wander into a non-existent overmap." );
             continue;

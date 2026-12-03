@@ -143,6 +143,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -248,9 +250,14 @@ static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
             MAX_VIEW_DISTANCE, pos );
     std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
     map &here = get_map();
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : ( ( p && p->world() && p->world()->overmaps() )
+                             ? *p->world()->overmaps()
+                             : *g->runtime().overmaps() );
     // isolated little body of water with no definite fish population
     const oter_id &cur_omt =
-        overmap_buffer.ter( coords::project_to<coords::omt>( here.get_abs( pos ) ) );
+        omb.ter( coords::project_to<coords::omt>( here.get_abs( pos ) ) );
     if( fishables.empty() && !here.has_flag( ter_furn_flag::TFLAG_CURRENT, pos ) &&
         // this is a ridiculous way to find a good fishing spot, but I'm just trying
         // to do oceans right now.  Maybe is_water_body() would be better?

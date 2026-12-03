@@ -1,5 +1,6 @@
 #include "bionics.h"
 #include "domains/systems/systems_internal.h"
+#include "game.h"
 
 #include "radio_car_control.h"
 #include <flat_set.h>
@@ -83,6 +84,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -530,7 +532,9 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
             // vehicle velocity in mph
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
         }
-        const oter_id &cur_om_ter = overmap_buffer.ter( ch.pos_abs_omt() );
+        overmapbuffer &omb = ( ch.world() && ch.world()->overmaps() ) ? *ch.world()->overmaps() :
+                             *g->runtime().overmaps();
+        const oter_id &cur_om_ter = omb.ter( ch.pos_abs_omt() );
         /* cache g->get_temperature( player location ) since it is used twice. No reason to recalc */
         weather_manager &weather = get_weather();
         const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );

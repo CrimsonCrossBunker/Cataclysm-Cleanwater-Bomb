@@ -157,13 +157,15 @@ void overmap::migrate_oter_ids( const std::unordered_map<tripoint_om_omt, std::s
 
 void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
 {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     for( const tripoint_abs_omt &point : points ) {
-        std::optional<basecamp *> bcp = overmap_buffer.find_camp( point.xy() );
+        std::optional<basecamp *> bcp = omb.find_camp( point.xy() );
         if( bcp ) {
             continue; // Already a camp nearby, can't put down another one
         }
         get_map().add_camp( point, "faction_camp", false );
-        bcp = overmap_buffer.find_camp( point.xy() );
+        bcp = omb.find_camp( point.xy() );
         if( !bcp ) {
             debugmsg( "Camp placement failed during migration?!" );
             continue;
@@ -235,10 +237,12 @@ void overmap::open( overmap_special_batch &enabled_specials )
     }
 
     // pointers looks like (north, south, west, east)
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     std::vector<const overmap *> neighbors;
     neighbors.reserve( four_adjacent_offsets.size() );
     for( const point &adjacent : four_adjacent_offsets ) {
-        neighbors.emplace_back( overmap_buffer.get_existing( loc + adjacent ) );
+        neighbors.emplace_back( omb.get_existing( loc + adjacent ) );
     }
     generate( neighbors, enabled_specials );
 }

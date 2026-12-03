@@ -27,6 +27,7 @@
     #include "input_context_actions.h"
     #include "item_location.h"
     #include "json.h"
+    #include "legacy_frontends/legacy_world_globals.h"
     #include "messages.h"
     #include "omdata.h"
     #include "output.h"

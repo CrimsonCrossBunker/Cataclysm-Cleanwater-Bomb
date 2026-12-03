@@ -28,6 +28,7 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "talker.h"
 #include "translations.h"
@@ -87,12 +88,16 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
             return;
         }
         int range = rng( 40, 80 ) * attempts_multipliers[attempt - 1];
-        site = overmap_buffer.find_random( center, "field", range, false );
+        overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                             *who.world()->overmaps() : *g->runtime().overmaps();
+        site = omb.find_random( center, "field", range, false );
         if( !live() ) {
             return;
         }
     } while( site.is_invalid() );
-    overmap_buffer.add_nemesis( site, quest_id );
+    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                         *who.world()->overmaps() : *g->runtime().overmaps();
+    omb.add_nemesis( site, quest_id );
 }
 
 /*
@@ -189,7 +194,8 @@ void mission_start::place_npc_software( mission *miss, Character &who )
         miss->item_id = itype_software_useless;
     }
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                         *who.world()->overmaps() : *g->runtime().overmaps();
     tripoint_abs_omt place;
     if( type == "house" ) {
         place = mission_util::random_house_in_closest_city( who );
@@ -229,7 +235,8 @@ void mission_start::place_deposit_box( mission *miss, Character & )
     }
     // Npc joins you
     p->set_attitude( NPCATT_FOLLOW );
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( p->world() != nullptr && p->world()->overmaps() != nullptr ) ?
+                         *p->world()->overmaps() : *g->runtime().overmaps();
     tripoint_abs_omt site =
         omb.find_closest( p->pos_abs_omt(), "bank", 0, false );
     if( site.is_invalid() ) {
@@ -291,7 +298,9 @@ void mission_start::find_safety( mission *miss, Character &who )
                         check.x() += radius;
                         break;
                 }
-                if( overmap_buffer.is_safe( check ) ) {
+                overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                                     *who.world()->overmaps() : *g->runtime().overmaps();
+                if( omb.is_safe( check ) ) {
                     miss->target = check;
                     return;
                 }
@@ -337,7 +346,8 @@ void mission_start::reveal_refugee_center( mission *miss, Character &who )
         return;
     }
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                         *who.world()->overmaps() : *g->runtime().overmaps();
     const tripoint_abs_omt source_road = omb.find_closest(
             who.pos_abs_omt(), "road",
             3, false );

@@ -42,6 +42,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const skill_id skill_dodge( "dodge" );
 static const skill_id skill_survival( "survival" );
@@ -182,7 +183,11 @@ npc_ptr talk_function::temp_npc( const string_id<npc_template> &type )
 bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group,
         const tripoint_abs_omt &om_tgt, bool try_engage )
 {
-    if( overmap_buffer.is_safe( om_tgt ) ) {
+    overmapbuffer &omb = ( !group.empty() && group.front() != nullptr &&
+                           group.front()->world() != nullptr &&
+                           group.front()->world()->overmaps() != nullptr ) ?
+                         *group.front()->world()->overmaps() : *g->runtime().overmaps();
+    if( omb.is_safe( om_tgt ) ) {
         //Should work but is_safe is always returning true regardless of what is there.
         //return true;
     }
@@ -195,7 +200,7 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
             point_abs_om omp;
             tripoint_om_omt local_omt;
             std::tie( omp, local_omt ) = project_remain<coords::om>( om_tgt );
-            overmap &omi = overmap_buffer.get( omp );
+            overmap &omi = omb.get( omp );
 
             // TODO: Interact with dormant horde monsters as well?
             for( std::unordered_map<tripoint_abs_ms, horde_entity> *bucket :
@@ -482,7 +487,9 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         }
     }
     bay.save();
-    overmap_buffer.ter_set( site, looted_replacement );
+    overmapbuffer &omb = ( bay.world() != nullptr && bay.world()->overmaps() != nullptr ) ?
+                         *bay.world()->overmaps() : *g->runtime().overmaps();
+    omb.ter_set( site, looted_replacement );
 
     return return_items;
 }

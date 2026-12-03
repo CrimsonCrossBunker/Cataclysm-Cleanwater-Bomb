@@ -28,6 +28,7 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -38,6 +39,7 @@ extern "C" {
 #include "overmapbuffer.h"
 #include "point.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
@@ -63,8 +65,12 @@ bool overmap_matches(
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, std::string( api_name ) );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
     const overmap_with_local_coords located =
-        overmap_buffer.get_existing_om_global(
+        omb->get_existing_om_global(
             native_position );
     return located &&
            is_ot_match(
@@ -83,7 +89,11 @@ bool overmap_matches_terrain(
         require_absolute_omt( position, std::string( api_name ) );
     const std::string terrain_id =
         require_selector_text( requested, std::string( api_name ) );
-    const oter_id &terrain = overmap_buffer.ter( native_position );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
+    const oter_id &terrain = omb->ter( native_position );
     return oter_no_dir_or_connections( terrain ) == terrain_id;
 }
 
@@ -97,9 +107,13 @@ bool overmap_matches_location(
         require_absolute_omt( position, std::string( api_name ) );
     const std::string location_id =
         require_selector_text( requested, std::string( api_name ) );
-    const oter_id &terrain = overmap_buffer.ter( native_position );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
+    const oter_id &terrain = omb->ter( native_position );
     if( location_id == "FACTION_CAMP_ANY" ) {
-        if( overmap_buffer.find_camp( native_position.xy() ) ) {
+        if( omb->find_camp( native_position.xy() ) ) {
             return true;
         }
         // Preserve the native condition's legacy camp-terrain fallback.
@@ -108,7 +122,7 @@ bool overmap_matches_location(
     }
     if( location_id == "FACTION_CAMP_START" ) {
         const std::optional<mapgen_arguments> *arguments =
-            overmap_buffer.mapgen_args( native_position );
+            omb->mapgen_args( native_position );
         return !recipe_group::get_recipes_by_id(
                    "all_faction_base_types", terrain, arguments ).empty();
     }
@@ -135,14 +149,18 @@ bool overmap_matches_location_near(
     checked_axis_offset( origin.x(), radius, std::string( api_name ) );
     checked_axis_offset( origin.y(), -radius, std::string( api_name ) );
     checked_axis_offset( origin.y(), radius, std::string( api_name ) );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
     for( const tripoint_abs_omt &curr_pos : points_in_radius( origin, radius ) ) {
-        const oter_id &terrain = overmap_buffer.ter( curr_pos );
+        const oter_id &terrain = omb->ter( curr_pos );
         const std::optional<mapgen_arguments> *arguments =
-            overmap_buffer.mapgen_args( origin );
+            omb->mapgen_args( origin );
         const std::string &terrain_id = terrain.id().str();
 
         if( location_id == "FACTION_CAMP_ANY" ) {
-            if( overmap_buffer.find_camp( curr_pos.xy() ) ) {
+            if( omb->find_camp( curr_pos.xy() ) ) {
                 return true;
             }
             // Preserve the native condition's legacy camp-terrain fallback.
@@ -166,13 +184,17 @@ bool overmap_is_camp(
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, "services.overmap.is_camp" );
-    if( overmap_buffer.has_camp( native_position ) ) {
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
+    if( omb->has_camp( native_position ) ) {
         return true;
     }
     if( !include_legacy_terrain ) {
         return false;
     }
-    return overmap_buffer.ter(
+    return omb->ter(
                native_position ).id().str().find(
                "faction_base_camp" ) != std::string::npos;
 }
@@ -183,10 +205,14 @@ bool overmap_is_camp_start(
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, "services.overmap.is_camp_start" );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return false;
+    }
     const oter_id terrain =
-        overmap_buffer.ter( native_position );
+        omb->ter( native_position );
     const std::optional<mapgen_arguments> *arguments =
-        overmap_buffer.mapgen_args( native_position );
+        omb->mapgen_args( native_position );
     return !recipe_group::get_recipes_by_id(
                "all_faction_base_types",
                terrain, arguments ).empty();
@@ -254,9 +280,12 @@ sol::table reveal_existing_overmap(
                 static_cast<int>( raw_x ),
                 static_cast<int>( raw_y ),
                 native_center.z() );
+            overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
             const overmap_with_local_coords located =
-                overmap_buffer.get_existing_om_global(
-                    position );
+                omb != nullptr
+                ? omb->get_existing_om_global(
+                    position )
+                : overmap_with_local_coords{};
             if( !located ) {
                 continue;
             }
@@ -315,7 +344,8 @@ bool reveal_native_overmap(
         throw std::invalid_argument(
             std::string( api_name ) + " center and radius exceed coordinate range" );
     }
-    const bool changed = overmap_buffer.reveal( native_center, radius );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const bool changed = omb != nullptr && omb->reveal( native_center, radius );
     if( changed ) {
         // Native reveal may touch multiple tiles and does not expose them.
         bump_all_tracked_overmap_tile_revisions();
@@ -342,7 +372,8 @@ bool reveal_overmap_route(
     const tripoint_abs_omt native_end = require_absolute_omt(
                                             end, std::string( api_name ) + " end" );
 
-    const bool found_route = overmap_buffer.reveal_route(
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const bool found_route = omb != nullptr && omb->reveal_route(
                                  native_start, native_end, radius, road_only );
     if( found_route ) {
         // Native route search does not expose the path nodes, so invalidate

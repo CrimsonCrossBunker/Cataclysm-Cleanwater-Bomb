@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -294,8 +295,12 @@ basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_b
 void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bool need_validate )
 {
     basecamp temp_camp = basecamp( name, omt_pos );
-    temp_camp.bind_world( world() ? world() : ( g ? &g->runtime() : nullptr ) );
-    overmap_buffer.add_camp( temp_camp );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    temp_camp.bind_world( rt );
+    overmapbuffer &omb = ( rt != nullptr && rt->overmaps() != nullptr ) ? *rt->overmaps() :
+                         *g->runtime().overmaps();
+    omb.add_camp( temp_camp );
     get_player_character().identity().camps.insert( omt_pos );
     // Mapgen-spawned camps never need or want to validate, since they'll always be on newly generated OMTs
     if( need_validate ) {

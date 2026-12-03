@@ -7,6 +7,7 @@
 #include "game.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapdata.h"
 #include "overmapbuffer.h"
 #include "rng.h"

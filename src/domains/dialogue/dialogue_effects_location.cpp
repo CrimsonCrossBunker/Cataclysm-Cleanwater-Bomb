@@ -8,6 +8,16 @@ namespace ccb::internal::dialogue_split::talk_effect_fun
 namespace
 {
 
+overmapbuffer *dialogue_overmaps( const dialogue &d )
+{
+    talker *actor = d.has_actor( false ) ? d.actor( false ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    ccb::sim::WorldRuntime *rt = ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                                 ? actor_creature->world()
+                                 : ( g ? &g->runtime() : nullptr );
+    return rt ? rt->overmaps() : nullptr;
+}
+
 bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                                       const tripoint_abs_ms &talker_pos,
                                       const std::string &search_type_val,
@@ -73,13 +83,18 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 break;
             }
         } else if( search_type_val == "npc" ) {
-            for( shared_ptr_fast<npc> &person :
-                 overmap_buffer.get_npcs_near( project_to<coords::sm>( abs_ms ), 1 ) ) {
-                if( person->pos_bub() == search_loc && ( person->myclass.c_str() == cur_search_target ||
-                        cur_search_target.empty() ) ) {
-                    target_pos = here.get_abs( search_loc );
-                    found = true;
-                    break;
+            overmapbuffer *const omb = ( here.world() && here.world()->overmaps() )
+                                       ? here.world()->overmaps()
+                                       : ( g ? g->runtime().overmaps() : nullptr );
+            if( omb != nullptr ) {
+                for( shared_ptr_fast<npc> &person :
+                     omb->get_npcs_near( project_to<coords::sm>( abs_ms ), 1 ) ) {
+                    if( person->pos_bub() == search_loc && ( person->myclass.c_str() == cur_search_target ||
+                            cur_search_target.empty() ) ) {
+                        target_pos = here.get_abs( search_loc );
+                        found = true;
+                        break;
+                    }
                 }
             }
         } else if( search_type_val == "zone" ) {
@@ -450,7 +465,9 @@ talk_effect_fun_t::func f_reveal_map( const JsonObject &jo, std::string_view mem
 
     return [ radius, target_var ]( dialogue & d ) {
         tripoint_abs_omt omt = project_to < coords::omt > ( read_var_value( target_var, d ).tripoint() );
-        overmap_buffer.reveal( omt, radius.evaluate( d ) );
+        if( overmapbuffer *const omb = dialogue_overmaps( d ) ) {
+            omb->reveal( omt, radius.evaluate( d ) );
+        }
     };
 }
 
@@ -468,7 +485,9 @@ talk_effect_fun_t::func f_reveal_route( const JsonObject &jo, std::string_view m
         tripoint_abs_ms to_pos = read_var_value( to, d ).tripoint();
         tripoint_abs_omt omt_to = project_to < coords::omt > ( to_pos );
 
-        overmap_buffer.reveal_route( omt_from, omt_to, radius.evaluate( d ), road_only );
+        if( overmapbuffer *const omb = dialogue_overmaps( d ) ) {
+            omb->reveal_route( omt_from, omt_to, radius.evaluate( d ), road_only );
+        }
     };
 }
 
@@ -483,9 +502,13 @@ talk_effect_fun_t::func f_closest_city( const JsonObject &jo, std::string_view m
     return [var, type, var_name, known]( dialogue & d ) {
         tripoint_abs_ms loc_ms = read_var_value( var, d ).tripoint();
         tripoint_abs_sm loc_sm = project_to < coords::sm > ( loc_ms );
+        overmapbuffer *const omb = dialogue_overmaps( d );
+        if( omb == nullptr ) {
+            return;
+        }
 
         if( known ) {
-            city_reference city = overmap_buffer.closest_known_city( loc_sm );
+            city_reference city = omb->closest_known_city( loc_sm );
             if( city ) {
                 tripoint_abs_omt city_center_omt = project_to < coords::omt > ( city.abs_sm_pos );
                 write_var_value( type, var_name, &d, tripoint_abs_ms{ city_center_omt.raw() } );
@@ -495,7 +518,7 @@ talk_effect_fun_t::func f_closest_city( const JsonObject &jo, std::string_view m
                 return;
             }
         } else {
-            city_reference city = overmap_buffer.closest_city( loc_sm );
+            city_reference city = omb->closest_city( loc_sm );
             if( city ) {
                 tripoint_abs_omt city_center_omt = project_to < coords::omt > ( city.abs_sm_pos );
                 write_var_value( type, var_name, &d, tripoint_abs_ms{ city_center_omt.raw() } );

@@ -1,5 +1,6 @@
 #include "lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -8,6 +9,18 @@ namespace cata::lua_platform::camps_service_detail
 
 namespace
 {
+
+overmapbuffer &camps_overmaps( const basecamp *camp = nullptr,
+                               const Character *who = nullptr )
+{
+    if( camp != nullptr && camp->world() != nullptr && camp->world()->overmaps() != nullptr ) {
+        return *camp->world()->overmaps();
+    }
+    if( who != nullptr && who->world() != nullptr && who->world()->overmaps() != nullptr ) {
+        return *who->world()->overmaps();
+    }
+    return *g->runtime().overmaps();
+}
 
 struct camp_query_options {
     int radius_omt = default_radius_omt;
@@ -83,7 +96,7 @@ static sol::table list_camps( sol::this_state lua,
 {
     const tripoint_abs_omt native_center = require_omt( center, "services.camps.list" );
     const camp_query_options options = read_options( requested );
-    const std::vector<camp_reference> references = overmap_buffer.get_camps_near(
+    const std::vector<camp_reference> references = camps_overmaps().get_camps_near(
             project_to<coords::sm>( native_center ), options.radius_omt * 2 );
     sol::state_view state( lua );
     sol::table items = state.create_table();
@@ -117,9 +130,10 @@ static bool player_has_owned_camp()
     if( player_faction == nullptr ) {
         return false;
     }
+    overmapbuffer &omb = camps_overmaps( nullptr, &player );
     for( const tripoint_abs_omt &camp_position : player.identity().camps ) {
         const std::optional<basecamp *> camp =
-            overmap_buffer.find_camp( camp_position.xy() );
+            omb.find_camp( camp_position.xy() );
         if( camp && ( *camp )->get_owner() == player_faction->id ) {
             return true;
         }
@@ -139,10 +153,12 @@ static void validate_name( const std::string_view name )
     }
 }
 
-static std::optional<basecamp *> find_exact_loaded_camp( const tripoint_abs_omt &position )
+static std::optional<basecamp *> find_exact_loaded_camp( const tripoint_abs_omt &position,
+        overmapbuffer *omb = nullptr )
 {
+    overmapbuffer &resolved = omb != nullptr ? *omb : camps_overmaps();
     const overmap_with_local_coords located =
-        overmap_buffer.get_existing_om_global( position );
+        resolved.get_existing_om_global( position );
     if( located.om == nullptr ) {
         return std::nullopt;
     }
@@ -218,7 +234,8 @@ static Character *resolve_create_manager( const game_handle &handle,
     return manager;
 }
 
-static bool validate_camp_create_terrain( const tripoint_abs_omt &position,
+static bool validate_camp_create_terrain( overmapbuffer &omb,
+        const tripoint_abs_omt &position,
         std::string &error )
 {
     if( position == tripoint_abs_omt() ||
@@ -226,7 +243,7 @@ static bool validate_camp_create_terrain( const tripoint_abs_omt &position,
         error = "camp position is outside the world overmap bounds";
         return false;
     }
-    const oter_id &terrain = overmap_buffer.ter( position );
+    const oter_id &terrain = omb.ter( position );
     if( !terrain.id().is_valid() ) {
         error = "camp position has no valid overmap terrain";
         return false;
@@ -265,13 +282,14 @@ static sol::table create_camp( sol::this_state lua,
             "owner_not_found", "The requested camp owner faction is not live"
         } );
     }
+    overmapbuffer &omb = camps_overmaps( nullptr, manager );
     std::string rejection;
-    if( !validate_camp_create_terrain( position, rejection ) ) {
+    if( !validate_camp_create_terrain( omb, position, rejection ) ) {
         return make_game_error_result( state, {
             "invalid_terrain", rejection
         } );
     }
-    if( const std::optional<basecamp *> existing = find_exact_loaded_camp( position );
+    if( const std::optional<basecamp *> existing = find_exact_loaded_camp( position, &omb );
         existing && *existing != nullptr ) {
         return make_game_error_result( state, {
             "camp_conflict", "A camp already occupies the explicit OMT position"
@@ -287,15 +305,15 @@ static sol::table create_camp( sol::this_state lua,
     candidate.define_camp( position, create_options.type, false );
     const std::uint64_t candidate_id = candidate.platform_id();
     try {
-        overmap_buffer.add_camp( candidate );
+        omb.add_camp( candidate );
     } catch( const std::exception &exception ) {
         if( const std::optional<basecamp *> published =
-                find_exact_loaded_camp( position );
+                find_exact_loaded_camp( position, &omb );
             published && *published != nullptr &&
             ( *published )->platform_id() == candidate_id ) {
             // `add_camp` is normally all-or-nothing.  Keep the postcondition
             // defensive in case a lower layer published before throwing.
-            overmap_buffer.remove_camp( position.xy() );
+            omb.remove_camp( position.xy() );
         }
         return make_game_error_result( state, {
             "create_failed", std::string( "Camp creation was rolled back: " ) +
@@ -303,16 +321,16 @@ static sol::table create_camp( sol::this_state lua,
         } );
     } catch( ... ) {
         if( const std::optional<basecamp *> published =
-                find_exact_loaded_camp( position );
+                find_exact_loaded_camp( position, &omb );
             published && *published != nullptr &&
             ( *published )->platform_id() == candidate_id ) {
-            overmap_buffer.remove_camp( position.xy() );
+            omb.remove_camp( position.xy() );
         }
         return make_game_error_result( state, {
             "create_failed", "Camp creation was rolled back after an unknown failure"
         } );
     }
-    const std::optional<basecamp *> created = find_exact_loaded_camp( position );
+    const std::optional<basecamp *> created = find_exact_loaded_camp( position, &omb );
     if( !created || *created == nullptr || ( *created )->platform_id() != candidate_id ) {
         return make_game_error_result( state, {
             "create_failed", "The camp publish postcondition failed"
@@ -337,7 +355,8 @@ static sol::table remove_camp( sol::this_state lua, const game_handle &camp_hand
     if( camp == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( resolve_manager( *camp, manager_handle, runtime, world_generation, error ) == nullptr ) {
+    Character *manager = resolve_manager( *camp, manager_handle, runtime, world_generation, error );
+    if( manager == nullptr ) {
         return make_game_error_result( state, *error );
     }
     std::string rejection;
@@ -349,9 +368,10 @@ static sol::table remove_camp( sol::this_state lua, const game_handle &camp_hand
     const tripoint_abs_omt position = camp->camp_omt_pos();
     const std::uint64_t stable_id = camp->platform_id();
     const std::size_t old_generation = camp_handle.identity_generation();
-    overmap_buffer.remove_camp( position.xy() );
+    overmapbuffer &omb = camps_overmaps( camp, manager );
+    omb.remove_camp( position.xy() );
     if( const std::optional<basecamp *> still_present =
-            find_exact_loaded_camp( position ); still_present ) {
+            find_exact_loaded_camp( position, &omb ); still_present ) {
         return make_game_error_result( state, {
             "remove_failed", "The camp removal postcondition failed"
         } );

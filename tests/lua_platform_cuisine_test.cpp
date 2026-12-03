@@ -47,6 +47,7 @@
 #include "item_factory.h"
 #include "item_group.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_canvas.h"
 #include "lua_platform_content.h"
 #include "lua_platform_content_items.h"

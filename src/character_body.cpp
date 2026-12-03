@@ -34,6 +34,7 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
+#include "sim/world/world_runtime.h"
 #include "rng.h"
 #include "stomach.h"
 #include "string_formatter.h"
@@ -493,7 +494,9 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     if( vp ) {
         vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // vehicle velocity in mph
     }
-    const oter_id &cur_om_ter = overmap_buffer.ter( char_self.pos_abs_omt() );
+    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
+                         *char_self.world()->overmaps() : *g->runtime().overmaps();
+    const oter_id &cur_om_ter = omb.ter( char_self.pos_abs_omt() );
     const bool sheltered = g->is_sheltered( char_self.pos_bub() );
     ctx.windpower = get_local_windpower( weather_man.windspeed + vehwindspeed, cur_om_ter,
                                          char_self.pos_abs(), weather_man.winddirection, sheltered );

@@ -45,12 +45,14 @@
 #include "dialogue_chatbin.h"
 #include "effect.h"
 #include "enums.h"
+#include "game.h"
 #include "line.h"
 #include "map_scale_constants.h"
 #include "mtype.h"
 #include "monster.h"
 #include "npc_opinion.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "vehicle.h"
 #include "mp_player_view.h"
 #include "mp_log.h"
@@ -119,7 +121,9 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
         host_npc->set_value( "mp_proxy", std::string( "1" ) );
         host_npc->identity().name = name.empty() ? "host" : name;
         host_npc->spawn_at_precise( abs_pos );
-        overmap_buffer.insert_npc( host_npc );
+        overmapbuffer &omb = ( m.world() && m.world()->overmaps() ) ? *m.world()->overmaps() :
+                             *g->runtime().overmaps();
+        omb.insert_npc( host_npc );
         g->load_npcs();
         mp_session().client_host_actor.bind_view( *host_npc, g->npc_lifetimes() );
         mp_session().client_host_spawned = true;

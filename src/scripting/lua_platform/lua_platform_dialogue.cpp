@@ -31,12 +31,14 @@
 #include "creature.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
 #include "lua_platform_creatures.h"
 #include "lua_platform_state.h"
 #include "math_parser_diag_value.h"
 #include "mission_dialogue.h"
 #include "npc.h"
 #include "sim/prompts/scripting_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translation_gendered.h"
 
@@ -270,7 +272,14 @@ bool context::interlocutor_at_safe_space() const
         return false;
     }
     const const_talker *const beta = d.const_actor( true );
-    return beta != nullptr && overmap_buffer.is_safe( beta->pos_abs_omt() ) &&
+    if( beta == nullptr ) {
+        return false;
+    }
+    const Creature *const beta_creature = beta->get_const_creature();
+    overmapbuffer *const omb = ( beta_creature != nullptr && beta_creature->world() != nullptr )
+                               ? beta_creature->world()->overmaps()
+                               : ( g ? g->runtime().overmaps() : nullptr );
+    return omb != nullptr && omb->is_safe( beta->pos_abs_omt() ) &&
            beta->is_safe();
 }
 

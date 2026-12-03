@@ -85,6 +85,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"

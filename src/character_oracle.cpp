@@ -12,6 +12,7 @@
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"
@@ -21,6 +22,7 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "type_id.h"
 #include "units.h"
@@ -59,7 +61,12 @@ static bool npc_within_camp( const npc &n )
     if( !n.assigned_camp ) {
         return false;
     }
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( n.assigned_camp->xy() );
+    overmapbuffer *omb = ( n.world() && n.world()->overmaps() ) ? n.world()->overmaps() :
+                         ( g ? g->runtime().overmaps() : nullptr );
+    if( omb == nullptr ) {
+        return false;
+    }
+    std::optional<basecamp *> bcp = omb->find_camp( n.assigned_camp->xy() );
     if( !bcp || !*bcp ) {
         // Camp object gone -- fall back to base-OMT check.
         return n.pos_abs_omt() == *n.assigned_camp;

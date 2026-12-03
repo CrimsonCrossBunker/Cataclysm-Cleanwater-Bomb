@@ -820,6 +820,4 @@ class overmapbuffer
         std::vector<overmap *> get_overmaps_near( const tripoint_abs_sm &location, int radius );
 };
 
-extern overmapbuffer overmap_buffer;
-
 #endif // CATA_SRC_OVERMAPBUFFER_H

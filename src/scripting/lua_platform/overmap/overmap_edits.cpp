@@ -28,6 +28,7 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -38,6 +39,7 @@ extern "C" {
 #include "overmapbuffer.h"
 #include "point.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
@@ -369,8 +371,10 @@ sol::table edit_overmap(
             validate_overmap_tile_token( token, runtime_generation, world_generation ) ) {
         return make_game_error_result( state, *error );
     }
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
     const overmap_with_local_coords located =
-        overmap_buffer.get_existing_om_global( token.native_position() );
+        omb != nullptr ? omb->get_existing_om_global( token.native_position() )
+        : overmap_with_local_coords{};
     if( !located ) {
         return make_game_error_result( state, {
             "not_found", "The requested overmap does not already exist"

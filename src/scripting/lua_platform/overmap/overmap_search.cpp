@@ -28,6 +28,7 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -38,6 +39,7 @@ extern "C" {
 #include "overmapbuffer.h"
 #include "point.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
@@ -86,9 +88,10 @@ overmap_search_scan scan_existing_overmap(
                 const tripoint_abs_omt position(
                     static_cast<int>( raw_x ),
                     static_cast<int>( raw_y ), z );
+                overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
                 const overmap_with_local_coords located =
-                    overmap_buffer.get_existing_om_global(
-                        position );
+                    omb != nullptr ? omb->get_existing_om_global( position )
+                    : overmap_with_local_coords{};
                 if( !located ) {
                     continue;
                 }
@@ -182,8 +185,10 @@ sol::table snapshot_overmap_tile(
             coords::origin::abs,
             coords::scale::overmap_terrain,
             position.raw() );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
     const overmap_with_local_coords located =
-        overmap_buffer.get_existing_om_global( position );
+        omb != nullptr ? omb->get_existing_om_global( position )
+        : overmap_with_local_coords{};
     result["exists"] = static_cast<bool>( located );
     if( !located ) {
         return result;
@@ -252,9 +257,9 @@ sol::table snapshot_overmap_tile(
         result["extra"] = sol::nil;
     }
     result["has_camp"] =
-        overmap_buffer.has_camp( position );
+        omb->has_camp( position );
     result["has_vehicle"] =
-        overmap_buffer.has_vehicle( position );
+        omb->has_vehicle( position );
     return result;
 }
 
@@ -466,9 +471,11 @@ sol::table overmap_closest(
             params.om_special =
                 overmap_special_id( *options.special );
         }
-        const tripoint_abs_omt found =
-            overmap_buffer.find_closest(
-                native_origin, params );
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        const tripoint_abs_omt found = omb != nullptr
+                                       ? omb->find_closest(
+                                           native_origin, params )
+                                       : tripoint_abs_omt::invalid;
         if( !found.is_invalid() ) {
             native_match = found;
         }
@@ -530,20 +537,24 @@ std::optional<script_tripoint_coord> overmap_find_target(
         params.existing_only = true;
         params.om_special = options.special;
 
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb == nullptr ) {
+            return std::nullopt;
+        }
         const auto find = [&]() {
             return options.random ?
-                   overmap_buffer.find_random( search_origin, params ) :
-                   overmap_buffer.find_closest( search_origin, params );
+                   omb->find_random( search_origin, params ) :
+                   omb->find_closest( search_origin, params );
         };
-        if( options.special && overmap_buffer.contains_unique_special( *options.special ) ) {
-            target = overmap_buffer.find_existing_globally_unique( search_origin, params );
+        if( options.special && omb->contains_unique_special( *options.special ) ) {
+            target = omb->find_existing_globally_unique( search_origin, params );
         } else {
             const auto find_or_place = [&]() {
                 tripoint_abs_omt position = find();
                 if( position.is_invalid() && options.create_special ) {
                     require_write();
-                    if( overmap_buffer.place_special( *options.special, search_origin, options.search_range ) ) {
-                        position = overmap_buffer.find_closest( search_origin, params );
+                    if( omb->place_special( *options.special, search_origin, options.search_range ) ) {
+                        position = omb->find_closest( search_origin, params );
                     }
                 }
                 return position;
@@ -602,9 +613,12 @@ sol::table overmap_closest_city(
     const tripoint_abs_ms location( origin.to_native() );
     const tripoint_abs_sm location_sm = project_to<coords::sm>( location );
     const bool known = requested_known.value_or( true );
-    const city_reference reference = known ?
-                                     overmap_buffer.closest_known_city( location_sm ) :
-                                     overmap_buffer.closest_city( location_sm );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const city_reference reference = omb == nullptr
+                                     ? city_reference::invalid
+                                     : ( known
+                                         ? omb->closest_known_city( location_sm )
+                                         : omb->closest_city( location_sm ) );
     sol::state_view state( lua );
     if( !reference ) {
         return make_game_error_result(
@@ -693,8 +707,11 @@ sol::table overmap_random(
             params.om_special =
                 overmap_special_id( *options.special );
         }
-        native_matches = overmap_buffer.find_all(
-                             native_origin, params );
+        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        if( omb != nullptr ) {
+            native_matches = omb->find_all(
+                                 native_origin, params );
+        }
     } else {
         scan = scan_existing_overmap(
                    native_origin, options );

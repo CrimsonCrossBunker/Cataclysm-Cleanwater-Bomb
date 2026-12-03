@@ -28,8 +28,10 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "game.h"
 #include "regional_settings.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "simple_pathfinding.h"
 #include "type_id.h"
 
@@ -826,8 +828,10 @@ void place_four_way_highway_layout(
 std::vector<Highway_path> overmap::place_highways(
     const std::vector<const overmap *> &neighbor_overmaps )
 {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     highway_intersection_grid &highway_grid =
-        overmap_buffer.global_state.highway_intersections;
+        omb.global_state.highway_intersections;
 
     std::vector<Highway_path> paths;
     const int base_z = RIVER_Z;
@@ -996,8 +1000,10 @@ void overmap::finalize_highways( std::vector<Highway_path> &paths )
 
 std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> overmap::is_highway_overmap() const
 {
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     highway_intersection_grid &highway_grid =
-        overmap_buffer.global_state.highway_intersections;
+        omb.global_state.highway_intersections;
 
     point_abs_om pos = this->pos();
     std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> result;
@@ -1095,7 +1101,7 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
             }
             return cached.first->second;
         }
-        const region_settings &settings = overmap_buffer.get_settings(
+        const region_settings &settings = g->runtime().overmaps()->get_settings(
                                               project_to<coords::omt>( tripoint_abs_om( pt, 0 ) ) );
         if( !settings.overmap_lake ) {
             return true;

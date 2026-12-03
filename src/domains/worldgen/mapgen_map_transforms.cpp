@@ -17,6 +17,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_rock( "rock" );
 
@@ -59,7 +61,9 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
         debugmsg( "map::rotate called with map not aligned with overmap boundary.  Results will be incorrect at best." );
     }
 
-    const std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_omt( abs_omt, 0 );
+    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
+                         *map_self.world()->overmaps() : *g->runtime().overmaps();
+    const std::vector<shared_ptr_fast<npc>> npcs = omb.get_npcs_near_omt( abs_omt, 0 );
     for( const shared_ptr_fast<npc> &i : npcs ) {
         npc &np = *i;
         const tripoint_abs_ms sq( np.pos_abs() );

@@ -1,5 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 void city_buildings::load( const JsonObject &jo, const std::string &src )
 {
@@ -57,7 +58,9 @@ void overmap::log_unique_special( const overmap_special_id &id )
     if( contains_unique_special( id ) ) {
         debugmsg( "Overmap unique overmap special placed more than once: %s", id.str() );
     }
-    overmap_buffer.log_unique_special( id );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    omb.log_unique_special( id );
 }
 
 bool overmap::contains_unique_special( const overmap_special_id &id ) const
@@ -82,8 +85,10 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
     if( !special.id ) {
         return false;
     }
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
     if( ( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( special ) &&
-          overmap_buffer.contains_unique_special( special.id ) ) ||
+          omb.contains_unique_special( special.id ) ) ||
         ( special.has_flag( "OVERMAP_UNIQUE" ) && contains_unique_special( special.id ) ) ) {
         return false;
     }
@@ -146,8 +151,8 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
                     continue;
                 }
                 const tripoint_abs_omt target = tripoint_abs_omt{ base, p.z() } + point_rel_omt{ x, y };
-                if( overmap_buffer.get_existing( coords::project_to<coords::om>( target.xy() ) ) ) {
-                    const std::optional<overmap_special_id> spec = overmap_buffer.overmap_special_at( target );
+                if( omb.get_existing( coords::project_to<coords::om>( target.xy() ) ) ) {
+                    const std::optional<overmap_special_id> spec = omb.overmap_special_at( target );
                     if( spec.has_value() &&
                         spec.value().obj().has_flag( "SAFE_AT_WORLDGEN" ) ) {
                         return false;
@@ -171,7 +176,9 @@ std::vector<tripoint_om_omt> overmap::place_special(
     }
 
     if( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( special ) ) {
-        overmap_buffer.add_unique_special( special.id );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        omb.add_unique_special( special.id );
         // Debug output if you want to know where all globally unique locations are
         //       point_abs_omt location = coords::project_to<coords::omt>(this->pos()) + p.xy().raw();
         //        DebugLog(DL_ALL, DC_ALL) << "Globally Unique " << special.id.c_str() << " added at " << location.to_string_writable();
@@ -322,7 +329,9 @@ bool overmap::place_special_attempt(
             // Only this call site participates in deck accounting.
             if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&
                 !allows_atlas_military_base( special ) ) {
-                overmap_buffer.consume_deck_placement( special.id );
+                overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                                     *world()->overmaps() : *g->runtime().overmaps();
+                omb.consume_deck_placement( special.id );
             }
 
             if( ++iter->instances_placed >= constraints.occurrences.max ) {
@@ -416,13 +425,15 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
                 iter = enabled_specials.erase( iter );
                 continue;
             }
-            if( globally_unique && overmap_buffer.contains_unique_special( id ) ) {
+            overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
+                                 *om.world()->overmaps() : *g->runtime().overmaps();
+            if( globally_unique && omb.contains_unique_special( id ) ) {
                 iter = enabled_specials.erase( iter );
                 continue;
             }
 
             unique_special_deck_state &deck =
-                overmap_buffer.get_deck_state( id, occ_min, occ_max );
+                omb.get_deck_state( id, occ_min, occ_max );
 
             if( deck.to_place <= 0 ) {
                 if( deck.successes_remain > 0 && x_in_y( deck.successes_remain, deck.cards_remain ) ) {
@@ -464,9 +475,11 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
 
     int previous_distance = 0;
     std::vector<point_abs_om> nearest_candidates;
+    overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
+                         *om.world()->overmaps() : *g->runtime().overmaps();
     for( const point_abs_om &candidate_addr : closest_points_first(
              custom_overmap_specials.get_origin(), 2 ) ) {
-        if( !overmap_buffer.has( candidate_addr ) ) {
+        if( !omb.has( candidate_addr ) ) {
             const int current_distance = square_dist( om.pos(), candidate_addr );
             if( nearest_candidates.empty() || current_distance == previous_distance ) {
                 nearest_candidates.push_back( candidate_addr );
@@ -478,7 +491,7 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
     }
     if( !nearest_candidates.empty() ) {
         const point_abs_om new_om_addr = random_entry( nearest_candidates );
-        overmap_buffer.create_custom_overmap( new_om_addr, custom_overmap_specials );
+        omb.create_custom_overmap( new_om_addr, custom_overmap_specials );
     } else {
         std::string msg =
             "The following specials could not be placed, some missions may fail to initialize: ";

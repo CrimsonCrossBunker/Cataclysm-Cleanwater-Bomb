@@ -6,6 +6,7 @@
 #include "game.h"
 #include "map.h"
 #include "map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmapbuffer.h"

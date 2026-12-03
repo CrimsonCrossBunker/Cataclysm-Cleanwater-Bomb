@@ -8,12 +8,14 @@
 
 #include "coordinates.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "itype.h"
 #include "mapdata.h"
 #include "mtype.h"
 #include "omdata.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 static std::vector<cata_variant> flags_of_itype( const cata_variant &v )
@@ -69,8 +71,12 @@ static std::vector<cata_variant> oter_type_of_oter( const cata_variant &v )
 
 static std::vector<cata_variant> overmap_special_at( const cata_variant &v )
 {
+    overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return {};
+    }
     const tripoint_abs_omt p( v.get<tripoint>() );
-    std::optional<overmap_special_id> special = overmap_buffer.overmap_special_at( p );
+    std::optional<overmap_special_id> special = omb->overmap_special_at( p );
     if( special ) {
         return { cata_variant( *special ) };
     } else {

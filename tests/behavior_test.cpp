@@ -42,6 +42,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "npc_class.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "overmapbuffer.h"
 #include "player_helpers.h"

@@ -10,6 +10,7 @@
 #include "map.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapgendata.h"
 #include "overmapbuffer.h"
 #include "weighted_list.h"

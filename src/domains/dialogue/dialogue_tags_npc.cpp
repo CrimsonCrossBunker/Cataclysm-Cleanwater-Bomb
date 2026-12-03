@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 
@@ -207,7 +208,11 @@ std::optional<std::string> resolve_simple_dialogue_tag(
                               to_string_time_of_day( trader->restock_time() ) );
     }
     if( tag.find( "<city>" ) == 0 ) {
-        const city *c = overmap_buffer.closest_city( get_map().get_abs_sub() ).city;
+        const map &here = get_map();
+        overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                             ? *here.world()->overmaps()
+                             : *g->runtime().overmaps();
+        const city *c = omb.closest_city( here.get_abs_sub() ).city;
         return c != nullptr ? c->name : std::string( "nowhere" );
     }
     if( tag.find( "<time_survived>" ) == 0 ) {

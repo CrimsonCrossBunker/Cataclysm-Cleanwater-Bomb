@@ -35,6 +35,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 
@@ -99,7 +100,9 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     //Now we need to find how many free plots we have to plant in...
-    const tripoint_abs_omt site = overmap_buffer.find_closest(
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const tripoint_abs_omt site = omb.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
     tinymap bay( &g->runtime() );
     bay.load( site, false );
@@ -280,7 +283,9 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 {
     Character &player_character = get_player_character();
     //First we need a list of plants that can be harvested...
-    const tripoint_abs_omt site = overmap_buffer.find_closest(
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const tripoint_abs_omt site = omb.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
     tinymap bay( &g->runtime() );
     std::vector<itype_id> seed_types;

@@ -245,7 +245,7 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
         wf->delete_world( world_name, true );
 
         mb->clear();
-        overmap_buffer.clear();
+        runtime().overmaps()->clear();
     }
 
     for( const auto &e : check ) {
@@ -311,7 +311,7 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
         wf->delete_world( world_name, true );
 
         mb->clear();
-        overmap_buffer.clear();
+        runtime().overmaps()->clear();
         if( !mod_valid ) {
             return false;
         }
@@ -846,7 +846,7 @@ bool game::save_maps()
         } else {
             primary.save();
         }
-        overmap_buffer.save(); // can throw
+        runtime().overmaps()->save(); // can throw
         runtime().submaps()->save( false, resident ); // can throw
         return true;
     } catch( const std::exception &err ) {
@@ -1295,7 +1295,7 @@ void game::quickload()
         // Dimension travel writes maps before its safety checkpoint.  Restore
         // the complete pre-travel world, not just its older character file.
         runtime().submaps()->clear();
-        overmap_buffer.clear();
+        runtime().overmaps()->clear();
         sim_world().m = map();
         if( !save_snapshot::restore_dimension_rollback( world_dir ) ) {
             ccb::sim::prompts::prompt_gameplay_getkey(
@@ -1377,7 +1377,7 @@ void game::snapshot_menu()
         // On Windows the prefetcher can hold mmap handles on maps/*.zzip, which
         // would make the restore's deletes fail; clearing here releases them.
         runtime().submaps()->clear();
-        overmap_buffer.clear();
+        runtime().overmaps()->clear();
         sim_world().m = map();
 
         if( !save_snapshot::restore_snapshot( world_dir, sel.chosen.dir_name ) ) {
@@ -1436,7 +1436,7 @@ void game::quit_to_last_snapshot()
     // any mmap handles (so the restore's deletes succeed on Windows) and avoids
     // leaving the map holding freed submap pointers.
     runtime().submaps()->clear();
-    overmap_buffer.clear();
+    runtime().overmaps()->clear();
     sim_world().m = map();
 
     // Restore the snapshot's files over the world, then quit WITHOUT saving so

@@ -3,6 +3,7 @@
 #include "domains/dialogue/dialogue_internal.h"
 
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "domains/vehicles/vehicle_work_types.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -346,14 +347,19 @@ void talk_function::goto_location( npc &p )
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
     Character &player_character = get_player_character();
+    overmapbuffer &omb = ( p.world() && p.world()->overmaps() )
+                         ? *p.world()->overmaps()
+                         : ( ( player_character.world() && player_character.world()->overmaps() )
+                             ? *player_character.world()->overmaps()
+                             : *g->runtime().overmaps() );
     for( auto elem : player_character.identity().camps ) {
         if( elem == p.pos_abs_omt() ) {
             continue;
         }
-        if( overmap_buffer.seen( elem ) == om_vision_level::unseen ) {
+        if( omb.seen( elem ) == om_vision_level::unseen ) {
             continue;
         }
-        std::optional<basecamp *> camp = overmap_buffer.find_camp( elem.xy() );
+        std::optional<basecamp *> camp = omb.find_camp( elem.xy() );
         if( !camp ) {
             continue;
         }
@@ -395,7 +401,7 @@ void talk_function::goto_location( npc &p )
     } else {
         destination = camps[*index]->camp_omt_pos();
     }
-    const std::vector<tripoint_abs_omt> path = overmap_buffer.get_travel_path(
+    const std::vector<tripoint_abs_omt> path = omb.get_travel_path(
                 p.pos_abs_omt(), destination, overmap_path_params::for_npc() ).points;
     if( destination == tripoint_abs_omt::zero || destination.is_invalid() || path.empty() ) {
         p.goal = npc::no_goal_point;

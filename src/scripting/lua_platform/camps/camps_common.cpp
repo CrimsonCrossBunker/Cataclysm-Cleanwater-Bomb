@@ -1,5 +1,6 @@
 #include "lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -92,7 +93,10 @@ npc_ptr resolve_worker( basecamp &camp, const game_handle &handle,
         };
         return nullptr;
     }
-    npc_ptr exact = overmap_buffer.find_npc( worker->getID() );
+    overmapbuffer &omb = ( worker->world() && worker->world()->overmaps() )
+                         ? *worker->world()->overmaps()
+                         : *g->runtime().overmaps();
+    npc_ptr exact = omb.find_npc( worker->getID() );
     if( !exact || exact.get() != worker ) {
         error = game_handle_error{
             "stale_identity", "The exact NPC worker is not the live overmap instance"

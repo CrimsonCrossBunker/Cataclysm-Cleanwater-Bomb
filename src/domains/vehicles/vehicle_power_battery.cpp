@@ -58,6 +58,8 @@
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "explosion.h"
 #include "faction.h"
 #include "field_type.h"
@@ -234,7 +236,11 @@ units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehic
 
 units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicle &veh_self,  map &here )
 {
-    const oter_id &cur_om_ter = overmap_buffer.ter( veh_self.pos_abs_omt() );
+    overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
+                         *veh_self.world()->overmaps() :
+                         ( ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
+                           *here.world()->overmaps() : *g->runtime().overmaps() );
+    const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
     weather_manager &weather = get_weather();
     const w_point weatherPoint = *weather.weather_precise;
     units::power epower = 0_W;

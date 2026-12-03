@@ -3,6 +3,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );
@@ -458,9 +459,11 @@ std::vector<npc::need_candidate> npc::find_food_candidates()
     // (hunger, stomach room, calorie balance). This is intentional: the
     // candidate exists for predicate reporting, not for sticky planning.
     const Character &pc = get_player_character();
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
     for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
-            std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_pos.xy() );
+            std::optional<basecamp *> bcp = omb.find_camp( camp_pos.xy() );
             if( bcp && ( *bcp )->get_owner()->food_supply().kcal() > 0 &&
                 ( *bcp )->allowed_access_by( *this ) ) {
                 candidates.push_back( { need_source::camp_food, tripoint_abs_ms{}, 0.0f } );
@@ -509,9 +512,11 @@ std::vector<npc::need_candidate> npc::find_water_candidates()
 
     // Camp water: same optimistic-availability pattern as camp food above.
     const Character &pc = get_player_character();
+    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                         *g->runtime().overmaps();
     for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
-            std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_pos.xy() );
+            std::optional<basecamp *> bcp = omb.find_camp( camp_pos.xy() );
             if( bcp && ( *bcp )->has_water() &&
                 ( *bcp )->allowed_access_by( *this, true ) ) {
                 candidates.push_back( { need_source::camp_water, tripoint_abs_ms{}, 0.0f } );

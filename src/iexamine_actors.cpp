@@ -38,6 +38,7 @@
 #include "lua_platform_runtime.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/iexamine_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -523,7 +524,10 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     target_abs_ms.x() += rng_float( 12 + deviation, 12 - deviation );
     target_abs_ms.y() += rng_float( 12 + deviation, 12 - deviation );
     // we can have edge cases with it if, for example, we target radio tower (high building, but with small profile)
-    target_abs_ms.z() = overmap_buffer.highest_omt_point( project_to<coords::omt>( target_abs_ms ) );
+    overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
+                         ? *you.world()->overmaps()
+                         : *g->runtime().overmaps();
+    target_abs_ms.z() = omb.highest_omt_point( project_to<coords::omt>( target_abs_ms ) );
 
     for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *(loc.get_item()) )->ammo->ammo_effects ) {
         if( ammo_eff.obj().aoe_explosion_data.power > 0 ) {

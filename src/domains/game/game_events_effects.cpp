@@ -74,7 +74,9 @@
 #include "output.h"
 #include "overmap.h"
 #include "overmap_ui.h"
+#include "game.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "path_info.h"
 #include "pathfinding.h"
 #include "player_activity.h"
@@ -653,7 +655,8 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     const tripoint_abs_omt new_abs_omt( coords::project_to<coords::omt>(
                                             new_abs_pos ) );
     if( old_abs_omt != new_abs_omt ) {
-        overmapbuffer &omb = overmap_buffer;
+        overmapbuffer &omb = ( m.world() && m.world()->overmaps() ) ? *m.world()->overmaps() :
+                             *g->runtime().overmaps();
         const oter_id &cur_ter = omb.ter( new_abs_omt );
         const oter_id &past_ter = omb.ter( old_abs_omt );
         if( who.capabilities().requires_prompts ) {

@@ -26,6 +26,7 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
+#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "lua_platform_bindings_coords.h"
@@ -37,6 +38,7 @@ extern "C" {
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 #include "scripting/lua_platform/hordes/hordes_internal.h"
@@ -84,8 +86,10 @@ std::optional<entity_match> resolve_entity_token(
         project_remain<coords::om>(
             token.native_position() ).quotient;
     overmap *existing =
-        overmap_buffer.get_existing(
-            overmap_position );
+        g != nullptr && g->runtime().overmaps() != nullptr
+        ? g->runtime().overmaps()->get_existing(
+            overmap_position )
+        : nullptr;
     if( existing != nullptr ) {
         for( const int flavor : individual_horde_flavors ) {
             for( horde_map::iterator entry =
@@ -154,18 +158,20 @@ mongroup *resolve_legacy_token(
         };
         return nullptr;
     }
-    for( mongroup *group :
-         overmap_buffer.groups_at(
-             token.native_position() ) ) {
-        if( group->type.str() !=
-            token.native_group() ) {
-            continue;
+    if( overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr ) {
+        for( mongroup *group :
+             omb->groups_at(
+                 token.native_position() ) ) {
+            if( group->type.str() !=
+                token.native_group() ) {
+                continue;
+            }
+            if( group->lua_identity() !=
+                token.native_identity() ) {
+                continue;
+            }
+            return group;
         }
-        if( group->lua_identity() !=
-            token.native_identity() ) {
-            continue;
-        }
-        return group;
     }
     error = game_handle_error{
         "missing_legacy_horde",
@@ -398,9 +404,11 @@ sol::table spawn_entity(
     const point_abs_om overmap_position =
         project_remain<coords::om>(
             native_position ).quotient;
-    overmap *existing =
-        overmap_buffer.get_existing(
-            overmap_position );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmap *existing = omb != nullptr
+                        ? omb->get_existing(
+                            overmap_position )
+                        : nullptr;
     if( existing == nullptr ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -627,8 +635,10 @@ sol::table broadcast_signal(
             " center and signal_power exceed safe absolute-coordinate bounds" );
     }
 
-    overmap_buffer.signal_hordes(
-        submap_center, signal_power );
+    if( overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr ) {
+        omb->signal_hordes(
+            submap_center, signal_power );
+    }
 
     const tripoint_abs_ms broadcast_center =
         project_to<coords::ms>( submap_center );

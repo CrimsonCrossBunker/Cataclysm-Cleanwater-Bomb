@@ -58,6 +58,8 @@
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "explosion.h"
 #include "faction.h"
 #include "field_type.h"
@@ -235,7 +237,11 @@ void vehicle::set_submap_moved( map *here, const tripoint_bub_sm &p )
     if( !tracking_on ) {
         return;
     }
-    overmap_buffer.move_vehicle( this, old_msp );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() :
+                         ( ( here != nullptr && here->world() != nullptr && here->world()->overmaps() != nullptr ) ?
+                           *here->world()->overmaps() : *g->runtime().overmaps() );
+    omb.move_vehicle( this, old_msp );
 }
 
 point_rel_ms ccb::domains::vehicles::kinematics::pivot_displacement( const vehicle &veh_self )

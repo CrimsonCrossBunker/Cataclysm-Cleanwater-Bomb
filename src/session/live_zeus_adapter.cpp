@@ -31,6 +31,7 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "session/live_world_adapter.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -109,7 +110,7 @@ Character *resolve_character( const std::int64_t raw_id, shared_ptr_fast<npc> &k
     if( you.getID() == cid ) {
         return !you.is_dead_state() ? &you : ( err = "Avatar is dead", nullptr );
     }
-    keep_npc = overmap_buffer.find_npc( cid );
+    keep_npc = g->runtime().overmaps()->find_npc( cid );
     return ( keep_npc &&
              !keep_npc->is_dead_state() ) ? keep_npc.get() : ( err = "Character not found", nullptr );
 }
@@ -195,7 +196,7 @@ void for_each_nearby_npc( const tripoint_abs_ms &center_abs, const int sm_radius
         fn( cand );
     }
     for( const shared_ptr_fast<npc> &cand :
-         overmap_buffer.get_npcs_near( project_to<coords::sm>( center_abs ), sm_radius ) ) {
+         g->runtime().overmaps()->get_npcs_near( project_to<coords::sm>( center_abs ), sm_radius ) ) {
         if( cand ) {
             fn( *cand );
         }
@@ -240,12 +241,13 @@ core::status delete_npc_by_id( const character_id cid, sim::creatures::ai_order_
     if( get_avatar().getID() == cid ) {
         return fail_st( core::status_code::invalid_argument, "Cannot delete the player avatar" );
     }
-    if( !overmap_buffer.find_npc( cid ) ) {
+    overmapbuffer &omb = *g->runtime().overmaps();
+    if( !omb.find_npc( cid ) ) {
         return fail_st( core::status_code::not_found, "NPC not found" );
     }
     g->remove_npc_follower( cid );
     g->remove_npc( cid );
-    overmap_buffer.remove_npc( cid );
+    omb.remove_npc( cid );
     orders.clear_order( make_handle( entity_kind::character, cid.get_value() ) );
     return core::status::success();
 }
@@ -540,8 +542,8 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
     }
     std::vector<character_id> npcs;
     const character_id avatar_id = get_avatar().getID();
-    for( const shared_ptr_fast<npc> &guy : overmap_buffer.get_npcs_near( project_to<coords::sm>
-            ( here->get_abs( center ) ), 2 ) ) {
+    const tripoint_abs_sm center_sm = project_to<coords::sm>( here->get_abs( center ) );
+    for( const shared_ptr_fast<npc> &guy : g->runtime().overmaps()->get_npcs_near( center_sm, 2 ) ) {
         if( guy && guy->getID().is_valid() && guy->getID() != avatar_id &&
             !guy->is_dead_state() && rl_dist( center, guy->pos_bub( *here ) ) <= r ) {
             npcs.push_back( guy->getID() );

@@ -26,6 +26,7 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
+#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "lua_platform_bindings_coords.h"
@@ -37,6 +38,7 @@ extern "C" {
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 #include "scripting/lua_platform/hordes/hordes_internal.h"
@@ -256,9 +258,11 @@ sol::table spawn_legacy_group(
     apply_legacy_settings(
         created, settings,
         std::string( api_name ) );
-    mongroup *inserted =
-        overmap_buffer.add_mongroup_existing(
-            created );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    mongroup *inserted = omb != nullptr
+                         ? omb->add_mongroup_existing(
+                             created )
+                         : nullptr;
     if( inserted == nullptr ) {
         return make_game_error_result(
         state, game_handle_error{
@@ -340,9 +344,10 @@ sol::table remove_legacy_group(
                            state, *resolved,
                            runtime_generation,
                            world_generation );
-    const bool removed =
-        overmap_buffer.remove_mongroup_existing(
-            token.native_position(), resolved );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const bool removed = omb != nullptr &&
+                         omb->remove_mongroup_existing(
+                             token.native_position(), resolved );
     if( !removed ) {
         return make_game_error_result(
         state, game_handle_error{

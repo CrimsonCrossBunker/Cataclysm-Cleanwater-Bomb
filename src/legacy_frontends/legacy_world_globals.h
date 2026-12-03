@@ -14,6 +14,7 @@ class worldfactory;
 // or access these globals directly; SIM receives explicit WorldRuntime / store
 // references instead.
 extern mapbuffer MAPBUFFER;
+extern overmapbuffer overmap_buffer;
 extern std::unique_ptr<worldfactory> world_generator;
 
 // Legacy reality-bubble helper for non-SIM callers (legacy_frontends and tests).

@@ -47,6 +47,7 @@
 #include "item_pocket.h"
 #include "item_source.h"
 #include "itype.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "kill_tracker.h"
@@ -70,6 +71,7 @@
 #include "requirements.h"
 #include "rng.h"
 #include "scenario.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
@@ -669,7 +671,9 @@ void load_character_misc_tail( Character &who, const JsonObject &data )
     }
     if( tmptartyp == +1 ) {
         // Use overmap_buffer because game::active_npc is not filled yet.
-        mind.last_target = overmap_buffer.find_npc( character_id( tmptar ) );
+        overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
+                             *g->runtime().overmaps();
+        mind.last_target = omb.find_npc( character_id( tmptar ) );
     } else if( tmptartyp == -1 ) {
         // Need to do this *after* the monsters have been loaded!
         mind.last_target = g->sim_world().critter_tracker->from_temporary_id( tmptar );

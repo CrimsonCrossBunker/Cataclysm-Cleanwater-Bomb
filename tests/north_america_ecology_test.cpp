@@ -7,6 +7,7 @@
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "coordinates.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "north_america.h"
 #include "north_america_ecology.h"
 #include "north_america_transport.h"

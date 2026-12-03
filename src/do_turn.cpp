@@ -246,7 +246,9 @@ bool cleanup_at_end()
         }
         // if player has "hunted" trait, remove their nemesis monster on death
         if( u.has_trait( trait_HAS_NEMESIS ) ) {
-            overmap_buffer.remove_nemesis( u.getID() );
+            overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                                 *g->runtime().overmaps();
+            omb.remove_nemesis( u.getID() );
         }
         // Reset NPC factions and disposition
         g->reset_npc_dispositions();
@@ -303,7 +305,9 @@ bool cleanup_at_end()
     if( mapbuffer *mb = g ? g->runtime().submaps() : nullptr ) {
         mb->clear();
     }
-    overmap_buffer.clear();
+    if( overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr ) {
+        omb->clear();
+    }
 
 #if defined(__ANDROID__)
     quick_shortcuts_map.clear();
@@ -716,7 +720,8 @@ void overmap_npc_move( game &g_inst, const avatar &u )
 {
     std::vector<npc *> travelling_npcs;
     static constexpr int move_search_radius = 600;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                         *g_inst.runtime().overmaps();
     for( auto &elem : omb.get_npcs_near_player( move_search_radius ) ) {
         if( !elem ) {
             continue;
@@ -1033,7 +1038,7 @@ void game::simulate_turn_prefix()
     if( sim_world().u.is_mounted() ) {
         ccb::domains::character::check_mount_is_spooked( sim_world().u );
     }
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     if( calendar::once_every( 1_days ) ) {
         omb.process_mongroups();
     }
@@ -1273,7 +1278,7 @@ void game::simulate_turn_suffix()
     }
 
     scent_map &scent = get_scent();
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !sim_world().u.has_flag( json_flag_NO_SCENT ) ) {
         scent.set( sim_world().u.pos_bub(), sim_world().u.body_state().scent, ccb::domains::character::get_type_of_scent( sim_world().u ) );

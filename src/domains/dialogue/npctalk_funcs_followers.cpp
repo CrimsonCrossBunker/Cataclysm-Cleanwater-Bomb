@@ -3,7 +3,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "domains/game/sim_world.h"
+
+namespace
+{
+overmapbuffer &actor_overmaps( const Character &who )
+{
+    if( who.world() && who.world()->overmaps() ) {
+        return *who.world()->overmaps();
+    }
+    return *g->runtime().overmaps();
+}
+} // namespace
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -43,7 +55,7 @@ void talk_function::assign_guard( npc &p )
 
 void talk_function::abandon_camp( npc &p )
 {
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( p.pos_abs_omt().xy() );
+    std::optional<basecamp *> bcp = actor_overmaps( p ).find_camp( p.pos_abs_omt().xy() );
     if( bcp ) {
         basecamp *temp_camp = *bcp;
         temp_camp->abandon_camp();
@@ -52,7 +64,7 @@ void talk_function::abandon_camp( npc &p )
 
 void talk_function::assign_camp( npc &p )
 {
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( p.pos_abs_omt().xy() );
+    std::optional<basecamp *> bcp = actor_overmaps( p ).find_camp( p.pos_abs_omt().xy() );
     if( bcp ) {
         basecamp *temp_camp = *bcp;
         if( p.has_player_activity() ) {
@@ -86,9 +98,10 @@ void talk_function::return_to_camp_duties( npc &p )
     p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
     // Check whether the NPC is already within the camp footprint
     // (including expansion tiles), not just the base OMT.
+    overmapbuffer &omb = actor_overmaps( p );
     bool at_camp = false;
     if( p.assigned_camp ) {
-        std::optional<basecamp *> bcp = overmap_buffer.find_camp( p.assigned_camp->xy() );
+        std::optional<basecamp *> bcp = omb.find_camp( p.assigned_camp->xy() );
         at_camp = ( bcp && *bcp )
                   ? ( *bcp )->point_within_camp( p.pos_abs_omt() )
                   : p.pos_abs_omt() == *p.assigned_camp;
@@ -97,8 +110,9 @@ void talk_function::return_to_camp_duties( npc &p )
         p.goal = *p.assigned_camp;
         tripoint_abs_omt surface = p.pos_abs_omt();
         surface.z() = 0;
-        p.mind().omt_path = overmap_buffer.get_travel_path( surface, *p.assigned_camp,
-            overmap_path_params::for_npc() ).points;
+        p.mind().omt_path = omb.get_travel_path(
+                                surface, *p.assigned_camp,
+                                overmap_path_params::for_npc() ).points;
     } else {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
@@ -429,7 +443,8 @@ void talk_function::distribute_food_auto( npc &p )
 {
     basecamp *npc_camp = nullptr;
     int nearest_distance = 4;
-    overmap_buffer.foreach_loaded_camp( [&p, &npc_camp, &nearest_distance]( basecamp & candidate ) {
+    overmapbuffer &omb = actor_overmaps( p );
+    omb.foreach_loaded_camp( [&p, &npc_camp, &nearest_distance]( basecamp & candidate ) {
         const int distance = rl_dist( candidate.camp_omt_pos().xy(), p.pos_abs_omt().xy() );
         if( distance < nearest_distance && candidate.allowed_access_by( p ) ) {
             npc_camp = &candidate;

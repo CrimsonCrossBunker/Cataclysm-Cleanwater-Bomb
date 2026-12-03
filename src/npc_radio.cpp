@@ -5,10 +5,12 @@
 #include "basecamp.h"
 #include "character.h"
 #include "faction_camp.h"
+#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "npc.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 
@@ -55,9 +57,17 @@ radio_contact_result can_radio_contact( const Character &alpha, const Character 
                 int send_range = base_range * send_elev_boost;
                 const int radio_tower_boost = 5;
                 // find camps that are near player or npc
-                const std::vector<camp_reference> &camps_near_player = overmap_buffer.get_camps_near(
+                overmapbuffer *omb = ( alpha.world() && alpha.world()->overmaps() ) ?
+                                     alpha.world()->overmaps() :
+                                     ( ( beta.world() && beta.world()->overmaps() ) ?
+                                       beta.world()->overmaps() :
+                                       ( g ? g->runtime().overmaps() : nullptr ) );
+                if( omb == nullptr ) {
+                    return radio_contact_result::TOO_FAR;
+                }
+                const std::vector<camp_reference> &camps_near_player = omb->get_camps_near(
                             alpha.pos_abs_sm(), send_range * radio_tower_boost );
-                const std::vector<camp_reference> &camps_near_npc = overmap_buffer.get_camps_near(
+                const std::vector<camp_reference> &camps_near_npc = omb->get_camps_near(
                             beta.pos_abs_sm(), recv_range * radio_tower_boost );
                 bool camp_to_npc = false;
                 bool camp_to_camp = false;

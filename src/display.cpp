@@ -33,6 +33,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "subbodypart.h"
 #include "tileray.h"
@@ -912,7 +913,9 @@ std::pair<std::string, nc_color> display::faction_text( const Character &u )
 {
     std::string display_name = _( "None" );
     nc_color display_color = c_white;
-    std::optional<basecamp *> bcp = overmap_buffer.find_camp( u.pos_abs_omt().xy() );
+    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                         *g->runtime().overmaps();
+    std::optional<basecamp *> bcp = omb.find_camp( u.pos_abs_omt().xy() );
     if( !bcp ) {
         return std::pair( display_name, display_color );
     }
@@ -1314,6 +1317,8 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
     opts.hilite_mission = true;
 
     // Scan each row of overmap tiles
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() ) ? *here.world()->overmaps() :
+                         *g->runtime().overmaps();
     for( int row = top; row <= bottom; row++ ) {
         // Scan across the width of the row
         for( int col = left; col <= right; col++ ) {
@@ -1322,7 +1327,7 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
             // Get colorized symbol for this point
             const tripoint_abs_omt omt( center_xyz.xy() + point( col, row ), here.get_abs_sub().z() );
 
-            oter_display_args args( overmap_buffer.seen( omt ) );
+            oter_display_args args( omb.seen( omt ) );
             args.edge_tile = ( row == top || row == bottom || col == left || col == right );
 
             // Append the colorized symbol for this point to the map
@@ -1349,8 +1354,12 @@ std::string display::current_position_text( const tripoint_abs_omt &loc )
     if( const timed_event *e = get_timed_events().get( timed_event_type::OVERRIDE_PLACE ) ) {
         return e->string_id;
     }
-    om_vision_level seen = overmap_buffer.seen( loc );
-    return overmap_buffer.ter( loc )->get_name( seen );
+    overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return {};
+    }
+    om_vision_level seen = omb->seen( loc );
+    return omb->ter( loc )->get_name( seen );
 }
 
 // Return (x, y) position of mission target, relative to avatar location, within an overmap of the
@@ -1646,7 +1655,9 @@ std::pair<std::string, nc_color> display::weather_text_color( const Character &u
 
 std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
 {
-    const oter_id &cur_om_ter = overmap_buffer.ter( u.pos_abs_omt() );
+    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
+                         *g->runtime().overmaps();
+    const oter_id &cur_om_ter = omb.ter( u.pos_abs_omt() );
     weather_manager &weather = get_weather();
     double windpower = get_local_windpower( weather.windspeed, cur_om_ter,
                                             u.pos_abs(), weather.winddirection, g->is_sheltered( u.pos_bub() ) );

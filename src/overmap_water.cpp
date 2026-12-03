@@ -28,6 +28,7 @@
 #include "point.h"
 #include "regional_settings.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 static const oter_str_id oter_forest_water( "forest_water" );
@@ -665,8 +666,10 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
     //if there wasn't an neighboring river, 1 / (river frequency ^ rivers generated) chance to continue
     bool no_neighboring_rivers = preset_start_nodes == 0 && preset_end_nodes == 0;
     if( no_neighboring_rivers ) {
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
         if( !x_in_y( 1.0, std::pow( settings_river.river_frequency,
-                                    overmap_buffer.get_major_river_count() ) ) ) {
+                                    omb.get_major_river_count() ) ) ) {
             return;
         }
     }
@@ -737,7 +740,9 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
             overmap_river_node temp_node{ pa, pb, control_start.at( i ), control_end.at( i ) };
             place_river( neighbor_overmaps, temp_node, river_scale, true );
             if( no_neighboring_rivers ) {
-                overmap_buffer.inc_major_river_count();
+                overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                                     *world()->overmaps() : *g->runtime().overmaps();
+                omb.inc_major_river_count();
             }
         }
     }
@@ -750,7 +755,9 @@ overmap_river_border overmap::setup_adjacent_river( const point_rel_om &adjacent
     std::vector<point_om_omt> &border_river_omt = adjacent_border.border_river_omt;
     std::vector<point_om_omt> &border_river_nodes_omt = adjacent_border.border_river_nodes_omt;
     std::vector<const overmap_river_node *> &border_river_nodes = adjacent_border.border_river_nodes;
-    const overmap *adjacent_overmap = overmap_buffer.get_existing( pos() + adjacent_om );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    const overmap *adjacent_overmap = omb.get_existing( pos() + adjacent_om );
 
     //if overmap doesn't exist yet, no need to check it
     if( adjacent_overmap == nullptr ) {

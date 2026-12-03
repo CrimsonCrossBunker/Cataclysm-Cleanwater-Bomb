@@ -28,6 +28,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "input_enums.h"
 #include "item.h"
@@ -318,8 +319,11 @@ static bool finalize_picked_up_item( Character &player_character, map &here, ite
 
     // Remove DROPPED_FAVORITES autonote if exists.
     const tripoint_abs_omt note_pos = player_character.pos_abs_omt();
-    if( overmap_buffer.note( note_pos ) == newit.display_name() ) {
-        overmap_buffer.delete_note( note_pos );
+    overmapbuffer &omb = ( player_character.world() && player_character.world()->overmaps() )
+                         ? *player_character.world()->overmaps()
+                         : *g->runtime().overmaps();
+    if( omb.note( note_pos ) == newit.display_name() ) {
+        omb.delete_note( note_pos );
     }
     return true;
 }

@@ -22,6 +22,7 @@
 #include "effect.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "init.h"
 #include "sim/scripting/domain_content_registries.h"
@@ -30,6 +31,7 @@
 #include "math_parser_diag_value.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "translation.h"
 #include "type_id.h"
@@ -389,7 +391,11 @@ widget::reading widget::make_reading( const std::string &name,
         }
         if( name == "terrain_type" ) {
             return [terrain = *argument]( const const_dialogue & d ) {
-                return oter_no_dir_or_connections( overmap_buffer.ter( d.const_actor( false )->pos_abs_omt() ) ) ==
+                overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+                if( omb == nullptr ) {
+                    return false;
+                }
+                return oter_no_dir_or_connections( omb->ter( d.const_actor( false )->pos_abs_omt() ) ) ==
                        terrain;
             };
         }

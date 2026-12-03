@@ -114,6 +114,7 @@ extern "C" {
 #include "monster.h"
 #include "npc.h"
 #include "npctalk.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npctrade.h"
 #include "overmapbuffer.h"
 #include "player_helpers.h"

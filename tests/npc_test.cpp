@@ -44,6 +44,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "list.h" // IWYU pragma: keep
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"

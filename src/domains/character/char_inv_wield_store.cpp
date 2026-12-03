@@ -66,9 +66,11 @@
 #include "morale.h"
 #include "mtype.h"
 #include "mutation.h"
+#include "game.h"
 #include "overmapbuffer.h"
 #include "pickup.h"
 #include "pimpl.h"
+#include "sim/world/world_runtime.h"
 #include "pocket_type.h"
 #include "profession.h"
 #include "requirements.h"
@@ -491,8 +493,10 @@ bool Character::wield( item_location loc, bool remove_old )
 
     if( remove_old && loc ) {
         // Remove DROPPED_FAVORITES autonote if exists.
-        if( overmap_buffer.note( pos_abs_omt() ) == loc.get_item()->display_name() ) {
-            overmap_buffer.delete_note( pos_abs_omt() );
+        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                             *g->runtime().overmaps();
+        if( omb.note( pos_abs_omt() ) == loc.get_item()->display_name() ) {
+            omb.delete_note( pos_abs_omt() );
         }
 
         loc.remove_item();

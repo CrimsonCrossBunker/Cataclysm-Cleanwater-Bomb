@@ -341,9 +341,17 @@ void monster::die( map *here, Creature *nkiller )
     release_dying_monster_grabs( *this, here );
 
     if( !is_hallucination() && has_flag( mon_flag_QUEEN ) ) {
+        overmapbuffer *const omb = ( world() && world()->overmaps() )
+                                   ? world()->overmaps()
+                                   : ( ( here && here->world() && here->world()->overmaps() )
+                                       ? here->world()->overmaps()
+                                       : ( g ? g->runtime().overmaps() : nullptr ) );
         const tripoint_abs_sm abssub = coords::project_to<coords::sm>( pos_abs() );
         for( const tripoint_abs_sm &p : points_in_radius( abssub, HALF_MAPSIZE, 1 ) ) {
-            for( mongroup *&mgp : overmap_buffer.groups_at( p ) ) {
+            if( omb == nullptr ) {
+                break;
+            }
+            for( mongroup *&mgp : omb->groups_at( p ) ) {
                 if( MonsterGroupManager::IsMonsterInGroup( mgp->type, type->id ) ) {
                     mgp->dying = true;
                 }

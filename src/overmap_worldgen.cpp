@@ -17,6 +17,7 @@
 #include "output.h"
 #include "overmap_worldgen.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 
@@ -54,10 +55,11 @@ region_settings_id dimension_region_layout_static::get_overmap_region(
 {
     // in-bounds (static)
     if( overmap_in_bounds( om_point ) ) {
-        if( overmap_buffer.global_state.placed_regions.empty() ) {
-            generate_entire_layout( overmap_buffer.global_state.placed_regions, om_point );
+        overmapbuffer &omb = *g->runtime().overmaps();
+        if( omb.global_state.placed_regions.empty() ) {
+            generate_entire_layout( omb.global_state.placed_regions, om_point );
         }
-        return overmap_buffer.global_state.placed_regions[om_point];
+        return omb.global_state.placed_regions[om_point];
     }
     // out-of-bounds (dynamic)
     else {
@@ -68,8 +70,9 @@ region_settings_id dimension_region_layout_static::get_overmap_region(
 region_settings_id dimension_region_layout_dynamic::get_overmap_region(
     const tripoint_abs_om &om_point )
 {
-    generate_dynamic( overmap_buffer.global_state.placed_regions, om_point );
-    return overmap_buffer.global_state.placed_regions[om_point];
+    overmapbuffer &omb = *g->runtime().overmaps();
+    generate_dynamic( omb.global_state.placed_regions, om_point );
+    return omb.global_state.placed_regions[om_point];
 }
 
 region_settings_id overmapbuffer::get_overmap_region( tripoint_abs_om om_point )
@@ -239,7 +242,7 @@ void dimension_region_layout_static::deserialize( const JsonObject &jo )
 
 void overmapbuffer::print_region_layout()
 {
-    const Region_map &placed_regions = overmap_buffer.global_state.placed_regions;
+    const Region_map &placed_regions = global_state.placed_regions;
     // calculate bounds from placed regions
     std::vector<tripoint_abs_om> all_points;
     for( const auto &p : placed_regions ) {

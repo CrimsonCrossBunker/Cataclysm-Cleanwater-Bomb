@@ -31,6 +31,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/widget_draw.h"
 #include "magic.h"
 #include "map.h"

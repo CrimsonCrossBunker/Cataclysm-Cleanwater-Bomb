@@ -31,6 +31,7 @@
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const oter_str_id oter_field( "field" );
 static const skill_id skill_combat( "combat" );
@@ -342,7 +343,9 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     camp_food_supply( 1_days * food_desire );
     avatar &player_character = get_avatar();
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
-    overmap_buffer.insert_npc( recruit );
+    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                         *world()->overmaps() : *g->runtime().overmaps();
+    omb.insert_npc( recruit );
     recruit->form_opinion( player_character );
     recruit->mission = NPC_MISSION_NULL;
     recruit->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
@@ -359,7 +362,9 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
     if( comp != nullptr ) {
         bool patrolling = miss_id.id == Camp_Combat_Patrol;
         comp_list patrol;
-        npc_ptr guy = overmap_buffer.find_npc( comp->getID() );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        npc_ptr guy = omb.find_npc( comp->getID() );
         if( guy ) {
             patrol.push_back( guy );
         }
@@ -381,14 +386,14 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
             bool outcome = talk_function::companion_om_combat_check( patrol, pt, patrolling );
             comp->identity().death_drops = true;
             if( outcome ) {
-                overmap_buffer.reveal( pt, 2 );
+                omb.reveal( pt, 2 );
             } else if( comp->is_dead() ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "basecamp::combat_mission_return",
                     string_format( _( "%s didn't return from patrol…" ), comp->get_name() ) );
                 ccb::domains::character::place_corpse( *(comp),  pt );
-                overmap_buffer.add_note( pt, "DEAD NPC" );
-                overmap_buffer.remove_npc( comp->getID() );
+                omb.add_note( pt, "DEAD NPC" );
+                omb.remove_npc( comp->getID() );
                 return;
             }
         }
@@ -442,7 +447,9 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
             }
         }
 
-        if( overmap_buffer.ter_existing( where ) == oter_field ) {
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        if( omb.ter_existing( where ) == oter_field ) {
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "basecamp::survey_field_return",
                     _( "This location is already a field.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
@@ -478,7 +485,7 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
             }
         }
 
-        overmap_buffer.ter_set( where, oter_field );
+        omb.ter_set( where, oter_field );
         if( ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::survey_field_return",
                 _( "This location has now been converted into a field!  Do you want to finish the mission?  If not, another tile can be checked." ) ) ) {
@@ -535,8 +542,10 @@ bool basecamp::survey_return( const mission_id &miss_id )
             }
         }
 
-        const oter_id &omt_ref = overmap_buffer.ter( where );
-        const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( where );
+        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                             *world()->overmaps() : *g->runtime().overmaps();
+        const oter_id &omt_ref = omb.ter( where );
+        const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( where );
         const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
             omt_ref, maybe_args );
         if( pos_expansions.empty() ) {
@@ -609,7 +618,7 @@ bool basecamp::survey_return( const mission_id &miss_id )
                 continue;
             }
         }
-        overmap_buffer.ter_set( where, oter_id( expansion_type.str() ) );
+        omb.ter_set( where, oter_id( expansion_type.str() ) );
         add_expansion( expansion_type.str(), where, dir );
         const std::string msg = _( "returns from surveying for the expansion." );
         finish_return( *comp, true, msg, skill_construction.str(), 2 );

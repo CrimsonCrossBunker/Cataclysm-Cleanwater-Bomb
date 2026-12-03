@@ -139,7 +139,7 @@ static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
 void game::load_npcs()
 {
     map &here = get_map();
-    activate_npcs( here, overmap_buffer.get_npcs_near_player( HALF_MAPSIZE - 1 ) );
+    activate_npcs( here, runtime().overmaps()->get_npcs_near_player( HALF_MAPSIZE - 1 ) );
     sim_world().npcs_dirty = false;
 }
 
@@ -148,7 +148,9 @@ void game::load_npcs( map *here )
     const int radius = here->getmapsize() / 2;
     const tripoint_abs_sm center = here->get_abs_sub() + point_rel_sm( radius, radius );
     const swap_map context( *here );
-    activate_npcs( *here, overmap_buffer.get_npcs_near( center, radius ) );
+    overmapbuffer &omb = ( here != nullptr && here->world() && here->world()->overmaps() ) ?
+                         *here->world()->overmaps() : *runtime().overmaps();
+    activate_npcs( *here, omb.get_npcs_near( center, radius ) );
     if( here != nullptr && here->is_reality_bubble() ) {
         sim_world().npcs_dirty = false;
     }
@@ -285,7 +287,7 @@ void game::create_starting_npcs()
 {
     //We don't want more than one starting npc per starting location
     const int radius = 1;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     if( !omb.get_npcs_near_player( radius ).empty() ) {
         return; //There is already an NPC in this starting location
     }
@@ -311,12 +313,12 @@ void game::create_starting_npcs()
 }
 npc *game::find_npc( character_id id )
 {
-    return overmap_buffer.find_npc( id ).get();
+    return runtime().overmaps()->find_npc( id ).get();
 }
 
 npc *game::find_npc_by_unique_id( const std::string &unique_id )
 {
-    return overmap_buffer.find_npc_by_unique_id( unique_id ).get();
+    return runtime().overmaps()->find_npc_by_unique_id( unique_id ).get();
 }
 
 void game::add_npc_follower( const character_id &id )
@@ -384,7 +386,7 @@ void game::validate_npc_followers()
         add_npc_follower( guy->getID() );
     }
     // Make sure overmapbuffered NPC followers are in the list.
-    for( const auto &temp_guy : overmap_buffer.get_npcs_near_player( 300 ) ) {
+    for( const auto &temp_guy : runtime().overmaps()->get_npcs_near_player( 300 ) ) {
         npc *guy = temp_guy.get();
         if( guy->is_player_ally() ) {
             update_faction_api( guy );
@@ -400,7 +402,7 @@ void game::validate_npc_followers()
 void game::validate_camps()
 {
     map &here = get_map();
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
 
     basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  sim_world().u.pos_bub() );
     if( camp.is_valid() ) {
@@ -420,7 +422,7 @@ std::set<character_id> game::get_follower_list()
 }
 void game::reset_npc_dispositions()
 {
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     for( character_id elem : get_follower_list() ) {
         shared_ptr_fast<npc> npc_to_get = omb.find_npc( elem );
         if( !npc_to_get )  {
@@ -442,7 +444,7 @@ void game::reset_npc_dispositions()
 void game::disp_NPC_epilogues()
 {
     // TODO: This search needs to be expanded to all NPCs
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     for( character_id elem : get_follower_list() ) {
         shared_ptr_fast<npc> guy = omb.find_npc( elem );
         if( !guy ) {
@@ -482,7 +484,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
     tmp->load_npc_template( npc_class );
     tmp->spawn_at_precise( get_map().get_abs( p ) );
     if( !get_creature_tracker().creature_at( p, true ) ) {
-        overmap_buffer.insert_npc( tmp );
+        runtime().overmaps()->insert_npc( tmp );
         for( const trait_id &new_trait : traits ) {
             tmp->set_mutation( new_trait );
         }
@@ -507,7 +509,9 @@ faction *forbidden_local_faction( Character &who, bool public_goods )
     if( !get_option<bool>( "FACTION_TERRITORY_CHECKS" ) ) {
         return nullptr;
     }
-    const auto camp = overmap_buffer.find_camp( who.pos_abs_omt().xy() );
+    overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
+                         *g->runtime().overmaps();
+    const auto camp = omb.find_camp( who.pos_abs_omt().xy() );
     if( !camp ) {
         return nullptr;
     }
@@ -559,7 +563,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     }
     // Create a new NPC?
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *runtime().overmaps();
     const double spawn_time = omb.get_settings( sim_world().u.pos_abs_omt() ).npc_spawn_time *
                               get_option<float>( "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {

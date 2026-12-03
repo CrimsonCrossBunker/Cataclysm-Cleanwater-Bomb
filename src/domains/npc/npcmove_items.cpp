@@ -5,6 +5,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -488,7 +489,9 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
             return false;
         }
         std::vector<npc *> followers;
-        overmap_buffer.populate_followers_vec( followers );
+        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
+                             *g->runtime().overmaps();
+        omb.populate_followers_vec( followers );
         for( npc *&elem : followers ) {
             if( elem->sees( here, this->pos_bub( here ) ) || elem->sees( here,  p ) ) {
                 return false;

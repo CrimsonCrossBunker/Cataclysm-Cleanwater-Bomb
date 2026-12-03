@@ -26,6 +26,7 @@
 #include "character_id.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_riding( "riding" );
 
@@ -63,7 +64,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         }
         if( const std::optional<int> chosen_id =
                 ccb::sim::prompts::companion_choose_by_skills( req_skill_ids, silent_failure ) ) {
-            comp = overmap_buffer.find_npc( character_id( *chosen_id ) );
+            comp = g->runtime().overmaps()->find_npc( character_id( *chosen_id ) );
         }
     }
     if( comp == nullptr ) {
@@ -131,8 +132,11 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
 int talk_function::caravan_dist( const std::string &dest )
 {
     Character &player_character = get_player_character();
+    overmapbuffer &omb = ( player_character.world() != nullptr &&
+                           player_character.world()->overmaps() != nullptr ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
     const tripoint_abs_omt site =
-        overmap_buffer.find_closest( player_character.pos_abs_omt(), dest, 0, false );
+        omb.find_closest( player_character.pos_abs_omt(), dest, 0, false );
     int distance = rl_dist( player_character.pos_abs_omt(), site );
     return distance;
 }
@@ -200,10 +204,12 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     }
 
     int merch_amount = 0;
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
     for( const auto &elem : caravan_party ) {
         //Scrub temporary party members and the dead
         if( elem->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 && elem->has_companion_mission() ) {
-            overmap_buffer.remove_npc( elem->getID() );
+            omb.remove_npc( elem->getID() );
             merch_amount += ( time / 600 ) * 4;
         } else if( elem->has_companion_mission() ) {
             merch_amount += ( time / 600 ) * 7;
@@ -288,7 +294,9 @@ std::vector<npc_ptr> talk_function::companion_list( const npc &p, const mission_
 {
     std::vector<npc_ptr> available;
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    for( const auto &elem : overmap_buffer.get_companion_mission_npcs() ) {
+    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
+                         *p.world()->overmaps() : *g->runtime().overmaps();
+    for( const auto &elem : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = elem->get_companion_mission();
         if( c_mission.position == omt_pos && is_equal( c_mission.miss_id, miss_id ) &&
             c_mission.role_id == p.companion_mission_role_id ) { // NOLINT(bugprone-branch-clone)
@@ -421,7 +429,10 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
 {
     std::vector<npc_ptr> available;
     Character &player_character = get_player_character();
-    for( npc_ptr &guy : overmap_buffer.get_companion_mission_npcs() ) {
+    overmapbuffer &omb = ( player_character.world() != nullptr &&
+                           player_character.world()->overmaps() != nullptr ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    for( npc_ptr &guy : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = guy->get_companion_mission();
         if( c_mission.position != omt_pos ||
             c_mission.role_id != role_id ) {

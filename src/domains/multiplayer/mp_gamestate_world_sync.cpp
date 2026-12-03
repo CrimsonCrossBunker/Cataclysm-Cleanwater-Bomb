@@ -50,6 +50,7 @@
 #include "overmapbuffer.h"
 #include "overmap.h"
 #include "mp_log.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -96,12 +97,13 @@ static std::string build_overmap_sync_z( remote_player_session &recipient,  int 
         }
     };
     int real_omts = 0;
+    overmapbuffer &omb = *g->runtime().overmaps();
     for( int yy = 0; yy < h; ++yy ) {
         for( int xx = 0; xx < w; ++xx ) {
             const tripoint_abs_omt p( o.x + xx, o.y + yy, z );
             // No-generate read: only stream what the host already has. Empty
             // string = "ungenerated here", which the client skips.
-            const overmap_with_local_coords omc = overmap_buffer.get_existing_om_global( p );
+            const overmap_with_local_coords omc = omb.get_existing_om_global( p );
             int i;
             if( omc.om ) {
                 i = idx_of( omc.om->ter( omc.local ).id().str() );
@@ -144,7 +146,7 @@ static std::string build_overmap_sync_z( remote_player_session &recipient,  int 
         bool cfirst = true;
         const tripoint_abs_sm center_sm = project_to<coords::sm>( center );
         const int radius_sm = ( std::max( w, h ) / 2 + 1 ) * 2;
-        for( const city_reference &cr : overmap_buffer.get_cities_near( center_sm, radius_sm ) ) {
+        for( const city_reference &cr : omb.get_cities_near( center_sm, radius_sm ) ) {
             if( !cr.city || cr.city->name.empty() ) {
                 continue;
             }
@@ -197,9 +199,10 @@ void mp_drain_pending_omsync()
     pending_omsync_t &p = mp_session().replication.client.pending_omsync.front();
     const size_t end = std::min( p.cursor + BUDGET, p.cells.size() );
     int applied = 0;
+    overmapbuffer &omb = *g->runtime().overmaps();
     for( ; p.cursor < end; ++p.cursor ) {
         if( p.ok[p.cursor] ) {
-            overmap_buffer.ter_set(
+            omb.ter_set(
                 tripoint_abs_omt( p.ox + static_cast<int>( p.cursor % p.w ),
                                   p.oy + static_cast<int>( p.cursor / p.w ), p.z ),
                 p.cells[p.cursor] );
@@ -471,6 +474,7 @@ void apply_overmap_sync_msg( const std::string &msg )
         // exact OMT position (the seed-synced overmap places cities identically).
         if( jo.has_array( "cities" ) ) {
             int renamed = 0;
+            overmapbuffer &omb = *g->runtime().overmaps();
             for( const JsonValue &cv : jo.get_array( "cities" ) ) {
                 JsonObject co = cv.get_object();
                 co.allow_omitted_members();
@@ -479,7 +483,7 @@ void apply_overmap_sync_msg( const std::string &msg )
                 if( nm.empty() ) {
                     continue;
                 }
-                overmap_with_local_coords omc = overmap_buffer.get_existing_om_global( cp );
+                overmap_with_local_coords omc = omb.get_existing_om_global( cp );
                 if( !omc.om ) {
                     continue;
                 }
@@ -535,6 +539,7 @@ void apply_overmap_sync_msg( const std::string &msg )
         // near far-map are correct the instant the floor's terrain arrives.
         int prio_applied = 0;
         if( queued > 0 ) {
+            overmapbuffer &omb = *g->runtime().overmaps();
             constexpr int PRIO_R = 16;   // omts around the avatar to apply now
             const tripoint_abs_omt ao = get_avatar().pos_abs_omt();
             const int x0 = std::max( o.x, ao.x() - PRIO_R );
@@ -545,7 +550,7 @@ void apply_overmap_sync_msg( const std::string &msg )
                 for( int xx = x0; xx <= x1; ++xx ) {
                     const int cur = ( yy - o.y ) * w + ( xx - o.x );
                     if( cur >= 0 && cur < total && p.ok[cur] ) {
-                        overmap_buffer.ter_set( tripoint_abs_omt( xx, yy, z ), p.cells[cur] );
+                        omb.ter_set( tripoint_abs_omt( xx, yy, z ), p.cells[cur] );
                         p.ok[cur] = 0;   // applied — let the drain skip it
                         ++prio_applied;
                     }

@@ -43,6 +43,7 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "domains/map/map_vision_ops.h"
 
@@ -344,6 +345,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
     // creating overmaps as necessary.
     const int radius = 3;
     const omt_types_parameters chosen_target = random_target();
+    overmapbuffer &omb = *g->runtime().overmaps();
     if( outskirts ) {
         // Some scenarios require a specific city building. Limit the preference
         // to the immediate area, then allow their normal starting location.
@@ -356,7 +358,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
             } );
         }
         for( const point_abs_om &omp : candidates ) {
-            const overmap &omap = overmap_buffer.get( omp );
+            const overmap &omap = omb.get( omp );
             const tripoint_om_omt rural = omap.find_random_omt( { chosen_target.omt,
                                           chosen_target.omt_type }, std::nullopt, true );
             if( !rural.is_invalid() ) {
@@ -365,7 +367,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         }
     }
     for( const point_abs_om &omp : closest_points_first( origin, radius ) ) {
-        overmap &omap = overmap_buffer.get( omp );
+        overmap &omap = omb.get( omp );
         const tripoint_om_omt omtstart = omap.find_random_omt( std::make_pair( chosen_target.omt,
                                          chosen_target.omt_type ) );
         if( omtstart.raw() != tripoint::min ) {
@@ -384,7 +386,8 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
 std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         start_location::find_player_initial_location( const city &origin ) const
 {
-    overmap &omap = overmap_buffer.get( origin.pos_om );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    overmap &omap = omb.get( origin.pos_om );
     std::vector<std::pair<tripoint_om_omt, omt_types_parameters>> valid;
     for( const point_om_omt &omp : closest_points_first( origin.pos, origin.size ) ) {
         for( int k = constraints_.allowed_z_levels.min; k <= constraints_.allowed_z_levels.max; k++ ) {
@@ -423,13 +426,14 @@ void start_location::set_parameters( const tripoint_abs_omt &omtstart,
     if( parameters_to_set.empty() ) {
         return;
     }
-    overmap_buffer.externally_set_args = true;
-    std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( omtstart );
+    overmapbuffer &omb = *g->runtime().overmaps();
+    omb.externally_set_args = true;
+    std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( omtstart );
     if( !maybe_args ) {
         debugmsg( "No overmap special args at start location." );
         return;
     }
-    std::optional<overmap_special_id> s = overmap_buffer.overmap_special_at( omtstart );
+    std::optional<overmap_special_id> s = omb.overmap_special_at( omtstart );
     if( !s ) {
         debugmsg( "No overmap special at start location from which to fetch parameters." );
         return;

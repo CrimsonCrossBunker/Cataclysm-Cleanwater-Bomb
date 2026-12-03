@@ -26,6 +26,7 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
+#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "lua_platform_bindings_coords.h"
@@ -37,6 +38,7 @@ extern "C" {
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 #include "scripting/lua_platform/hordes/hordes_internal.h"
@@ -411,12 +413,16 @@ entity_scan scan_entities(
     const overmap_scan_bounds bounds =
         query_overmap_bounds(
             center, options.radius, api_name );
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return result;
+    }
     for( int x = bounds.minimum.x();
          x <= bounds.maximum.x(); ++x ) {
         for( int y = bounds.minimum.y();
              y <= bounds.maximum.y(); ++y ) {
             overmap *existing =
-                overmap_buffer.get_existing(
+                omb->get_existing(
                     point_abs_om( x, y ) );
             if( existing == nullptr ) {
                 continue;
@@ -506,11 +512,15 @@ legacy_scan scan_legacy_groups(
             api_name +
             " query bounds cannot be represented as native submap coordinates" );
     }
+    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    if( omb == nullptr ) {
+        return result;
+    }
     for( int x = bounds.minimum.x();
          x <= bounds.maximum.x(); ++x ) {
         for( int y = bounds.minimum.y();
              y <= bounds.maximum.y(); ++y ) {
-            if( overmap_buffer.get_existing(
+            if( omb->get_existing(
                     point_abs_om( x, y ) ) != nullptr ) {
                 ++result.existing_overmaps;
             }
@@ -536,7 +546,7 @@ legacy_scan scan_legacy_groups(
                 point::east, point::south_east
             } ) {
                     for( mongroup *group :
-                         overmap_buffer.groups_at(
+                         omb->groups_at(
                              base + offset ) ) {
                         if( !seen.insert( group ).second ) {
                             continue;

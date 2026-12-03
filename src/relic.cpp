@@ -16,6 +16,7 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "json.h"
 #include "lua_platform_content.h"
@@ -25,6 +26,7 @@
 #include "omdata.h"
 #include "overmapbuffer.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "type_id.h"
 #include "weather.h"
@@ -563,9 +565,13 @@ static bool can_recharge_lunar( const item &it, Character *carrier, const tripoi
 // checks if the relic is in the appropriate location to be able to recharge from being in a forest.
 static bool can_recharge_forest( const tripoint_bub_ms &pos )
 {
-    const tripoint_abs_omt omt_were_at = project_to<coords::omt>( get_map().get_abs( pos ) );
-    return get_map().is_outside( pos ) && overmap_buffer.ter( omt_were_at )->is_wooded() &&
-           !overmap_buffer.is_in_city( omt_were_at );
+    const map &here = get_map();
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
+                         ? *here.world()->overmaps()
+                         : *g->runtime().overmaps();
+    const tripoint_abs_omt omt_were_at = project_to<coords::omt>( here.get_abs( pos ) );
+    return here.is_outside( pos ) && omb.ter( omt_were_at )->is_wooded() &&
+           !omb.is_in_city( omt_were_at );
 }
 
 void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_ms &pos )

@@ -28,9 +28,11 @@
 #include "map.h"
 #include "mapgen_functions.h"
 #include "output.h"
+#include "game.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "weighted_list.h"
 
@@ -818,7 +820,9 @@ special_placement_result mutable_overmap_special_data::place(
         if( ter.camp_owner.has_value() ) {
             tripoint_abs_omt camp_loc =  {project_combine( om.pos(), pos.xy() ), pos.z()};
             get_map().add_camp( camp_loc, "faction_camp", false );
-            std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_loc.xy() );
+            overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
+                                 *om.world()->overmaps() : *g->runtime().overmaps();
+            std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
             if( !bcp ) {
                 debugmsg( "Camp placement during special generation failed at %s", camp_loc.to_string() );
             } else {

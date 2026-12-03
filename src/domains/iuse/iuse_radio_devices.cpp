@@ -143,6 +143,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -150,6 +152,17 @@ static const itype_id itype_radio_mod( "radio_mod" );
 static const itype_id itype_radio_on( "radio_on" );
 static const weather_type_id weather_portal_storm( "portal_storm" );
 static constexpr int RADIO_PER_TURN = 25;
+
+namespace
+{
+overmapbuffer &radio_overmaps( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->overmaps() != nullptr ) {
+        return *who->world()->overmaps();
+    }
+    return *g->runtime().overmaps();
+}
+} // namespace
 
 
 void remove_radio_mod( item &it, Character &p )
@@ -337,7 +350,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
     }
     const item radio = *radios.front();
     // Find the radio station it's tuned to (if any)
-    const radio_tower_reference tref = overmap_buffer.find_radio_station( radio.frequency );
+    const radio_tower_reference tref = radio_overmaps( p ).find_radio_station( radio.frequency );
     if( !tref ) {
         p->add_msg_if_player( m_info, _( "You can't find the direction if your radio isn't tuned." ) );
         return std::nullopt;
@@ -378,10 +391,11 @@ static int radio_static_chance( const radio_tower_reference &tref )
                  ( max_strength - RADIO_MIN_STRENGTH ) );
 }
 
-std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
+    overmapbuffer &omb = radio_overmaps( p );
     std::string message = _( "Radio: Kssssssssssssh." );
-    const radio_tower_reference tref = overmap_buffer.find_radio_station( it->frequency );
+    const radio_tower_reference tref = omb.find_radio_station( it->frequency );
     add_msg_debug( debugmode::DF_RADIO, "Set freq: %d", it->frequency );
     if( tref ) {
         point_abs_omt dbgpos = project_to<coords::omt>( tref.abs_sm_pos );
@@ -394,7 +408,7 @@ std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_m
             message = weather_forecast( tref.abs_sm_pos );
         }
 
-        const city *c = overmap_buffer.closest_city( tripoint_abs_sm( tref.abs_sm_pos, 0 ) ).city;
+        const city *c = omb.closest_city( tripoint_abs_sm( tref.abs_sm_pos, 0 ) ).city;
         //~ radio noise
         const std::string cityname = c == nullptr ? _( "ksssh" ) : c->name;
 
@@ -462,7 +476,7 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
         return SNIPPET.random_from_category( "radio_station_desc_noise_max" )->translated();
     };
 
-    std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
+    std::vector<radio_tower_reference> options = radio_overmaps( nullptr ).find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
         add_msg( m_info, "%s", msg );

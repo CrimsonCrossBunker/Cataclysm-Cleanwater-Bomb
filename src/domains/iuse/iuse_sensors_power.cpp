@@ -143,6 +143,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -457,7 +459,12 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         if( optional_vpart_position vp = here.veh_at( p->pos_bub() ) ) {
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // For mph
         }
-        const oter_id &cur_om_ter = overmap_buffer.ter( p->pos_abs_omt() );
+        overmapbuffer &omb = ( p && p->world() && p->world()->overmaps() )
+                             ? *p->world()->overmaps()
+                             : ( ( here.world() && here.world()->overmaps() )
+                                 ? *here.world()->overmaps()
+                                 : *g->runtime().overmaps() );
+        const oter_id &cur_om_ter = omb.ter( p->pos_abs_omt() );
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter,
             p->pos_abs(), weather.winddirection, g->is_sheltered( p->pos_bub() ) );
 

@@ -55,6 +55,7 @@
 #include "regional_settings.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -269,7 +270,7 @@ weather_sum sum_conditions( const time_point &start, const time_point &end,
         }
         proc_weather_sum( wtype, data, t, tick_size, climate_rate );
         data.wind_amount += get_local_windpower( weather.windspeed,
-            overmap_buffer.ter( project_to<coords::omt>( location ) ),
+            g->runtime().overmaps()->ter( project_to<coords::omt>( location ) ),
             location,
             weather.winddirection, false ) * to_turns<int>( tick_size );
     }
@@ -628,7 +629,8 @@ std::string weather_forecast( const point_abs_sm &abs_sm_pos )
 {
     std::string weather_report;
     // Local conditions
-    const city_reference cref = overmap_buffer.closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) );
+    const city_reference cref =
+        g->runtime().overmaps()->closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) );
     const std::string city_name = cref ? cref.city->name : std::string( _( "middle of nowhere" ) );
     weather_manager &weather = get_weather();
     // Current time

@@ -36,13 +36,15 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "translations.h"
 #include "type_id.h"
 
 static tripoint_abs_omt reveal_destination( const std::string &type, const Character &who )
 {
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                         *who.world()->overmaps() : *g->runtime().overmaps();
     const tripoint_abs_omt your_pos = who.pos_abs_omt();
     const tripoint_abs_omt center_pos =
         omb.find_random( your_pos, type, rng( 40, 80 ), false );
@@ -64,7 +66,8 @@ static void reveal_route( mission *miss, const tripoint_abs_omt &destination, co
     }
 
     const tripoint_abs_omt source = who.pos_abs_omt();
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                         *who.world()->overmaps() : *g->runtime().overmaps();
 
     const tripoint_abs_omt source_road = omb.find_closest( source, "road", 3, false );
     const tripoint_abs_omt dest_road = omb.find_closest( destination, "road", 3, false );
@@ -84,7 +87,9 @@ static void reveal_target( mission *miss, const std::string &omter_id, const Cha
 
     const tripoint_abs_omt destination = reveal_destination( omter_id, who );
     if( !destination.is_invalid() ) {
-        const oter_id oter = overmap_buffer.ter( destination );
+        overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
+                             *who.world()->overmaps() : *g->runtime().overmaps();
+        const oter_id oter = omb.ter( destination );
         who.add_msg_if_player( _( "%s has marked the only %s known to them on your map." ), p->get_name(),
                                oter->get_name( om_vision_level::full ) );
         miss->set_target( destination );
@@ -115,7 +120,7 @@ tripoint_abs_omt mission_util::reveal_om_ter( tripoint_abs_omt origin, const std
         int reveal_rad,
         bool must_see, int target_z )
 {
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *g->runtime().overmaps();
     // Missions are normally on z-level 0, but allow an optional argument.
     origin.z() = target_z;
     const tripoint_abs_omt place = omb.find_closest( origin, omter, 0, must_see );
@@ -129,13 +134,13 @@ tripoint_abs_omt mission_util::reveal_om_ter( tripoint_abs_omt origin, const std
  * Given a (valid!) city reference, select a random house within the city borders.
  * @return global overmap terrain coordinates of the house.
  */
-static tripoint_abs_omt random_house_in_city( const city_reference &cref )
+static tripoint_abs_omt random_house_in_city( const city_reference &cref, overmapbuffer &omb )
 {
     const tripoint_abs_omt city_center_omt =
         project_to<coords::omt>( cref.abs_sm_pos );
     std::vector<tripoint_abs_omt> valid;
     for( const tripoint_abs_omt &p : points_in_radius( city_center_omt, cref.city->size ) ) {
-        if( overmap_buffer.check_ot( "house", ot_match_type::prefix, p ) ) {
+        if( omb.check_ot( "house", ot_match_type::prefix, p ) ) {
             valid.push_back( p );
         }
     }
@@ -150,12 +155,15 @@ tripoint_abs_omt mission_util::random_house_in_closest_city()
 tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &player_character )
 {
     const tripoint_abs_sm center = player_character.pos_abs_sm();
-    const city_reference cref = overmap_buffer.closest_city( center );
+    overmapbuffer &omb = ( player_character.world() != nullptr &&
+                           player_character.world()->overmaps() != nullptr ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    const city_reference cref = omb.closest_city( center );
     if( !cref ) {
         debugmsg( "could not find closest city" );
         return player_character.pos_abs_omt();
     }
-    return random_house_in_city( cref );
+    return random_house_in_city( cref, omb );
 }
 
 static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
@@ -180,7 +188,7 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     find_params.cant_see = params.cant_see;
     find_params.existing_only = true;
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = *g->runtime().overmaps();
     if( params.overmap_special.has_value() ) {
         const overmap_special_id special_id = static_cast<overmap_special_id>(
                 ( *params.overmap_special ).evaluate( d ) );
@@ -301,7 +309,7 @@ std::optional<tripoint_abs_omt> mission_util::assign_mission_target(
 
         // If we specified a reveal radius, then go ahead and reveal around our found position.
         if( params.reveal_radius ) {
-            overmap_buffer.reveal( *target_pos, ( *params.reveal_radius ).evaluate( d ) );
+            g->runtime().overmaps()->reveal( *target_pos, ( *params.reveal_radius ).evaluate( d ) );
         }
 
         // Set the mission target to our found position.
@@ -333,7 +341,7 @@ tripoint_abs_omt mission_util::get_om_terrain_pos( const mission_target_params &
 
     // If we specified a reveal radius, then go ahead and reveal around our found position.
     if( params.reveal_radius ) {
-        overmap_buffer.reveal( target_pos, ( *params.reveal_radius ).evaluate( d ) );
+        g->runtime().overmaps()->reveal( target_pos, ( *params.reveal_radius ).evaluate( d ) );
     }
 
     return target_pos;
@@ -361,7 +369,9 @@ tripoint_abs_omt mission_util::target_om_ter_random( const std::string &omter, i
         loc = player_character.pos_abs_omt();
     }
 
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( player_character.world() != nullptr &&
+                           player_character.world()->overmaps() != nullptr ) ?
+                         *player_character.world()->overmaps() : *g->runtime().overmaps();
     auto places = omb.find_all( loc, omter, range, must_see );
     if( places.empty() ) {
         return player_character.pos_abs_omt();

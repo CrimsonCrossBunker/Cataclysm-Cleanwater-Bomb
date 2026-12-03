@@ -58,6 +58,7 @@
 #include "rng.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "text_snippets.h"
@@ -718,7 +719,9 @@ void computer_session::action_maps( map & /*here*/, avatar &you )
 {
     you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     const tripoint_abs_omt center = you.pos_abs_omt();
-    overmap_buffer.reveal( center.xy(), 40, 0 );
+    overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
+                         *g->runtime().overmaps();
+    omb.reveal( center.xy(), 40, 0 );
     query_any(
         _( "Surface map data downloaded.  Local anomalous-access error logged.  Press any key…" ) );
     comp.remove_option( COMPACT_MAPS );
@@ -731,7 +734,8 @@ void computer_session::helper_map( bool ( *func )( const oter_id & ), const char
     you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     const tripoint_abs_omt center = you.pos_abs_omt();
     std::unordered_set<tripoint_abs_omt> visited;
-    overmapbuffer &omb = overmap_buffer;
+    overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
+                         *g->runtime().overmaps();
     const auto pred = [&center, &func, &omb]( const tripoint_abs_omt & p ) {
         const oter_id &oter = omb.ter( p );
         return square_dist( center, p ) <= 90 && func( oter );
@@ -816,6 +820,7 @@ void computer_session::action_miss_launch( map &here, avatar &you )
     // For each level between here and the surface, remove the missile
     for( int level = here.get_abs_sub().z(); level <= 0; level++ ) {
         map tmpmap;
+        tmpmap.bind_world( here.world() ? here.world() : &g->runtime() );
         tmpmap.load( tripoint_abs_sm( here.get_abs_sub().xy(), level ),
                      false );
 
@@ -827,9 +832,11 @@ void computer_session::action_miss_launch( map &here, avatar &you )
         tmpmap.save();
     }
 
-    overmap_buffer.place_special( *overmap_special_Crater,
-                                  tripoint_abs_omt( target_opt->x, target_opt->y, target_opt->z ),
-                                  om_direction::type::north, false, true );
+    overmapbuffer &omb = ( here.world() && here.world()->overmaps() ) ? *here.world()->overmaps() :
+                         *g->runtime().overmaps();
+    omb.place_special( *overmap_special_Crater,
+                       tripoint_abs_omt( target_opt->x, target_opt->y, target_opt->z ),
+                       om_direction::type::north, false, true );
 
     activate_failure( COMPFAIL_SHUTDOWN, here, you );
 }

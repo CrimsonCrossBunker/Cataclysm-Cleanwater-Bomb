@@ -20,6 +20,7 @@
 #include "faction_camp.h"
 #include "game.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/faction_camp_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "map.h"
