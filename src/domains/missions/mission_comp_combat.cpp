@@ -263,7 +263,7 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
     } else if( advantage > 0 ) {
         adv = ", defender advantage";
     }
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     faction *yours = player_character.get_faction();
     //Find out why your followers don't have your faction...
     ccb::sim::prompts::notify_gameplay_popup(

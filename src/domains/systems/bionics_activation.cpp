@@ -719,7 +719,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         ctx.refund_power();
         return false;
     }
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();

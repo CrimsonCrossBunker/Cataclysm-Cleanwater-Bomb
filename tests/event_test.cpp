@@ -11,6 +11,7 @@
 #include "event.h"
 #include "event_bus.h"
 #include "event_subscriber.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "talker.h"
 #include "type_id.h"
 #include "vehicle.h"

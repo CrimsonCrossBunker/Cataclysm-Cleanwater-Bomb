@@ -251,7 +251,7 @@ conditional_t::func f_u_monsters_in_direction( const JsonObject &jo,
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        int monster_count = get_avatar().get_mon_visible().unique_mons[card_dir].size();
+        int monster_count = g->runtime().u().get_mon_visible().unique_mons[card_dir].size();
         return monster_count > 0;
     };
 }
@@ -263,7 +263,7 @@ conditional_t::func f_u_safe_mode_trigger( const JsonObject &jo, std::string_vie
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        return get_avatar().get_mon_visible().dangerous[card_dir];
+        return g->runtime().u().get_mon_visible().dangerous[card_dir];
     };
 }
 

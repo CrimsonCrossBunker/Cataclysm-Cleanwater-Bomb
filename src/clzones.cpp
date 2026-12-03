@@ -489,7 +489,7 @@ unload_options::query_unload_result unload_options::query_unload()
 
 plot_options::query_seed_result plot_options::query_seed()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed );
     zone_manager &mgr = zone_manager::get_manager();
@@ -546,7 +546,7 @@ plot_options::query_seed_result plot_options::query_seed()
 bool plot_options::query_fertilizer()
 {
     std::optional<itype_id> selected_fertilizer =
-        multi_farm_activity_actor::query_fertilizer( get_player_character() );
+        multi_farm_activity_actor::query_fertilizer( g->runtime().player() );
     itype_id previous_fertilizer = fertilizer;
     if( !selected_fertilizer ) {
         fertilizer = itype_id();
@@ -1310,7 +1310,7 @@ void zone_manager::cache_data( bool update_avatar )
 {
     invalidate_zone_queries();
     area_cache.clear();
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         if( !elem.get_enabled() || ( elem.get_is_personal() && elem.get_personal_owner().is_valid() &&
@@ -1358,7 +1358,7 @@ void zone_manager::cache_avatar_location()
         return;
     }
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         // update the current cached locations for each personal zone
@@ -2067,7 +2067,8 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
 {
     zone_data new_zone = zone_data( name, type, fac, invert, enabled, start, end, options );
 
-    new_zone.personal_owner = owner.is_valid() ? owner : get_avatar().getID();
+    new_zone.personal_owner = owner.is_valid() ? owner : ( world() != nullptr ? world()->u() :
+        g->runtime().u() ).getID();
 
     //Create a regular zone
     zones.push_back( new_zone );

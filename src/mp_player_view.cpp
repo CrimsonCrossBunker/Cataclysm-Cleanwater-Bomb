@@ -325,7 +325,8 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
         auto fresh = make_shared_fast<npc>();
         fresh->normalize();
         character_id local_id = host_id;
-        if( !local_id.is_valid() || local_id == get_avatar().getID() ||
+        if( !local_id.is_valid() ||
+            local_id == ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).getID() ||
             g->find_npc( local_id ) != nullptr ||
             g->runtime().overmaps()->find_npc( local_id ) != nullptr ) {
             local_id = g->assign_npc_id();
@@ -387,7 +388,8 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( message.has_object( "op_of_u" ) ) {
         const JsonObject op = message.get_object( "op_of_u" );
         actor->op_of_u.deserialize( op );
-        actor->opinion_of( get_avatar().getID() ) = actor->op_of_u;
+        const avatar &u = actor->world() != nullptr ? actor->world()->u() : g->runtime().u();
+        actor->opinion_of( u.getID() ) = actor->op_of_u;
     }
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );

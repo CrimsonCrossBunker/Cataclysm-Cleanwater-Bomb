@@ -304,7 +304,8 @@ void talk_function::start_vehicle_full_repair( npc &p )
     }
     const time_duration repair_time = time_duration::from_turns( static_cast<int>
         ( time_value->dbl() ) );
-    get_player_character().assign_activity( vehicle_part_repair_service_activity_actor(
+    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).assign_activity(
+        vehicle_part_repair_service_activity_actor(
             repair_time, p.getID(), true ) );
     p.add_effect( effect_currently_busy, repair_time );
     p.set_value( vehicle_full_repair_status, "repairing" );
@@ -443,7 +444,7 @@ namespace ccb::internal::dialogue_split
 
 vehicle *marked_vehicle_part_repair_target( map &here )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     for( wrapped_vehicle &wrapped : here.get_vehicles() ) {
         vehicle &veh = *wrapped.v;
         const diag_value *marker = veh.maybe_get_value( vehicle_part_repair_target );

@@ -136,7 +136,8 @@ sol::table list_npc_destinations(
         return make_game_error_result( state, *error );
     }
 
-    const Character &player = get_player_character();
+    const Character &player = ( entry->world() != nullptr ? entry->world()->player() :
+                                g->runtime().player() );
     const tripoint_abs_omt npc_position = entry->pos_abs_omt();
     std::vector<npc_destination_entry> destinations;
     destinations.reserve( player.identity().camps.size() + 2 );

@@ -165,7 +165,7 @@ static bool env_qualities_satisfied_for_step( const recipe_step &step, const ite
 
 void end_live_wait_for( const item_location &loc )
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( activity_targets_loc( u, loc ) ) {
         u.mind().activity.set_to_null();
     }
@@ -349,7 +349,7 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
                                      const std::string &no_watch_msg,
                                      const item_location &loc )
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( loc && loc->is_craft() && ccb::domains::items::get_craft_results( *(loc) ).owner_selects_destination &&
         ccb::domains::items::get_crafter_id( *(loc) ) != u.getID() ) {
         if( Character *owner = ccb::internal::crafting_split::resolve_crafter( ccb::domains::items::get_crafter_id( *(loc) ) ) ) {

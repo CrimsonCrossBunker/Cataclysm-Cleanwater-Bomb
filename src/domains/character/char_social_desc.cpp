@@ -311,7 +311,8 @@ std::vector<std::string> Character::extended_description() const
     wearing += !worn_string.empty() ? worn_string : _( "Nothing" );
     tmp.emplace_back( wearing );
 
-    int visibility_cap = get_player_character().get_mutation_visibility_cap( this );
+    int visibility_cap = ( world() != nullptr ? world()->player() :
+                           g->runtime().player() ).get_mutation_visibility_cap( this );
     const std::string trait_str = ccb::domains::character::visible_mutations( *this,  visibility_cap );
     if( !trait_str.empty() ) {
         tmp.emplace_back( string_format( _( "Traits: %s" ), trait_str ) );

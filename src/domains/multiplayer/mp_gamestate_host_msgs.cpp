@@ -134,8 +134,9 @@ Character *resolve_partner_target( remote_player_session &sender, const JsonObje
         return nullptr;
     }
     Character *target = nullptr;
-    if( requested == get_avatar().get_player_id() ) {
-        target = &get_avatar();
+    avatar &u = g->runtime().u();
+    if( requested == u.get_player_id() ) {
+        target = &u;
     } else {
         for( const auto &entry : mp_session().remote_players ) {
             cata_mp::remote_player_session &other = *entry.second;

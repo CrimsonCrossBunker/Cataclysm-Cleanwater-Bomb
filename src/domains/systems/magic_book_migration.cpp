@@ -41,6 +41,7 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "input_enums.h"
@@ -64,6 +65,7 @@
 #include "ranged.h"
 #include "requirements.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "spell_impact.h"
 #include "string_formatter.h"
@@ -358,10 +360,12 @@ void spell_events::notify( const cata::event &e )
                  it != spell_cast.learn_spells.end(); ++it ) {
                 int learn_at_level = it->second;
                 const std::string learn_spell_id = it->first;
-                if( learn_at_level <= slvl && !get_player_character().progression().magic->knows_spell( learn_spell_id ) &&
-                    get_player_character().progression().magic->can_learn_spell( get_player_character(), spell_id( learn_spell_id ),
+                Character &player_character = g->runtime().player();
+                if( learn_at_level <= slvl &&
+                    !player_character.progression().magic->knows_spell( learn_spell_id ) &&
+                    player_character.progression().magic->can_learn_spell( player_character, spell_id( learn_spell_id ),
                             true ) ) {
-                    get_player_character().progression().magic->learn_spell( learn_spell_id, get_player_character(), true );
+                    player_character.progression().magic->learn_spell( learn_spell_id, player_character, true );
                     spell_type spell_learned = spell_id( learn_spell_id ).obj();
                     add_msg(
                         _( "Your experience and knowledge in creating and manipulating magical energies to cast %s have opened your eyes to new possibilities, you can now cast %s." ),

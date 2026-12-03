@@ -20,7 +20,7 @@
 void game::execute_contextual_action( const action_id action, const tripoint_bub_ms &target )
 {
     map &here = runtime().current_map();
-    avatar &player_character = get_avatar();
+    avatar &player_character = runtime().u();
 
     if( !can_interact_at( action, here, target ) ) {
         add_msg( m_info, _( "That action is no longer available at the selected tile." ) );

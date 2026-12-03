@@ -142,7 +142,9 @@ talk_effect_fun_t::func f_u_buy_item( const JsonObject &jo, std::string_view mem
     return [item_name, cost, count, container_name, true_eocs, false_eocs,
     use_item_group, suppress_message, flags]( dialogue & d ) {
         if( !d.actor( true )->buy_from( cost.evaluate( d ) ) ) {
-            if( mission_dialogue::resolve_dialogue_character( d, false ) == &get_avatar() ) {
+            const map &here = target_map( d, false );
+            if( mission_dialogue::resolve_dialogue_character( d,
+                    false ) == &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) {
                 notify_or_popup_dialogue( "npctalk::buy_item", _( "You can't afford it!" ) );
             }
             run_eoc_vector( false_eocs, d );

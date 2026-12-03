@@ -152,7 +152,8 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
     std::vector<item_location> result;
     // do not auto pickup owned containers or items
     if( !get_option<bool>( "AUTO_PICKUP_OWNED" ) &&
-        container_item->is_owned_by( get_player_character() ) ) {
+        container_item->is_owned_by( here.world() != nullptr ? here.world()->player() :
+                                     g->runtime().player() ) ) {
         return result;
     }
     std::list<item *> contents = container_item->all_items_top();
@@ -267,7 +268,7 @@ drop_locations auto_pickup::select_items(
 
         // do not auto pickup owned containers or items
         if( !get_option<bool>( "AUTO_PICKUP_OWNED" ) &&
-            item_entry->is_owned_by( get_player_character() ) ) {
+            item_entry->is_owned_by( g->runtime().player() ) ) {
             continue;
         }
         // do not auto pickup spilt liquids

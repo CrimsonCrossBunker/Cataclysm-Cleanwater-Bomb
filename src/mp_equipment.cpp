@@ -313,7 +313,7 @@ void do_owned_wear( player_activity &activity, Character &who,
 void client_select_equipment( const std::string &operation, item_location source, bool unseal,
                               int quantity )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
         return;
     }
@@ -325,7 +325,7 @@ void client_select_equipment( const std::string &operation, item_location source
 void client_select_wear( const std::vector<item_location> &sources,
                          const std::vector<int> &quantities )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ||
         sources.size() != quantities.size() || sources.size() > max_wear_selection ) {
         return;
@@ -353,7 +353,7 @@ void client_select_wear( const std::vector<item_location> &sources,
 
 void client_request_equipment( const equipment_intent &intent )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
         return;
     }

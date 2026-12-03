@@ -21,6 +21,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
 #include "map_scale_constants.h"

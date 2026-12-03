@@ -196,7 +196,9 @@ bool mattack::eat_food( monster *z )
             continue;
         }
         // Don't snap up food RIGHT under the player's nose.
-        if( z->friendly && rl_dist( get_player_character().pos_bub(), p ) <= 2 ) {
+        if( z->friendly &&
+            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
+                     p ) <= 2 ) {
             continue;
         }
         map_stack items = here.i_at( p );
@@ -228,7 +230,8 @@ bool mattack::eat_carrion( monster *z )
     map &here = target_map( z );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't snap up food RIGHT under the player's nose.
-        if( rl_dist( get_player_character().pos_bub(), p ) <= 2 ) {
+        if( rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
+                     p ) <= 2 ) {
             continue;
         }
         map_stack items = here.i_at( p );
@@ -255,7 +258,9 @@ bool mattack::graze( monster *z )
     //Grazers eat grass and entire plants or bushes. Toxic/inedible plants can be blacklisted with GRAZER_INEDIBLE.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         //Don't eat grass right next to the player.
-        if( z->friendly && rl_dist( get_player_character().pos_bub(), p ) <= 2 ) {
+        if( z->friendly &&
+            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
+                     p ) <= 2 ) {
             continue;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_FLOWER, p ) &&
@@ -286,7 +291,9 @@ bool mattack::browse( monster *z )
     //Browsers eat fruit/nuts/etc off of seasonally harvestable plants and trees.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't forage for food if the player is right there.
-        if( z->friendly && rl_dist( get_player_character().pos_bub(), p ) <= 2 ) {
+        if( z->friendly &&
+            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
+                     p ) <= 2 ) {
             continue;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_BROWSABLE, p ) ) {
@@ -398,7 +405,7 @@ bool mattack::rattle( monster *z )
 
     // TODO: Let it rattle at non-player friendlies
     const int min_dist = z->friendly != 0 ? 1 : 4;
-    Creature *target = &get_player_character();
+    Creature *target = &( z->world() != nullptr ? z->world()->player() : g->runtime().player() );
     // Can't use attack_target - the snake has no target
     if( rl_dist( z->pos_abs(), target->pos_abs() ) > min_dist ||
         !z->sees( here, *target ) ) {
@@ -422,7 +429,7 @@ bool mattack::absorb_meat( monster *z )
     const int max_meat_absorbed = monster_volume / 10.0f * average_meat_chunk_volume;
     //For every milliliter of meat absorbed, heal this many HP
     const float meat_absorption_factor = 0.01f;
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     map &here = target_map( z );
     //Search surrounding tiles for meat
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
@@ -477,7 +484,7 @@ bool mattack::blow_whistle( monster *z )
         return false;
     }
     // Only blow whistle if we can see you!
-    if( !z->sees( here, get_player_character() ) ) {
+    if( !z->sees( here, z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ) {
         return false;
     }
     add_msg_if_player_sees( *z, m_warning, _( "The %1$s loudly blows their whistle!" ), z->name() );

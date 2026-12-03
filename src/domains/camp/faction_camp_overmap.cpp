@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "character.h"
 #include "clzones.h"
 #include "debug.h"
 #include "enums.h"
@@ -487,7 +488,8 @@ bool basecamp::validate_sort_points()
     zone_manager &mgr = zone_manager::get_manager();
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
-    const tripoint_abs_ms abspos = get_player_character().pos_abs();
+    const tripoint_abs_ms abspos =
+        ( world() != nullptr ? world()->player() : g->runtime().player() ).pos_abs();
     if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, get_owner() ) ||
         !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, get_owner() ) ) {
         if( ccb::sim::prompts::confirm_gameplay_yn(

@@ -144,6 +144,7 @@
 #include "domains/map/map_world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_bile_irritant( "bile_irritant" );
@@ -205,7 +206,7 @@ std::string colorized_trap_name_at( const tripoint_bub_ms &point )
 {
     const trap &trap = g->runtime().current_map().tr_at( point );
     std::string name;
-    if( trap.can_see( point, get_player_character() ) ) {
+    if( trap.can_see( point, g->runtime().player() ) ) {
         name = colorize( trap.name(), trap.color ) + _( " on " );
     }
     return name;

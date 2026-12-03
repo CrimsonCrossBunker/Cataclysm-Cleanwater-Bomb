@@ -321,7 +321,8 @@ bool mattack::grenadier( monster *const z )
 
     // Only can actively target the player right now. Once we have the ability to grab targets that we aren't
     // actively attacking change this to use that instead.
-    Creature *const target = static_cast<Creature *>( &get_player_character() );
+    Creature *const target = static_cast<Creature *>(
+                                 &( z->world() != nullptr ? z->world()->player() : g->runtime().player() ) );
     if( z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
         return false;
     }
@@ -354,7 +355,8 @@ bool mattack::grenadier_elite( monster *const z )
 
     // Only can actively target the player right now. Once we have the ability to grab targets that we aren't
     // actively attacking change this to use that instead.
-    Creature *const target = static_cast<Creature *>( &get_player_character() );
+    Creature *const target = static_cast<Creature *>(
+                                 &( z->world() != nullptr ? z->world()->player() : g->runtime().player() ) );
     if( z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
         return false;
     }

@@ -8,6 +8,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "character.h"
 #include "game.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -341,7 +342,7 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     }
     // Time durations always subtract from camp food supply
     camp_food_supply( 1_days * food_desire );
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( world() != nullptr ? world()->u() : g->runtime().u() );
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
     overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
                          *world()->overmaps() : *g->runtime().overmaps();
@@ -411,7 +412,8 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
     }
 
 
-    tripoint_abs_omt where( get_player_character().pos_abs_omt() );
+    tripoint_abs_omt where( ( world() != nullptr ? world()->player() :
+                              g->runtime().player() ).pos_abs_omt() );
 
     while( true ) {
         const std::optional<ccb::protocol::world_coord> where_wc =
@@ -506,7 +508,8 @@ bool basecamp::survey_return( const mission_id &miss_id )
     }
 
 
-    tripoint_abs_omt where( get_player_character().pos_abs_omt() );
+    tripoint_abs_omt where( ( world() != nullptr ? world()->player() :
+                              g->runtime().player() ).pos_abs_omt() );
 
     while( true ) {
         const std::optional<ccb::protocol::world_coord> where_wc =

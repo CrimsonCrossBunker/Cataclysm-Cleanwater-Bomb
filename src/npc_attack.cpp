@@ -322,7 +322,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
             } else if( can_move_melee( source ) ) {
                 source.avoid_friendly_fire();
             } else {
-                source.look_for_player( get_player_character() );
+                source.look_for_player( source.world() != nullptr ? source.world()->player() :
+                                        g->runtime().player() );
             }
         } else {
             source.update_path( location );
@@ -352,7 +353,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                    "<color_light_gray>%s can't path to melee target, and is not staying close to ranged allies.  Get close to player.</color>",
                                    source.identity().name );
-                    source.look_for_player( get_player_character() );
+                    source.look_for_player( source.world() != nullptr ? source.world()->player() :
+                                            g->runtime().player() );
                 }
             } else if( source.path.size() == 1 ) {
                 if( critter != nullptr ) {
@@ -364,7 +366,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                     source.melee_attack( *critter, true );
                 }
             } else if( !source.has_flag( json_flag_CANNOT_MOVE ) ) {
-                source.look_for_player( get_player_character() );
+                source.look_for_player( source.world() != nullptr ? source.world()->player() :
+                                        g->runtime().player() );
             } else {
                 source.move_pause();
             }
@@ -374,7 +377,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
                rng( NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX ) > source.personality.aggression ) {
         add_msg_debug( debugmode::DF_NPC_MOVEAI,
                        "<color_light_gray>%s decided to fall back to formation with allies.</color>", source.identity().name );
-        source.look_for_player( get_player_character() );
+        source.look_for_player( source.world() != nullptr ? source.world()->player() :
+                                g->runtime().player() );
     } else {
         // may wish to add a break here to see if target is out of formation with allies, and consider running back.
         add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a melee attack",
@@ -695,7 +699,7 @@ std::vector<tripoint_bub_ms> npc_attack_gun::targetable_creatures( const npc &so
     for( const npc &person : g->all_npcs() ) {
         consider( person );
     }
-    consider( get_player_character() );
+    consider( g->runtime().player() );
     // Equal attack scores retain the original x-then-y-then-z tile traversal order.
     std::sort( positions.begin(), positions.end(), []( const tripoint_bub_ms & a,
     const tripoint_bub_ms & b ) {
@@ -1095,7 +1099,8 @@ npc_attack_rating npc_attack_throw::evaluate_tripoint(
                 }
             }
         }
-        const Character &player = get_player_character();
+        const Character &player = source.world() != nullptr ? source.world()->player() :
+                                  g->runtime().player();
         if( player.posz() == location.z() &&
             source.attitude_to( player ) != Creature::Attitude::HOSTILE && source.sees( here, player ) ) {
             separation = std::min( separation, rl_dist( location, player.pos_bub() ) );

@@ -28,6 +28,8 @@
 #include "options.h"
 #include "rng.h"
 #include "units.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 //  Frequency: If you don't use the whole 1000 points of frequency for each of
 //     the monsters, the remaining points will go to the defaultMonster.
@@ -840,7 +842,7 @@ bool mongroup::nemesis_targets( const character_id who ) const
         return false;
     }
     if( nemesis_mission_id < 0 ) {
-        return who == get_avatar().getID();
+        return who == g->runtime().u().getID();
     }
     const mission *task = mission::find( nemesis_mission_id, true );
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&

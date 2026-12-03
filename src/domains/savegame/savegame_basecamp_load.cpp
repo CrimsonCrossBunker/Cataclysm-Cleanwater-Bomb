@@ -24,6 +24,7 @@
 #include "mission.h"
 #include "point.h"
 #include "type_id.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -229,7 +230,7 @@ bool read_platform_task_fields(
         valid = task_data.read( "manager_identity_generation", task.manager_identity_generation );
     } else if( valid ) {
         task.manager_identity_generation =
-            g != nullptr && get_avatar().getID() == task.manager ? 0 : 1;
+            g != nullptr && g->runtime().u().getID() == task.manager ? 0 : 1;
     }
     if( valid && task_data.has_member( "worker_identity_generation" ) ) {
         valid = task_data.read( "worker_identity_generation", task.worker_identity_generation );

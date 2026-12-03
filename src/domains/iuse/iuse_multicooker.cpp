@@ -290,7 +290,8 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
     int counter = 0;
     static const std::set<std::string> multicooked_subcats = { "CSC_FOOD_MEAT", "CSC_FOOD_VEGGI", "CSC_FOOD_PASTA" };
 
-    for( const recipe *const &r : get_avatar().get_learned_recipes().in_category(
+    for( const recipe * const &r : ( here.world() != nullptr ? here.world()->u() :
+                                     g->runtime().u() ).get_learned_recipes().in_category(
              crafting_category_CC_FOOD ) ) {
         if( multicooked_subcats.count( r->subcategory ) > 0 ) {
             std::vector<const recipe *> recipes_to_add;
@@ -559,7 +560,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         /** @EFFECT_INT increases chance of checking multi-cooker on time */
 
         /** @EFFECT_SURVIVAL increases chance of checking multi-cooker on time */
-        avatar &player = get_avatar();
+        avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
         if( player.get_int() + player.get_skill_level( skill_cooking ) + player.get_skill_level(
                 skill_survival ) > 16 ) {
             add_msg( m_info, _( "The multi-cooker should be finishing shortly…" ) );

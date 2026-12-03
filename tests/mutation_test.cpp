@@ -14,6 +14,7 @@
 #include "creature.h"
 #include "dialogue.h"
 #include "enum_conversions.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "magic_enchantment.h"
 #include "mutation.h"
 #include "npc.h"

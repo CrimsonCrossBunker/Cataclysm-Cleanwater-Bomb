@@ -15,7 +15,7 @@ static constexpr int NPC_HUNGER_COMPLAIN = 160; // The level at which we refuse 
 
 bool npc::consume_food_from_camp( consume_filter filter )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     std::optional<basecamp *> potential_bc;
     overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
                          *g->runtime().overmaps();
@@ -263,8 +263,9 @@ bool npc::complain_about( const std::string &issue, const time_duration &dur,
 
     // Don't wake player up with non-serious complaints
     // Stop complaining while asleep
+    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const bool do_complain = force || ( rules.has_flag( ally_rule::allow_complain ) &&
-                                        !get_player_character().in_sleep_state() && !in_sleep_state() );
+                                        !player_character.in_sleep_state() && !in_sleep_state() );
 
     if( complain_since( issue, dur ) && do_complain ) {
         say( speech, priority );
@@ -297,6 +298,7 @@ bool npc::complain()
     if( !player_view.sees( here, *this ) ) {
         return false;
     }
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
 
     // When infected, complain every (4-intensity) hours
     // At intensity 3, ignore player wanting us to shut up
@@ -305,7 +307,7 @@ bool npc::complain()
         const effect &eff = get_effect( effect_infected, bp );
         int intensity = eff.get_intensity();
         std::string talktag = chat_snippets().snip_wound_infected.translated();
-        parse_tags( talktag, get_player_character(), *this );
+        parse_tags( talktag, player_character, *this );
         const std::string speech = string_format( talktag, body_part_name( bp ) );
         if( complain_about( infected_string, time_duration::from_hours( 4 - intensity ), speech,
                             intensity >= 3 ) ) {
@@ -318,7 +320,7 @@ bool npc::complain()
     if( has_effect( effect_bite ) ) {
         const bodypart_id &bp =  bp_affected( *this, effect_bite );
         std::string talktag = chat_snippets().snip_wound_bite.translated();
-        parse_tags( talktag, get_player_character(), *this );
+        parse_tags( talktag, player_character, *this );
         const std::string speech = string_format( talktag, body_part_name( bp ) );
         if( complain_about( bite_string, 1_hours, speech ) ) {
             return true;
@@ -369,12 +371,12 @@ bool npc::complain()
         time_duration often;
         if( get_effect( effect_bleed, bp ).get_intensity() < 10 ) {
             std::string talktag = chat_snippets().snip_bleeding.translated();
-            parse_tags( talktag, get_player_character(), *this );
+            parse_tags( talktag, player_character, *this );
             speech = string_format( talktag, body_part_name( bp ) );
             often = 5_minutes;
         } else {
             std::string talktag = chat_snippets().snip_bleeding_badly.translated();
-            parse_tags( talktag, get_player_character(), *this );
+            parse_tags( talktag, player_character, *this );
             speech = string_format( talktag, body_part_name( bp ) );
             often = 1_minutes;
         }

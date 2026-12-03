@@ -402,7 +402,7 @@ Character &best_installer( Character &you, Character &null_player, int difficult
         return rhs.first < lhs.first;
     } );
     int player_cos = bionic_success_chance( true, -1, difficulty, you );
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
     for( size_t i = 0; i < g->allies().size() ; i ++ ) {
         if( ally_chances[ i ].first > player_cos ) {
             const npc *e = g->allies()[ ally_chances[ i ].second ];

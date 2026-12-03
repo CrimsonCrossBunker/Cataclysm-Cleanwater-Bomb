@@ -18,6 +18,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "iteminfo_query.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "magic_enchantment.h"
 #include "itype.h"
 #include "options_helpers.h"

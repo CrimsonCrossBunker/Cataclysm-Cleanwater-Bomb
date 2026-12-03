@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "character.h"
 #include "color.h"
 #include "faction.h"
 #include "game.h"
@@ -67,7 +68,9 @@ static const translation expansion_string = to_translation( " Expansion" );
 static bool update_time_left( std::string &entry, const comp_list &npc_list )
 {
     bool avail = false;
-    Character &player_character = get_player_character();
+    Character &player_character = ( !npc_list.empty() && npc_list.front() != nullptr &&
+                                    npc_list.front()->world() != nullptr ) ?
+                                  npc_list.front()->world()->player() : g->runtime().player();
     for( const auto &comp : npc_list ) {
         entry += comp->get_name();
         if( comp->companion_mission_time_ret < calendar::turn ) {

@@ -45,6 +45,7 @@
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -63,7 +64,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "hsv_color.h"
 #include "item_components.h"
 #include "item_group.h"
@@ -646,7 +649,7 @@ int vehicle::part_displayed_at( const tripoint_rel_ms &dp, bool include_fake, bo
     bool in_vehicle = !roof;
 
     if( roof ) {
-        in_vehicle = is_passenger( get_player_character() );
+        in_vehicle = is_passenger( world() != nullptr ? world()->player() : g->runtime().player() );
     }
 
     int hide_z_at_or_above = in_vehicle ? vpart_location_on_roof->z_order : INT_MAX;

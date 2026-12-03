@@ -229,8 +229,9 @@ int bionic_success_chance( bool autodoc, int skill_level, int difficulty, const 
 // bionic manipulation chance of success
 int bionic_manip_cos( float adjusted_skill, int bionic_difficulty )
 {
-    if( get_player_character().has_trait( trait_DEBUG_BIONICS ) ||
-        get_player_character().has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
+    const Character &player_character = g->runtime().player();
+    if( player_character.has_trait( trait_DEBUG_BIONICS ) ||
+        player_character.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         return 100;
     }
 
@@ -376,7 +377,8 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
+                                  g->runtime().player();
     if( chance_of_success >= 100 ) {
         if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::install_confirm",

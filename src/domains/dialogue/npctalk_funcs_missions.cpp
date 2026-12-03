@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/world/world_runtime.h"
 
 namespace mission_dialogue
 {
@@ -312,7 +313,7 @@ bool reward_mission_for_character( npc &p, Character &u, mission *miss,
     if( balance < std::numeric_limits<int>::min() || balance > std::numeric_limits<int>::max() ) {
         return false;
     }
-    if( &u != &get_avatar() ) {
+    if( &u != &( u.world() != nullptr ? u.world()->u() : g->runtime().u() ) ) {
         const bool opening = conversation && u.has_native_player_control() &&
                              conversation->request_remote_trade( { _( "Reward" ), false } );
         if( require_trade && !opening ) {
@@ -323,7 +324,7 @@ bool reward_mission_for_character( npc &p, Character &u, mission *miss,
         miss->commit_generic_reward_claim();
         p.opinion_of( u.getID() ).owed = static_cast<int>( balance );
     }
-    if( &u == &get_avatar() ) {
+    if( &u == &( u.world() != nullptr ? u.world()->u() : g->runtime().u() ) ) {
         npc_trading::trade( p, 0, _( "Reward" ) );
     }
     return true;
@@ -546,25 +547,29 @@ void talk_function::nothing( npc & )
 void talk_function::assign_mission( npc &p )
 {
     mission_dialogue::assign_mission_for_character(
-        p, get_player_character(), p.chatbin.mission_selected, nullptr );
+        p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+        p.chatbin.mission_selected, nullptr );
 }
 
 void talk_function::mission_success( npc &p )
 {
     mission_dialogue::succeed_mission_for_character(
-        p, get_player_character(), p.chatbin.mission_selected, nullptr );
+        p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+        p.chatbin.mission_selected, nullptr );
 }
 
 void talk_function::mission_failure( npc &p )
 {
     mission_dialogue::fail_mission_for_character(
-        p, get_player_character(), p.chatbin.mission_selected, nullptr );
+        p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+        p.chatbin.mission_selected, nullptr );
 }
 
 void talk_function::clear_mission( npc &p )
 {
     mission_dialogue::clear_mission_for_character(
-        p, get_player_character(), p.chatbin.mission_selected, nullptr );
+        p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+        p.chatbin.mission_selected, nullptr );
 }
 
 void talk_function::mission_reward( npc &p )
@@ -575,12 +580,12 @@ void talk_function::mission_reward( npc &p )
         return;
     }
     mission_dialogue::reward_mission_for_character(
-        p, get_player_character(), miss );
+        p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ), miss );
 }
 
 void talk_function::lead_to_safety( npc &p )
 {
-    lead_to_safety( p, get_player_character() );
+    lead_to_safety( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::lead_to_safety( npc &p, Character &u )

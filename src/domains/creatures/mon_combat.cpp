@@ -174,7 +174,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
         return true;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( target.marks_monster_hit_by_player( player_character ) ) {
         // Make us a valid target for a few turns
         add_effect( effect_hit_by_player, 3_turns );

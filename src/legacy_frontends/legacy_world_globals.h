@@ -7,6 +7,7 @@
 #include <vector>
 
 class avatar;
+class Character;
 class computer;
 class const_talker;
 class Creature;
@@ -33,6 +34,8 @@ extern std::unique_ptr<worldfactory> world_generator;
 map &reality_bubble();
 map &get_map();
 viewer &get_player_view();
+avatar &get_avatar();
+Character &get_player_character();
 std::unique_ptr<talker> get_talker_for( Creature &me );
 std::unique_ptr<talker> get_talker_for( Creature *me );
 std::unique_ptr<talker> get_talker_for( avatar &me );

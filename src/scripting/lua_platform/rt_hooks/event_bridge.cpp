@@ -6,6 +6,7 @@
 #include "lua_platform_missions.h"
 #include "monster_uid.h"
 #include "vehicle_uid.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail
 {
@@ -123,7 +124,7 @@ sol::object platform_callback_talker_to_lua(
 
 Character *platform_event_character( const character_id &id )
 {
-    avatar &player = get_avatar();
+    avatar &player = g->runtime().u();
     if( player.getID() == id ) {
         return &player;
     }

@@ -51,6 +51,8 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 namespace cata::lua_platform::npc_services_detail
@@ -604,7 +606,7 @@ sol::table open_selected_npc_mission_reward_trade(
         }
         return make_game_value_result( state, sol::make_object( state, true ) );
     }
-    if( owner != &get_avatar() ) {
+    if( owner != &( owner->world() != nullptr ? owner->world()->u() : g->runtime().u() ) ) {
         return make_game_error_result( state, {
             "unsupported_participants",
             "The native mission reward trade requires the active avatar"

@@ -45,6 +45,7 @@
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -63,7 +64,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "hsv_color.h"
 #include "item_components.h"
 #include "item_group.h"
@@ -275,7 +278,9 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
 
             if( one_in( vp.info().durability ) ) {
                 Character *driver = veh_self.get_driver( here );
-                if( driver == &get_player_character() || get_player_character().sees( here, part_bub_pos ) ) {
+                Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+                if( driver == &pc || pc.sees( here, part_bub_pos ) ) {
                     add_msg( _( "The %s is damaged by driving with a flat!" ), vp.name() );
                 }
                 // bullshit to work around vehicle::damage_direct() --> vehicle::mod_hp() doing incorrect(??) calculations.
@@ -297,7 +302,8 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     veh_self.avg_velocity = ( veh_self.velocity + veh_self.avg_velocity ) / 2;
 
     ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
-    Character &player_character = get_player_character();
+    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
     if( veh_self.engine_on && ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) > 0_W ) {
         // Consume fuel at here only if the vehicle is not thrusting.
         // See the condition under which vehicle::thrust() is called in vehicle::gain_moves().
@@ -450,7 +456,8 @@ void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here 
         return;
     }
 
-    Character &pc = get_player_character();
+    Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                      ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
     cata::event e = cata::event::make < event_type::vehicle_moves > (
                         veh_self.is_passenger( pc ), veh_self.player_in_control( here, pc ), veh_self.remote_controlled( pc ),
                         veh_self.is_flying_in_air(), veh_self.is_watercraft() && veh_self.can_float( here ), veh_self.can_use_rails( here ),

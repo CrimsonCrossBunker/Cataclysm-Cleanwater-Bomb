@@ -29,7 +29,7 @@ std::vector<std::string> npc::extended_description() const
 
     tmp.emplace_back( "--" );
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     Attitude att = attitude_to( player_character );
     const std::pair<translation, nc_color> res = Creature::get_attitude_ui_data( att );
     tmp.emplace_back( string_format( "%s; %s", colorize( res.first, res.second ),

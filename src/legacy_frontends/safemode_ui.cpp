@@ -34,6 +34,7 @@
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "json.h"
 #include "json_loader.h"
 #include "monstergenerator.h"

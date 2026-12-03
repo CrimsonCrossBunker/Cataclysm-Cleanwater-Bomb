@@ -34,7 +34,7 @@ static void npc_batch_override_toggle(
 
 static void tell_veh_stop_following()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
         vehicle *v = veh.v;
         if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
@@ -46,7 +46,7 @@ static void tell_veh_stop_following()
 
 static void assign_veh_to_follow()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = target_map( player_character );
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
@@ -59,7 +59,7 @@ static void assign_veh_to_follow()
 
 static void tell_magic_veh_to_follow()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
         vehicle *v = veh.v;
         if( v->magic ) {
@@ -132,7 +132,8 @@ std::vector<training_option_entry> build_training_options( const Character &c )
 std::string build_temp_orders_footer( const std::vector<npc *> &npc_list )
 {
     npc *guy = npc_list.front();
-    Character &player_character = get_player_character();
+    Character &player_character = ( ( guy != nullptr &&
+                                      guy->world() != nullptr ) ? guy->world()->player() : g->runtime().player() );
     int override_count = 0;
     std::string output_string = string_format( _( "%s currently has these temporary orders:" ),
         guy->get_name() );
@@ -332,7 +333,7 @@ static void append_game_chat_menu_entries( const Character &player_character,
 
 bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = target_map( player_character );
     ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
@@ -351,7 +352,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         if( target ) {
             auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
             if( it != ctx.available.end() ) {
-                get_avatar().talk_to( talker::create( **it ) );
+                g->runtime().u().talk_to( talker::create( **it ) );
                 return false;
             }
         }
@@ -641,7 +642,7 @@ void apply_game_chat_activity( int activity, const std::vector<npc *> &available
 void finalize_game_chat( const std::string &message, const std::string &yell_msg,
                          const std::string &emote_msg, bool is_order, int volume )
 {
-    Character &u = get_player_character();
+    Character &u = g->runtime().player();
     std::string final_msg = message;
     if( !yell_msg.empty() ) {
         final_msg = string_format( _( "\"%s\"" ), yell_msg );

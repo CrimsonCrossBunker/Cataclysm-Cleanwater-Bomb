@@ -171,7 +171,7 @@ void computer_session::use()
 void computer_session::use_loop()
 {
     map &here = g->runtime().current_map();
-    avatar &player_character = get_avatar();
+    avatar &player_character = here.world() != nullptr ? here.world()->u() : g->runtime().u();
     print_line( _( "Logging into %s…" ), comp.name );
 
     auto build_context = [&]() {

@@ -226,7 +226,7 @@ void avatar::control_npc_menu( const bool debug )
     if( choice < 0 || static_cast<size_t>( choice ) >= followers.size() ) {
         return;
     }
-    get_avatar().control_npc( *followers[choice], debug );
+    ( world() != nullptr ? world()->u() : g->runtime().u() ).control_npc( *followers[choice], debug );
 }
 
 bool avatar::is_map_memory_valid() const

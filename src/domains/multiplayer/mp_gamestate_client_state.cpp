@@ -43,6 +43,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "bodypart.h"
@@ -285,7 +286,7 @@ void apply_host_effects_and_hp( const JsonObject &jo )
 void apply_client_bodyparts_and_damage( const JsonObject &jo )
 {
     if( jo.has_array( "bodyparts" ) ) {
-        avatar &av = get_avatar();
+        avatar &av = g->runtime().u();
         int total_damage = 0;
         int n_parts = 0;          // parts in this sync
         int n_dropped = 0;        // parts whose HP fell vs. baseline
@@ -375,7 +376,7 @@ void client_process_incoming()
             }
             const world_id &host = mp_session().admission.host_world;
             if( host.valid() ) {
-                get_avatar().use_guest_map_memory( PATH_INFO::config_dir_path() /
+                g->runtime().u().use_guest_map_memory( PATH_INFO::config_dir_path() /
                                                    "mp_map_memory" / host.str() /
                                                    mp_session().local_player->id.str() );
             }
@@ -389,7 +390,7 @@ void client_process_incoming()
     if( !was_joined && client_join_is_sent() ) {
         // A loaded character can still have local AP. Wait for the first
         // authoritative grant before allowing an action in the new session.
-        get_avatar().set_moves( 0 );
+        g->runtime().u().set_moves( 0 );
         mp_session().client_turn.client_waiting_for_ack = false;
         mp_session().client_turn.client_last_grant_seq = 0;
         mp_session().client_turn.last_character_revision = 0;
@@ -412,14 +413,14 @@ void client_process_incoming()
         const std::string::size_type m_pos = msg.find( "\"moves\":" );
         const std::string moves_str = ( m_pos != std::string::npos )
                                       ? msg.substr( m_pos, 16 ) : "no-moves";
-        const int pre_apply_moves = get_avatar().get_moves();
+        const int pre_apply_moves = g->runtime().u().get_moves();
         mp_log( "[cdda-mp] CLI-RECV#" + std::to_string( recv_count ) + ": " + moves_str +
                 " pre_apply_moves=" + std::to_string( pre_apply_moves ) );
         client_apply_message( msg );
         if( g->sim_world().uquit != QUIT_NO ) {
             return;
         }
-        const int post_apply_moves = get_avatar().get_moves();
+        const int post_apply_moves = g->runtime().u().get_moves();
         if( post_apply_moves != pre_apply_moves ) {
             mp_log( "[cdda-mp] CLI-RECV#" + std::to_string( recv_count ) +
                     ": moves changed " + std::to_string( pre_apply_moves ) + "->" +
@@ -429,7 +430,7 @@ void client_process_incoming()
     // Snapshot drain-end state. Deduped so idle/locked do_turn (~60Hz) doesn't flood log.
     {
         const std::string msg = "[cdda-mp] CLI-DRAIN-END: moves=" +
-                                std::to_string( get_avatar().get_moves() ) +
+                                std::to_string( g->runtime().u().get_moves() ) +
                                 " ack=" + std::to_string( mp_session().client_turn.client_waiting_for_ack ) +
                                 " last_seq=" + std::to_string( mp_session().client_turn.client_last_grant_seq );
         if( msg != mp_session().presentation.client_drain_last ) {
@@ -463,7 +464,7 @@ void client_process_incoming()
 
 std::string client_enrich_action( const std::string &json )
 {
-    const avatar &av = get_avatar();
+    const avatar &av = g->runtime().u();
 
     std::string enriched = json;
     if( !enriched.empty() && enriched.back() == '}' ) {

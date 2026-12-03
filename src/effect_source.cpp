@@ -9,6 +9,7 @@
 #include "game.h"
 #include "monster.h"
 #include "npc.h"
+#include "sim/world/world_runtime.h"
 
 effect_source::effect_source( const monster *mon )
 {
@@ -92,8 +93,8 @@ Creature *effect_source::resolve_creature() const
     Creature *source_creature;
     if( !eff_source ) {
         source_creature = nullptr;
-    } else if( eff_source.value() == get_player_character().getID() ) {
-        source_creature = &get_player_character();
+    } else if( eff_source.value() == g->runtime().player().getID() ) {
+        source_creature = &g->runtime().player();
     } else {
         source_creature = g->find_npc( eff_source.value() );
     }

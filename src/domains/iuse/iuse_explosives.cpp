@@ -374,7 +374,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
 
     int explosion_radius = 3;
     int effect_roll = rng( 1, 4 );
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     switch( effect_roll ) {
         case 1:
             sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "BUGFIXES!" ),
@@ -543,7 +543,7 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
         here.add_field( dest, fd_incendiary, 3 );
     }
 
-    avatar &player = get_avatar();
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     if( ccb::domains::character::has_unfulfilled_pyromania( player ) ) {
         ccb::domains::character::fulfill_pyromania_sees( player,  here, pos, _( "Fire…  Good…" ), false );
     }

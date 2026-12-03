@@ -301,7 +301,8 @@ void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bo
     overmapbuffer &omb = ( rt != nullptr && rt->overmaps() != nullptr ) ? *rt->overmaps() :
                          *g->runtime().overmaps();
     omb.add_camp( temp_camp );
-    get_player_character().identity().camps.insert( omt_pos );
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    player_character.identity().camps.insert( omt_pos );
     // Mapgen-spawned camps never need or want to validate, since they'll always be on newly generated OMTs
     if( need_validate ) {
         g->validate_camps();

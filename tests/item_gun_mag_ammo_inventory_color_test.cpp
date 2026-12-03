@@ -7,6 +7,7 @@
 #include "inventory.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"

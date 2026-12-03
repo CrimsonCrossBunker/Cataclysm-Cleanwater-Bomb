@@ -143,7 +143,7 @@ int mp_compute_activity_pct( const player_activity &act )
 
 void mp_cancel_help_if_partner_done()
 {
-    avatar &av = get_avatar();
+    avatar &av = g->runtime().u();
     if( !av.mind().activity || av.mind().activity.id().str() != "ACT_HELP_PARTNER" ) {
         return;
     }
@@ -163,8 +163,9 @@ using namespace ccb::internal::mp_split;
 
 player_id partner_identity( character_id actor )
 {
-    if( actor == get_avatar().getID() ) {
-        return get_avatar().get_player_id();
+    const avatar &u = g->runtime().u();
+    if( actor == u.getID() ) {
+        return u.get_player_id();
     }
     if( is_client_mode() ) {
         if( actor == mp_session().client_host_actor.id() ) {
@@ -229,8 +230,8 @@ bool is_partner_helping( character_id helper, character_id worker )
     if( !target.valid() || helper == worker ) {
         return false;
     }
-    if( helper == get_avatar().getID() ) {
-        return activity_help_target( get_avatar().mind().activity ) == target.str();
+    if( helper == g->runtime().u().getID() ) {
+        return activity_help_target( g->runtime().u().mind().activity ) == target.str();
     }
     const peer_observation &observation = mp_partner_observation( helper );
     return observation.partner_activity == "ACT_HELP_PARTNER" &&
@@ -241,7 +242,7 @@ bool start_helping_partner( character_id target )
 {
     const npc *partner = get_partner_npc( target );
     const player_id identity = partner_identity( target );
-    avatar &helper = get_avatar();
+    avatar &helper = g->runtime().u();
     if( !partner || !identity.valid() || !partner_activity_accepts_help( target ) ||
         partner->posz() != helper.posz() || rl_dist( partner->pos_abs(), helper.pos_abs() ) > 1 ) {
         return false;
@@ -283,8 +284,9 @@ int partner_activity_moves_total( character_id target )
 
 int partner_activity_pct()
 {
-    if( get_avatar().mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
-        const npc *target = helped_partner( get_avatar().mind().activity );
+    const avatar &u = g->runtime().u();
+    if( u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
+        const npc *target = helped_partner( u.mind().activity );
         return target ? mp_partner_observation( target->getID() ).partner_activity_pct : 0;
     }
     return mp_partner_observation().partner_activity_pct;
@@ -298,7 +300,7 @@ bool mp_in_burst_mode()
     if( !is_hosting() && !is_client_mode() ) {
         return false;
     }
-    if( !get_avatar().mind().activity ) {
+    if( !g->runtime().u().mind().activity ) {
         return false;
     }
     if( mp_partner_observation().partner_activity.empty() ) {
@@ -335,14 +337,14 @@ void mark_partner_swap_pending( character_id target )
 {
     if( auto *recipient = mp_session().find_remote( target ) ) {
         recipient->turn.pending_partner_swap = true;
-        recipient->turn.swap_from = get_avatar().identity().name;
+        recipient->turn.swap_from = g->runtime().u().identity().name;
     }
 }
 void mark_partner_push_pending( character_id target )
 {
     if( auto *recipient = mp_session().find_remote( target ) ) {
         recipient->turn.pending_partner_push = true;
-        recipient->turn.push_from = get_avatar().identity().name;
+        recipient->turn.push_from = g->runtime().u().identity().name;
     }
 }
 npc *get_partner_npc( character_id target )
@@ -357,8 +359,8 @@ npc *get_partner_npc( character_id target )
             if( target.is_valid() && actor && actor->getID() == target ) {
                 return actor;
             }
-            if( actor && ( !nearest || rl_dist( actor->pos_abs(), get_avatar().pos_abs() ) <
-                           rl_dist( nearest->pos_abs(), get_avatar().pos_abs() ) ) ) {
+            if( actor && ( !nearest || rl_dist( actor->pos_abs(), g->runtime().u().pos_abs() ) <
+                           rl_dist( nearest->pos_abs(), g->runtime().u().pos_abs() ) ) ) {
                 nearest = actor;
             }
         }
@@ -375,8 +377,8 @@ npc *get_partner_npc( character_id target )
             continue;
         }
         npc *actor = mp_remote_actor( recipient );
-        if( actor && ( !nearest || rl_dist( actor->pos_abs(), get_avatar().pos_abs() ) <
-                       rl_dist( nearest->pos_abs(), get_avatar().pos_abs() ) ) ) {
+        if( actor && ( !nearest || rl_dist( actor->pos_abs(), g->runtime().u().pos_abs() ) <
+                       rl_dist( nearest->pos_abs(), g->runtime().u().pos_abs() ) ) ) {
             nearest = actor;
         }
     }

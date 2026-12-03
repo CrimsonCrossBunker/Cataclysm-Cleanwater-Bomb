@@ -8,6 +8,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "lua_platform_runtime.h"
 #include "talker.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -70,23 +71,24 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             info.emplace_back( "DESCRIPTION", snippet.value().translated() );
 
             // only ever do the effect for a snippet the first time you see it
-            if( !get_avatar().has_seen_snippet( item_self.snip_id ) ) {
+            avatar &player_character = g->runtime().u();
+            if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
                 // Lua-first snippets dispatch their named policy directly and
                 // never store an EOC.  Legacy snippets retain their old path.
                 const bool lua_first_snippet =
                     cata::lua_platform::invoke_snippet_examine_handler(
-                        item_self.snip_id.str(), item_self.typeId().str(), get_avatar() );
+                        item_self.snip_id.str(), item_self.typeId().str(), player_character );
                 if( !lua_first_snippet ) {
                     const std::optional<talk_effect_t> examine_effect =
                         SNIPPET.get_EOC_by_id( item_self.snip_id );
                     if( examine_effect.has_value() ) {
-                        dialogue d( talker::create( get_avatar() ), nullptr );
+                        dialogue d( talker::create( player_character ), nullptr );
                         examine_effect.value().apply( d );
                     }
                 }
 
                 //note that you have seen the snippet
-                get_avatar().add_snippet( item_self.snip_id );
+                player_character.add_snippet( item_self.snip_id );
             }
         } else if( idescription != item_self.tags_state().item_vars.end() ) {
             info.emplace_back( "DESCRIPTION", idescription->second.str() );
@@ -124,7 +126,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
                 min_str += mod->type->gunmod->min_str_required_mod_if_prone;
             }
-            if( min_str != 0 && !get_player_character().is_prone() ) {
+            if( min_str != 0 && !g->runtime().player().is_prone() ) {
                 req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), ccb::domains::items::get_min_str( item_self ),
                                               ccb::domains::items::get_min_str( item_self ) + min_str, _( "if prone" ) ) );
             } else {

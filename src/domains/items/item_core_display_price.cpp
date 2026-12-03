@@ -108,6 +108,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 namespace
@@ -433,7 +435,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
             sidetxt = string_format( " (%s)", _( "right" ) );
             break;
     }
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     int amount = 0;
     int max_amount = 0;
     bool show_amt = false;

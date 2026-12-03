@@ -25,6 +25,8 @@
 #include "talker.h"
 #include "translation.h"
 #include "type_id.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_services_detail
 {
@@ -110,7 +112,8 @@ std::string expand_use_context_text( std::string text, const item &used_item,
     const_dialogue context( character != nullptr ? get_const_talker_for( *character ) : nullptr,
                             get_const_talker_for( used_item_location ) );
     context.set_value( "id", used_item.typeId().str() );
-    const std::unique_ptr<const_talker> fallback = get_const_talker_for( get_avatar() );
+    const std::unique_ptr<const_talker> fallback = get_const_talker_for( ( ( character != nullptr &&
+        character->world() != nullptr ) ? character->world()->u() : g->runtime().u() ) );
     parse_tags( text, context.has_alpha ? *context.const_actor( false ) : *fallback,
                 context.has_beta ? *context.const_actor( true ) : *fallback, context );
     return text;

@@ -552,7 +552,8 @@ bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos 
 
 bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m, Character *dropper )
 {
-    Character &player_character = dropper ? *dropper : get_avatar();
+    Character &player_character = dropper ? *dropper : ( m.world() != nullptr ? m.world()->u() :
+        g->runtime().u() );
 
     // dropping liquids, even currently frozen ones, on the ground makes them
     // dirty

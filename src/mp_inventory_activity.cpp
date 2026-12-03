@@ -27,6 +27,7 @@
 #include "output.h"
 #include "player_activity.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 
@@ -106,7 +107,7 @@ void client_step_inventory_activity()
     const inventory_activity_client_state &view =
         g->multiplayer_session().client_inventory_activity;
     if( !is_client_mode() || !view.active ) {
-        get_avatar().mind().activity.set_to_null();
+        g->runtime().u().mind().activity.set_to_null();
         return;
     }
     if( ccb::internal::mp_split::inventory_activity_needs_input( view ) ) {
@@ -115,7 +116,7 @@ void client_step_inventory_activity()
         send_inventory_activity( "step" );
     }
     if( g->multiplayer_session().client_inventory_activity.pending_request != 0 ) {
-        get_avatar().set_moves( 0 );
+        g->runtime().u().set_moves( 0 );
     }
 }
 
@@ -139,7 +140,7 @@ void client_update_inventory_activity_view()
     } else if( view.cancel_requested ) {
         send_inventory_activity( "cancel" );
     } else if( view.dialogue_prompt && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               g->runtime().u().get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const auto prompt = view.dialogue_prompt;
         const auto send_choice = [&]( const auto & write_choice ) {
@@ -192,7 +193,7 @@ void client_update_inventory_activity_view()
                     out.end_object();
                 } );
             } else {
-                avatar &who = get_avatar();
+                avatar &who = g->runtime().u();
                 std::vector<item_location> candidates = who.all_items_loc();
                 std::vector<ccb::protocol::ChoiceOption> opts;
                 opts.reserve( candidates.size() );
@@ -247,10 +248,10 @@ void client_update_inventory_activity_view()
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&
-            !get_avatar().mind().backlog.empty() &&
-            get_avatar().mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
+            !g->runtime().u().mind().backlog.empty() &&
+            g->runtime().u().mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
             // These choices cancel native work; do not immediately ask again.
-            get_avatar().mind().backlog.front().auto_resume = false;
+            g->runtime().u().mind().backlog.front().auto_resume = false;
         }
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "decision", view.construction_decision );

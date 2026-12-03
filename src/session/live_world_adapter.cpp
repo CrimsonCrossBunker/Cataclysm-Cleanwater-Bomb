@@ -63,7 +63,7 @@ bool live_world_adapter::actor_exists( const protocol::actor_handle handle ) con
     if( g == nullptr || !to_character_id( handle, cid ) ) {
         return false;
     }
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     if( you.getID() == cid ) {
         return !you.is_dead_state();
     }
@@ -78,7 +78,7 @@ std::optional<protocol::world_coord> live_world_adapter::actor_position(
     if( g == nullptr || !to_character_id( handle, cid ) ) {
         return std::nullopt;
     }
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     if( you.getID() == cid ) {
         if( you.is_dead_state() ) {
             return std::nullopt;
@@ -101,7 +101,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     }
 
     const int clamped_radius = std::max( 0, radius );
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     const character_id avatar_id = you.getID();
     if( avatar_id.is_valid() ) {
         const protocol::world_coord avatar_pos = to_world_coord( you.pos_abs() );
@@ -156,7 +156,7 @@ void sync_active_controller_with_world( const live_world_adapter &world )
     if( g == nullptr ) {
         return;
     }
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     const character_id avatar_id = you.getID();
     if( !avatar_id.is_valid() ) {
         return;

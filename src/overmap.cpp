@@ -745,7 +745,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     overmapbuffer &omb = *g->runtime().overmaps();
 
     oter_id cur_ter = oter_str_id::NULL_ID();
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     std::vector<point_abs_omt> plist;
     const bool blink = opts.blink || g->overmap_data.overmap_only_auto_travel;
 
@@ -765,7 +765,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     const int horde_size = show_hordes ? omb.get_horde_size( omp,
         horde_map_flavors::active | horde_map_flavors::idle ) : 0;
 
-    if( blink && opts.show_pc && !opts.hilite_pc && omp == get_avatar().pos_abs_omt() ) {
+    if( blink && opts.show_pc && !opts.hilite_pc && omp == player_character.pos_abs_omt() ) {
         ret.second = player_character.symbol_color();
         ret.first = "@";
     } else if( opts.show_weather && ( uistate.overmap_debug_weather ||

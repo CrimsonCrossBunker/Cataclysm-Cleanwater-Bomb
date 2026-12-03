@@ -144,7 +144,8 @@ bool mattack::growplants( monster *z )
 bool mattack::grow_vine( monster *z )
 {
     if( z->friendly ) {
-        if( rl_dist( get_player_character().pos_bub(), z->pos_bub() ) <= 3 ) {
+        if( rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
+                     z->pos_bub() ) <= 3 ) {
             // Friendly vines keep the area around you free, so you can move.
             return false;
         }
@@ -264,7 +265,7 @@ bool mattack::triffid_heartbeat( monster *z )
         return true;
         // TODO: when friendly: open a way to the stairs, don't spawn monsters
     }
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     if( player_character.posz() != z->posz() ) {
         // Maybe remove this and allow spawning monsters above?
         return true;
@@ -464,8 +465,8 @@ bool mattack::fungus_inject( monster *z )
 {
     map &here = target_map( z );
     // For faster copy+paste
-    Creature *target = &get_player_character();
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    Creature *target = &player_character;
     if( rl_dist( z->pos_bub(), player_character.pos_bub() ) > 1 ) {
         return false;
     }
@@ -529,7 +530,7 @@ bool mattack::fungus_bristle( monster *z )
 {
     map &here = target_map( z );
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     if( player_character.has_trait( trait_THRESH_MARLOSS ) ||
         player_character.has_trait( trait_THRESH_MYCUS ) ) {
         z->friendly = 1;
@@ -594,7 +595,7 @@ bool mattack::fungus_sprout( monster *z )
 {
     // To avoid map shift weirdness
     bool push_player = false;
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(), 1 ) ) {
         if( player_character.pos_bub() == dest ) {
             push_player = true;

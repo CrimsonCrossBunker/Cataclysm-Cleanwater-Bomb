@@ -33,6 +33,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item.h"
@@ -43,6 +44,7 @@
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "messages.h"
+#include "sim/world/world_runtime.h"
 #include "mounted_charge.h"
 #include "output.h"
 #include "pimpl.h"
@@ -976,7 +978,7 @@ std::string ma_requirements::get_description( bool buff ) const
 
         dump += enumerate_as_string( min_skill.begin(),
         min_skill.end(), []( const std::pair<skill_id, int>  &pr ) {
-            Character &u = get_player_character();
+            Character &u = g->runtime().player();
             int player_skill = u.get_skill_level( skill_id( pr.first ) );
             if( ccb::domains::character::has_active_bionic( u,  bio_cqb ) ) {
                 player_skill = BIO_CQB_LEVEL;

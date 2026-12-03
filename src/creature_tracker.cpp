@@ -545,7 +545,7 @@ T *creature_tracker::creature_at( const tripoint_abs_ms &p, bool allow_hallucina
     }
     constexpr bool is_npc = std::is_same_v<T, npc> || std::is_same_v<T, const npc>;
     if( !is_npc ) {
-        avatar &you = get_avatar();
+        avatar &you = world() != nullptr ? world()->u() : g->runtime().u();
         if( p == you.pos_abs() ) {
             if constexpr( std::is_convertible_v<avatar *, T *> ) {
                 return &you;
@@ -878,7 +878,7 @@ creature_reachability_filter creature_tracker::creature_locations_for_flood() co
     for( const auto &person : active_npc ) {
         result.mark( person->pos_abs() );
     }
-    result.mark( get_avatar().pos_abs() );
+    result.mark( ( world() != nullptr ? world()->u() : g->runtime().u() ).pos_abs() );
     return result;
 }
 

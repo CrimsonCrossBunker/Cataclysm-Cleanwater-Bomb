@@ -40,6 +40,8 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/trade/trade_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::trade_detail
 {
@@ -51,7 +53,8 @@ std::optional<game_handle_error> prepare_allowance_settlement(
     const trade_quote_options &options, const Character &buyer,
     const npc *seller_npc, trade_settlement_plan &result )
 {
-    if( seller_npc == nullptr || &buyer != &get_avatar() ||
+    if( seller_npc == nullptr ||
+        &buyer != &( buyer.world() != nullptr ? buyer.world()->u() : g->runtime().u() ) ||
         !options.allowance || !options.allowance_offer_price ) {
         return game_handle_error{
             "invalid_allowance", "An allowance settlement requires a bound native offer"

@@ -11,6 +11,7 @@
 #include "display.h"
 #include "item.h"
 #include "item_contents.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "pocket_type.h"
 #include "type_id.h"

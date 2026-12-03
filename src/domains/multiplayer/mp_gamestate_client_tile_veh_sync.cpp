@@ -486,7 +486,7 @@ void apply_tile_changes( JsonObject &jo )
     // Run detection so newly synced traps show the warning tile immediately,
     // mirroring the search_surroundings() call that SP makes after every move.
     if( any_new_trap ) {
-        ccb::domains::character::search_surroundings( get_avatar() );
+        ccb::domains::character::search_surroundings( g->runtime().u() );
     }
 }
 
@@ -592,7 +592,8 @@ void apply_vehicle_sync( JsonObject &jo )
     // Full lists contain every authoritative vehicle in the same loaded region.
     // Preserve the avatar's current vehicle until boarding state is reconciled.
     if( host_uids.size() == incoming.size() ) {
-        const auto avatar_part = m.veh_at( get_avatar().pos_bub() );
+        const auto avatar_part = m.veh_at( ( m.world() != nullptr ? m.world()->u() :
+                                             g->runtime().u() ).pos_bub() );
         const vehicle *avatar_vehicle = avatar_part ? &avatar_part->vehicle() : nullptr;
         for( const wrapped_vehicle &local : m.get_vehicles() ) {
             if( local.v && local.v != avatar_vehicle && !host_uids.count( local.v->uid().get_value() ) ) {

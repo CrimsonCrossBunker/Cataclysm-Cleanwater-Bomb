@@ -56,7 +56,8 @@ void talk_function::start_trade_for_dialogue( dialogue &d )
 {
     Character *player = mission_dialogue::resolve_dialogue_character( d );
     npc *provider = mission_dialogue::resolve_dialogue_npc( d );
-    if( player == &get_avatar() && provider ) {
+    if( player == &( ( provider != nullptr &&
+                       provider->world() != nullptr ) ? provider->world()->u() : g->runtime().u() ) && provider ) {
         start_trade( *provider );
     } else if( player && provider && player->has_native_player_control() ) {
         d.request_remote_trade( { _( "Trade" ), true } );
@@ -260,13 +261,14 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
 
 void talk_function::bionic_install( npc &p )
 {
-    Character &pc = get_player_character();
+    Character &pc = ( p.world() != nullptr ? p.world()->player() : g->runtime().player() );
     bionic_install( p, pc );
 }
 
 void talk_function::bionic_install( npc &p, Character &patient )
 {
-    bionic_install_common( p, get_player_character(), patient );
+    bionic_install_common( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+                           patient );
 }
 
 void talk_function::bionic_install_allies( npc &p )
@@ -280,7 +282,7 @@ void talk_function::bionic_install_allies( npc &p )
 
 void talk_function::give_equipment( npc &p )
 {
-    give_equipment( p, get_player_character() );
+    give_equipment( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::give_equipment( npc &p, Character &u )
@@ -290,12 +292,15 @@ void talk_function::give_equipment( npc &p, Character &u )
 
 void talk_function::give_equipment_allowance( npc &p, int allowance )
 {
-    give_equipment_allowance( p, get_player_character(), allowance );
+    give_equipment_allowance( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+                              allowance );
 }
 
 void talk_function::give_equipment_allowance( npc &p, Character &player_character, int allowance )
 {
-    npc_opinion &op = ( &player_character == &get_avatar() &&
+    avatar &active_avatar = ( player_character.world() != nullptr ? player_character.world()->u() :
+                              g->runtime().u() );
+    npc_opinion &op = ( &player_character == &active_avatar &&
                         &p.opinion_of( player_character.getID() ) != &p.op_of_u &&
                         p.opinion_of( player_character.getID() ).owed == 0 &&
                         p.op_of_u.owed != 0 )
@@ -312,7 +317,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
         }
     }
     if( giving.empty() ) {
-        if( &player_character == &get_avatar() ) {
+        if( &player_character == &active_avatar ) {
             notify_or_popup_funcs( "npctalk_funcs::give_equipment",
                                    string_format( _( "%s has nothing to give!" ), p.get_name() ) );
         }
@@ -324,7 +329,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     }
     item it = *giving[chosen].loc.get_item();
     giving[chosen].loc.remove_item();
-    if( &player_character == &get_avatar() ) {
+    if( &player_character == &active_avatar ) {
         notify_or_popup_funcs( "npctalk_funcs::give_equipment",
                                string_format( _( "%1$s gives you a %2$s." ), p.get_name(), it.tname() ) );
     }
@@ -339,7 +344,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
 
 void talk_function::lesser_give_aid( npc &p )
 {
-    lesser_give_aid( p, get_player_character() );
+    lesser_give_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::lesser_give_aid( npc &p, Character &player_character )
@@ -358,7 +363,7 @@ void talk_function::lesser_give_aid( npc &p, Character &player_character )
 
 void talk_function::lesser_give_all_aid( npc &p )
 {
-    lesser_give_all_aid( p, get_player_character() );
+    lesser_give_all_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::lesser_give_all_aid( npc &p, Character &player_character )
@@ -383,7 +388,7 @@ void talk_function::lesser_give_all_aid( npc &p, Character &player_character )
 
 void talk_function::give_aid( npc &p )
 {
-    give_aid( p, get_player_character() );
+    give_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::give_aid( npc &p, Character &player_character )
@@ -407,7 +412,7 @@ void talk_function::give_aid( npc &p, Character &player_character )
 
 void talk_function::give_all_aid( npc &p )
 {
-    give_all_aid( p, get_player_character() );
+    give_all_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::give_all_aid( npc &p, Character &player_character )
@@ -438,7 +443,7 @@ void talk_function::give_all_aid( npc &p, Character &player_character )
 
 void talk_function::repair_bionic_limbs( npc &p )
 {
-    repair_bionic_limbs( p, get_player_character() );
+    repair_bionic_limbs( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
@@ -479,7 +484,7 @@ void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
 
 void talk_function::buy_haircut( npc &p )
 {
-    buy_haircut( p, get_player_character() );
+    buy_haircut( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::buy_haircut( npc &p, Character &player_character )
@@ -491,7 +496,7 @@ void talk_function::buy_haircut( npc &p, Character &player_character )
 
 void talk_function::buy_shave( npc &p )
 {
-    buy_shave( p, get_player_character() );
+    buy_shave( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::buy_shave( npc &p, Character &player_character )
@@ -503,7 +508,7 @@ void talk_function::buy_shave( npc &p, Character &player_character )
 
 void talk_function::morale_chat_activity( npc &p )
 {
-    morale_chat_activity( p, get_player_character() );
+    morale_chat_activity( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::morale_chat_activity( npc &p, Character &player_character )
@@ -518,14 +523,15 @@ bool npc_trading::pay_npc( npc &np, Character &payer, int cost )
         op.owed -= cost;
         return true;
     }
-    if( &payer == &get_avatar() && &op != &np.op_of_u && np.op_of_u.owed >= cost ) {
+    avatar &active_avatar = ( payer.world() != nullptr ? payer.world()->u() : g->runtime().u() );
+    if( &payer == &active_avatar && &op != &np.op_of_u && np.op_of_u.owed >= cost ) {
         np.op_of_u.owed -= cost;
         return true;
     }
     if( cost <= 0 && np.will_exchange_items_freely() ) {
         return true;
     }
-    if( &payer != &get_avatar() ) {
+    if( &payer != &active_avatar ) {
         return false;
     }
     return npc_trading::trade( np, cost, _( "Pay:" ) );
@@ -533,5 +539,6 @@ bool npc_trading::pay_npc( npc &np, Character &payer, int cost )
 
 bool npc_trading::pay_npc( npc &np, int cost )
 {
-    return pay_npc( np, get_player_character(), cost );
+    return pay_npc( np, ( np.world() != nullptr ? np.world()->player() : g->runtime().player() ),
+                    cost );
 }

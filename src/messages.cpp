@@ -257,7 +257,7 @@ class messages_impl
 
         void modify_msg_with_exclamations( std::string &msg, game_message_type const type ) {
             // add smileys to messages if the player is high on weed
-            Character *p_char = &get_player_character();
+            Character *p_char = &g->runtime().player();
             if( !p_char->has_effect( effect_weed_high ) ) {
                 return;
             }

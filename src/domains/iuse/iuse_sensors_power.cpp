@@ -270,7 +270,8 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
     }
 
     sounds::sound( pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
-    if( !ccb::domains::character::can_hear( get_avatar(),  pos, 6 ) ) {
+    if( !ccb::domains::character::can_hear( ( ( p != nullptr &&
+            p->world() != nullptr ) ? p->world()->u() : g->runtime().u() ),  pos, 6 ) ) {
         // can not hear it, but may have alarmed other creatures
         return 0;
     }
@@ -587,8 +588,9 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
         return std::nullopt;
     }
     const tripoint_bub_ms pos_bub = target_map( p ).get_bub( tripoint_abs_ms(
-        pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
-    const tripoint_rel_ms delta = pos_bub - get_player_character().pos_bub();
+            pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
+    const tripoint_rel_ms delta = pos_bub - ( ( p != nullptr &&
+        p->world() != nullptr ) ? p->world()->player() : g->runtime().player() ).pos_bub();
 
     monster *const hologram = g->place_critter_at( mon_hologram, pos_bub );
     if( !hologram ) {

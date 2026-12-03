@@ -149,7 +149,8 @@ static activity_reason_info vehicle_work_can_do( map &here, const activity_id &,
         }
         return std::nullopt;
     };
-    if( const auto blocked = check_character( get_avatar() ) ) {
+    if( const auto blocked = check_character( you.world() != nullptr ? you.world()->u() :
+        g->runtime().u() ) ) {
         return activity_reason_info::fail( *blocked );
     }
     for( const npc &other : g->all_npcs() ) {

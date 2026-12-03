@@ -17,6 +17,7 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "character_action_guard.h"
 #include "clzones.h"
 #include "construction.h"
@@ -536,7 +537,8 @@ bool read_activity_actor::npc_read( npc &learner )
     // NPCs don't need to identify the book or learn recipes yet.
     // NPCs don't read to other NPCs yet.
     const bool display_messages = learner.get_fac_id() == faction_your_followers &&
-                                  get_player_character().sees( here, learner );
+                                  ( learner.world() != nullptr ? learner.world()->player() : g->runtime().player() ).sees( here,
+                                      learner );
 
     const int book_fun = ccb::domains::character::book_fun_for( learner,  *book, learner );
     if( book_fun != 0 ) {
@@ -716,7 +718,7 @@ std::string read_activity_actor::get_progress_message( const player_activity & )
         return std::string();
     }
 
-    Character &you = get_player_character();
+    Character &you = g->runtime().player();
     const cata::value_ptr<islot_book> &islotbook = book->type->book;
     const skill_id &skill = islotbook->skill;
 

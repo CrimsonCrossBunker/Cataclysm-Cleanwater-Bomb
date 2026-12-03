@@ -254,7 +254,11 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
     ( dialogue const & d ) {
         Character *target;
         if( global ) {
-            target = &get_player_character();
+            const Creature *actor_creature = d.has_actor( is_npc ) ? d.actor( is_npc )->get_creature() :
+                                             ( d.has_actor( false ) ? d.actor( false )->get_creature() : nullptr );
+            target = &( ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                        ? actor_creature->world()->player()
+                        : g->runtime().player() );
         } else {
             target = d.actor( is_npc )->get_character();
         }
@@ -424,7 +428,9 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
             run_eoc_vector( false_eocs, d );
             return;
         } else if( d.actor( true )->get_npc() != nullptr ) {
-            get_avatar().control_npc( *d.actor( true )->get_npc() );
+            npc *target_npc = d.actor( true )->get_npc();
+            ( target_npc->world() != nullptr ? target_npc->world()->u() : g->runtime().u() ).control_npc(
+                *target_npc );
         }
         run_eoc_vector( true_eocs, d );
     };
@@ -433,7 +439,7 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
 talk_effect_fun_t::func f_take_control_menu()
 {
     return []( dialogue const &/* d */ ) {
-        get_avatar().control_npc_menu();
+        g->runtime().u().control_npc_menu();
     };
 }
 
@@ -620,7 +626,8 @@ talk_effect_fun_t::func f_wants_to_talk( bool is_npc )
             if( p->get_attitude() == NPCATT_TALK ) {
                 return;
             }
-            if( p->sees( here, get_player_character() ) ) {
+            if( p->sees( here, ( here.world() != nullptr ? here.world()->player() :
+                                 g->runtime().player() ) ) ) {
                 add_msg( _( "%s wants to talk to you." ), p->get_name() );
             }
             p->set_attitude( NPCATT_TALK );

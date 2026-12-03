@@ -197,8 +197,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
     const npc *you_npc = you.as_npc();
     const bool is_owned_by_player =
         is_owned_by( you ) || ( you_npc != nullptr && !ccb::domains::character::is_player_controlled( you ) &&
-                                is_owned_by( get_avatar() ) &&
-                                you_npc->is_friendly( get_avatar() ) );
+                                is_owned_by( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+                                you_npc->is_friendly( world() != nullptr ? world()->u() : g->runtime().u() ) );
     // the vehicle is yours, that's fine.
     if( is_owned_by_player ) {
         return true;

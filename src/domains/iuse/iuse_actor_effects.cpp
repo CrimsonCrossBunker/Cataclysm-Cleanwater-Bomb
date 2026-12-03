@@ -118,6 +118,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const itype_id itype_syringe( "syringe" );
@@ -184,7 +186,7 @@ void consume_drug_iuse::info( const item &, std::vector<iteminfo> &dump ) const
 {
     const std::string vits = enumerate_as_string( vitamins.begin(), vitamins.end(),
     []( const decltype( vitamins )::value_type & v ) {
-        const time_duration rate = get_player_character().vitamin_rate( v.first );
+        const time_duration rate = g->runtime().player().vitamin_rate( v.first );
         if( rate <= 0_turns ) {
             return std::string();
         }

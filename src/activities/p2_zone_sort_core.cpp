@@ -72,7 +72,7 @@ void zone_sort_activity_actor::update_other_activity_items()
             }
         }
     }
-    for( const item_location &target : get_player_character().mind().activity.targets ) {
+    for( const item_location &target : g->runtime().player().mind().activity.targets ) {
         other_activity_items.push_back( target );
     }
 }

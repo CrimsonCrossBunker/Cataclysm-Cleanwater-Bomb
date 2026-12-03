@@ -35,7 +35,7 @@ npc::need_result npc::execute_go_to_sleep()
     if( plan.active() ) {
         const tripoint_bub_ms t = here.get_bub( plan.target );
         if( t != pos_bub() ) {
-            const Character &leader = get_player_character();
+            const Character &leader = world() != nullptr ? world()->player() : g->runtime().player();
             const bool outside_team = is_player_ally() && attitude == NPCATT_FOLLOW &&
                                       !leader.body_state().in_vehicle &&
                                       ( t.z() != leader.posz() || rl_dist( t, leader.pos_bub() ) > 6 );
@@ -68,7 +68,7 @@ npc::need_result npc::execute_go_to_sleep()
     }
 
     const tripoint_bub_ms target_bub = here.get_bub( plan.target );
-    const Character &player_character = get_player_character();
+    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
 
     // At target: perform the sleep action.
     if( pos_bub() == target_bub ) {

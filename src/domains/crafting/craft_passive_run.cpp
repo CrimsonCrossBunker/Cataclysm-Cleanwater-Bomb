@@ -49,6 +49,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -290,11 +292,12 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
             fire_step_complete_distraction( completion_msg, flavor_msg, loc );
             return;
         }
-        const bool was_on_craft = activity_targets_loc( get_avatar(), loc );
+        const bool was_on_craft = activity_targets_loc( g->runtime().u(), loc );
         // A liquid result has no non-interactive home: auto-finalizing pops a pour
         // prompt while the player is away.  Park for explicit collection.  NPCs
         // finalize silently (handle_npc_liquid).
-        const bool crafter_is_avatar = ccb::domains::items::get_crafter_id( craft ) == get_avatar().getID();
+        const bool crafter_is_avatar = ccb::domains::items::get_crafter_id( craft ) ==
+                                       g->runtime().u().getID();
         if( crafter_is_avatar && recipe_result_is_liquid( rec ) ) {
             park_craft_for_collection( craft );
             if( !was_on_craft ) {
@@ -322,7 +325,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         next_crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
         if( next_crafter == nullptr && !ccb::domains::items::get_crafter_id( craft ).is_valid() ) {
             // A craft with no crafter recorded can only be the avatar's.
-            next_crafter = &get_avatar();
+            next_crafter = &g->runtime().u();
             ccb::domains::items::set_crafter_id( craft,  next_crafter->getID() );
         }
         if( next_crafter == nullptr ) {

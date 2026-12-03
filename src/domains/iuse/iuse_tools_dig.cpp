@@ -303,7 +303,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
 
 static void start_construction_from_groups( const std::vector<construction_group_str_id> &groups )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
     auto valid_pair = ccb::internal::crafting_split::valid_constructions_near_player(
                           groups, total_inv, player_character );

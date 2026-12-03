@@ -9,6 +9,7 @@
 #include "crafting.h"
 #include "inventory.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "requirements.h"
 #include "type_id.h"

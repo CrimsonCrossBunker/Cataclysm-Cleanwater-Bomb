@@ -235,7 +235,7 @@ std::string build_overmap_sync( remote_player_session &recipient )
     }
     const npc *const remote = mp_remote_actor( recipient );
     const bool regional = remote && !remote_actor_map( recipient, *remote ).is_reality_bubble();
-    const tripoint_abs_omt center = regional ? remote->pos_abs_omt() : get_avatar().pos_abs_omt();
+    const tripoint_abs_omt center = regional ? remote->pos_abs_omt() : g->runtime().u().pos_abs_omt();
     const int host_z = center.z();
     int client_z = host_z;
     if( remote ) {
@@ -387,7 +387,9 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
 
     // Which floors to sync this turn: the host's, plus the client's if its proxy
     // is on a different one.
-    const int host_z = terrain.is_reality_bubble() ? get_avatar().posz() : origin.z();
+    const int host_z = terrain.is_reality_bubble() ?
+                       ( terrain.world() != nullptr ? terrain.world()->u() : g->runtime().u() ).posz() :
+                       origin.z();
     int client_z = host_z;
     const npc *remote = mp_remote_actor( recipient );
     if( remote ) {
@@ -541,7 +543,7 @@ void apply_overmap_sync_msg( const std::string &msg )
         if( queued > 0 ) {
             overmapbuffer &omb = *g->runtime().overmaps();
             constexpr int PRIO_R = 16;   // omts around the avatar to apply now
-            const tripoint_abs_omt ao = get_avatar().pos_abs_omt();
+            const tripoint_abs_omt ao = g->runtime().u().pos_abs_omt();
             const int x0 = std::max( o.x, ao.x() - PRIO_R );
             const int x1 = std::min( o.x + w - 1, ao.x() + PRIO_R );
             const int y0 = std::max( o.y, ao.y() - PRIO_R );

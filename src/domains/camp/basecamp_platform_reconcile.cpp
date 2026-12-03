@@ -7,10 +7,12 @@
 #include <vector>
 
 #include "avatar.h"
+#include "character.h"
 #include "faction.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "npc.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::camp_split;
 
@@ -71,8 +73,10 @@ bool reconcile_task_manager(
 {
     Character *manager = nullptr;
     npc_ptr manager_npc;
-    if( g != nullptr && get_avatar().getID() == task.manager ) {
-        manager = &get_avatar();
+    avatar *pc = camp.world() != nullptr ? &camp.world()->u() :
+                 ( g != nullptr ? &g->runtime().u() : nullptr );
+    if( pc != nullptr && pc->getID() == task.manager ) {
+        manager = pc;
     } else {
         const basecamp_platform_actor_lookup_result manager_lookup =
             lookup_reconcile_actor( lookup, task.manager );

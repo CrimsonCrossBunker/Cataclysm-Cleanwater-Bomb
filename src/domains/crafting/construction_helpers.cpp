@@ -115,7 +115,7 @@ bool has_pre_terrain( const construction &con )
         return true;
     }
 
-    const Character &player_character = get_player_character();
+    const Character &player_character = g->runtime().player();
     const map &here = ( player_character.world() != nullptr &&
                         player_character.world()->active_map_context() != nullptr ) ?
                       player_character.world()->current_map() : g->runtime().current_map();
@@ -135,7 +135,7 @@ void load_available_constructions( std::vector<construction_group_str_id> &avail
     cat_available.clear();
     available.clear();
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     for( const construction &it : get_constructions() ) {
         if( !it.on_display || it.is_blacklisted() ) {
             continue;
@@ -216,7 +216,7 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
 
 bool can_construct( const construction &con )
 {
-    const Character &player_character = get_player_character();
+    const Character &player_character = g->runtime().player();
     const map &here = ( player_character.world() != nullptr &&
                         player_character.world()->active_map_context() != nullptr ) ?
                       player_character.world()->current_map() : g->runtime().current_map();

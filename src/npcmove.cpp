@@ -622,7 +622,7 @@ void npc::move()
                    ai_cache.danger, *confident_range_cache );
     debug_log_npc_needs_bt( *this );
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const Character *leader = is_walking_with() ? follower_leader() : &player_character;
     if( !is_enemy() && guaranteed_hostile() && sees( here, player_character ) ) {
         if( is_player_ally() ) {

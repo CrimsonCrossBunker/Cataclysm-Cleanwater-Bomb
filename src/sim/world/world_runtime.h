@@ -248,6 +248,12 @@ class WorldRuntime
         Character *primary_character() const noexcept {
             return services_.primary_character;
         }
+        ::avatar &u() const noexcept {
+            return *services_.primary_avatar;
+        }
+        Character &player() const noexcept {
+            return *services_.primary_character;
+        }
         viewer *player_view() const noexcept {
             return services_.player_view;
         }

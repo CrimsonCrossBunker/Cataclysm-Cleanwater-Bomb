@@ -6,6 +6,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -24,7 +25,8 @@ bool npc::wants_to_sell( const item_location &it ) const
 
 ret_val<void> npc::wants_to_sell( const item_location &it, int at_price ) const
 {
-    return wants_to_sell( it, at_price, get_player_character() );
+    return wants_to_sell( it, at_price, world() != nullptr ? world()->player() :
+                          g->runtime().player() );
 }
 
 ret_val<void> npc::wants_to_sell( const item_location &it, const int at_price,
@@ -64,7 +66,8 @@ bool npc::wants_to_buy( const item &it ) const
 
 ret_val<void> npc::wants_to_buy( const item &it, int at_price ) const
 {
-    return wants_to_buy( it, at_price, get_player_character() );
+    return wants_to_buy( it, at_price, world() != nullptr ? world()->player() :
+                         g->runtime().player() );
 }
 
 ret_val<void> npc::wants_to_buy( const item &it, const int at_price,

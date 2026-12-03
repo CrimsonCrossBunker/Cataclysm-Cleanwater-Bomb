@@ -333,7 +333,7 @@ sol::table world_bounds( sol::this_state lua )
 {
     map &here = g->runtime().current_map();
     const int size = here.getmapsize() * SEEX;
-    const int z = get_avatar().pos_bub().z();
+    const int z = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub().z();
     const tripoint_abs_ms minimum =
         here.get_abs( tripoint_bub_ms( 0, 0, z ) );
     const tripoint_abs_ms maximum =

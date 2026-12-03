@@ -4,6 +4,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -642,7 +643,7 @@ void ccb::domains::items::gun_info( const item &item_self, const item *mod, std:
     if( !resolve_gun_info_ammo( item_self, mod, info, parts, tmp, loaded_mod, curammo ) ) {
         return;
     }
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     append_gun_damage_and_range_info( mod, loaded_mod, gun, curammo, player_character, info, parts );
     append_gun_handling_info( mod, loaded_mod, tmp, skill, player_character, info, parts );
     append_gun_magazine_capacity_info( item_self, mod, info, parts );

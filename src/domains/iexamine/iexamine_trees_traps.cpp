@@ -438,7 +438,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
 
 void trap::examine( const tripoint_bub_ms &examp ) const
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     map &here = target_map( player_character );
 
     // If the player can't see the trap, they can't interact with it.

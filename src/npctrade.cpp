@@ -541,15 +541,15 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     //               np.volume_carried() - np.volume_capacity() );
     ccb::domains::character::drop_invalid_inventory( np );
 
+    avatar &player = np.world() != nullptr ? np.world()->u() : g->runtime().u();
     trade_run_result trade_result;
-    ccb::sim::prompts::run_trade_ui( get_avatar(), np, cost, deal, trade_result );
+    ccb::sim::prompts::run_trade_ui( player, np, cost, deal, trade_result );
 
     if( !trade_result.traded ||
         !valid_selection( trade_result.items_you, trade_result.items_trader ) ) {
         return false;
     }
 
-    avatar &player = get_avatar();
     exchange_goods( player, np, trade_result.items_you, trade_result.items_trader );
     if( !np.will_exchange_items_freely() ) {
         player.identity().cash -= trade_result.delta_bank;

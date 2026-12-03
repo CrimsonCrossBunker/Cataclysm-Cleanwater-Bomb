@@ -89,6 +89,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -572,7 +573,7 @@ int ccb::domains::items::get_to_hit( const item &item_self )
 
 int ccb::domains::items::get_min_str( const item &item_self )
 {
-    const Character &p = get_player_character();
+    const Character &p = g->runtime().player();
     if( item_self.type->gun ) {
         // Installed turrets are supported by their mount. part_to_item clears
         // VEHICLE on removal, restoring the handheld strength requirement.

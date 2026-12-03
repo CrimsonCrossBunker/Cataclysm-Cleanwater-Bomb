@@ -356,7 +356,8 @@ Character::moncam_cache_t ccb::domains::character::get_active_moncams( const Cha
     for( monster const &mon : g->all_monsters() ) {
         for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams( char_self ) ) {
             if( mon.type->id == moncam.first && mon.friendly != 0 &&
-                rl_dist( get_avatar().pos_abs(), mon.pos_abs() ) < moncam.second ) {
+                rl_dist( ( char_self.world() != nullptr ? char_self.world()->u() :
+                           g->runtime().u() ).pos_abs(), mon.pos_abs() ) < moncam.second ) {
                 ret.insert( { &mon, mon.pos_abs() } );
             }
         }

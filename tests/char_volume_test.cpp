@@ -2,6 +2,7 @@
 
 #include "cata_catch.h"
 #include "character.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "type_id.h"
 #include "units.h"

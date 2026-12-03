@@ -14,6 +14,7 @@
 #include "item_pocket.h"
 #include "item_tname.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "pocket_type.h"
 #include "ret_val.h"

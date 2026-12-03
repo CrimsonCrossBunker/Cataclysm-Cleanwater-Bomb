@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -26,7 +27,7 @@ static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &cr
         return can_craft_recipe_cache.at( r );
     }
     can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory(
-                                    &get_player_character(), crafting_inv,
+                                    &g->runtime().player(), crafting_inv,
                                     r->get_component_filter(), 1, craft_flags::stop_on_failure );
     return can_craft_recipe_cache.at( r );
 }
@@ -261,7 +262,8 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
             info.emplace_back( "DESCRIPTION", _( "You know of nothing you could craft with it." ) );
         } else {
             std::vector<std::string> crafts;
-            scoped_provider_quality_cache qualities( get_player_character().crafting_inventory() );
+            scoped_provider_quality_cache qualities( ( player_character.world() != nullptr ?
+                    player_character.world()->player() : g->runtime().player() ).crafting_inventory() );
             crafts.reserve( item_recipes.size() );
             for( const recipe *r : item_recipes ) {
                 const bool can_make = can_craft_recipe( r, crafting_inv );
@@ -350,7 +352,7 @@ void ccb::domains::items::final_info( const item &item_self, std::vector<iteminf
         return;
     }
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
 
     if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
         && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {

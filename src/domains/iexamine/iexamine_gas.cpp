@@ -134,6 +134,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -240,7 +241,7 @@ static int findBestGasDiscount( Character &you )
 
 static std::string str_to_illiterate_str( std::string s )
 {
-    if( !get_player_character().has_trait( trait_ILLITERATE ) ) {
+    if( !g->runtime().player().has_trait( trait_ILLITERATE ) ) {
         return s;
     } else {
         for( char &i : s ) {

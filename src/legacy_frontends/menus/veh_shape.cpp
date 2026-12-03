@@ -14,6 +14,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "localized_comparator.h"
 #include "map.h"

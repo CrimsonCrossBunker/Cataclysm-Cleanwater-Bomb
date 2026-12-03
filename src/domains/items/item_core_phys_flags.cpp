@@ -106,6 +106,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );
@@ -490,7 +493,8 @@ int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const
 
     // If tool has charged qualities and enough charge to use at least once
     // (using ammo_remaining() with player character to include bionic/UPS power)
-    if( !item_self.type->charged_qualities.empty() && ccb::domains::items::ammo_sufficient( item_self,  &get_player_character() ) ) {
+    if( !item_self.type->charged_qualities.empty() &&
+        ccb::domains::items::ammo_sufficient( item_self, &g->runtime().player() ) ) {
         // see if any charged qualities are better than the current one
         for( const auto &quality : item_self.type->charged_qualities ) {
             if( quality.first == id ) {

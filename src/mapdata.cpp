@@ -26,6 +26,7 @@
 #include "enum_conversions.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -39,6 +40,7 @@
 #include "options.h"
 #include "output.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -612,7 +614,7 @@ void map_furn_deconstruct_info::load( const JsonObject &jo, const bool was_loade
 std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
         &ter_furn ) const
 {
-    Character &who = get_avatar();
+    Character &who = g->runtime().u();
     std::string ret;
     bool will_practice_skill = !!skill && who.get_skill_level( skill->id ) >= skill->min &&
                                who.get_skill_level( skill->id ) < skill->max;
@@ -1066,7 +1068,8 @@ std::vector<std::string> map_data_common_t::extended_description() const
 
     if( has_any_harvest( harvest_by_season ) ) {
         tmp.emplace_back( "--" );
-        int player_skill = ccb::domains::character::get_greater_skill_or_knowledge_level( get_player_character(),  skill_survival );
+        int player_skill = ccb::domains::character::get_greater_skill_or_knowledge_level(
+                               g->runtime().player(), skill_survival );
         tmp.emplace_back( _( "You could harvest the following things from it:" ) );
         // Group them by identical ids to avoid repeating same blocks of data
         // First, invert the mapping: season->id to id->seasons

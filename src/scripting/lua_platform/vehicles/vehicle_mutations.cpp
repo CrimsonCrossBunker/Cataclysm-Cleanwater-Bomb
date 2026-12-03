@@ -63,7 +63,8 @@ sol::table is_player_controlling_vehicle(
                       g->runtime().current_map();
     return make_game_value_result(
                state, sol::make_object(
-                   state, entry->player_in_control( here, get_avatar() ) ) );
+                   state, entry->player_in_control( here,
+                           ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) ) );
 }
 
 vehicle_spawn_options read_vehicle_spawn_options(
@@ -390,7 +391,7 @@ sol::table list_loaded_vehicles(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )
 {
-    tripoint_abs_ms center_abs = get_avatar().pos_abs();
+    tripoint_abs_ms center_abs = g->runtime().u().pos_abs();
     std::optional<int> radius;
     std::optional<int> z_min;
     std::optional<int> z_max;

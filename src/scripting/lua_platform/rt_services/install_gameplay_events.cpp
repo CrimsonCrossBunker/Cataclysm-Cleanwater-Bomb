@@ -544,7 +544,7 @@ void install_environment_tile_queries( sol::table &environment,
         }
         return !here.is_outside( bub );
     } );
-    environment.set_function( "safe_mode_dangerous", [require_read](
+    environment.set_function( "safe_mode_dangerous", [weak, require_read](
     const std::string & direction ) {
         require_read();
         const std::optional<cardinal_direction> dir =
@@ -553,7 +553,10 @@ void install_environment_tile_queries( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.safe_mode_dangerous requires a valid cardinal direction" );
         }
-        return get_avatar().get_mon_visible().dangerous[
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return ( ( owner &&
+                   owner->world_runtime != nullptr ) ? owner->world_runtime->u() :
+                 g->runtime().u() ).get_mon_visible().dangerous[
                    static_cast<int>( *dir )];
     } );
 }

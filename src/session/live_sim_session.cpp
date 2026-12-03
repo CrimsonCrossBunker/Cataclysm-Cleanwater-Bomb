@@ -33,7 +33,7 @@ Character *resolve_live_character( const protocol::actor_handle actor )
     if( !cid.is_valid() ) {
         return nullptr;
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     if( you.getID() == cid ) {
         return you.is_dead_state() ? nullptr : &you;
     }
@@ -55,7 +55,7 @@ void live_sim_session::sync()
     if( g == nullptr ) {
         return;
     }
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     const character_id avatar_id = you.getID();
     if( !avatar_id.is_valid() ) {
         return;

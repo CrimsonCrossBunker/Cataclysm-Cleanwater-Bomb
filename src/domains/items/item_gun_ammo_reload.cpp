@@ -84,6 +84,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const ammotype ammo_plutonium( "plutonium" );
 
@@ -567,8 +569,9 @@ item_location reload_item_at( item_location root, const std::vector<size_t> &pat
 
 bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, std::vector<item> &drops )
 {
-    const Creature *source = get_player_character().get_faction()->id == item_self.runtime_state().owner
-                             ? &get_player_character()
+    Character &player_character = g->runtime().player();
+    const Creature *source = player_character.get_faction()->id == item_self.runtime_state().owner
+                             ? &player_character
                              : nullptr;
     if( item_self.type->explosion.power >= 0 ) {
         explosion_handler::explosion( source, p, item_self.type->explosion );

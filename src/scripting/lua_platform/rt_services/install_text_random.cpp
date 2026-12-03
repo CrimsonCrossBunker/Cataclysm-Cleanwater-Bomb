@@ -407,7 +407,10 @@ void install_text_service( sol::state &lua, sol::table &services,
             speaker == nullptr ? nullptr : get_const_talker_for( *speaker ),
             interlocutor == nullptr ? nullptr : get_const_talker_for( *interlocutor ), {}, context_values );
         const std::unique_ptr<const_talker> default_participant = use_avatar_fallback ?
-            get_const_talker_for( get_avatar() ) : std::make_unique<const_talker>();
+            get_const_talker_for( ( ( speaker != nullptr &&
+                                      speaker->world() != nullptr ) ? speaker->world()->u() : ( ( interlocutor != nullptr &&
+                                          interlocutor->world() != nullptr ) ? interlocutor->world()->u() : g->runtime().u() ) ) ) :
+            std::make_unique<const_talker>();
         std::string expanded = text;
         parse_tags(
             expanded, dialogue_context.has_alpha ?
@@ -432,12 +435,15 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
     const auto &require_write = ctx.require_write;
 
     sol::table lore = lua.create_table();
-    lore.set_function( "knows_snippet", [require_read]( const std::string & id ) {
+    lore.set_function( "knows_snippet", [weak, require_read]( const std::string & id ) {
         require_read();
         require_snippet_key( id, "services.lore.knows_snippet" );
-        return get_avatar().has_seen_snippet( snippet_id( id ) );
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return ( ( owner &&
+                   owner->world_runtime != nullptr ) ? owner->world_runtime->u() : g->runtime().u() ).has_seen_snippet(
+                   snippet_id( id ) );
     } );
-    lore.set_function( "remember_snippet", [require_write]( const std::string & id ) {
+    lore.set_function( "remember_snippet", [weak, require_write]( const std::string & id ) {
         require_write();
         require_snippet_key( id, "services.lore.remember_snippet" );
         const snippet_id native_id( id );
@@ -445,15 +451,19 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
             throw std::invalid_argument(
                 "services.lore.remember_snippet requires an existing identified snippet or the native null id" );
         }
-        avatar &player = get_avatar();
+        const std::shared_ptr<runtime> owner = weak.lock();
+        avatar &player = ( ( owner &&
+                             owner->world_runtime != nullptr ) ? owner->world_runtime->u() : g->runtime().u() );
         const bool known = player.has_seen_snippet( native_id );
         player.add_snippet( native_id );
         return !known;
     } );
-    lore.set_function( "known_snippets", [require_read]( sol::this_state state ) {
+    lore.set_function( "known_snippets", [weak, require_read]( sol::this_state state ) {
         require_read();
         sol::state_view lua_state( state );
-        const std::set<snippet_id> &known = get_avatar().get_snippets();
+        const std::shared_ptr<runtime> owner = weak.lock();
+        const std::set<snippet_id> &known = ( ( owner &&
+                                                owner->world_runtime != nullptr ) ? owner->world_runtime->u() : g->runtime().u() ).get_snippets();
         sol::table result = lua_state.create_table(
                                 static_cast<int>( known.size() ), 0 );
         std::size_t index = 0;
@@ -477,15 +487,15 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
             throw std::invalid_argument(
                 "services.messages audible message exceeds its native string limit" );
         }
-        avatar &player = get_avatar();
+        const std::shared_ptr<runtime> owner = weak.lock();
+        if( !owner ) {
+            throw std::runtime_error( "stale Platform runtime" );
+        }
+        avatar &player = ( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() );
         if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
             return false;
         }
         if( from_outdoors ) {
-            const std::shared_ptr<runtime> owner = weak.lock();
-            if( !owner ) {
-                throw std::runtime_error( "stale Platform runtime" );
-            }
             const map &here = ( owner->world_runtime != nullptr &&
                                 owner->world_runtime->active_map_context() != nullptr )
                               ? owner->world_runtime->current_map()

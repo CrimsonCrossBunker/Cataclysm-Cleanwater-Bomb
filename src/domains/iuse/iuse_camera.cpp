@@ -202,7 +202,7 @@ static void collect_camera_figures_and_env(
         std::string pronoun_gender;
         Creature *creature;
         if( mon && mon->has_effect( effect_ridden ) ) {
-            guy = &get_avatar();
+            guy = &( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
             description_figures_appearance[mon->name()] = "\"" + mon->type->get_description() + "\"";
         }
         if( guy ) {

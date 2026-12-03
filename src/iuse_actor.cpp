@@ -122,6 +122,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const material_id material_bone( "bone" );
 static const material_id material_chitin( "chitin" );
@@ -284,7 +285,10 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_titled_menu_into( get_avatar(), _( "Inscribe which item?" ), {}, loc );
+    ccb::sim::prompts::inv_titled_menu_into( ( ( p != nullptr &&
+            p->world() != nullptr ) ? p->world()->u() : ( ( here != nullptr &&
+                    here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ) ),
+            _( "Inscribe which item?" ), {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "Never mind." ) );
         return std::nullopt;
@@ -323,7 +327,7 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
     }
     dump.emplace_back( "DESCRIPTION", message );
     dump.emplace_back( "DESCRIPTION", _( "Spells Contained:" ) );
-    avatar &pc = get_avatar();
+    avatar &pc = g->runtime().u();
     for( const std::string &sp_id_str : spells ) {
         const spell_id sp_id( sp_id_str );
         std::string spell_text = sp_id->name.translated();

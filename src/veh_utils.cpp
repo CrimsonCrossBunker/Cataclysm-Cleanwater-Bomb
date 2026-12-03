@@ -417,7 +417,9 @@ bool veh_menu::query()
         return false;
     }
     const veh_menu_item &chosen = items[static_cast<size_t>( res.selected_index )];
-    if( chosen._check_theft && !veh.handle_potential_theft( get_player_character() ) ) {
+    if( chosen._check_theft &&
+        !veh.handle_potential_theft( veh.world() != nullptr ? veh.world()->player() :
+                                     g->runtime().player() ) ) {
         return false;
     }
     if( !chosen._on_submit ) {

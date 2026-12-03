@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail
 {
@@ -21,7 +22,7 @@ std::optional<bool> invoke_widget_condition_handler(
         return std::nullopt;
     }
     sol::table payload = platform_callback_payload( *owner, {
-        { "avatar", static_cast<const Character *>( &get_avatar() ) },
+        { "avatar", static_cast<const Character *>( &( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() ) ) },
         { "widget", std::string( widget_id_value ) },
         { "clause", std::string( clause_id ) },
         { "bodypart", std::string( bodypart ) }

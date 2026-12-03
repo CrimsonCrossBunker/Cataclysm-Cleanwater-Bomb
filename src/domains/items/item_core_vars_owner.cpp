@@ -114,6 +114,7 @@
 #include "domains/game/sim_world.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 
 static const material_id material_wool( "wool" );
@@ -561,7 +562,7 @@ std::optional<nc_color> color_for_book_item(
 
 nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const Character *const ch )
 {
-    const Character &player_character = ch ? *ch : get_player_character();
+    const Character &player_character = ch ? *ch : g->runtime().player();
 
     // Only item not otherwise colored gets colored as favorite
     const nc_color base = item_self.is_favorite ? c_white : c_light_gray;
@@ -660,7 +661,7 @@ void ccb::domains::items::on_pickup( item &item_self,  Character &p )
         return;
     }
     // if game is loaded - don't want ownership assigned during char creation
-    if( get_player_character().getID().is_valid() ) {
+    if( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
     item_self.get_contents().on_pickup( p, (&item_self) );

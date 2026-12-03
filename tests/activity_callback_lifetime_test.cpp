@@ -14,6 +14,7 @@
 #include "event_subscriber.h"
 #include "game.h"
 #include "json.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "npc.h"
 #include "player_activity.h"

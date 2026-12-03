@@ -43,7 +43,8 @@ bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
     // Only allow allies to sleep in your vehicle
     if( !is_player_ally() ) {
         const optional_vpart_position vp = here.veh_at( p );
-        if( vp && vp->vehicle().is_owned_by( get_player_character() ) ) {
+        if( vp && vp->vehicle().is_owned_by( world() != nullptr ? world()->player() :
+                                             g->runtime().player() ) ) {
             return false;
         }
     }
@@ -210,7 +211,7 @@ void npc::mug_player( Character &mark )
         return;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const bool u_see = player_character.sees( here, *this ) || player_character.sees( here, mark );
     if( mark.identity().cash > 0 ) {
         if( !is_hallucination() ) { // hallucinations can't take items
@@ -403,7 +404,7 @@ void npc::reach_omt_destination()
         guard_pos = pos_abs();
         goal = no_goal_point;
         if( is_player_ally() ) {
-            Character &player_character = get_player_character();
+            Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
             talk_function::assign_guard( *this );
             if( rl_dist( player_character.pos_bub(), pos_bub() ) > SEEX * 2 ) {
                 if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO, true ) &&

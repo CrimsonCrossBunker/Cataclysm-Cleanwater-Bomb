@@ -358,7 +358,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( test_mode ) {
         switch( test_mode_spilling_action ) {
             case test_mode_spilling_action_t::spill_all:
@@ -565,7 +565,8 @@ bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = here.world() != nullptr ? here.world()->player() :
+                                  g->runtime().player();
     const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
         fill_liquid_activity_actor actor;
         if( liquid.where() == item_location::type::vehicle )
@@ -608,7 +609,8 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( source_veh != nullptr && source_veh->world() != nullptr ) ?
+                                  source_veh->world()->player() : g->runtime().player();
     const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
         fill_liquid_activity_actor actor;
         if( source_veh != nullptr )
@@ -729,7 +731,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
         return target;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
 
     ccb::sim::prompts::PromptMenuConfig cfg;
 

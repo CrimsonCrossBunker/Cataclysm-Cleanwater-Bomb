@@ -342,7 +342,7 @@ persistent_task load_persistent_task(
     }
     task.payload = read_typed_values( task_json.get_object( "payload" ) );
     if( task.owner == "character" && !task.state_character_id ) {
-        task.state_character_id = task.actor_character_id.value_or( get_avatar().getID() );
+        task.state_character_id = task.actor_character_id.value_or( g->runtime().u().getID() );
     }
     task_json.allow_omitted_members();
     return task;

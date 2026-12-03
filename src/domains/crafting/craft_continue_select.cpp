@@ -29,6 +29,7 @@
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "mp_client_conn.h"
+#include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -48,6 +49,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +104,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -561,7 +564,8 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
         return selected;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
+                                  g->runtime().player();
     const bool is_food = rec != nullptr && static_cast<bool>( rec->result()->comestible );
     const bool remove_raw = rec != nullptr && ( rec->hot_result() || rec->removes_raw() );
 

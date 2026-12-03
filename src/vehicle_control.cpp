@@ -25,6 +25,7 @@
 #include "input_enums.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "veh_type.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
@@ -348,7 +349,8 @@ Character *vehicle_operator( const vehicle &target, map &here )
     if( empty( target.get_avail_parts( "REMOTE_CONTROLS" ) ) ) {
         return nullptr;
     }
-    Character &avatar = get_player_character();
+    Character &avatar = ( target.world() != nullptr ? target.world()->player() :
+                          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
     if( !avatar.is_dead_state() && resolve_remote_vehicle( avatar, here ) == &target ) {
         return &avatar;
     }

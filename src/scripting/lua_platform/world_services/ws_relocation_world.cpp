@@ -109,7 +109,7 @@ static sol::table travel_to_dimension(
     std::vector<npc *> travellers;
     if( options.npc_travel_radius > 0 &&
         options.npc_travel_filter != "none" ) {
-        avatar &player = get_avatar();
+        avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
         const int radius = options.npc_travel_radius;
         const std::string filter = options.npc_travel_filter;
         travellers = g->get_npcs_if( [&player, radius, filter]( const npc & candidate ) {
@@ -129,7 +129,7 @@ static sol::table travel_to_dimension(
     std::vector<item_location> items;
     std::optional<tripoint_bub_ms> item_center;
     if( options.item_travel_radius >= 0 ) {
-        item_center = get_avatar().pos_bub( here );
+        item_center = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here );
         for( const tripoint_bub_ms &position : here.points_in_radius(
                  *item_center, options.item_travel_radius ) ) {
             for( item &entry : here.i_at( position ) ) {
@@ -141,7 +141,7 @@ static sol::table travel_to_dimension(
     vehicle *vehicle_to_take = nullptr;
     if( options.take_vehicle ) {
         const optional_vpart_position vehicle_position = here.veh_at(
-                get_avatar().pos_bub( here ) );
+                ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here ) );
         if( !vehicle_position ) {
             return make_game_error_result( state, {
                 "no_vehicle",
@@ -239,7 +239,7 @@ static sol::table relocate_local(
     map &here = require_active_map( api_name );
     const tripoint_bub_ms destination = require_loaded_position(
                                             here, requested_position, api_name );
-    avatar &player = get_avatar();
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     sol::state_view state( lua );
     if( destination == player.pos_bub( here ) ) {
         return relocation_snapshot( state, false );
@@ -382,11 +382,12 @@ void register_relocation_world_services(
         constexpr std::string_view api_name = "services.relocation.teleport_deceased_avatar";
         require_write();
         authorize_relocation( api_name );
-        if( !has_avatar_death_callback() || !get_avatar().is_dead_state() ) {
+        avatar &player = g->runtime().u();
+        if( !has_avatar_death_callback() || !player.is_dead_state() ) {
             throw std::runtime_error( "services.relocation.teleport_deceased_avatar requires avatar_death" );
         }
         const character_teleport_options options = read_character_teleport_options( requested, api_name );
-        return perform_creature_teleport( get_avatar(), require_absolute_ms( position, api_name ),
+        return perform_creature_teleport( player, require_absolute_ms( position, api_name ),
                                           options, api_name ).accepted;
     } );
 }

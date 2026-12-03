@@ -32,8 +32,9 @@ bool mattack::fungus_fortify( monster *z )
         // TODO: handle friendly monsters
         return false;
     }
-    Creature *target = &get_player_character();
-    Character &player_character = get_player_character();
+    Character &player_character = ( ( z != nullptr &&
+                                      z->world() != nullptr ) ? z->world()->player() : g->runtime().player() );
+    Creature *target = &player_character;
     bool mycus = false;
     bool peaceful = true;
     //No nifty support effects.  Yet.  This lets it rebuild hedges.

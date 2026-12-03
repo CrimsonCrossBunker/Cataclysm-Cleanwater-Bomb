@@ -263,7 +263,8 @@ void talk_function::basecamp_mission( npc &p )
             string_format( _( "%s isn't under your control!" ), bcp->camp_name() ) );
         return;
     }
-    bcp->set_by_radio( get_avatar().dialogue_by_radio );
+    bcp->set_by_radio( ( bcp->world() != nullptr ? bcp->world()->u() :
+                         g->runtime().u() ).dialogue_by_radio );
     map &here = bcp->get_camp_map();
     bcp->form_storage_zones( here, p.pos_abs() );
     bcp->get_available_missions( mission_key, here );

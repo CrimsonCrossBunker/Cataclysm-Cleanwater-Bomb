@@ -37,6 +37,7 @@ extern "C" {
 #include "units.h"
 
 #include "scripting/lua_platform/interaction/interaction_internal.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -106,7 +107,7 @@ sol::object choose_map_square(
         message, "message", "services.targeting.choose_map_square" );
     map &here = require_active_map(
                     "services.targeting.choose_map_square" );
-    avatar &player = get_avatar();
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_center ) {
@@ -178,12 +179,12 @@ sol::object choose_overmap_point(
         "services.targeting.choose_overmap_point";
     require_target_prompt(
         message, "message", api_name );
-    require_active_map( api_name );
+    map &here = require_active_map( api_name );
     const tripoint_abs_omt center = requested_center ?
                                     require_overmap_center(
                                         *requested_center,
                                         std::string( api_name ) ) :
-                                    get_avatar().pos_abs_omt();
+                                    ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_abs_omt();
     const int distance = requested_distance.value_or(
                              std::numeric_limits<int>::max() );
     if( distance < 0 ||
@@ -219,7 +220,7 @@ sol::object choose_area(
         message, "message", "services.targeting.choose_area" );
     map &here = require_active_map(
                     "services.targeting.choose_area" );
-    avatar &player = get_avatar();
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_start ) {
@@ -297,7 +298,7 @@ sol::object choose_adjacent_where(
     map &here = require_active_map(
                     "services.targeting.choose_adjacent_where" );
     const tripoint_bub_ms center =
-        get_avatar().pos_bub( here );
+        ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here );
     const std::vector<tripoint_bub_ms> candidates =
         read_adjacent_candidates(
             here, requested_candidates, center,

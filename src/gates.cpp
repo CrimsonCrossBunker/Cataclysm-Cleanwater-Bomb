@@ -426,7 +426,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
                                  std::vector<tripoint_bub_ms> affected_tiles, const ter_id &door_type, int bash_dmg )
 {
     map &m = g->runtime().current_map();
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     const int &x = p.x();
     const int &y = p.y();
     const std::string &door_name = door_type.obj().name();

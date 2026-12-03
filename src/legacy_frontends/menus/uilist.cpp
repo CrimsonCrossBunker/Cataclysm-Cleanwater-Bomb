@@ -16,6 +16,7 @@
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "memory_fast.h"
 #include "output.h"
 #include "legacy_frontends/sdl/sdltiles.h"

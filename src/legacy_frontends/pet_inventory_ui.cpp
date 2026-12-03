@@ -25,6 +25,7 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "monster.h"
 #include "mtype.h"
 #include "output.h"

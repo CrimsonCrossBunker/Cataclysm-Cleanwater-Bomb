@@ -121,7 +121,8 @@ int talker_vehicle_const::get_unloaded_weight() const
 bool talker_vehicle_const::is_driven() const
 {
     //When/if npcs can drive this will need updating
-    return me_veh_const->player_in_control( target_map( *me_veh_const ), get_avatar() );
+    return me_veh_const->player_in_control( target_map( *me_veh_const ),
+                                            ( me_veh_const->world() != nullptr ? me_veh_const->world()->u() : g->runtime().u() ) );
 }
 
 int talker_vehicle_const::get_vehicle_facing() const
@@ -191,7 +192,8 @@ bool talker_vehicle_const::is_on_rails() const
 
 bool talker_vehicle_const::is_remote_controlled() const
 {
-    return me_veh_const->remote_controlled( get_avatar() );
+    return me_veh_const->remote_controlled( ( me_veh_const->world() != nullptr ?
+            me_veh_const->world()->u() : g->runtime().u() ) );
 }
 
 bool talker_vehicle_const::is_passenger( Character &you ) const

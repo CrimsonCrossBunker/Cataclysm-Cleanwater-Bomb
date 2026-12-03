@@ -269,16 +269,6 @@ achievements_tracker &get_achievements()
     return *legacy_runtime().services().achievements;
 }
 
-Character &get_player_character()
-{
-    return *legacy_runtime().services().primary_avatar;
-}
-
-avatar &get_avatar()
-{
-    return *legacy_runtime().services().primary_avatar;
-}
-
 creature_tracker &get_creature_tracker()
 {
     return *legacy_runtime().services().creatures;

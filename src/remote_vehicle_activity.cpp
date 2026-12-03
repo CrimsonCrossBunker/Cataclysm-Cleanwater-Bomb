@@ -156,7 +156,8 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
     if( empty( controls ) && empty( electronics ) ) {
         return;
     }
-    avatar &view = get_avatar();
+    avatar &view = ( who.world() != nullptr ? who.world()->u() :
+                     ( target.world() != nullptr ? target.world()->u() : g->runtime().u() ) );
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     const tripoint_bub_ms position = empty( controls ) ? electronics.begin()->pos_bub( here ) :
                                      controls.begin()->pos_bub( here );
@@ -210,7 +211,8 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
         choices.remote_vehicle_action = "stop";
         return true;
     }
-    avatar &view = get_avatar();
+    avatar &view = ( who.world() != nullptr ? who.world()->u() :
+                     ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) );
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     std::vector<int64_t> targets;
     std::vector<std::string> labels;

@@ -307,7 +307,8 @@ void iexamine::intercom_balthazar( Character &you, const tripoint_bub_ms &examp 
         you.add_msg_if_player( m_info, _( "No one responds." ) );
     } else {
         // TODO: This needs to be converted a talker_console or something
-        get_avatar().talk_to( talker::create( *intercom_npcs.front() ), false );
+        ( you.world() != nullptr ? you.world()->u() : g->runtime().u() ).talk_to( talker::create(
+                    *intercom_npcs.front() ), false );
     }
 }
 
@@ -351,8 +352,9 @@ void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )
     if( !op ) {
         you.add_msg_if_player( m_info, _( "No one responds." ) );
     } else {
-        get_avatar().talk_to( talker::create( *op ), false, false, false, "",
-                              _( "the intercom" ) );
+        ( you.world() != nullptr ? you.world()->u() : g->runtime().u() ).talk_to( talker::create( *op ),
+                false, false, false, "",
+                _( "the intercom" ) );
     }
 }
 
@@ -458,7 +460,8 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
             return;
         }
     }
-    Character &player_character = get_player_character();
+    Character &player_character = ( you.world() != nullptr ? you.world()->player() :
+                                    g->runtime().player() );
     sfx::play_variant_sound( "plmove", "clear_obstacle",
                              sfx::get_heard_volume( player_character.pos_bub() ) );
     add_msg_debug( debugmode::DF_IEXAMINE,

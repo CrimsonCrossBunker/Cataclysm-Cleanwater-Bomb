@@ -2112,7 +2112,7 @@ void map::emit_field( const tripoint_bub_ms &pos, const emit_id &src, float mul 
         return;
     }
 
-    dialogue d( talker::create( get_avatar() ), nullptr );
+    dialogue d( talker::create( world() != nullptr ? world()->u() : g->runtime().u() ), nullptr );
     const field_type_id fallback_field = src->field( d );
     const cata::lua_platform::emission_profile fallback = {
         fallback_field.id().str(), src->intensity( d ), src->qty( d ), src->chance( d )

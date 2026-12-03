@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 
 static field              nulfield;          // Returned when &field_at() is asked for an OOB value
 
@@ -260,10 +261,12 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
     }
 
     if( hit_player ) {
-        Character &player_character = get_player_character();
-        if( g != nullptr && is_reality_bubble() && p == player_character.pos_bub() ) {
-            //Hit the player with the field if it spawned on top of them.
-            ccb::domains::maps::creature_in_field( *this,  player_character );
+        if( ( world() != nullptr || g != nullptr ) && is_reality_bubble() ) {
+            Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+            if( p == player_character.pos_bub() ) {
+                //Hit the player with the field if it spawned on top of them.
+                ccb::domains::maps::creature_in_field( *this,  player_character );
+            }
         }
     }
 

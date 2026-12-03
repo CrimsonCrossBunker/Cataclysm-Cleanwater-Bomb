@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_gliding( "gliding" );
 static const flag_id json_flag_AVATAR_ONLY( "AVATAR_ONLY" );
@@ -65,7 +66,7 @@ void ccb::domains::maps::partial_con_remove( map &map_self,  const tripoint_bub_
     ccb::domains::maps::partial_con_remove_impl( map_self,  p );
     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
     map_self.set_draw_points_cache_dirty();
-    avatar &player_character = get_avatar();
+    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
     if( player_character.sees( map_self, p ) ) {
         player_character.memorize_clear_decoration( map_self.get_abs( p ), "tr_" );
     }
@@ -139,7 +140,7 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
 
     ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
     set_draw_points_cache_dirty();
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     if( player_character.sees( *this, p ) ) {
         player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
     }
@@ -173,7 +174,7 @@ void map::remove_trap( const tripoint_bub_ms &p )
         if( g != nullptr && is_reality_bubble() ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
             set_draw_points_cache_dirty();
-            avatar &player_character = get_avatar();
+            avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
             if( player_character.sees( *this,  p ) ) {
                 player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
             }

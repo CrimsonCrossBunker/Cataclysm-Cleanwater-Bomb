@@ -21,7 +21,7 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
     }
 
     std::string formatted_line = line;
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     parse_tags( formatted_line, player_character, *this );
     if( ccb::domains::character::is_mute( *this ) ) {
         return;
@@ -68,7 +68,7 @@ int npc::indoor_voice() const
     // Actual hearing distance is incredibly dependent on ambient noise and our noise propagation model is... rather binary
     // But we'll assume people normally want to project their voice about 6 meters away.
     int wanted_volume = 6;
-    Character &player = get_player_character();
+    Character &player = world() != nullptr ? world()->player() : g->runtime().player();
     const int distance_to_player = rl_dist( pos_abs(), player.pos_abs() );
     if( is_following() || is_ally( player ) ) {
         wanted_volume = distance_to_player;
@@ -281,15 +281,17 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
         if( ccb::domains::maps::is_open_air( here,  p ) ) {
             return true;
         }
-        if( rules.has_flag( ally_rule::hold_the_line ) &&
-            rl_dist( p, get_avatar().pos_bub() ) == 1 &&
-            ( here.close_door( p, true, true ) ||
-              ( here.move_cost( p ) > 2  &&
-                // Ignore if target location is on same vehicle as the avatar occupies
-                !( here.veh_at( p ).has_value() && here.veh_at( get_avatar().pos_abs() ) &&
-                   here.veh_at( p ).value().vehicle().pos_abs() == here.veh_at(
-                       get_avatar().pos_abs() ).value().vehicle().pos_abs() ) ) ) ) {
-            return true;
+        if( rules.has_flag( ally_rule::hold_the_line ) ) {
+            const avatar &u = world() != nullptr ? world()->u() : g->runtime().u();
+            if( rl_dist( p, u.pos_bub() ) == 1 &&
+                ( here.close_door( p, true, true ) ||
+                  ( here.move_cost( p ) > 2  &&
+                    // Ignore if target location is on same vehicle as the avatar occupies
+                    !( here.veh_at( p ).has_value() && here.veh_at( u.pos_abs() ) &&
+                       here.veh_at( p ).value().vehicle().pos_abs() == here.veh_at(
+                           u.pos_abs() ).value().vehicle().pos_abs() ) ) ) ) {
+                return true;
+            }
         }
         if( sees_dangerous_field( p ) ) {
             return true;

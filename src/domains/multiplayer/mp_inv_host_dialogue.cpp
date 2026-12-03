@@ -34,12 +34,14 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
 #include "creature_tracker.h"
 #include "creature.h"
 #include "flag.h"
+#include "game.h"
 #include "input_enums.h"
 #include "item_source.h"
 #include "itype.h"
@@ -208,7 +210,7 @@ struct owned_dialogue_session {
     void finish( Character &who ) {
         modal.emplace<std::monostate>();
         const character_action_guard actor( who );
-        avatar &you = get_avatar();
+        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
         const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;
@@ -229,7 +231,7 @@ struct owned_dialogue_session {
     void cancel() {
         modal.emplace<std::monostate>();
         if( session.conversation_active() ) {
-            avatar &you = get_avatar();
+            avatar &you = g->runtime().u();
             const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
             const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
             you.dialogue_by_radio = radio_contact;
@@ -401,7 +403,7 @@ struct owned_dialogue_session {
 
     bool start( Character &who, const map &here ) {
         const character_action_guard actor( who );
-        avatar &you = get_avatar();
+        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
         const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;
@@ -555,7 +557,7 @@ struct owned_dialogue_session {
         }
         const uint64_t revision = static_cast<uint64_t>( raw_revision );
         const character_action_guard actor( who );
-        avatar &you = get_avatar();
+        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
         const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
         const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
         you.dialogue_by_radio = radio_contact;

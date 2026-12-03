@@ -206,7 +206,7 @@ static void eff_fun_fake_common_cold( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    avatar &you = get_avatar(); // No NPCs for now.
+    avatar &you = u.world() != nullptr ? u.world()->u() : g->runtime().u(); // No NPCs for now.
     if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
         ccb::domains::character::get_sick( you,  false );
     }
@@ -217,7 +217,7 @@ static void eff_fun_fake_flu( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    avatar &you = get_avatar(); // No NPCs for now.
+    avatar &you = u.world() != nullptr ? u.world()->u() : g->runtime().u(); // No NPCs for now.
     if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
         ccb::domains::character::get_sick( you,  true );
     }
@@ -657,7 +657,7 @@ static void eff_fun_teleglow( Character &u, effect &it )
         return;
     }
     const time_duration dur = it.get_duration();
-    Character &player_character = get_player_character();
+    Character &player_character = u.world() != nullptr ? u.world()->player() : g->runtime().player();
     if( dur > 10_hours ) {
         // 20 teleports (no decay; in practice at least 21)
         if( one_in( 6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
@@ -1339,7 +1339,10 @@ void eff_fun_attention( Character &char_self, effect &it )
         for( const MonsterGroupResult &mgr : MonsterGroupManager::GetResultFromGroup( GROUP_NETHER ) ) {
             g->place_critter_at( mgr.id, dest );
         }
-        if( uistate.distraction_hostile_spotted && get_player_character().sees( here, dest ) ) {
+        if( uistate.distraction_hostile_spotted &&
+            ( char_self.world() != nullptr ? char_self.world()->player() :
+              ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ).sees( here,
+                      dest ) ) {
             g->cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
                                                 _( "A monster appears nearby!" ) );
             char_self.add_msg_if_player( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );

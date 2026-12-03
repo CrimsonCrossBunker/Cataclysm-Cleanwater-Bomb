@@ -1157,13 +1157,14 @@ static int apply_external_pools_legacy( const M &main,
         any_bionic = any_bionic || e.uses_bionic;
     }
     // bio_ups: USE_UPS tools also drain active bio_ups bionic energy.
-    if( any_ups && qty < limit && ccb::domains::character::has_active_bionic( get_player_character(), bio_ups ) ) {
+    if( any_ups && qty < limit &&
+        ccb::domains::character::has_active_bionic( g->runtime().player(), bio_ups ) ) {
         qty = sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                               get_player_character().get_power_level() ) ) );
+                g->runtime().player().get_power_level() ) ) );
     }
     if( any_bionic ) {
         qty = sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                               get_player_character().get_power_level() ) ) );
+                g->runtime().player().get_power_level() ) ) );
     }
     if( qty < limit && any_ups ) {
         const int used_ups = main.charges_of( itype_UPS, limit - qty );
@@ -1190,12 +1191,12 @@ static int apply_external_pools_multimag( const M &main,
     int external = 0;
     if( any_bionic ) {
         external = sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                                    get_player_character().get_power_level() ) ) );
+                g->runtime().player().get_power_level() ) ) );
     }
     if( any_ups ) {
-        if( ccb::domains::character::has_active_bionic( get_player_character(), bio_ups ) ) {
+        if( ccb::domains::character::has_active_bionic( g->runtime().player(), bio_ups ) ) {
             external = sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                                        get_player_character().get_power_level() ) ) );
+                    g->runtime().player().get_power_level() ) ) );
         }
         external = sum_no_wrap( external, main.charges_of( itype_UPS, INT_MAX ) );
     }

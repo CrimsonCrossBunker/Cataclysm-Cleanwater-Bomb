@@ -293,13 +293,13 @@ void install_services_sound_extras( sol::table &services,
             throw std::invalid_argument(
                 "services.sound audible playback volume must be within 0..128" );
         }
-        avatar &player = get_avatar();
-        if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
-            return false;
-        }
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
+        }
+        avatar &player = ( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() );
+        if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
+            return false;
         }
         int volume = requested;
         if( from_outdoors ) {

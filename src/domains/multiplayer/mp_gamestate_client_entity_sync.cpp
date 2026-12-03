@@ -71,7 +71,7 @@ using namespace cata_mp;
 
 void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     map &terrain = ( u.world() != nullptr &&
                      u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
                    g->runtime().current_map();
@@ -287,7 +287,7 @@ void leave_client_replica( const std::string &reason )
 {
     // Retain the client role until world cleanup. The loaded world contains
     // replica state and must never fall through to the solo simulation.
-    get_avatar().set_moves( 0 );
+    g->runtime().u().set_moves( 0 );
     g->sim_world().uquit = QUIT_NOSAVED;
     mp_log_client( reason );
     mp_session().client_turn.exit_reason = reason;
@@ -474,7 +474,7 @@ void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<mons
     std::vector<monster *> phantom_cull;
     int n_phantom = 0;
     std::string phantom_log;
-    const tripoint_abs_ms av = get_avatar().pos_abs();
+    const tripoint_abs_ms av = g->runtime().u().pos_abs();
     for( const auto &ptr : mons ) {
         monster *mon = ptr.get();
         if( !mon || mirrors.known_id( *mon ) != 0 || matched.count( mon ) || mon->is_dead() ) {

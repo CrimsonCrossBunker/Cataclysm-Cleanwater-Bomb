@@ -1511,7 +1511,7 @@ void game::autosave()
 
 cata_path PATH_INFO::player_base_save_path()
 {
-    return PATH_INFO::world_base_save_path() / base64_encode( get_avatar().get_save_id() );
+    return PATH_INFO::world_base_save_path() / base64_encode( g->runtime().u().get_save_id() );
 }
 
 cata_path PATH_INFO::world_base_save_path()
@@ -1541,5 +1541,5 @@ cata_path PATH_INFO::current_dimension_save_path()
 
 cata_path PATH_INFO::current_dimension_player_save_path()
 {
-    return PATH_INFO::current_dimension_save_path() / base64_encode( get_avatar().get_save_id() );
+    return PATH_INFO::current_dimension_save_path() / base64_encode( g->runtime().u().get_save_id() );
 }

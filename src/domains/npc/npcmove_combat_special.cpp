@@ -23,12 +23,13 @@ bool npc::find_corpse_to_pulp()
         return false;
     }
 
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( is_player_ally() ) {
         if( !rules.has_flag( ally_rule::allow_pulp ) ||
-            get_player_character().body_state().in_vehicle ) {
+            player_character.body_state().in_vehicle ) {
             return false;
         }
-        if( rl_dist( pos_bub(), get_player_character().pos_bub() ) >= mem_combat.engagement_distance ) {
+        if( rl_dist( pos_bub(), player_character.pos_bub() ) >= mem_combat.engagement_distance ) {
             // don't start to pulp corpses if you're already far from the player.
             return false;
         }
@@ -79,7 +80,7 @@ bool npc::find_corpse_to_pulp()
 
     if( corpse == nullptr ) {
         // If we're following the player, don't wander off to pulp corpses
-        const tripoint_bub_ms around = is_walking_with() ? get_player_character().pos_bub( here ) : pos_bub(
+        const tripoint_bub_ms around = is_walking_with() ? player_character.pos_bub( here ) : pos_bub(
                                            here );
         for( const item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  around, range,
                 special_item_type::corpse ) ) {
@@ -98,7 +99,7 @@ bool npc::find_corpse_to_pulp()
 
     if( corpse != nullptr && corpse != old_target && is_walking_with() ) {
         std::string talktag = chat_snippets().snip_pulp_zombie.translated();
-        parse_tags( talktag, get_player_character(), *this );
+        parse_tags( talktag, player_character, *this );
         say( string_format( talktag, corpse->tname() ) );
     }
 

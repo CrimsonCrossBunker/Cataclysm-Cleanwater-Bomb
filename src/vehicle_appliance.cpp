@@ -15,6 +15,7 @@
 #include "itype.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "pocket_type.h"
@@ -468,7 +469,8 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                 {
                     return;
                 }
-                Character &who = get_player_character();
+                Character &who = ( current->world() != nullptr ? current->world()->player() :
+                                   ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
                 const auto request = query_vehicle_appliance( who, here, *current, position, part_id );
                 if( request && !cata_mp::client_vehicle_control( *request ) )
                 {

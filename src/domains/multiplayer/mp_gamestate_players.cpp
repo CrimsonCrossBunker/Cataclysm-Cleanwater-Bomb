@@ -170,7 +170,7 @@ static std::optional<std::string> restore_player( const player_credentials &play
             const JsonObject legacy_json = json_loader::from_path( source ).get_object();
             legacy_json.allow_omitted_members();
             const character_id id( legacy_json.get_int( "id" ) );
-            if( id == get_avatar().getID() || g->critter_by_id<npc>( id ) ||
+            if( id == g->runtime().u().getID() || g->critter_by_id<npc>( id ) ||
                 g->runtime().overmaps()->find_npc( id ) ) {
                 throw std::runtime_error( "Legacy actor ID is still occupied; association refused" );
             }
@@ -473,7 +473,7 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
         return;
     }
 
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     map &primary = u.world() != nullptr ? u.bubble_map() : *g->runtime().primary_map();
     bool saved_in_current_dimension = false;
     shared_ptr_fast<npc> remote =
@@ -636,12 +636,13 @@ void mp_cleanup_stale_npcs_after_load()
 void mp_on_world_exit()
 {
     mp_clear_pending_host_start();
-    if( get_avatar().has_guest_map_memory() ) {
-        if( !get_avatar().save_map_memory() ) {
+    avatar &u = g->runtime().u();
+    if( u.has_guest_map_memory() ) {
+        if( !u.save_map_memory() ) {
             mp_log_client( "Could not save this player's map memory before disconnect" );
         }
     }
-    get_avatar().use_local_map_memory();
+    u.use_local_map_memory();
     // One owner stops/joins producers before discarding simulation and UI state.
     mp_session().reset();
 }

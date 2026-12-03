@@ -74,7 +74,8 @@ monster::monster( const mtype_id &id ) : monster()
     moves = type->speed;
     Creature::set_speed_base( type->speed );
     hp = type->hp;
-    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
+    dialogue d( talker::create( this ),
+                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
         entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
@@ -202,7 +203,8 @@ void monster::poly( const mtype_id &id )
     morale = type->morale;
     hp = static_cast<int>( hp_percentage * type->hp );
     special_attacks.clear();
-    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
+    dialogue d( talker::create( this ),
+                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
         entry.cooldown = sa.second->cooldown.evaluate( d );

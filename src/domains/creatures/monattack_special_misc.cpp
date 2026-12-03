@@ -132,7 +132,7 @@ bool mattack::brandish( monster *z )
         return false;
     }
     // Only brandish if we can see you!
-    if( !z->sees( here, get_player_character() ) ) {
+    if( !z->sees( here, z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ) {
         return false;
     }
     add_msg( m_warning, _( "He's brandishing a knife!" ) );

@@ -608,7 +608,8 @@ bool npc::invoke_item( item *used )
 
 bool npc::will_accept_from_player( const item &it ) const
 {
-    return will_accept_from_player( it, get_player_character() );
+    return will_accept_from_player( it, world() != nullptr ? world()->player() :
+                                    g->runtime().player() );
 }
 
 bool npc::will_accept_from_player( const item &it, const Character &donor ) const

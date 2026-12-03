@@ -52,7 +52,7 @@ static const std::string var_PURCHASED_FIELD_1_FENCE =
 
 void talk_function::field_plant( npc &p, const std::string &place )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed,
     []( const item_location & itm ) {
@@ -281,7 +281,7 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
 
 void talk_function::field_harvest( npc &p, const std::string &place )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
     //First we need a list of plants that can be harvested...
     overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
                          *p.world()->overmaps() : *g->runtime().overmaps();

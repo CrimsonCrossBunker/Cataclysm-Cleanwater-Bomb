@@ -71,7 +71,8 @@ void talk_function::start_training_npc( npc &p )
     d.prof = p.chatbin.proficiency;
     std::vector<Character *> students;
     students.push_back( &p );
-    start_training_gen( get_player_character(), students, d );
+    start_training_gen( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+                        students, d );
 }
 
 void talk_function::start_training( npc &p )
@@ -82,7 +83,7 @@ void talk_function::start_training( npc &p )
     d.spell = p.chatbin.dialogue_spell;
     d.prof = p.chatbin.proficiency;
     std::vector<Character *> students;
-    students.push_back( &get_player_character() );
+    students.push_back( &( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
     start_training_gen( p, students, d );
 }
 
@@ -102,7 +103,7 @@ void talk_function::start_training_seminar( npc &p )
             students.push_back( n );
         }
     }
-    students.push_back( &get_player_character() );
+    students.push_back( &( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 
     std::vector<Character *> picked;
     std::function<bool( const Character * )> include_func = [&]( const Character * c ) {
@@ -468,7 +469,8 @@ void start_selected_training( dialogue &conversation )
     Character *student = resolve_dialogue_character( conversation, false );
     npc *teacher = resolve_dialogue_npc( conversation );
     if( !student || !teacher || student == teacher ||
-        ( student != &get_avatar() && !conversation.const_actor( true )->has_chosen_training() ) ) {
+        ( student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) &&
+          !conversation.const_actor( true )->has_chosen_training() ) ) {
         return;
     }
     talk_function::teach_domain domain = selected_training_domain( conversation, *teacher );
@@ -485,7 +487,8 @@ void start_selected_training_npc( dialogue &conversation )
     Character *teacher = resolve_dialogue_character( conversation, false );
     npc *student = resolve_dialogue_npc( conversation );
     if( !teacher || !student || teacher == student ||
-        ( teacher != &get_avatar() && !conversation.const_actor( true )->has_chosen_training() ) ) {
+        ( teacher != &( teacher->world() != nullptr ? teacher->world()->u() : g->runtime().u() ) &&
+          !conversation.const_actor( true )->has_chosen_training() ) ) {
         return;
     }
     talk_function::teach_domain domain = selected_training_domain( conversation, *student );
@@ -501,7 +504,7 @@ void start_selected_training_seminar( dialogue &conversation )
         return;
     }
     talk_function::teach_domain domain = selected_training_domain( conversation, *teacher );
-    if( student != &get_avatar() ) {
+    if( student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) ) {
         if( student->has_native_player_control() &&
             conversation.const_actor( true )->has_chosen_training() ) {
             request_remote_seminar( conversation, *teacher, *student, domain );

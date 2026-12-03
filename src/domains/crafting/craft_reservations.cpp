@@ -539,7 +539,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
                                   : string_format( _( "%s is ready." ), rec.result_name() );
     const std::string alarm_msg = string_format( _( "Your timer goes off: %s" ), ready_msg );
 
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
         Character *owner = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
         sounds::sound( owner ? owner->pos_bub() : loc.pos_bub( g->runtime().current_map() ), 16,
@@ -609,7 +609,7 @@ bool craft_available_to( const Character &who, const item_location &workpiece )
         return other.getID() != who.getID() &&
                ccb::internal::crafting_split::activity_targets_loc( other, workpiece );
     };
-    if( occupied( get_avatar() ) ) {
+    if( occupied( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         return false;
     }
     for( const npc &other : g->all_npcs() ) {

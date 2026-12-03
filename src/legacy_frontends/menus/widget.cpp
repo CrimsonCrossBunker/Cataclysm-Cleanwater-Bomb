@@ -1,5 +1,6 @@
 #include "widget.h"
 
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/widget_draw.h"
 
 #include <bodypart.h>

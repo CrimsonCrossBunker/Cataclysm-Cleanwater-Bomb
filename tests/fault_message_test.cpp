@@ -9,6 +9,7 @@
 #include "fault.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "messages.h"
 #include "npc.h"

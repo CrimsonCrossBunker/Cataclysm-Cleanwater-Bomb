@@ -54,13 +54,15 @@ void monster::reset_stats()
 
 void monster::reset_special( const std::string &special_name )
 {
-    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
+    dialogue d( talker::create( this ),
+                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
     set_special( special_name, type->special_attacks.at( special_name )->cooldown.evaluate( d ) );
 }
 
 void monster::reset_special_rng( const std::string &special_name )
 {
-    dialogue d( talker::create( this ), talker::create( get_avatar() ) );
+    dialogue d( talker::create( this ),
+                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
     set_special( special_name, rng( 0,
                                     type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
 }
@@ -198,7 +200,7 @@ void monster::process_turn()
                 sounds::sound( pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ), false,
                                "explosion",
                                "default" );
-                Character &player_character = get_player_character();
+                Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
                 if( player_character.sees( here, pos_bub( here ) ) ) {
                     add_msg( m_bad, _( "Lightning strikes the %s!" ), name() );
                     add_msg( m_bad, _( "Your vision goes white!" ) );

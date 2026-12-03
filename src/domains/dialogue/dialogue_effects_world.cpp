@@ -161,7 +161,8 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
         }
         if( flashbang ) {
             explosion_handler::flashbang( target_pos,
-                                          flashbang_avatar_is_immune ? &get_player_character() : nullptr,
+                                          flashbang_avatar_is_immune ? & ( here.world() != nullptr ? here.world()->player() :
+                                                  g->runtime().player() ) : nullptr,
                                           flashbang_radius.evaluate( d ) );
         }
     };
@@ -341,7 +342,7 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
             }
         }
         // We need to copy the translocator to target omt pos if it exists
-        avatar &player_character = get_avatar();
+        avatar &player_character = ( rt != nullptr ? rt->u() : g->runtime().u() );
         player_character.translocators.copy_translocator( omt_pos, omt_pos_new );
         invalidate_bubble_cache( d, rt, omt_pos_new.z() );
     };
@@ -359,7 +360,8 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
     return [variant, id, outdoor_event, volume]( dialogue & d ) {
         map &here = target_map( d );
         int local_volume = volume.evaluate( d );
-        Character *target = &get_player_character(); //Only the player can hear sound effects.
+        Character *target = &( here.world() != nullptr ? here.world()->player() :
+                               g->runtime().player() ); //Only the player can hear sound effects.
         if( target && !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
             if( !outdoor_event || here.get_abs_sub().z() >= 0 ) {
                 if( local_volume == -1 ) {
@@ -398,7 +400,7 @@ talk_effect_fun_t::func f_signal_hordes( const JsonObject &jo, std::string_view 
 talk_effect_fun_t::func f_lightning()
 {
     return []( dialogue const &/* d */ ) {
-        if( get_player_character().posz() >= 0 ) {
+        if( g->runtime().player().posz() >= 0 ) {
             get_weather().lightning_active = true;
         }
     };

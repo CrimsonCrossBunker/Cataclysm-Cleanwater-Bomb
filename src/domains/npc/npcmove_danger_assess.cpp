@@ -333,7 +333,7 @@ void npc::assess_danger()
         invalidate_range_cache();
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const Character *leader = is_walking_with() ? follower_leader() : &player_character;
     const bool sees_player = sees( here, player_character );
     const bool sees_leader = leader && sees( here, *leader );
@@ -488,7 +488,7 @@ void npc::act_on_danger_assessment()
                       g->runtime().current_map();
     const bool npc_ranged = get_wielded_item() && get_wielded_item()->is_gun();
     bool failed_reposition = false;
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const Character *leader = follower_leader();
 
     if( should_npc_support_leader( *this, here, ai_cache, leader ) &&

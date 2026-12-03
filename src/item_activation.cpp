@@ -83,13 +83,13 @@ bool query_item_activation_choices( const item_location &location, const std::st
         return supports_owned_item_activation( source, method );
     }
     if( method == "LUMBER" ) {
-        return query_lumber_choices( get_avatar(), choices );
+        return query_lumber_choices( g->runtime().u(), choices );
     }
     if( method == "link_up" ) {
         const use_function *use = source.type->get_use( method );
         const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
         cable_link_selection selection;
-        avatar &you = get_avatar();
+        avatar &you = g->runtime().u();
         map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
                     ? you.world()->current_map()
                     : g->runtime().current_map();
@@ -100,7 +100,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
         return true;
     }
     if( method == "REMOTEVEH" ) {
-        return query_remote_vehicle_choices( get_avatar(), source, choices );
+        return query_remote_vehicle_choices( g->runtime().u(), source, choices );
     }
     if( method == "RADIOCONTROL" ) {
         const int choice = iuse::query_radiocontrol( source );
@@ -114,7 +114,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     if( method == "salvage" ) {
         const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
-        return actor && actor->query_salvage_choices( get_avatar(), source, choices );
+        return actor && actor->query_salvage_choices( g->runtime().u(), source, choices );
     }
     return use && use->get_actor_ptr() && use->get_actor_ptr()->query_activation_choices( choices );
 }

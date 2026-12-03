@@ -13,6 +13,7 @@
 #include "build_reqs.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "color.h"
 #include "debug.h"
 #include "faction.h"
@@ -193,8 +194,9 @@ std::string basecamp::om_upgrade_description( const std::string &bldg, const map
         skills = &bld_reqs.skills;
     } else {
         reqs = &making.simple_requirements();
-        base_time = making.batch_duration( get_player_character(),
-                                           crafting_cost_context::for_recipe( get_player_character(), making ) );
+        Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+        base_time = making.batch_duration( who,
+                                           crafting_cost_context::for_recipe( who, making ) );
         skills = &making.required_skills;
     }
 

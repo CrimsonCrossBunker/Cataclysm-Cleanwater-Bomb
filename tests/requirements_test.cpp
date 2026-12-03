@@ -14,6 +14,7 @@
 #include "creature.h"
 #include "harvest.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "player_helpers.h"
 #include "requirements.h"

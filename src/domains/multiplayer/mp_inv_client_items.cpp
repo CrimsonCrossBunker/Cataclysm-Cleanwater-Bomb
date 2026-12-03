@@ -82,7 +82,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         ( kind == "item_use" && ccb::domains::items::has_relic_activation( *(source) ) ) ) {
         return false;
     }
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
         g->multiplayer_session().client_inventory_activity.active ) {
         return true;
@@ -240,7 +240,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
     if( !is_client_mode() ) {
         return std::nullopt;
     }
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     const character_action_guard lifetime( who );
     if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
         g->multiplayer_session().client_inventory_activity.active ) {
@@ -328,7 +328,7 @@ bool client_start_read( const item_location &book, const item_location &ereader,
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
-        avatar &you = get_avatar();
+        avatar &you = g->runtime().u();
         send_inventory_activity( "start", [&]( JsonOut & out ) {
             out.member( "kind", "read" );
             out.member( "book", capture_item_source( you, book ) );
@@ -350,7 +350,7 @@ void client_start_reload( const item_location &selected, const item_location &ta
     if( !begin_client_inventory_activity( reload_activity_actor::client_view() ) ) {
         return;
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     send_inventory_activity( "start", [&]( JsonOut & out ) {
         out.member( "kind", "reload" );
         out.member( "selected", capture_item_source( you, selected ) );
@@ -399,7 +399,7 @@ void client_start_consume( const item_location &source, bool allow_consequences,
     }
     send_inventory_activity( "start", [&]( JsonOut & out ) {
         out.member( "kind", "consume" );
-        out.member( "source", capture_item_source( get_avatar(), source ) );
+        out.member( "source", capture_item_source( g->runtime().u(), source ) );
         out.member( "allow_consequences", allow_consequences );
         out.member( "allow_theft", allow_theft );
     } );
@@ -407,7 +407,7 @@ void client_start_consume( const item_location &source, bool allow_consequences,
 
 void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
@@ -485,7 +485,7 @@ bool client_auto_mine( const tripoint_abs_ms &target )
         !get_option<bool>( "AUTO_MINING" ) ) {
         return false;
     }
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
@@ -514,7 +514,7 @@ void client_start_firstaid( const item_location &source, Character &patient,
     if( !begin_client_inventory_activity( firstaid_activity_actor::client_view( reprompt ) ) ) {
         return;
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     send_inventory_activity( "start", [&]( JsonOut & out ) {
         out.member( "kind", "firstaid" );
         out.member( "source", capture_item_source( you, source ) );

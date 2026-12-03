@@ -181,7 +181,7 @@ bool mattack::shockstorm( monster *z )
 
     const tripoint_bub_ms target_pos = target->pos_bub( here );
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     bool seen = player_character.sees( here, *z );
 
     bool can_attack = z->sees( here, *target ) && rl_dist( z->pos_abs(), target->pos_abs() ) <= 12;
@@ -383,7 +383,7 @@ bool mattack::resurrect( monster *z )
         raising_level = z->get_effect_int( effect_raising ) * 40;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     const bool sees_necromancer = player_character.sees( here, *z );
     std::vector<std::pair<tripoint_bub_ms, item *>> corpses;
     const int range = 10;
@@ -645,7 +645,7 @@ bool mattack::evolve_kill_strike( monster *z )
             z->name() );
         return true;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     if( target->is_dead_state() && g->is_empty( &here, target_pos ) &&
         target->made_of_any( Creature::cmat_flesh ) ) {
         const std::string old_name = z->name();

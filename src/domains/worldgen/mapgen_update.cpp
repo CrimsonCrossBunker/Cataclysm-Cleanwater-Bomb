@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -186,7 +187,7 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
     map *const primary = !platform_transaction && rt != nullptr ? rt->primary_map() : nullptr;
     if( primary != nullptr && primary->inbounds( project_to<coords::ms>( omt_pos ) ) ) {
         p_update_smap.reset();
-        g->place_player( get_avatar().pos_bub(), true );
+        g->place_player( g->runtime().u().pos_bub(), true );
     }
 
     if( !platform_transaction && omt_pos.z() < OVERMAP_HEIGHT ) {
@@ -202,7 +203,7 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
                                     flags_.test( jmapgen_flags::dismantle_furniture_before_placing_terrain ) ||
                                     flags_.test( jmapgen_flags::erase_furniture_before_placing_terrain );
     if( !platform_transaction && is_original_furn_removed ) {
-        avatar &player_character = get_avatar();
+        avatar &player_character = g->runtime().u();
         player_character.translocators.remove_translocator( omt_pos );
     }
 

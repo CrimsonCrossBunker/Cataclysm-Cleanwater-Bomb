@@ -5,6 +5,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -361,7 +362,7 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
         const craft_reservation_index::record *rec =
             get_craft_reservations().record_for_item_uid( item_self.uid().get_value() );
         const character_id claimant = rec != nullptr ? rec->crafter : character_id();
-        if( claimant.is_valid() && claimant == get_player_character().getID() ) {
+        if( claimant.is_valid() && claimant == g->runtime().player().getID() ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* This item is <info>reserved</info> by a craft of yours left running." ) );
         } else if( npc *who = claimant.is_valid() ? g->find_npc( claimant ) : nullptr ) {

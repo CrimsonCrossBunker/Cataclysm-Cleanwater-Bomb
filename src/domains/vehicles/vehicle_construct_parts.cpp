@@ -201,7 +201,8 @@ map &MapgenRemovePartHandler::get_map_ref()
 
 void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( veh.world() != nullptr ? veh.world()->u() :
+                                 ( here != nullptr && here->world() != nullptr ? here->world()->u() : g->runtime().u() ) );
     const vehicle_part &vp = veh.part( part );
     const tripoint_bub_ms part_pos = veh.bub_part_pos( *here, vp );
 

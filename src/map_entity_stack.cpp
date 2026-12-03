@@ -7,6 +7,7 @@
 #include "creature.h"
 #include "enums.h"
 #include "enum_traits.h"
+#include "game.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_search.h"
@@ -17,6 +18,7 @@
 #include "mapdata.h"
 #include "monster.h"
 #include "output.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
@@ -247,7 +249,7 @@ std::string map_entity_stack<Creature>::get_category() const
 {
     const Creature *mon = get_selected_entity();
     if( mon ) {
-        const Character &you = get_player_character();
+        const Character &you = g->runtime().player();
         if( you.has_trait( trait_INATTENTIVE ) ) {
             return _( "Unknown" );
         }
@@ -332,7 +334,7 @@ bool map_entity_stack<Creature>::compare( const map_entity_stack<Creature> &rhs,
         return compare_dist;
     }
 
-    Character &you = get_player_character();
+    Character &you = g->runtime().player();
     const Creature::Attitude att_lhs = get_selected_entity()->attitude_to( you );
     const Creature::Attitude att_rhs = rhs.get_selected_entity()->attitude_to( you );
 

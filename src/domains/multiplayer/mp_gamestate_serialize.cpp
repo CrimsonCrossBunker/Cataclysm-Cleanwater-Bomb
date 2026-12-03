@@ -629,7 +629,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     const tripoint_abs_ms pos = remote->pos_abs();
     mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
             " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
-    const avatar &host = get_avatar();
+    const avatar &host = remote->world() != nullptr ? remote->world()->u() : g->runtime().u();
     const tripoint_abs_ms host_pos = host.pos_abs();
 
     const std::string viewport = build_viewport( recipient, pos_bub );

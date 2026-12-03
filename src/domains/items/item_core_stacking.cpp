@@ -239,7 +239,7 @@ bool _stacks_location_hint( item const &lhs, item const &rhs )
     if( this_loc == that_loc ) {
         return true;
     } else if( this_loc != tripoint_abs_ms::max && that_loc != tripoint_abs_ms::max ) {
-        const tripoint_abs_ms player_loc( get_player_character().pos_abs() );
+        const tripoint_abs_ms player_loc( g->runtime().player().pos_abs() );
         const int this_dist = rl_dist( player_loc, this_loc );
         const int that_dist = rl_dist( player_loc, that_loc );
         static const auto get_bucket = []( const int dist ) {
@@ -340,7 +340,7 @@ bool _stacks_food_perishable( item const &lhs, item const &rhs, bool check_cat )
 
 bool _stacks_clothing_size( item const &lhs, item const &rhs )
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     item::sizing const u_sizing = ccb::domains::items::get_sizing( lhs,  u );
     constexpr uint64_t mask = static_cast<uint64_t>( hot_flag_bit::FIT ) |
                               static_cast<uint64_t>( hot_flag_bit::VARSIZE );

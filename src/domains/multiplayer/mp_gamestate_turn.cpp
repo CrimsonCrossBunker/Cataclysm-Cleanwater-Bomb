@@ -137,7 +137,7 @@ void grant_remote_turn( remote_player_session &recipient )
     if( recipient.turn.granted_this_turn ) {
         recipient.turn.grant_seq = ++mp_session().grant_sequence;
     }
-    const player_activity &ha = get_avatar().mind().activity;
+    const player_activity &ha = g->runtime().u().mind().activity;
     // turn= is the shared game clock (the client logs calendar_turn in its state
     // packets) — use it to align the host and client logs by game turn, immune to
     // wall-clock skew.  Safe to read here: grant_client_turn runs on the game
@@ -305,7 +305,7 @@ void grant_client_turn()
     mp_session().host_info.north_america_world = g->sim_world().north_america_world;
     // Capture the host avatar's OMT for the join 'welcome' so a client spawns into
     // the host's area, not its own scenario start_location.
-    mp_capture_host_omt( get_avatar().pos_abs_omt() );
+    mp_capture_host_omt( g->runtime().u().pos_abs_omt() );
     if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
         mp_set_host_world_name( cur->world_name );
         mp_session().host_info.world = cur->identity();
@@ -313,7 +313,7 @@ void grant_client_turn()
     // Cache the host's character name for the join 'welcome' so the client's
     // join dialog can show whose game it is. Runs before the connected-check so
     // it's current the moment a client probes.
-    mp_set_host_player_name( get_avatar().identity().name );
+    mp_set_host_player_name( g->runtime().u().identity().name );
     mp_session().hosting.update_welcome( mp_session().host_info );
     for( auto it = mp_session().remote_players.begin(); it != mp_session().remote_players.end(); ) {
         cata_mp::remote_player_session &recipient = *it++->second;
@@ -331,14 +331,16 @@ void wait_for_client_action()
     }
     mp_session().host_waiting_for_clients = true;
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    std::string previous_activity = get_avatar().mind().activity ? get_avatar().mind().activity.id().str() : "";
+    std::string previous_activity = g->runtime().u().mind().activity ?
+                                    g->runtime().u().mind().activity.id().str() : "";
     while( g->sim_world().uquit == QUIT_NO && remote_turns_pending() ) {
         get_mp_queue().wait_for_event( std::chrono::milliseconds( 16 ) );
         process_mp_events();
         if( !remote_turns_pending() ) {
             break;
         }
-        const std::string activity = get_avatar().mind().activity ? get_avatar().mind().activity.id().str() : "";
+        const std::string activity = g->runtime().u().mind().activity ?
+                                     g->runtime().u().mind().activity.id().str() : "";
         if( activity != previous_activity ) {
             host_broadcast_post_action();
             previous_activity = activity;
@@ -368,7 +370,7 @@ bool host_is_in_wait_activity()
     if( !is_hosting() ) {
         return false;
     }
-    return is_wait_activity( get_avatar().mind().activity.id().str() );
+    return is_wait_activity( g->runtime().u().mind().activity.id().str() );
 }
 
 bool should_advance_calendar()
@@ -418,8 +420,9 @@ bool should_fast_forward()
     if( !is_hosting() && !is_client_mode() ) {
         return false;
     }
-    const player_activity &activity = get_avatar().mind().activity;
-    if( !get_avatar().has_effect( effect_sleep ) &&
+    const avatar &u = g->runtime().u();
+    const player_activity &activity = u.mind().activity;
+    if( !u.has_effect( effect_sleep ) &&
         ( !activity || !is_passive_activity( activity.id().str() ) ) ) {
         return false;
     }
@@ -454,7 +457,7 @@ void mp_log_safemode_check( int newseen, int mostseen, int safe_mode )
     if( !is_client_mode() && !is_hosting() ) {
         return;
     }
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     const tripoint_abs_ms apos = u.pos_abs();
     int nearest = 9999;
     bool nearest_synced = false;

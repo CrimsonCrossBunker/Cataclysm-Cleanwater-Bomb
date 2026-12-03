@@ -30,6 +30,7 @@
 #include "pimpl.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "simplexnoise.h"
 #include "talker.h"
 #include "translation.h"
@@ -345,7 +346,7 @@ weather_type_id weather_generator::get_weather_conditions( const w_point &w ) co
     w_point original_weather_precise = *game_weather.weather_precise;
     *game_weather.weather_precise = w;
     weather_type_id current_conditions = WEATHER_CLEAR;
-    dialogue d( talker::create( get_avatar() ), nullptr );
+    dialogue d( talker::create( g->runtime().u() ), nullptr );
     d.set_value( "weather_location", w.location );
 
     static const weather_type_id light_drizzle( "light_drizzle" );

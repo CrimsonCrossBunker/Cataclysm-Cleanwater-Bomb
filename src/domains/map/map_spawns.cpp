@@ -13,7 +13,8 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         group.clear();
         return;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
+                                  g->runtime().player();
     const int s_range = std::min( HALF_MAPSIZE_X,
                                   player_character.sight_range( g->light_level( player_character.posz() ) ) );
     int pop = group.population;

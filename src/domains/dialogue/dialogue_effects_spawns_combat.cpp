@@ -396,12 +396,16 @@ bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
     }
     if( eval_id.empty() ) {
         const int target_range = spec.dov_target_range.evaluate( d );
-        const auto is_hostile_target = [target_range]( const Creature & critter ) -> bool {
-            const bool not_self = get_player_character().pos_bub() != critter.pos_bub();
-            const bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(),
+        const map &here = target_map( d, spec.is_npc );
+        Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                        g->runtime().player() );
+        const auto is_hostile_target = [target_range,
+        &player_character]( const Creature & critter ) -> bool {
+            const bool not_self = player_character.pos_bub() != critter.pos_bub();
+            const bool in_range = std::round( rl_dist_exact( player_character.pos_bub(),
                                               critter.pos_bub() ) ) <= target_range;
             return not_self && in_range &&
-                   get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
+            player_character.attitude_to( critter ) == Creature::Attitude::HOSTILE;
         };
         std::vector<Creature *> candidates;
         if( spec.single_target ) {
@@ -461,6 +465,7 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
         }
     };
 
+    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     int visible_spawns = 0;
     int spawns = 0;
     for( int i = 0; i < hallucination_count; i++ ) {
@@ -478,7 +483,7 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
                         critter->make_friendly_to_player();
                     }
                     spawns++;
-                    if( get_avatar().sees( here, *critter ) ) {
+                    if( player_character.sees( here, *critter ) ) {
                         visible_spawns++;
                     }
                 }
@@ -505,7 +510,7 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
                     spawned->set_value( val.first, val.second.evaluate( d ) );
                 }
                 spawns++;
-                if( get_avatar().sees( here, *spawned ) ) {
+                if( player_character.sees( here, *spawned ) ) {
                     visible_spawns++;
                 }
                 const time_duration lifespan = spec.dov_lifespan.evaluate( d );
@@ -518,9 +523,9 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
         }
     }
     if( visible_spawns > 1 && !spec.spawn_message_plural.empty() ) {
-        get_avatar().add_msg_if_player( m_bad, spec.spawn_message_plural );
+        player_character.add_msg_if_player( m_bad, spec.spawn_message_plural );
     } else if( visible_spawns > 0 && !spec.spawn_message.empty() ) {
-        get_avatar().add_msg_if_player( m_bad, spec.spawn_message );
+        player_character.add_msg_if_player( m_bad, spec.spawn_message );
     }
     run_eoc_vector( spawns > 0 ? spec.true_eocs : spec.false_eocs, d );
 }
@@ -626,6 +631,7 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
         if( target_var.has_value() ) {
             target_pos = here.get_bub( read_var_value( *target_var, d ).tripoint() );
         }
+        avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
         int visible_spawns = 0;
         int spawns = 0;
         for( int i = 0; i < real_count; i++ ) {
@@ -640,7 +646,7 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
                     Creature *guy = get_creature_tracker().creature_at( spawn_point );
                     if( guy ) {
                         spawns++;
-                        if( get_avatar().sees( here, *guy ) ) {
+                        if( player_character.sees( here, *guy ) ) {
                             visible_spawns++;
                         }
                     }
@@ -661,7 +667,7 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
                     Creature *guy = get_creature_tracker().creature_at( spawn_point );
                     if( guy ) {
                         spawns++;
-                        if( get_avatar().sees( here, *guy ) ) {
+                        if( player_character.sees( here, *guy ) ) {
                             visible_spawns++;
                         }
                     }
@@ -669,9 +675,9 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
             }
         }
         if( visible_spawns > 1 && !spawn_message_plural.empty() ) {
-            get_avatar().add_msg_if_player( m_bad, spawn_message_plural );
+            player_character.add_msg_if_player( m_bad, spawn_message_plural );
         } else if( visible_spawns > 0 && !spawn_message.empty() ) {
-            get_avatar().add_msg_if_player( m_bad, spawn_message );
+            player_character.add_msg_if_player( m_bad, spawn_message );
         }
         if( spawns > 0 ) {
             run_eoc_vector( true_eocs, d );

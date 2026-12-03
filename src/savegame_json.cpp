@@ -33,6 +33,7 @@
 #include "point.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stats_tracker.h"
 #include "type_id.h"
@@ -452,7 +453,7 @@ void stats_tracker::deserialize( const JsonObject &jo )
             restored_avatar_events.push_back( event );
         };
         event_multiset gs_evts = get_events( event_type::game_start );
-        avatar &u = get_avatar();
+        avatar &u = g->runtime().u();
         // check if character ID set, if loadsave, the ID will not be -1
         // if it's an old save without event_type::game_avatar_new, the event need to be done
         // this function is invoked when load memorial, on this situation start a new game, below shouldn't be invoked.

@@ -239,7 +239,7 @@ void write_status_fields( JsonOut &js )
         js.member( "unread_errors", static_cast<int>( state().errors.size() ) );
     }
     if( ready ) {
-        const avatar &you = get_avatar();
+        const avatar &you = g->runtime().u();
         js.member( "player" );
         js.start_object();
         js.member( "name", you.identity().name );
@@ -651,7 +651,7 @@ std::string handle_snapshot( const JsonObject &params )
         }
     }
 
-    const avatar &you = get_avatar();
+    const avatar &you = g->runtime().u();
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
 
@@ -833,7 +833,7 @@ std::string handle_debug_action( const JsonObject &params )
     if( action.empty() ) {
         throw std::runtime_error( "debug_action requires non-empty 'action'" );
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
 

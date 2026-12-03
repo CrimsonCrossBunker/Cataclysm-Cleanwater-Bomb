@@ -9,7 +9,7 @@ static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 void map::update_visibility_cache( const int zlev )
 {
     CATA_PROFILE_SCOPE();
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     const tripoint_bub_ms pos = ccb::domains::maps::observer_position( *this,  player_character );
 
     const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 

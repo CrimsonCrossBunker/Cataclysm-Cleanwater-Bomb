@@ -3,6 +3,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -190,7 +191,7 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
                         recipe_dictionary::get_uncraft( item_self.typeId() );
     const requirement_data &req = dis.disassembly_requirements();
     if( !req.is_empty() ) {
-        const std::string approx_time = to_string_approx( dis.time_to_craft( get_player_character(),
+        const std::string approx_time = to_string_approx( dis.time_to_craft( g->runtime().player(),
             {}, recipe_time_flag::ignore_proficiencies ) );
 
         const requirement_data::alter_item_comp_vector &comps_list = req.get_components();
@@ -277,7 +278,7 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
         // List them, and show whether there is enough charge to use those qualities.
         if( !item_self.type->charged_qualities.empty() && ccb::domains::items::needs_charges_to_use( item_self ) ) {
             // Use ammo_sufficient() with player character to include bionic/UPS power
-            if( ccb::domains::items::ammo_sufficient( item_self,  &get_player_character() ) ) {
+            if( ccb::domains::items::ammo_sufficient( item_self,  &g->runtime().player() ) ) {
                 info.emplace_back( "QUALITIES", "", _( "<good>Has enough charges</good> for qualities:" ) );
             } else if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
                 info.emplace_back( "QUALITIES", "",
@@ -558,7 +559,7 @@ void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( parts->test( iteminfo_parts::BASE_DAMAGE ) ) {
         insert_separation_line( info );
         std::string sep;

@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include "calendar.h"
+#include "character.h"
 #include "debug.h"
 #include "event.h"
 #include "event_bus.h"
@@ -232,7 +233,7 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
     tripoint_omt_ms mapmin{ 0, 0, omt_tgt.z() };
     tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_tgt.z() };
     bool done_planting = false;
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     for( const tripoint_omt_ms &pos : farm_map.points_in_rectangle( mapmin, mapmax ) ) {
@@ -389,7 +390,7 @@ bool basecamp::farm_return( const mission_id &miss_id, const point_rel_omt &dir 
 
     farm_action( dir, op, comp );
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     //Give any seeds the NPC didn't use back to you.
     for( size_t i = 0; i < comp->companion_mission_inv.size(); i++ ) {
         for( const item &it : comp->companion_mission_inv.const_stack( i ) ) {

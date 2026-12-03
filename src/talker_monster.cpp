@@ -88,7 +88,9 @@ void talker_monster::remove_effect( const efftype_id &old_effect, const std::str
 {
     bodypart_id target_part;
     if( "RANDOM" == bp ) {
-        target_part = get_player_character().random_body_part( true );
+        target_part = ( ( me_mon != nullptr &&
+                          me_mon->world() != nullptr ) ? me_mon->world()->player() : g->runtime().player() ).random_body_part(
+                          true );
     } else {
         target_part = bodypart_str_id( bp );
     }

@@ -299,7 +299,7 @@ void mp_handle_high_five_recv( const std::string &msg )
     } catch( const std::exception & ) {
         // malformed packet — fall back to the looked-up partner name
     }
-    mp_apply_high_five( get_avatar() );
+    mp_apply_high_five( g->runtime().u() );
     add_msg( m_good, _( "%s high-fives you!" ), from );
 }
 
@@ -359,7 +359,7 @@ void mp_handle_pass_item( character_id target )
         return;
     }
     npc *partner = get_partner_npc( target );
-    avatar &giver = get_avatar();
+    avatar &giver = g->runtime().u();
     if( !partner || rl_dist( giver.pos_abs(), partner->pos_abs() ) > 1 ) {
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
@@ -421,7 +421,7 @@ void mp_high_five( character_id target )
         add_msg( m_warning, _( "Your partner is not connected." ) );
         return;
     }
-    avatar &av = get_avatar();
+    avatar &av = g->runtime().u();
     if( rl_dist( av.pos_bub().raw(), partner->pos_bub().raw() ) > 1 ) {
         add_msg( m_warning, _( "You need to be adjacent to your partner to high-five." ) );
         return;

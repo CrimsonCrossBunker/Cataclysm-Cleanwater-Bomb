@@ -209,7 +209,7 @@ void talk_function::drop_items_in_place( npc &p )
 
 void talk_function::follow( npc &p )
 {
-    follow( p, get_player_character() );
+    follow( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::follow( npc &p, Character &u )
@@ -274,7 +274,7 @@ void talk_function::hostile( npc &p )
         return;
     }
 
-    if( p.sees( here, get_player_character() ) ) {
+    if( p.sees( here, ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) ) {
         add_msg( _( "%s turns hostile!" ), p.get_name() );
     }
 
@@ -332,7 +332,8 @@ void talk_function::stranger_neutral( npc &p )
 
 bool talk_function::drop_stolen_item( item &cur_item, npc &p )
 {
-    return drop_stolen_item( cur_item, p, get_player_character() );
+    return drop_stolen_item( cur_item, p,
+                             ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_character )
@@ -360,7 +361,7 @@ bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_
 
 void talk_function::drop_stolen_item( npc &p )
 {
-    drop_stolen_item( p, get_player_character() );
+    drop_stolen_item( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::drop_stolen_item( npc &p, Character &player_character )
@@ -414,7 +415,7 @@ void talk_function::drop_weapon( npc &p )
 
 void talk_function::player_weapon_away( npc &p )
 {
-    player_weapon_away( p, get_player_character() );
+    player_weapon_away( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::player_weapon_away( npc &/*p*/, Character &player_character )
@@ -439,7 +440,7 @@ void talk_function::drop_player_weapon( Character &player_character )
 
 void talk_function::player_weapon_drop( npc &p )
 {
-    player_weapon_drop( p, get_player_character() );
+    player_weapon_drop( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::player_weapon_drop( npc &/*p*/, Character &player_character )

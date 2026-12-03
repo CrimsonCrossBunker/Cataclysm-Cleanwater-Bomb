@@ -89,7 +89,7 @@ std::optional<game_handle_error> validate_vehicle_relocation_source(
             "services.relocation.move does not support a Vehicle with towing or a tow attachment"
         };
     }
-    avatar &you = get_avatar();
+    avatar &you = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     if( you.get_grab_type() == object_type::VEHICLE ) {
         const optional_vpart_position grabbed_vehicle = here.veh_at(
                 you.pos_bub() + you.body_state().grab_point );

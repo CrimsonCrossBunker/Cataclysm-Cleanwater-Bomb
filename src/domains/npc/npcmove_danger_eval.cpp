@@ -69,13 +69,13 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         }
     }
     if( path.empty() && run_to_friend && is_player_ally() ) {
-        Character &player_character = get_player_character();
+        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
         int dist = rl_dist( pos_bub(), player_character.pos_bub() );
         int def_radius = desired_follow_radius();
         if( dist > def_radius ) {
             add_msg_debug( debugmode::DF_NPC_MOVEAI,
                            "<color_light_gray>%s is repositioning closer to</color> you", identity_.name );
-            tripoint_bub_ms destination = get_player_character().pos_bub();
+            tripoint_bub_ms destination = player_character.pos_bub();
             int loop_avoider = 0;
             while( !can_move_to( destination ) && loop_avoider < 10 ) {
                 destination.x() += rng( -2, 2 );
@@ -566,7 +566,7 @@ void npc::regen_ai_cache()
     }
     // Non-allied NPCs with a completed mission should move to the player
     if( !is_player_ally() && !is_stationary( true ) ) {
-        Character &player_character = get_player_character();
+        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
         for( ::mission *miss : chatbin.missions_assigned ) {
             if( miss->is_complete( getID() ) ) {
                 // unless the player found an item and already told the NPC he wanted to keep it

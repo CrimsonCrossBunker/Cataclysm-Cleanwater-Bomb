@@ -22,7 +22,7 @@ void register_character_basic_actions(
     require_read]() {
         require_read();
         return make_creature_handle(
-                   get_avatar(), current_runtime_generation(),
+                   g->runtime().u(), current_runtime_generation(),
                    current_world_generation() );
     } );
     characters.set_function(
@@ -95,7 +95,8 @@ void register_character_basic_actions(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( character != &get_player_character() ) {
+        if( character != &( character->world() != nullptr ? character->world()->player() :
+                            g->runtime().player() ) ) {
             return make_game_error_result( state, {
                 "wrong_target",
                 "services.characters.drop_weapon requires the current player Character"
@@ -175,8 +176,9 @@ void register_character_social_and_lookup(
         }
         const bool opened = character->capabilities().requires_prompts;
         if( opened ) {
-            get_avatar().talk_to( talker::create( std::vector<std::string> { topic } ),
-                                  false, false, true );
+            ( character->world() != nullptr ? character->world()->u() : g->runtime().u() ).talk_to(
+                talker::create( std::vector<std::string> { topic } ),
+                false, false, true );
         }
         return make_game_value_result( state, sol::make_object( state, opened ) );
     } );

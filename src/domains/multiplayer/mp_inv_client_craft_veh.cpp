@@ -125,7 +125,7 @@ void client_start_craft( const craft_command &command )
 
 void client_resume_craft( const item_location &source )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !source || !source->is_craft() || !is_client_mode() || is_client_waiting_for_ack() ||
         who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who ) ) {
         return;
@@ -179,7 +179,7 @@ void client_resume_craft( const item_location &source )
 void client_start_mending( const item_location &target, item_repair::mending_selection selection )
 {
     if( !is_client_mode() || is_client_waiting_for_ack() ||
-        !item_repair::confirm_target_ownership( get_avatar(), target, selection.target ) ) {
+        !item_repair::confirm_target_ownership( g->runtime().u(), target, selection.target ) ) {
         return;
     }
     player_activity view( activity_id( "ACT_MEND_ITEM" ), 1 );
@@ -198,7 +198,7 @@ bool client_start_selected_repair( const item_location &tool, const std::string 
     if( !tool ) {
         return false;
     }
-    const item_source source = capture_item_source( get_avatar(), tool );
+    const item_source source = capture_item_source( g->runtime().u(), tool );
     player_activity view{ repair_activity_actor() };
     view.set_execution( activity_execution::presentation );
     if( !begin_client_inventory_activity( view ) ) {
@@ -230,7 +230,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
                                 const vehicle_part *part, const item_location &refill,
                                 bool allow_flight_loss, bool allow_fold_loss, const std::string &variant )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || is_client_waiting_for_ack() || who.get_moves() <= 0 ||
         ( action != VEHICLE_INSTALL && !part ) ) {
         return;
@@ -338,7 +338,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
 
 void client_start_smash( const tripoint_bub_ms &position )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
@@ -415,7 +415,7 @@ bool client_drive_radio_car( const point_rel_ms &direction )
     if( !is_client_mode() ) {
         return false;
     }
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
@@ -472,7 +472,7 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
 
 void client_query_vehicle_control()
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
@@ -497,7 +497,7 @@ void client_query_vehicle_control()
 
 bool client_select_martial_style( const martial_style_choice &choice )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || !valid_martial_style_choice( who, choice ) ) {
         return false;
     }

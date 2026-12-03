@@ -29,6 +29,7 @@
 #include "pocket_type.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "units.h"
@@ -828,7 +829,9 @@ bool vehicle::mod_hp( vehicle_part &pt, int qty )
 
 bool vehicle::can_enable( map &here, const vehicle_part &pt, bool alert ) const
 {
-    return can_enable_vehicle_part( get_player_character(), here, *this, pt, alert );
+    return can_enable_vehicle_part( ( world() != nullptr ? world()->player() :
+                                      ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
+                                    here, *this, pt, alert );
 }
 
 bool can_enable_vehicle_part( const Character &who, map &here, const vehicle &target,

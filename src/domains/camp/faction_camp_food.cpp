@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "character.h"
 #include "clzones.h"
 #include "color.h"
 #include "debug.h"
@@ -72,14 +73,14 @@ std::string basecamp::craft_description( const recipe_id &itm )
     for( auto &elem : component_print_buffer ) {
         str_append( comp, elem, "\n" );
     }
-    const crafting_cost_context camp_ctx = crafting_cost_context::for_recipe(
-            get_player_character(), making );
+    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    const crafting_cost_context camp_ctx = crafting_cost_context::for_recipe( who, making );
     comp = string_format( _( "Skill used: %s\nDifficulty: %d\n%s\nTime: %s\nCalories per craft: %s\n" ),
                           making.skill_used.obj().name(), making.difficulty, comp,
                           to_string( base_camps::to_workdays( making.batch_duration(
-                                  get_player_character(), camp_ctx ) ) ),
+                                  who, camp_ctx ) ) ),
                           time_to_food( base_camps::to_workdays( making.batch_duration(
-                                  get_player_character(), camp_ctx ) ),
+                                  who, camp_ctx ) ),
                                         itm.obj().exertion_level() ) );
     return comp;
 }
@@ -117,7 +118,8 @@ int basecamp::recruit_evaluation( int &sbase, int &sexpansions, int &sfaction, i
     }
     //More machine than man
     //Bionics count > 10, respect > 75
-    if( ccb::domains::character::get_bionics( get_player_character() ).size() > 10 && camp_discipline() > 75 ) {
+    if( ccb::domains::character::get_bionics( world() != nullptr ? world()->player() :
+            g->runtime().player() ).size() > 10 && camp_discipline() > 75 ) {
         sbonus += 10;
     }
     //Survival of the fittest
@@ -218,7 +220,7 @@ nutrients basecamp::camp_food_supply( nutrients change )
     nutrients left = fac()->consume_food_supply( -change );
     if( left.calories >= 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
-        faction *yours = get_player_character().get_faction();
+        faction *yours = ( world() != nullptr ? world()->player() : g->runtime().player() ).get_faction();
         if( fac()->id == yours->id ) {
             // scaling penalty with faction based on how overrun the larder is
             yours->likes_u -= left.kcal() / 1250;

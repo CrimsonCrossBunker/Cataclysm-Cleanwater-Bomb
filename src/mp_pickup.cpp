@@ -15,6 +15,7 @@
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "domains/game/legacy_command_bridge.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -26,6 +27,7 @@
 #include "pickup.h"
 #include "player_identity.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -105,7 +107,8 @@ std::optional<std::string> make_pickup_request( const Pickup::selection &selecti
         const int selected_quantity = selection.quantities[i];
         out.member( "quantity", exact && selected_quantity == 0 ? target->count() : selected_quantity );
         if( exact ) {
-            const item_source source = capture_item_source( get_avatar(), target );
+            const item_source source = capture_item_source(
+                                           here.world() != nullptr ? here.world()->u() : g->runtime().u(), target );
             if( source.kind != "map" && ( source.kind != "vehicle" || source.vehicle <= 0 ||
                                           source.cargo <= 0 ) ) {
                 return std::nullopt;

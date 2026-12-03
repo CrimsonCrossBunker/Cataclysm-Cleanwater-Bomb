@@ -5,6 +5,7 @@
 #include "creature_tracker.h"
 #include "dialogue.h"
 #include "effect.h"
+#include "game.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"
@@ -13,6 +14,7 @@
 #include "monster.h"
 #include "mutation.h"
 #include "npc.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 
 namespace
@@ -93,7 +95,8 @@ void monster::populate_render_view( creature_render_view &view,
     } else if( has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
         view.body.clear();
         view.ridden_body.clear();
-        view.character = capture_character_render_view( get_avatar(), facing );
+        view.character = capture_character_render_view(
+                             world() != nullptr ? world()->u() : g->runtime().u(), facing );
         // Retain the legacy copy-avatar branch's false result after drawing.
     }
     view.monster_overlays = capture_monster_overlay_view( *this );

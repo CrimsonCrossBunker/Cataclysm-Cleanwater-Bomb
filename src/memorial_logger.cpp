@@ -131,7 +131,7 @@ void memorial_logger::clear()
 void memorial_logger::add( std::string_view male_msg,
                            std::string_view female_msg )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const std::string_view msg = player_character.identity().male ? male_msg : female_msg;
 
     if( msg.empty() ) {
@@ -418,7 +418,7 @@ void write_memorial_character_details( std::ostream &file, avatar &u, const std:
 void memorial_logger::write_text_memorial( std::ostream &file,
         const std::string &epitaph ) const
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     static const char *eol = cata_files::eol();
 
     //Size of indents in the memorial file
@@ -564,9 +564,10 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
             if( ch == avatar_id ) {
                 trait_id from = e.get<trait_id>( "from_trait" );
                 trait_id to = e.get<trait_id>( "to_trait" );
+                const avatar &u = g->runtime().u();
                 logger.add( pgettext( "memorial_male", "'%s' mutation turned into '%s'" ),
                             pgettext( "memorial_female", "'%s' mutation turned into '%s'" ),
-                            get_avatar().mutation_name( from ), get_avatar().mutation_name( to ) );
+                            u.mutation_name( from ), u.mutation_name( to ) );
             }
             return true;
         }
@@ -576,7 +577,7 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
                 trait_id trait = e.get<trait_id>( "trait" );
                 logger.add( pgettext( "memorial_male", "Gained the mutation '%s'." ),
                             pgettext( "memorial_female", "Gained the mutation '%s'." ),
-                            get_avatar().mutation_name( trait ) );
+                            g->runtime().u().mutation_name( trait ) );
             }
             return true;
         }
@@ -586,7 +587,7 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
                 trait_id trait = e.get<trait_id>( "trait" );
                 logger.add( pgettext( "memorial_male", "Lost the mutation '%s'." ),
                             pgettext( "memorial_female", "Lost the mutation '%s'." ),
-                            get_avatar().mutation_name( trait ) );
+                            g->runtime().u().mutation_name( trait ) );
             }
             return true;
         }
@@ -1226,7 +1227,7 @@ bool notify_avatar_meta_event( memorial_logger &logger, const cata::event &e,
 
 void memorial_logger::notify( const cata::event &e )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     character_id avatar_id = player_character.getID();
     std::string &avatar_name = player_character.identity().name;
     if( notify_item_and_mutation_event( *this, e, avatar_id ) ||

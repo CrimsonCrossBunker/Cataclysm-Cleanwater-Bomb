@@ -1574,7 +1574,7 @@ static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
         int index )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     constexpr int num_butcher_types = static_cast<int>( butcher_type::NUM_TYPES );
 
     std::array<time_duration, num_butcher_types> cut_times;

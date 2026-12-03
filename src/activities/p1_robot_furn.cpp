@@ -150,7 +150,8 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
 
 bool disable_activity_actor::can_disable_or_reprogram( const monster &monster )
 {
-    if( get_avatar().get_knowledge_level( skill_electronics ) + get_avatar().get_knowledge_level(
+    avatar &u = monster.world() != nullptr ? monster.world()->u() : g->runtime().u();
+    if( u.get_knowledge_level( skill_electronics ) + u.get_knowledge_level(
             skill_mechanics ) <= 0 ) {
         return false;
     }
@@ -159,14 +160,14 @@ bool disable_activity_actor::can_disable_or_reprogram( const monster &monster )
              !monster.has_flag( mon_flag_RIDEABLE_MECH ) &&
              !( monster.has_flag( mon_flag_PAY_BOT ) && monster.has_effect( effect_paid ) ) ) &&
            ( !monster.type->revert_to_itype.is_empty() ) &&
-           ( get_avatar().has_identified( itype_robofac_yrax_trifacet_deactivation_manual ) ||
+           ( u.has_identified( itype_robofac_yrax_trifacet_deactivation_manual ) ||
              monster.type->id != mon_yrax_trifacet );
 }
 
 int disable_activity_actor::get_disable_turns()
 {
-    const float elec_skill = get_avatar().get_skill_level( skill_electronics );
-    const float mech_skill = get_avatar().get_skill_level( skill_mechanics );
+    const float elec_skill = g->runtime().u().get_skill_level( skill_electronics );
+    const float mech_skill = g->runtime().u().get_skill_level( skill_mechanics );
     const float time_scale = std::max( elec_skill + mech_skill, 1.0f );
     return 2000 / time_scale;
 }

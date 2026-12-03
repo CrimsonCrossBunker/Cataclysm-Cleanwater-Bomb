@@ -423,7 +423,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     //Acid blood effects.
     bool u_see = player_character.sees( here, *this );
     // FIXME: Hardcoded damage type
@@ -558,7 +558,7 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
                       g->runtime().current_map();
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
-    if( source && source == &get_player_character() ) {
+    if( source && source == &( world() != nullptr ? world()->player() : g->runtime().player() ) ) {
         mark_hit_by_player_if_not_hostile();
     }
 

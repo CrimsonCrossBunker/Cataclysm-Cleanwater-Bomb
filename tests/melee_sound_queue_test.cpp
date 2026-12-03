@@ -7,6 +7,7 @@
 #include <string>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "rng.h"
 #include "sound_effect_queue.h"
 

@@ -264,7 +264,8 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
     const int skill = operation_skill;
     const int difficulty = operation_difficulty;
     const bionic_uid removal_uid = uninstalled_bionic;
-    Character &player_character = get_player_character();
+    Character &player_character = who.world() != nullptr ? who.world()->player() :
+                                  g->runtime().player();
     const tripoint_bub_ms actor_pos = who.pos_bub( here );
     const bool u_see = player_character.sees( here, actor_pos ) &&
                        ( !player_character.has_effect( effect_narcosis ) ||

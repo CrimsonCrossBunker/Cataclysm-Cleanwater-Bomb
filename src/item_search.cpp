@@ -36,6 +36,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_debug_item_search( "debug_item_search" );
 
@@ -136,7 +138,7 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         // by book skill
         case 's':
             return [filter]( const item & i ) {
-                if( get_avatar().has_identified( i.typeId() ) ) {
+                if( g->runtime().u().has_identified( i.typeId() ) ) {
                     return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
                 }
                 return false;

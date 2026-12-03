@@ -19,6 +19,8 @@
 #include "vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -690,7 +692,7 @@ void install_game_handle_api(
                               require_read
     ]() {
         require_read();
-        avatar &player = get_avatar();
+        avatar &player = g->runtime().u();
         const tripoint_abs_ms position = player.pos_abs();
         return game_handle::from_creature(
         player, {

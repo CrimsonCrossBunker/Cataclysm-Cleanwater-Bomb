@@ -796,5 +796,4 @@ class Character : public Creature, public visitable
         void burn_fuel( bionic &bio );
 };
 
-Character &get_player_character();
 #endif // CATA_SRC_CHARACTER_H

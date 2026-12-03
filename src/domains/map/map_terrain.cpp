@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
@@ -385,7 +386,7 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
     }
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     if( player_character.sees( *this, p ) ) {
         player_character.memorize_clear_decoration( get_abs( p ), "t_" );
     }

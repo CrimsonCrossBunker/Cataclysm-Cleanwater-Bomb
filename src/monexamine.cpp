@@ -136,7 +136,8 @@ item_location tack_loc()
     };
 
     item_location selected;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, get_avatar(), _( "Tack" ), -1, {}, selected );
+    ccb::sim::prompts::inv_titled_filter_item_into( filter, g->runtime().u(), _( "Tack" ), -1, {},
+            selected );
     return selected;
 }
 
@@ -160,7 +161,8 @@ void bandage_animal( monster &z )
     if( !z.has_effect( effect_bleed ) ) {
         return;
     }
-    item_location wieldede_item = get_player_character().get_wielded_item();
+    item_location wieldede_item = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() ).get_wielded_item();
     if( !wieldede_item ) {
         add_msg( _( "You need to wield something to stop the %s's bleeding." ), z.name() );
         return;
@@ -192,7 +194,7 @@ void remove_saddle_from( monster &z )
     }
     cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_saddle );
     if( removed ) {
-        get_player_character().i_add( *removed );
+        ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).i_add( *removed );
     } else {
         add_msg( m_bad, _( "Remove the saddle's attached equipment first." ) );
     }
@@ -200,7 +202,8 @@ void remove_saddle_from( monster &z )
 
 void mount_pet( monster &z )
 {
-    ccb::domains::character::try_mount_creature( get_player_character(),  z );
+    ccb::domains::character::try_mount_creature( ( z.world() != nullptr ? z.world()->player() :
+            g->runtime().player() ),  z );
 }
 
 void dump_items( monster &z );
@@ -208,7 +211,8 @@ void dump_items( monster &z );
 void swap( monster &z )
 {
     std::string pet_name = z.get_name();
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     player_character.mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     ///\EFFECT_STR increases chance to successfully swap positions with your pet
@@ -233,7 +237,8 @@ void swap( monster &z )
 void push( monster &z )
 {
     std::string pet_name = z.get_name();
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
 
     ///\EFFECT_STR increases chance to successfully push your pet
@@ -269,7 +274,7 @@ void attach_bag_to( monster &z )
         return it.is_armor() && ccb::domains::items::get_volume_capacity( it ) > 0_ml && !it.has_flag( flag_INTEGRATED );
     };
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( z.world() != nullptr ? z.world()->u() : g->runtime().u() );
     item_location loc;
     ccb::sim::prompts::inv_titled_filter_item_into( filter, player_character, _( "Bag item" ), -1, {}, loc );
 
@@ -303,7 +308,8 @@ void attach_bag_to( monster &z )
 void dump_items( monster &z )
 {
     std::string pet_name = z.get_name();
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     map &here = target_map( z );
     for( item &it : z.inv ) {
         if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
@@ -324,7 +330,8 @@ void remove_bag_from( monster &z )
         if( !z.inv.empty() ) {
             dump_items( z );
         }
-        Character &player_character = get_player_character();
+        Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                        g->runtime().player() );
         cata::value_ptr<item> removed = z.remove_pet_equipment( *storage_slot );
         if( !removed ) {
             add_msg( m_bad, _( "Remove dependent equipment first." ) );
@@ -351,7 +358,7 @@ bool give_items_to( monster &z )
     units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
     units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - z.get_carried_volume();
     units::length max_length = ccb::domains::items::max_containable_length( storage );
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( z.world() != nullptr ? z.world()->u() : g->runtime().u() );
     drop_locations items;
     ccb::sim::prompts::inv_multidrop_into( player_character, [&items]( const item_location & loc, const int qty ) { items.emplace_back( loc, qty ); } );
     drop_locations to_move;
@@ -405,7 +412,8 @@ item_location pet_armor_loc( monster &z )
     };
 
     item_location selected;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, get_avatar(), _( "Pet armor" ), -1, {}, selected );
+    ccb::sim::prompts::inv_titled_filter_item_into( filter,
+            ( z.world() != nullptr ? z.world()->u() : g->runtime().u() ), _( "Pet armor" ), -1, {}, selected );
     return selected;
 }
 
@@ -434,7 +442,8 @@ bool add_armor( monster &z )
              pet_name );
     loc.remove_item();
     // TODO: armoring a horse takes a lot longer than 2 seconds. This should be a long action.
-    get_player_character().mod_moves( -to_moves<int>( 2_seconds ) );
+    ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).mod_moves( -to_moves<int>
+            ( 2_seconds ) );
     return true;
 }
 
@@ -453,7 +462,8 @@ void remove_armor( monster &z )
         add_msg( pgettext( "pet armor", "You remove the %1$s from %2$s." ), removed->display_name(),
                  pet_name );
         // TODO: removing armor from a horse takes a lot longer than 2 seconds. This should be a long action.
-        get_player_character().mod_moves( -to_moves<int>( 2_seconds ) );
+        ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).mod_moves( -to_moves<int>
+                ( 2_seconds ) );
     } else {
         add_msg( m_bad, _( "Your %1$s isn't wearing armor!" ), pet_name );
     }
@@ -462,14 +472,16 @@ void remove_armor( monster &z )
 void play_with( monster &z )
 {
     std::string pet_name = z.get_name();
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     const std::string &petstr = z.type->petfood.pet;
     player_character.assign_activity( play_with_pet_activity_actor( pet_name, petstr ) );
 }
 
 void cull( monster &z )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     if( !player_character.has_quality( qual_CUT ) ) {
         add_msg( _( "You don't have a cutting tool." ) );
         return;
@@ -482,8 +494,10 @@ void add_leash( monster &z )
     if( z.has_effect( effect_leashed ) ) {
         return;
     }
-    Character &player_character = get_player_character();
-    std::vector<item_location> rope_inv = ccb::domains::character::cache_get_items_with( player_character,  json_flag_TIE_UP );
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
+    std::vector<item_location> rope_inv = ccb::domains::character::cache_get_items_with(
+            player_character,  json_flag_TIE_UP );
     if( rope_inv.empty() ) {
         return;
     }
@@ -517,7 +531,7 @@ void remove_leash( monster &z )
     z.remove_effect( effect_led_by_leash );
     z.remove_effect( effect_leashed );
     if( z.tied_item ) {
-        get_player_character().i_add( *z.tied_item );
+        ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).i_add( *z.tied_item );
         z.tied_item.reset();
     }
     add_msg( _( "You remove the leash from your %s." ), z.get_name() );
@@ -589,7 +603,8 @@ void milk_source( monster &source_mon )
         const int moves_per_unit = to_moves<int>( time_duration::from_minutes( 1.0 / 2 ) );
         int moves = milkable_ammo->second * moves_per_unit;
         tripoint_abs_ms coords;
-        Character &player_character = get_player_character();
+        Character &player_character = ( source_mon.world() != nullptr ? source_mon.world()->player() :
+                                        g->runtime().player() );
         coords = source_mon.pos_abs();
         // pin the cow in place if it isn't already
         bool temp_tie = !source_mon.has_effect( effect_tied );
@@ -647,7 +662,7 @@ void milk_source( monster &source_mon )
 
 void shear_animal( monster &z )
 {
-    Character &guy = get_player_character();
+    Character &guy = ( z.world() != nullptr ? z.world()->player() : g->runtime().player() );
     if( !guy.has_quality( qual_SHEAR ) ) {
         add_msg( _( "You don't have a shearing tool." ) );
     }
@@ -665,7 +680,8 @@ void shear_animal( monster &z )
 
 void remove_battery( monster &z )
 {
-    target_map( z ).add_item_or_charges( get_player_character().pos_bub(), *z.battery_item );
+    target_map( z ).add_item_or_charges( ( z.world() != nullptr ? z.world()->player() :
+                                           g->runtime().player() ).pos_bub(), *z.battery_item );
     z.battery_item.reset();
 }
 
@@ -675,8 +691,10 @@ void insert_battery( monster &z )
         // already has a battery, shouldn't be called with one, but just in case.
         return;
     }
-    Character &player_character = get_player_character();
-    std::vector<item_location> bat_inv = ccb::domains::character::cache_get_items_with( player_character,  json_flag_MECH_BAT );
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
+    std::vector<item_location> bat_inv = ccb::domains::character::cache_get_items_with(
+            player_character,  json_flag_MECH_BAT );
     if( bat_inv.empty() ) {
         return;
     }
@@ -1064,12 +1082,12 @@ void handle_pet_care_or_combat_choice(
                     "monexamine::pet_attack",
                     _( "You may be attacked!  Proceed?" ) ) ) {
                 notify_pet_menu_entry( menu_payload, "attack" );
-                get_player_character().melee_attack( z, true );
+                ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).melee_attack( z, true );
             }
             break;
         case pet_menu_choice::talk_to:
             selected_entry = "talk_to";
-            get_avatar().talk_to( talker::create( z ) );
+            ( z.world() != nullptr ? z.world()->u() : g->runtime().u() ).talk_to( talker::create( z ) );
             break;
         case pet_menu_choice::stop_bleeding:
             selected_entry = "stop_bleeding";
@@ -1096,7 +1114,8 @@ bool monexamine::pet_menu( monster &z )
     if( z.has_flag( mon_flag_EATS ) ) {
         menu_text = string_format( _( "What to do with your %s?\n" ), pet_name );
     }
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     append_pet_core_and_care_entries( z, player_character, pet_name, entries );
     append_pet_mount_and_mech_entries( z, player_character, pet_name, entries );
 
@@ -1144,7 +1163,8 @@ bool monexamine::pet_menu( monster &z )
 
 bool monexamine::mech_hack( monster &z )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     itype_id card_type = itype_id_military;
     if( player_character.has_amount( card_type, 1 ) ) {
         if( ccb::sim::prompts::confirm_gameplay_yn(
@@ -1174,7 +1194,8 @@ static int prompt_for_amount( const char *const msg, const int max )
 
 bool monexamine::pay_bot( monster &z )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = ( z.world() != nullptr ? z.world()->player() :
+                                    g->runtime().player() );
     time_duration friend_time = z.get_effect_dur( effect_pet );
     const int charge_count = player_character.charges_of( itype_cash_card );
 
@@ -1261,11 +1282,11 @@ bool monexamine::mfriend_menu( monster &z )
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "monexamine::mfriend_attack",
                     _( "You may be attacked!  Proceed?" ) ) ) {
-                get_player_character().melee_attack( z, true );
+                ( z.world() != nullptr ? z.world()->player() : g->runtime().player() ).melee_attack( z, true );
             }
             break;
         case talk_to:
-            get_avatar().talk_to( talker::create( z ) );
+            ( z.world() != nullptr ? z.world()->u() : g->runtime().u() ).talk_to( talker::create( z ) );
             break;
         case stop_bleeding:
             bandage_animal( z );

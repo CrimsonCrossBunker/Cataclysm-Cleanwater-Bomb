@@ -8,6 +8,7 @@
 #include "flexbuffer_json.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_runtime.h"
 #include "math_parser_diag_value.h"
 #include "player_helpers.h"

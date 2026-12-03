@@ -240,7 +240,8 @@ static sol::table spawn_npc(
     value["hallucination"] = spawned->is_hallucination();
     const Creature *tracked = get_creature_tracker().creature_at( spawn_point );
     value["tracked"] = tracked != nullptr;
-    value["visible"] = tracked && get_avatar().sees( here, *tracked );
+    value["visible"] = tracked &&
+                       ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).sees( here, *tracked );
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );

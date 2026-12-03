@@ -105,7 +105,7 @@ void flush_client_craft_notices( inventory_activity_client_state &view )
 void handle_finished_client_inventory_activity( inventory_activity_client_state &view )
 {
     if( view.finished ) {
-        avatar &who = get_avatar();
+        avatar &who = g->runtime().u();
         // A prompt result can arrive before the free AP grant in the following
         // player-state message. Keep it until its selected command can be sent.
         if( ( view.vertical_prompt || view.peek || view.pending_automove ) && !view.cancel_requested &&
@@ -251,7 +251,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
 
 bool handle_client_pre_construction_prompts( inventory_activity_client_state &view )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !view.smash_prompt.empty() && !is_client_waiting_for_ack() &&
         who.get_moves() > 0 ) {
         const std::string activity = view.activity;
@@ -377,7 +377,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
 
 void handle_client_post_construction_prompts( inventory_activity_client_state &view )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !view.craft_decision.empty() && !is_client_waiting_for_ack() ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         if( view.craft_decision == "repeat" ) {

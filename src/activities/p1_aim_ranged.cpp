@@ -93,7 +93,7 @@ map &target_map( const Creature &who )
 
 aim_activity_actor::aim_activity_actor()
 {
-    initial_view_offset = get_avatar().mind().view_offset;
+    initial_view_offset = g->runtime().u().mind().view_offset;
 }
 
 aim_activity_actor aim_activity_actor::use_wielded( bool sweeping )
@@ -177,7 +177,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = 0;
         return;
     }
-    avatar &you = get_avatar();
+    avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
 
     if( turret_vehicle_id != 0 ) {
         // Direct fire uses the verified vehicle-control command, which requires no active activity.
@@ -421,7 +421,7 @@ std::unique_ptr<activity_actor> aim_activity_actor::deserialize( JsonValue &jsin
 
 item_location aim_activity_actor::get_weapon()
 {
-    return get_weapon( get_player_character() );
+    return get_weapon( g->runtime().player() );
 }
 
 item_location aim_activity_actor::get_weapon( Character &who )
@@ -447,7 +447,7 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
 
 void aim_activity_actor::restore_view() const
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     bool changed_z = player_character.mind().view_offset.z() != initial_view_offset.z();
     player_character.mind().view_offset = initial_view_offset;
     if( changed_z ) {
@@ -462,7 +462,7 @@ void aim_activity_actor::restore_view() const
 bool aim_activity_actor::load_RAS_weapon()
 {
     // TODO: use activity for fetching ammo and loading weapon
-    Character &you = get_avatar();
+    Character &you = g->runtime().u();
     item_location weapon = get_weapon();
     gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
     // selected gun_mode might come from a gunmod
@@ -496,7 +496,7 @@ bool aim_activity_actor::load_RAS_weapon()
 
 void aim_activity_actor::unload_RAS_weapon()
 {
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     item_location weapon = get_weapon();
     if( !weapon || !should_unload_RAS ) {
         return;

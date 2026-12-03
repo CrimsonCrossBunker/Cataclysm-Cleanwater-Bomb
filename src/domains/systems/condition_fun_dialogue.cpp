@@ -297,10 +297,11 @@ conditional_t::func f_mission_complete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
+        Character &player_character = g->runtime().player();
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
-                           : ( get_player_character().is_dead_state()
-                               ? nullptr : &get_player_character() );
+                           : ( player_character.is_dead_state()
+                               ? nullptr : &player_character );
         return owner != nullptr &&
                miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
     };
@@ -313,10 +314,11 @@ conditional_t::func f_mission_incomplete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
+        Character &player_character = g->runtime().player();
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
-                           : ( get_player_character().is_dead_state()
-                               ? nullptr : &get_player_character() );
+                           : ( player_character.is_dead_state()
+                               ? nullptr : &player_character );
         return owner != nullptr &&
                !miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
     };
@@ -356,7 +358,7 @@ conditional_t::func f_npc_following( bool is_npc )
 conditional_t::func f_npc_friend( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        return d.const_actor( is_npc )->is_friendly( get_player_character() );
+        return d.const_actor( is_npc )->is_friendly( g->runtime().player() );
     };
 }
 
@@ -545,7 +547,7 @@ conditional_t::func f_math( const JsonObject &jo, std::string_view member )
 conditional_t::func f_u_has_camp()
 {
     return []( const_dialogue const & ) {
-        const Character &pc = get_player_character();
+        const Character &pc = g->runtime().player();
         overmapbuffer *omb = ( pc.world() && pc.world()->overmaps() ) ? pc.world()->overmaps() :
                              ( g ? g->runtime().overmaps() : nullptr );
         if( omb == nullptr ) {
@@ -611,7 +613,7 @@ conditional_t::func f_u_know_recipe( const JsonObject &jo, std::string_view memb
     return [known_recipe_id]( const_dialogue const & d ) {
         const recipe &rep = recipe_id( known_recipe_id.evaluate( d ) ).obj();
         // should be a talker function but recipes aren't in Character:: yet
-        return get_player_character().knows_recipe( &rep );
+        return g->runtime().player().knows_recipe( &rep );
     };
 }
 

@@ -713,7 +713,8 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
 
     churn_ground_and_decay_turn( map_self, veh, dp, vertical );
 
-    Character &player_character = get_player_character();
+    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
+                                  g->runtime().player();
     const bool seen = sees_veh( player_character, veh, false );
 
     if( can_move || ( vertical && veh.is_falling ) ) {

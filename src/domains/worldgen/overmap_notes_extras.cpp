@@ -260,7 +260,8 @@ void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
 
     if( !force_add && extra->visibility == map_extra_visibility::same_tile ) {
         tripoint_abs_omt target = project_combine( this->pos(), p );
-        if( target != get_avatar().pos_abs_omt() ) {
+        const avatar &u = world() != nullptr ? world()->u() : g->runtime().u();
+        if( target != u.pos_abs_omt() ) {
             return;
         }
     }

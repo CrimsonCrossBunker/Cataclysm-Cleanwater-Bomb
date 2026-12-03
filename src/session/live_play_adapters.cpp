@@ -79,7 +79,7 @@ Character *resolve_actor( actor_handle actor, std::string &err )
     if( !cid.is_valid() ) {
         return fail_ptr( err, "Invalid character id" );
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     if( you.getID() == cid ) {
         return you.is_dead_state() ? fail_ptr( err, "Actor is dead" ) : &you;
     }

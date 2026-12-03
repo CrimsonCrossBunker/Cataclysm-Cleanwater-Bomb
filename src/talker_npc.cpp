@@ -95,7 +95,8 @@ Character *talker_npc_const::interlocutor_character() const
 {
     if( !has_bound_interlocutor_ ) {
         // Explicit local compatibility for talkers created outside a dialogue.
-        return &get_player_character();
+        return &( ( me_npc != nullptr &&
+                    me_npc->world() != nullptr ) ? me_npc->world()->player() : g->runtime().player() );
     }
     return interlocutor_lifetime_ ? interlocutor_lifetime_->get() : nullptr;
 }
@@ -142,7 +143,8 @@ bool talker_npc::will_talk_to_u( const Character &you, bool force ) const
         me_npc->set_attitude( NPCATT_NULL );
         return false;
     }
-    if( get_player_character().getID() == you.getID() ) {
+    if( ( you.world() != nullptr ? you.world()->player() : g->runtime().player() ).getID() ==
+        you.getID() ) {
         if( me_npc->get_faction() ) {
             me_npc->get_faction()->known_by_u = true;
         }
@@ -379,7 +381,8 @@ void talker_npc::store_chosen_training( const skill_id &c_skill, const matype_id
     } else if( c_proficiency != proficiency_id() ) {
         chosen_proficiency_ = c_proficiency;
     }
-    if( is_valid() && interlocutor_character() == &get_avatar() ) {
+    if( is_valid() && interlocutor_character() == &( ( me_npc != nullptr &&
+            me_npc->world() != nullptr ) ? me_npc->world()->u() : g->runtime().u() ) ) {
         me_npc->chatbin.store_chosen_training( c_skill, c_style, c_spell, c_proficiency );
     }
 }
@@ -571,10 +574,11 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
 
 std::string talker_npc::give_item_to( const bool to_use )
 {
-    if( interlocutor_character() != &get_avatar() ) {
+    avatar &player_character = ( ( me_npc != nullptr &&
+                                   me_npc->world() != nullptr ) ? me_npc->world()->u() : g->runtime().u() );
+    if( interlocutor_character() != &player_character ) {
         return _( "You cannot offer an item right now." );
     }
-    avatar &player_character = get_avatar();
     if( me_npc->is_hallucination() ) {
         return me_npc->chat_snippets().snip_give_to_hallucination.translated();
     }
@@ -604,7 +608,8 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
 {
     Character *donor = interlocutor_character();
     if( !is_valid() || !donor || donor == me_npc ||
-        ( donor != &get_avatar() && !donor->has_native_player_control() ) ) {
+        ( donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
+          !donor->has_native_player_control() ) ) {
         return { _( "You cannot offer an item right now." ) };
     }
     const character_action_guard giver( *donor );
@@ -617,7 +622,8 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         ? donor->world()->current_map()
         : g->runtime().current_map();
     };
-    if( donor != &get_avatar() && !can_offer_npc_item( *donor, *me_npc, donor_map() ) ) {
+    if( donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
+        !can_offer_npc_item( *donor, *me_npc, donor_map() ) ) {
         return { _( "Move closer to hand over the item." ) };
     }
     if( me_npc->is_hallucination() ) {
@@ -736,7 +742,8 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
     }
     const ret_val<void> fits = me_npc->can_wear( *loc );
     if( !fits.success() ) {
-        if( !replace_armor && donor != &get_avatar() ) {
+        if( !replace_armor &&
+            donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) ) {
             return { fits.str(), true };
         }
         const bool replace = replace_armor ? *replace_armor :

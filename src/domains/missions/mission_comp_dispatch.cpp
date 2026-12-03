@@ -133,7 +133,7 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
 //Could be expanded to actually path to the site, just returns the distance
 int talk_function::caravan_dist( const std::string &dest )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     overmapbuffer &omb = ( player_character.world() != nullptr &&
                            player_character.world()->overmaps() != nullptr ) ?
                          *player_character.world()->overmaps() : *g->runtime().overmaps();
@@ -222,7 +222,8 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     if( merch_amount != 0 ) {
         item merch = item( itype_FMCNote );
-        get_player_character().i_add_or_drop( merch, merch_amount );
+        ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
+                merch_amount );
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::caravan_return",
             string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
@@ -276,7 +277,8 @@ void talk_function::companion_return( npc &comp )
     comp.reset_companion_mission();
     comp.companion_mission_time = calendar::before_time_starts;
     comp.companion_mission_time_ret = calendar::before_time_starts;
-    Character &player_character = get_player_character();
+    Character &player_character = comp.world() != nullptr ? comp.world()->player() :
+                                  g->runtime().player();
     map &here = ( comp.world() != nullptr && comp.world()->active_map_context() != nullptr ) ?
                 comp.world()->current_map() : g->runtime().current_map();
     for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
@@ -431,7 +433,7 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
         const bool ignore_parameters )
 {
     std::vector<npc_ptr> available;
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     overmapbuffer &omb = ( player_character.world() != nullptr &&
                            player_character.world()->overmaps() != nullptr ) ?
                          *player_character.world()->overmaps() : *g->runtime().overmaps();

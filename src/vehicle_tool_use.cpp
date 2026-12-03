@@ -238,7 +238,9 @@ void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
         }
         veh_menu_item &entry = menu.add( tool_label( tool ) )
                                .enable( tool.method == "HACKSAW" ||
-                                        valid_vehicle_tool_use( get_player_character(), here, target, position, tool ) )
+                                        valid_vehicle_tool_use( ( target.world() != nullptr ? target.world()->player() :
+                                            ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
+                                            here, target, position, tool ) )
                                .skip_locked_check().skip_theft_check()
         .on_submit( [id = target.uid().get_value(), position, tool, &here] {
             vehicle *live = vehicle::find_vehicle_by_uid( here, id );
@@ -246,10 +248,12 @@ void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
             {
                 return;
             }
-            auto choice = select_tool( get_player_character(), here, *live, position, tool );
+            Character &who = ( live->world() != nullptr ? live->world()->player() :
+                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+            auto choice = select_tool( who, here, *live, position, tool );
             if( choice && !cata_mp::client_vehicle_control( *choice ) )
             {
-                execute_vehicle_control( get_player_character(), here, *choice );
+                execute_vehicle_control( who, here, *choice );
             }
         } );
         if( hotkey > 0 ) {

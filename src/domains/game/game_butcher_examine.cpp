@@ -244,7 +244,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
             }
             entries.push_back( {
                 static_cast<int>( menu_index++ ), -1, hotkey, msg,
-                to_string_clipped( uncraft_recipe.time_to_craft( get_player_character(),
+                to_string_clipped( uncraft_recipe.time_to_craft( g->runtime().player(),
                 {}, recipe_time_flag::ignore_proficiencies ) )
             } );
             hotkey = false;

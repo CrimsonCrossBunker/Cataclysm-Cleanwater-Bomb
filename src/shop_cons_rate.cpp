@@ -11,6 +11,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "item_category.h"
@@ -19,6 +20,7 @@
 #include "lua_platform_content.h"
 #include "npc.h"
 #include "shop_cons_rate.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_thermal_ops.h"
 
 namespace
@@ -37,7 +39,7 @@ bool icg_entry::operator==( icg_entry const &rhs ) const
 
 bool icg_entry::matches( item const &it, npc const &beta ) const
 {
-    return matches( it, beta, get_avatar() );
+    return matches( it, beta, beta.world() != nullptr ? beta.world()->u() : g->runtime().u() );
 }
 
 bool icg_entry::matches( item const &it, npc const &beta,
@@ -320,7 +322,7 @@ icg_entry const *shopkeeper_blacklist::matches(
 
 icg_entry const *shopkeeper_whitelist::matches( item const &it, npc const &beta ) const
 {
-    return matches( it, beta, get_avatar() );
+    return matches( it, beta, beta.world() != nullptr ? beta.world()->u() : g->runtime().u() );
 }
 
 icg_entry const *shopkeeper_whitelist::matches(

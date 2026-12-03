@@ -465,7 +465,7 @@ bool Pickup::do_pickup( std::vector<item_location> &targets, std::vector<int> &q
                         bool autopickup,
                         bool &stash_successful, Pickup::pick_info &info )
 {
-    return do_pickup( get_player_character(), targets, quantities, autopickup,
+    return do_pickup( g->runtime().player(), targets, quantities, autopickup,
                       stash_successful, info, interaction::interactive );
 }
 
@@ -540,7 +540,7 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
 // Auto pickup items at given location
 void Pickup::autopickup( const tripoint_bub_ms &p )
 {
-    Character &player = get_player_character();
+    Character &player = g->runtime().player();
     map &local = ( player.world() != nullptr && player.world()->active_map_context() != nullptr )
                  ? player.world()->current_map()
                  : g->runtime().current_map();

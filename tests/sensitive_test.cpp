@@ -8,6 +8,7 @@
 #include "coordinates.h"
 #include "effect.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_scale_constants.h"
 #include "player_helpers.h"
 #include "point.h"

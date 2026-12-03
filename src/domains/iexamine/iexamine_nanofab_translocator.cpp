@@ -395,7 +395,7 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
 
     const tripoint_abs_omt omt_loc( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
     const bool activated = player_character.translocators.knows_translocator( omt_loc );
 
     if( here.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR_GREATER, examp ) ) {

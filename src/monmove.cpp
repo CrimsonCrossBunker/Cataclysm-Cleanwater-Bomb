@@ -85,6 +85,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -329,8 +330,10 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
             }
 
             // Some things are only avoided if we're not attacking
-            if( get_player_character().pos_abs() != get_dest() ||
-                attitude( &get_player_character() ) != MATT_ATTACK ) {
+            const Character &player_character = ( world() != nullptr ? world()->player() :
+                                                  g->runtime().player() );
+            if( player_character.pos_abs() != get_dest() ||
+                attitude( &player_character ) != MATT_ATTACK ) {
                 // Sharp terrain is ignored while attacking
                 if( avoid_sharp && here->has_flag( ter_furn_flag::TFLAG_SHARP, p ) &&
                     !( type->size == creature_size::tiny || flies() ||
@@ -847,7 +850,7 @@ void monster::plan()
     const std::bitset<OVERMAP_LAYERS> seen_levels =
         ccb::domains::maps::get_inter_level_visibility( here, posz() );
     const monster_attitude mood = attitude();
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     if( has_flag( mon_flag_LOCKS_ON ) &&
         sees( here, player_character.pos_bub( here ), true ) ) {
         add_effect( effect_monster_locked_on, 2_minutes );
@@ -1264,7 +1267,7 @@ void monster::move()
         die( &here, nullptr );
         return;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     const tripoint_abs_ms drag_to = pos_abs();
     const bool pacified = has_effect( effect_pacified );
 
@@ -1455,7 +1458,8 @@ void monster::nursebot_operate( Character *dragged_foe )
                                          static_cast<float>( 77 ) - static_cast<float>( 77 ) / static_cast<float>( 10.0 ) );
 
             dragged_foe->cancel_activity();
-            ccb::domains::character::uninstall_bionic( get_player_character(),  real_target, *this, *dragged_foe, adjusted_skill );
+            ccb::domains::character::uninstall_bionic( ( world() != nullptr ? world()->player() :
+                    g->runtime().player() ),  real_target, *this, *dragged_foe, adjusted_skill );
 
             // Remove target grab
             for( const effect &eff : dragged_foe->get_effects_with_flag( json_flag_GRAB ) ) {
@@ -1516,7 +1520,8 @@ void monster::footsteps( const tripoint_bub_ms &p )
     if( volume == 0 ) {
         return;
     }
-    int dist = rl_dist( p, get_player_character().pos_bub() );
+    int dist = rl_dist( p, ( world() != nullptr ? world()->player() :
+                             g->runtime().player() ).pos_bub() );
     sounds::add_footstep( p, volume, dist, this, type->get_footsteps() );
 }
 
@@ -1546,7 +1551,7 @@ tripoint_bub_ms monster::scent_move()
         smell_threshold = 400;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     const bool fleeing = is_fleeing( player_character );
     int scent_here = scents.get_unsafe( pos_bub() );
     if( fleeing ) {
@@ -1937,7 +1942,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     const bool sees_player = sees( here, player_character );
     // Targeting player location
     if( p == player_character.pos_bub() &&
@@ -2331,7 +2336,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
 
     g->swap_critters( *critter, *this );
     critter->add_effect( effect_stunned, rng( 0_turns, 2_turns ) );
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     // Only print the message when near player or it can get spammy
     if( rl_dist( player_character.pos_bub(), pos_bub() ) < 4 ) {
         add_msg_if_player_sees( *critter, m_warning, _( "The %1$s tramples %2$s." ),
@@ -2540,7 +2545,8 @@ bool monster::will_reach( const point_bub_ms &p )
     const map &here = target_map( *this );
     const tripoint_bub_ms t = { p, posz() };
 
-    monster_attitude att = attitude( &get_player_character() );
+    monster_attitude att = attitude( &( world() != nullptr ? world()->player() :
+                                        g->runtime().player() ) );
     if( att != MATT_FOLLOW && att != MATT_ATTACK && att != MATT_FRIEND ) {
         return false;
     }

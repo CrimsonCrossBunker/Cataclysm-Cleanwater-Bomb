@@ -260,7 +260,8 @@ sol::table request_npc_talk(
         const map &here = ( entry->world() != nullptr &&
                             entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
                           g->runtime().current_map();
-        if( entry->sees( here, get_player_character() ) ) {
+        if( entry->sees( here, ( here.world() != nullptr ? here.world()->player() :
+                                 g->runtime().player() ) ) ) {
             add_msg( _( "%s wants to talk to you." ), entry->get_name() );
         }
         entry->set_attitude( NPCATT_TALK );

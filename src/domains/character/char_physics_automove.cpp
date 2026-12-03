@@ -313,7 +313,8 @@ void ccb::domains::character::stagger( Character &char_self )
         }
         if( here.passable( dest ) && !blocked &&
             ( creatures.creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
-            avatar &player_avatar = get_avatar();
+            avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() :
+                                    g->runtime().u();
             if( char_self.capabilities().requires_prompts && player_avatar.get_grab_type() != object_type::NONE ) {
                 player_avatar.grab( object_type::NONE );
             }
@@ -772,7 +773,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
     if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, to ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, to ) ) {
         if( capabilities().requires_prompts ) {
-            avatar_action::swim( here, get_avatar(), to );
+            avatar_action::swim( here, world() != nullptr ? world()->u() : g->runtime().u(), to );
         }
         // TODO: NPCs can't swim!
     } else if( here.impassable( to ) ) { // Wait, it's a wall

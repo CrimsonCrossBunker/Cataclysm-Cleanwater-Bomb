@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::npcs_detail
 {
@@ -265,7 +266,8 @@ npc_snapshot_data capture_npc_snapshot(
     snapshot.dead = entry.is_dead();
     snapshot.hallucination = entry.is_hallucination();
     snapshot.enemy = entry.is_enemy();
-    snapshot.friendly = entry.is_friendly( get_avatar() );
+    snapshot.friendly = entry.is_friendly( ( entry.world() != nullptr ? entry.world()->u() :
+        g->runtime().u() ) );
     snapshot.following = entry.is_following();
     snapshot.player_ally = entry.is_player_ally();
     snapshot.leader = entry.is_leader();

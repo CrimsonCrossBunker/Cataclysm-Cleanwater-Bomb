@@ -15,6 +15,7 @@
 #include "build_reqs.h"
 #include "calendar.h"
 #include "cata_assert.h"
+#include "character.h"
 #include "character_id.h"
 #include "enums.h"
 #include "faction.h"
@@ -65,8 +66,10 @@ using namespace ccb::internal::camp_split;
 
 void basecamp::choose_new_leader()
 {
+    avatar &u = ( world() != nullptr ? world()->u() : g->runtime().u() );
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     time_point last_succession_time = time_point::from_turn(
-                                          get_avatar().get_value( var_timer_time_of_last_succession ).dbl() );
+                                          u.get_value( var_timer_time_of_last_succession ).dbl() );
     time_duration succession_cooldown = time_duration::from_turns(
                                             get_globals().get_global_value( var_time_between_succession ).dbl() );
     time_point next_succession_chance = last_succession_time + succession_cooldown;
@@ -102,9 +105,9 @@ void basecamp::choose_new_leader()
                 _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) ) ) {
             return;
         }
-        get_avatar().control_npc_menu( false );
+        u.control_npc_menu( false );
         // Possible to exit menu and not choose a *new* leader. However this doesn't reset global timer. 100% on purpose, since you are "choosing" yourself.
-        get_player_character().set_value( var_timer_time_of_last_succession, current_time_int );
+        player_character.set_value( var_timer_time_of_last_succession, current_time_int );
     }
 
     // Vector of pairs containing a pointer to an NPC and their modified social score
@@ -112,7 +115,7 @@ void basecamp::choose_new_leader()
     // You is still a nullptr! We never want to actually call the first value, this will crash.
     shared_ptr_fast<npc> you;
     followers.emplace_back( you, rng( 0, 5 ) +
-                            rng( 0, get_avatar().get_skill_level( skill_speech ) * 2 ) );
+                            rng( 0, u.get_skill_level( skill_speech ) * 2 ) );
     int charnum = 0;
     overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
                          *world()->overmaps() : *g->runtime().overmaps();
@@ -138,14 +141,14 @@ void basecamp::choose_new_leader()
             ccb::sim::prompts::notify_gameplay_popup(
                 "basecamp::choose_new_leader",
                 _( "Fate calls for you to remain in your role as leader… for now." ) );
-            get_player_character().set_value( var_timer_time_of_last_succession, current_time_int );
+            player_character.set_value( var_timer_time_of_last_succession, current_time_int );
             return;
         }
         npc_ptr chosen = followers.at( selected ).first;
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format( _( "Fate chooses %s to lead your faction." ), chosen->get_name() ) );
-        get_avatar().control_npc( *chosen, false );
+        u.control_npc( *chosen, false );
         return;
     }
 
@@ -163,7 +166,7 @@ void basecamp::choose_new_leader()
         // you == nullptr
         if( elected == nullptr ) {
             ccb::sim::prompts::notify_gameplay_popup( "basecamp::choose_new_leader", _( "You win the election!" ) );
-            get_player_character().set_value( var_timer_time_of_last_succession, current_time_int );
+            player_character.set_value( var_timer_time_of_last_succession, current_time_int );
             return;
         }
         ccb::sim::prompts::notify_gameplay_popup(
@@ -171,7 +174,7 @@ void basecamp::choose_new_leader()
             string_format(
                 _( "%1$s wins the election with a popularity of %2$s!  The runner-up had a popularity of %3$s." ),
                 elected->get_name(), followers.at( 0 ).second, followers.at( 1 ).second ) );
-        get_avatar().control_npc( *elected, false );
+        u.control_npc( *elected, false );
     }
 }
 
@@ -397,7 +400,8 @@ void basecamp::remove_camp( bool remove_from_overmap )
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( *this );
 #endif
-    std::set<tripoint_abs_omt> &known_camps = get_player_character().identity().camps;
+    std::set<tripoint_abs_omt> &known_camps =
+        ( world() != nullptr ? world()->player() : g->runtime().player() ).identity().camps;
     known_camps.erase( omt_pos );
 
     if( remove_from_overmap ) {
@@ -648,11 +652,12 @@ int basecamp::recipe_batch_max( const recipe &making ) const
 {
     int max_batch = 0;
     const int max_checks = 9;
+    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
     for( size_t batch_size = 1000; batch_size > 0; batch_size /= 10 ) {
         for( int iter = 0; iter < max_checks; iter++ ) {
             const time_duration &work_days = base_camps::to_workdays( making.batch_duration(
-                    get_player_character(),
-                    crafting_cost_context::for_recipe( get_player_character(), making ),
+                    who,
+                    crafting_cost_context::for_recipe( who, making ),
                     max_batch + batch_size ) );
             int food_req = time_to_food( work_days );
             bool can_make = making.deduped_requirements().can_make_with_inventory(
@@ -683,12 +688,13 @@ int basecamp::camp_morale( int change ) const
 
 static void apply_camp_ownership( map &here, const tripoint_bub_ms &camp_pos, int radius )
 {
+    Character &who = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
     for( const tripoint_bub_ms &p : here.points_in_rectangle( camp_pos + point(
                 -radius, -radius ),
             camp_pos + point( radius, radius ) ) ) {
         map_stack items = here.i_at( p.xy() );
         for( item &elem : items ) {
-            elem.set_owner( get_player_character() );
+            elem.set_owner( who );
         }
     }
 }

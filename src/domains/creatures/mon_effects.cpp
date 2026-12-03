@@ -315,7 +315,7 @@ void monster::process_one_effect( effect &it, bool is_new )
                            "cough" );
         }
 
-        avatar &you = get_avatar(); // No NPCs for now.
+        avatar &you = world() != nullptr ? world()->u() : g->runtime().u(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  false );
         }
@@ -326,7 +326,7 @@ void monster::process_one_effect( effect &it, bool is_new )
                            "cough" );
         }
 
-        avatar &you = get_avatar(); // No NPCs for now.
+        avatar &you = world() != nullptr ? world()->u() : g->runtime().u(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  true );
         }
@@ -512,7 +512,8 @@ void monster::process_effects()
     }
 
     monster_apply_regeneration( *this, here );
-    monster_apply_morale_and_cornered( *this, here, get_player_character(), hp );
+    monster_apply_morale_and_cornered( *this, here,
+                                       world() != nullptr ? world()->player() : g->runtime().player(), hp );
 
     if( is_nemesis() ) {
         add_effect( effect_nemesis_buff, 1000_turns, true );

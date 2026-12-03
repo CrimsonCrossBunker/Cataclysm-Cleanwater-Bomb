@@ -370,7 +370,7 @@ std::string build_viewport( remote_player_session &recipient, const tripoint_bub
     constexpr int W = 41;
     constexpr int H = 21;
 
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     map &m = ( u.world() != nullptr &&
                u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
              g->runtime().current_map();

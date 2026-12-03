@@ -38,6 +38,8 @@ extern "C" {
 #include "weather_type.h"
 
 #include "scripting/lua_platform/weather/weather_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::weather_detail
 {
@@ -114,7 +116,7 @@ forecast_options read_forecast_options(
         "services.weather.forecast" );
     forecast_options result;
     result.position =
-        get_avatar().pos_abs();
+        g->runtime().u().pos_abs();
     if( !requested ) {
         return result;
     }

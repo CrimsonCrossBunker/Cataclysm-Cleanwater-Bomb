@@ -232,7 +232,7 @@ static void swap_pos( Creature &caster, const tripoint_bub_ms &target )
     caster.setpos( here, target );
 
     //update map in case a monster swapped positions with the player
-    Character &you = get_player_character();
+    Character &you = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
     ccb::domains::maps::vertical_shift( here,  you.posz() );
     g->update_map( you );
 }
@@ -619,7 +619,8 @@ static void damage_targets( const spell &sp, Creature &caster,
         if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) && ccb::domains::maps::is_flammable( here,  target ) ) {
             here.add_field( target, fd_fire, 1, 10_minutes );
 
-            Character &player_character = get_player_character();
+            Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                            g->runtime().player() );
             if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
                 ccb::domains::character::fulfill_pyromania_sees( player_character,  here, target );
             }
@@ -973,7 +974,8 @@ static void spell_move( const spell &sp, const Creature &caster,
 
     if( can_target_creature ) {
         if( Creature *victim = get_creature_tracker().creature_at<Creature>( from ) ) {
-            Creature::Attitude cr_att = victim->attitude_to( get_player_character() );
+            Creature::Attitude cr_att = victim->attitude_to( ( caster.world() != nullptr ?
+                caster.world()->player() : g->runtime().player() ) );
             bool valid = cr_att != Creature::Attitude::FRIENDLY && can_target_hostile;
             if( victim == &caster ) {
                 valid = can_target_self;
@@ -1262,7 +1264,9 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
 
     // deferred avatar pushing
     if( player_pushed ) {
-        character_push_effects( &caster, get_avatar(), push_to, pushed_distance, pushed_vec );
+        character_push_effects( &caster,
+                                ( caster.world() != nullptr ? caster.world()->u() : g->runtime().u() ), push_to, pushed_distance,
+                                pushed_vec );
     }
 }
 

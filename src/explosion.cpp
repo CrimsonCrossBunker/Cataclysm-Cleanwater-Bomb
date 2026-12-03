@@ -620,7 +620,9 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
         // the blast is on a map other than the player's reality bubble (bubble_pos
         // and pos_bub() can be in different bubble frames). The shake itself is
         // gated/scaled by options inside the helper.
-        const int heard = noise - rl_dist( get_player_character().pos_abs(), m->get_abs( p ) );
+        const Character &player_character = ( m != nullptr && m->world() != nullptr ) ?
+                                            m->world()->player() : g->runtime().player();
+        const int heard = noise - rl_dist( player_character.pos_abs(), m->get_abs( p ) );
         maybe_trigger_screen_shake_from_sound( heard );
     }
 
@@ -716,7 +718,7 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
         play_vfx( e );
     }
 
-    Character &you = get_player_character();
+    Character &you = g->runtime().player();
     if( &you != immune && rl_dist( you.pos_bub(), p ) <= radius ) {
         penalize_char( here, you, p, radius );
     }
@@ -778,7 +780,7 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
             g->knockback( p, guy.pos_bub(), force, stun, dam_mult );
         }
     }
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( rl_dist( player_character.pos_bub(), p ) <= radius && &player_character != immune &&
         ( !player_character.has_trait( trait_LEG_TENT_BRACE ) ||
           !ccb::domains::character::is_barefoot( player_character ) ) ) {
@@ -905,7 +907,7 @@ static void emp_affect_character( Character &affected )
 void emp_blast( const tripoint_bub_ms &p )
 {
     map &here = g->runtime().current_map();
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const bool sight = player_character.sees( here, p );
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
         if( sight ) {
@@ -970,7 +972,7 @@ void emp_blast( const tripoint_bub_ms &p )
 }
 void resonance_cascade( const tripoint_bub_ms &p )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const time_duration maxglow = time_duration::from_turns( 100 - 5 * trig_dist( p,
                                   player_character.pos_bub() ) );
     if( maxglow > 0_turns ) {

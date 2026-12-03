@@ -151,7 +151,7 @@ bool tutorial_game::init()
     get_scent().reset();
     // We use a Z-factor of 10 so that we don't plop down tutorial rooms in the
     // middle of the "real" game world
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     player_character.normalize();
 
     player_character.set_all_parts_hp_to_max();
@@ -206,7 +206,7 @@ void tutorial_game::per_turn()
     add_message( tut_lesson::LESSON_INTRO );
     add_message( tut_lesson::LESSON_MOVE );
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
 
     if( g->light_level( pos.z() ) == 1 ) {
@@ -300,7 +300,7 @@ void tutorial_game::pre_action( action_id &act )
 
 void tutorial_game::post_action( action_id act )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     switch( act ) {
         case ACTION_OPEN:
             add_message( tut_lesson::LESSON_CLOSE );
@@ -395,7 +395,8 @@ void tutorial_game::add_message( tut_lesson lesson )
     ccb::sim::session::invalidate_main_ui();
     std::string translated_lesson = SNIPPET.get_snippet_by_id( snippet_id(
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
-    parse_tags( translated_lesson, get_player_character(), get_player_character() );
+    Character &player_character = g->runtime().player();
+    parse_tags( translated_lesson, player_character, player_character );
     ccb::sim::prompts::notify_gameplay_popup_ontop(
         "gamemode_tutorial::lesson", translated_lesson );
 }

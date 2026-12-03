@@ -469,7 +469,7 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
     if( !is_stealing ) {
         return true;
     }
-    Character &player = get_player_character();
+    Character &player = world() != nullptr ? world()->player() : g->runtime().player();
     // Actual numeric relations are only relative to player faction
     if( it.is_owned_by( player ) ) {
         bool would_always_steal = false;

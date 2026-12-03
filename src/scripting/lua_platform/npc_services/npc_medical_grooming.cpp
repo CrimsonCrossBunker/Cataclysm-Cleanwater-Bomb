@@ -52,6 +52,8 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -183,7 +185,8 @@ Character *resolve_npc_service_character(
     if( avatar_only ) {
         avatar *patient = resolve_exact_avatar(
                               handle, runtime_generation, world_generation, error );
-        if( patient != nullptr && patient != &get_avatar() ) {
+        if( patient != nullptr &&
+            patient != &( patient->world() != nullptr ? patient->world()->u() : g->runtime().u() ) ) {
             error = game_handle_error{
                 "invalid_patient", "This NPC service requires the active avatar"
             };

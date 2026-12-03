@@ -10,6 +10,7 @@
 #include "flag.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "ret_val.h"
 #include "type_id.h"

@@ -413,9 +413,11 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
 
         // Check that there is no liquid on the floor.
         // If there is, it needs to be mopped dry with a mop.
-        if( ccb::domains::maps::terrain_moppable( *(here),  pnt ) ) {
-            if( get_avatar().crafting_inventory().has_quality( qual_MOP ) ) {
-                ccb::domains::maps::mop_spills( *(here),  pnt );
+        if( ccb::domains::maps::terrain_moppable( *( here ),  pnt ) ) {
+            if( ( ( p != nullptr && p->world() != nullptr ) ? p->world()->u() : ( ( here != nullptr &&
+                    here->world() != nullptr ) ? here->world()->u() :
+                    g->runtime().u() ) ).crafting_inventory().has_quality( qual_MOP ) ) {
+                ccb::domains::maps::mop_spills( *( here ),  pnt );
                 p->add_msg_if_player( m_info, _( "You mopped up the spill with a nearby mop when deploying a %s." ),
                                       it.tname() );
                 p->mod_moves( -to_moves<int>( 15_seconds ) );
@@ -522,7 +524,7 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
                                        const std::pair<std::string, ot_match_type> &target,
                                        int reveal_distance ) const
 {
-    Character &you = get_avatar();
+    Character &you = g->runtime().u();
     overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
                          ? *you.world()->overmaps()
                          : *g->runtime().overmaps();

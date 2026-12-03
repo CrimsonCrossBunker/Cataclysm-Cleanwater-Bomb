@@ -13,7 +13,7 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const t
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar &player_character = get_avatar();
+    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
 #ifdef TILES
     if( use_tiles ) {
         is_memorized =
@@ -101,7 +101,7 @@ uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar &player_character = get_avatar();
+    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
 #ifdef TILES
     if( use_tiles ) {
         is_memorized = [&]( const tripoint_bub_ms & q ) {

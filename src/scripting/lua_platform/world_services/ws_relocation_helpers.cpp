@@ -9,7 +9,7 @@ namespace cata::lua_platform::world_services_detail
 sol::table relocation_snapshot(
     sol::state_view state, const bool changed )
 {
-    const avatar &player = get_avatar();
+    const avatar &player = g->runtime().u();
     sol::table value = state.create_table();
     value["changed"] = changed;
     value["position"] = script_tripoint_coord::from_native(

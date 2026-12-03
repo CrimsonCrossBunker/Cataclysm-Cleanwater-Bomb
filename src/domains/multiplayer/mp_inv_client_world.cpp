@@ -83,7 +83,7 @@ static bool query_vertical_choices( int direction, const std::optional<tripoint_
     if( begin_client_inventory_activity( view ) ) {
         send_inventory_activity( "start", [&]( JsonOut & out ) {
             out.member( "kind", "vertical_query" );
-            out.member( "origin", get_avatar().pos_abs() );
+            out.member( "origin", g->runtime().u().pos_abs() );
             out.member( "direction", direction );
             out.member( "ledge_menu", ledge_menu );
             out.member( "peeking", peeking );
@@ -127,7 +127,7 @@ void client_start_wait( const wait_selection &choice )
 void client_sync_rest_activity( const JsonObject &state )
 {
     inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     const bool rest_view = who.mind().activity.execution() == activity_execution::presentation &&
                            is_rest_activity( who.mind().activity.id().str() );
     if( !state.has_object( "rest_activity" ) ) {
@@ -169,7 +169,7 @@ bool client_walk( const tripoint_rel_ms &direction, const walk_move_choices &cho
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
-        avatar &who = get_avatar();
+        avatar &who = g->runtime().u();
         map &here = ( who.world() != nullptr &&
                       who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                     g->runtime().current_map();
@@ -249,7 +249,7 @@ bool client_vertical_move( const vertical_move_selection &choice )
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
-        avatar &who = get_avatar();
+        avatar &who = g->runtime().u();
         map &here = ( who.world() != nullptr &&
                       who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                     g->runtime().current_map();

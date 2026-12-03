@@ -492,7 +492,7 @@ sol::table schedule_world_location_copy(
             keys[index + 1] = key;
         }
     }
-    get_avatar().translocators.copy_translocator(
+    ( rt != nullptr ? rt->u() : g->runtime().u() ).translocators.copy_translocator(
         source, destination );
     if( map *bubble = resolve_bubble_map( rt ) ) {
         bubble->invalidate_map_cache( destination.z() );

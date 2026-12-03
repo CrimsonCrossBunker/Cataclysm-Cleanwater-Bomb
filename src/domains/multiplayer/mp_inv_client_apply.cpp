@@ -26,6 +26,7 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -35,6 +36,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -74,7 +76,7 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static bool submit_dialogue_start( const std::function<void( JsonOut & )> &write_target )
 {
-    if( is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ||
+    if( is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
         g->multiplayer_session().client_inventory_activity.active ) {
         return false;
     }
@@ -99,7 +101,7 @@ bool begin_client_inventory_activity( const player_activity &activity )
 {
     inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
     if( view.active || !is_client_mode() || is_client_waiting_for_ack() ||
-        get_avatar().get_moves() <= 0 ) {
+        g->runtime().u().get_moves() <= 0 ) {
         return false;
     }
     view.active = true;
@@ -131,7 +133,7 @@ bool begin_client_inventory_activity( const player_activity &activity )
     view.dialogue_prompt.reset();
     ccb::sim::session::clear_mp_dialogue_view();
     view.activity.clear();
-    get_avatar().assign_activity( activity );
+    g->runtime().u().assign_activity( activity );
     return true;
 }
 
@@ -149,7 +151,8 @@ void send_inventory_activity( const std::string &operation,
         view.next_request == std::numeric_limits<int64_t>::max() ) {
         return;
     }
-    if( operation != "cancel" && ( get_avatar().get_moves() <= 0 || is_client_waiting_for_ack() ) ) {
+    if( operation != "cancel" && ( g->runtime().u().get_moves() <= 0 ||
+                                   is_client_waiting_for_ack() ) ) {
         return;
     }
     std::ostringstream stream;
@@ -168,7 +171,7 @@ void send_inventory_activity( const std::string &operation,
     out.end_object();
     view.pending_request = view.next_request;
     client_send( stream.str() );
-    get_avatar().set_moves( 0 );
+    g->runtime().u().set_moves( 0 );
     client_mark_action_sent();
 }
 } // namespace ccb::internal::mp_split
@@ -301,7 +304,7 @@ bool apply_inventory_activity_result( const JsonObject &response )
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     world_session &session = g->multiplayer_session();
     inventory_activity_client_state &view = session.client_inventory_activity;
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
 
     JsonObject combat = response.get_object( "combat" );
     combat.allow_omitted_members();
@@ -496,7 +499,7 @@ bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_rev
     if( !is_client_mode() || !view.active || view.pending_request != 0 ||
         !view.dialogue_prompt || view.dialogue_prompt->session_id != session_id ||
         view.dialogue_prompt->response_revision != response_revision ||
-        is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ||
+        is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
         index >= view.dialogue_prompt->options.size() ||
         !view.dialogue_prompt->options[index].selectable ) {
         return false;
@@ -516,7 +519,7 @@ bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revi
     if( !is_client_mode() || !view.active || view.pending_request != 0 ||
         !view.dialogue_prompt || view.dialogue_prompt->session_id != session_id ||
         view.dialogue_prompt->response_revision != response_revision ||
-        is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ||
+        is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
         action.empty() ) {
         return false;
     }

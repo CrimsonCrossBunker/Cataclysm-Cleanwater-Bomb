@@ -20,6 +20,7 @@
 #include "item_location.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_runtime.h"
 #include "mission.h"
 #include "player_helpers.h"

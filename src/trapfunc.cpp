@@ -1095,7 +1095,7 @@ bool trapfunc::cast_spell( const tripoint_bub_ms &p, Creature *critter, item * )
         }
         // we remove the trap before casting the spell because otherwise if we teleport we might be elsewhere at the end and p is no longer valid
         trap_spell.cast_all_effects( dummy, p );
-        trap_spell.make_sound( p, get_player_character() );
+        trap_spell.make_sound( p, g->runtime().player() );
         return true;
     } else {
         map &here = ( critter->world() != nullptr && critter->world()->active_map_context() != nullptr ) ?
@@ -1119,7 +1119,8 @@ bool trapfunc::cast_spell( const tripoint_bub_ms &p, Creature *critter, item * )
         }
         // we remove the trap before casting the spell because otherwise if we teleport we might be elsewhere at the end and p is no longer valid
         trap_spell.cast_all_effects( dummy, critter->pos_bub() );
-        trap_spell.make_sound( p, get_player_character() );
+        trap_spell.make_sound( p, critter->world() != nullptr ? critter->world()->player() :
+                               g->runtime().player() );
         return true;
     }
 }
@@ -1257,7 +1258,7 @@ void monster::on_mounted_trap_step( const tripoint_bub_ms &p )
         }
     }
     if( !rider ) {
-        rider = &get_player_character();
+        rider = &( world() != nullptr ? world()->player() : g->runtime().player() );
     }
     if( rider->capabilities().requires_prompts ) {
         //~Player with an animal mount. e.g. "Your horse stepped on a spiked board!"
@@ -1284,7 +1285,7 @@ void Character::try_apply_tetanus_cut( const int total_cut_dmg, const int resist
 void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 {
     if( has_effect( effect_ridden ) ) {
-        Character &player_character = get_player_character();
+        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
         add_msg( m_bad, _( "Your %s trips over a tripwire!" ), get_name() );
         std::vector<tripoint_bub_ms> valid;
         for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
@@ -1513,7 +1514,8 @@ void Creature::on_goo_trap_effect( map &here )
 void monster::on_goo_trap_effect( map & )
 {
     if( has_effect( effect_ridden ) ) {
-        ccb::domains::character::forced_dismount( get_player_character() );
+        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
+                g->runtime().player() );
     }
     //All monsters except for blobs get a speed decrease
     if( type->id != mon_blob ) {
@@ -1591,7 +1593,8 @@ void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
     if( has_effect( effect_ridden ) ) {
         add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( get_player_character() );
+        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
+                g->runtime().player() );
     }
     deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
     deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
@@ -1646,7 +1649,8 @@ void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
         add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( get_player_character() );
+        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
+                g->runtime().player() );
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
 }
@@ -1704,7 +1708,8 @@ void Creature::on_glass_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
         add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( get_player_character() );
+        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
+                g->runtime().player() );
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
 }
@@ -1748,7 +1753,8 @@ Creature::sinkhole_outcome monster::on_sinkhole_trap_escape( map &, const tripoi
 {
     if( has_effect( effect_ridden ) ) {
         add_msg( m_bad, _( "Your %s falls into a sinkhole!" ), get_name() );
-        ccb::domains::character::forced_dismount( get_player_character() );
+        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
+                g->runtime().player() );
     }
     return sinkhole_outcome::fell;
 }
@@ -1799,7 +1805,8 @@ void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
     if( has_effect( effect_ridden ) ) {
         if( one_in( 3 ) ) {
             add_msg( m_bad, _( "You're bathed in radiation!" ) );
-            ccb::domains::character::irradiate( get_player_character(), rng( 10, 30 ) );
+            ccb::domains::character::irradiate( world() != nullptr ? world()->player() :
+                                                g->runtime().player(), rng( 10, 30 ) );
         } else if( one_in( 4 ) ) {
             add_msg( m_bad, _( "A blinding flash strikes you!" ) );
             explosion_handler::flashbang( p );

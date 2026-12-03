@@ -233,7 +233,7 @@ bool cleanup_at_end()
     g->wait_popup_reset();
     g->first_redraw_since_waiting_started = true;
 
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     const std::string &client_exit_reason = g->multiplayer_session().client_turn.exit_reason;
     if( cata_mp::is_client_mode() && !client_exit_reason.empty() ) {
         ccb::sim::prompts::notify_gameplay_popup(

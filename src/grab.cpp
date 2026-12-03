@@ -420,17 +420,17 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
 
 bool game::grabbed_veh_move_helper( const tripoint_rel_ms &dp, bool stairs_move )
 {
-    return grabbed_veh_move_helper( get_avatar(), dp, stairs_move );
+    return grabbed_veh_move_helper( runtime().u(), dp, stairs_move );
 }
 
 bool game::grabbed_veh_move_stairs( const tripoint_rel_ms &dp )
 {
-    return grabbed_veh_move_stairs( get_avatar(), dp );
+    return grabbed_veh_move_stairs( runtime().u(), dp );
 }
 
 bool game::grabbed_veh_move( const tripoint_rel_ms &dp )
 {
-    return grabbed_veh_move( get_avatar(), dp );
+    return grabbed_veh_move( runtime().u(), dp );
 }
 
 namespace

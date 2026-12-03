@@ -455,7 +455,7 @@ std::vector<Character *> game::get_characters_if( const std::function<bool( cons
         &pred )
 {
     std::vector<Character *> result;
-    avatar &a = get_avatar();
+    avatar &a = runtime().u();
     if( pred( a ) ) {
         result.push_back( &a );
     }

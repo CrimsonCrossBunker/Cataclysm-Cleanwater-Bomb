@@ -46,6 +46,7 @@
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -155,7 +156,8 @@ bool vehicle::player_is_driving_this_veh( map *here ) const
         return true;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() :
+                                    ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
     // Check if the player is controlling *this* vehicle
     return player_in_control( *here,  player_character );
 }
@@ -309,7 +311,7 @@ void vehicle::unboard_all( map &here ) const
 int vehicle::get_passenger_count( bool hostile ) const
 {
     int count = 0;
-    const Character &player_character = get_avatar();
+    const Character &player_character = ( world() != nullptr ? world()->u() : g->runtime().u() );
     for( const rider_data &rd : get_riders() ) {
         if( rd.psg->script_actor_kind() == "npc" &&
             ( rd.psg->attitude_perceived_by( player_character ) == Creature::Attitude::HOSTILE ) ==

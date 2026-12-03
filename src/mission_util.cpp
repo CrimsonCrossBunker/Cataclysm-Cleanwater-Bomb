@@ -149,7 +149,7 @@ static tripoint_abs_omt random_house_in_city( const city_reference &cref, overma
 
 tripoint_abs_omt mission_util::random_house_in_closest_city()
 {
-    return random_house_in_closest_city( get_player_character() );
+    return random_house_in_closest_city( g->runtime().player() );
 }
 
 tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &player_character )
@@ -364,7 +364,7 @@ tripoint_abs_omt mission_util::target_om_ter(
 tripoint_abs_omt mission_util::target_om_ter_random( const std::string &omter, int reveal_rad,
         mission *miss, bool must_see, int range, tripoint_abs_omt loc )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( loc.is_invalid() ) {
         loc = player_character.pos_abs_omt();
     }

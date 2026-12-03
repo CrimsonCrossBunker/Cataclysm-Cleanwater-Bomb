@@ -104,6 +104,9 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 static const skill_id skill_survival( "survival" );
@@ -529,7 +532,7 @@ size_t ccb::domains::items::num_item_stacks( const item &item_self )
 
 bool is_preferred_component( const item &component )
 {
-    return is_preferred_component( component, get_player_character() );
+    return is_preferred_component( component, g->runtime().player() );
 }
 
 bool is_preferred_component( const item &component, const Character &crafter )

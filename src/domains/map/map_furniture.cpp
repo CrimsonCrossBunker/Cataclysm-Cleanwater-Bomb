@@ -107,7 +107,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
                 who.grab( object_type::NONE );
             }
         };
-        invalidate( get_avatar() );
+        invalidate( world() != nullptr ? world()->u() : g->runtime().u() );
         for( npc &who : g->all_npcs() ) {
             invalidate( who );
         }
@@ -122,7 +122,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_furniture_cache( view,  local, old_f, new_f );
     } );
-    avatar &player_character = get_avatar();
+    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
     if( player_character.sees( *this, p ) ) {
         player_character.memorize_clear_decoration( get_abs( p ), "f_" );
     }

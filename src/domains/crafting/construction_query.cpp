@@ -129,7 +129,7 @@ static std::string has_pre_flags_colorize( const construction &con )
 
     std::vector<std::string> flags_colorized;
 
-    const Character &player_character = get_player_character();
+    const Character &player_character = g->runtime().player();
     const map &here = ( player_character.world() != nullptr &&
                         player_character.world()->active_map_context() != nullptr ) ?
                       player_character.world()->current_map() : g->runtime().current_map();
@@ -180,7 +180,7 @@ float construction::time_scale() const
 
 int construction::adjusted_time() const
 {
-    return adjusted_time( get_avatar() );
+    return adjusted_time( g->runtime().u() );
 }
 
 int construction::adjusted_time( const Character &builder ) const
@@ -515,7 +515,7 @@ void finish_place_construction(
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr ) ?
                 player_character.world()->current_map() : g->runtime().current_map();

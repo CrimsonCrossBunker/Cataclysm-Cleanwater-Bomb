@@ -88,6 +88,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -464,7 +465,7 @@ int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &
         return ccb::domains::items::ammo_capacity( *(mag),  ammo );
     }
     if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
-        return units::to_kilojoule( get_player_character().get_max_power_level() );
+        return units::to_kilojoule( g->runtime().player().get_max_power_level() );
     }
 
     if( item_self.get_contents().has_pocket_type( pocket_type::MAGAZINE ) ) {

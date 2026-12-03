@@ -334,7 +334,7 @@ void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character,
 
 void timed_event::actualize()
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr ) ?
                 player_character.world()->current_map() : g->runtime().current_map();
@@ -448,7 +448,7 @@ void timed_event::actualize()
 
 void timed_event::per_turn()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr ) ?
                 player_character.world()->current_map() : g->runtime().current_map();
@@ -515,7 +515,7 @@ void timed_event_manager::process()
 void timed_event_manager::add( timed_event_type type, const time_point &when,
                                const int faction_id, int strength, const std::string &key )
 {
-    add( type, when, faction_id, get_player_character().pos_abs(), strength, "", key );
+    add( type, when, faction_id, g->runtime().player().pos_abs(), strength, "", key );
 }
 
 void timed_event_manager::add( timed_event_type type, const time_point &when,

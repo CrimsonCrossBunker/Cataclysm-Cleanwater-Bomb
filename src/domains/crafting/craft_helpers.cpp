@@ -320,7 +320,7 @@ Character *resolve_crafter( const character_id &cid )
     if( !cid.is_valid() ) {
         return nullptr;
     }
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( u.getID() == cid ) {
         return &u;
     }
@@ -482,7 +482,8 @@ void craft_note_reservation_pause( item &craft, acquire_outcome outcome )
     const uint8_t reason = pause_reason_for( outcome );
     const uint8_t previous = ccb::domains::items::get_reservation_pause_reason( craft );
     ccb::domains::items::set_reservation_pause_reason( craft,  reason );
-    if( reason == previous || ccb::domains::items::get_crafter_id( craft ) != get_player_character().getID() ) {
+    if( reason == previous ||
+        ccb::domains::items::get_crafter_id( craft ) != g->runtime().player().getID() ) {
         return;
     }
     switch( static_cast < acquire_outcome >( reason ) ) {

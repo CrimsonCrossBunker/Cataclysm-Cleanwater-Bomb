@@ -220,7 +220,7 @@ unload_liquid_choice query_liquid_destination( const item &liquid, const item *t
     unload_liquid_choice choice;
     choice.source = identity;
     choice.kind = selected.dest_opt;
-    const Character &avatar_char = get_avatar();
+    const Character &avatar_char = g->runtime().u();
     choice.container = capture_item_source( avatar_char, selected.item_loc );
     map &here = ( avatar_char.world() != nullptr &&
                   avatar_char.world()->active_map_context() != nullptr )

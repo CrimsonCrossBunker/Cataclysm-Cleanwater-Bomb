@@ -186,7 +186,8 @@ basecamp_map &basecamp_map::operator=( const basecamp_map & )
 basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_ ):
     name( name_ ), omt_pos( omt_pos_ ), platform_id_( allocate_platform_camp_id() )
 {
-    parse_tags( name, get_player_character(), get_player_character() );
+    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    parse_tags( name, who, who );
 }
 
 basecamp::basecamp( const std::string &name_, const tripoint_abs_ms &bb_pos_,
@@ -195,7 +196,8 @@ basecamp::basecamp( const std::string &name_, const tripoint_abs_ms &bb_pos_,
     : directions( directions_ ), name( name_ ), platform_id_( allocate_platform_camp_id() ),
       bb_pos( bb_pos_ ), expansions( expansions_ )
 {
-    parse_tags( name, get_player_character(), get_player_character() );
+    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    parse_tags( name, who, who );
     for( const auto &[direction, expansion] : expansions ) {
         platform_register_expansion_identity( direction, expansion, expansion.type );
     }
@@ -288,7 +290,8 @@ void basecamp::query_new_name( bool force )
 void basecamp::set_name( const std::string &new_name )
 {
     name = new_name;
-    parse_tags( name, get_player_character(), get_player_character() );
+    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    parse_tags( name, who, who );
 }
 
 
@@ -307,6 +310,7 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
     if( owner == new_owner ) {
         return;
     }
+    Character &pc = ( world() != nullptr ? world()->player() : g->runtime().player() );
     nutrients captured_with_camp;
     bool captured_food = false;
     const bool transitioned = platform_transition_owner( new_owner, [&]() {
@@ -322,7 +326,7 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
         }
 
         // Since it was violent, the old owner is going to be upset.
-        if( new_owner == get_player_character().get_faction()->id ) {
+        if( new_owner == pc.get_faction()->id ) {
             fac()->likes_u -= 100;
             fac()->trusts_u -= 100;
         }
@@ -332,7 +336,7 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
         // TODO: Remove this when camps stop being stored on the player
         overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
                              *world()->overmaps() : *g->runtime().overmaps();
-        for( tripoint_abs_omt camp_loc : get_player_character().identity().camps ) {
+        for( tripoint_abs_omt camp_loc : pc.identity().camps ) {
             std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
             if( !bcp ) {
                 continue;
@@ -382,7 +386,7 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
     add_msg_debug( debugmode::DF_CAMPS,
                    "Food supply of new owner %s has increased to %d kilocalories due to takeover of camp %s!",
                    fac()->id.c_str(), new_owner->food_supply().kcal(), name );
-    if( new_owner == get_player_character().get_faction()->id ) {
+    if( new_owner == pc.get_faction()->id ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp",
             string_format(
@@ -453,7 +457,7 @@ bool basecamp_action_components::choose_components()
         return false;
     }
     const auto filter = is_crafting_component;
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( base_.world() != nullptr ? base_.world()->u() : g->runtime().u() );
     const requirement_data *req;
     if( making_.is_blueprint() ) {
         const std::unordered_map<mapgen_arguments, build_reqs> &reqs_map =
@@ -500,7 +504,7 @@ bool basecamp_action_components::choose_components()
 void basecamp_action_components::consume_components()
 {
     map &target_map = base_.get_camp_map();
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( base_.world() != nullptr ? base_.world()->u() : g->runtime().u() );
     std::vector<tripoint_bub_ms> src;
     src.reserve( base_.src_set.size() );
     for( const tripoint_abs_ms &p : base_.src_set ) {

@@ -45,6 +45,7 @@
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -425,7 +426,8 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
     units::power epower = engine_epower + ccb::domains::vehicles::power_grid::total_accessory_epower( veh_self ) + ccb::domains::vehicles::power_grid::total_alternator_epower( veh_self,  here );
 
     int delta_energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, 1_turns );
-    Character &player_character = get_player_character();
+    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
 
     if( !veh_self.reactors.empty() ) {
         // Reactors trigger only on demand -- that is, if they can fill up a battery in the vehicle or any connected vehicles.

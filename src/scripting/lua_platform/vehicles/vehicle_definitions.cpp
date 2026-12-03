@@ -517,14 +517,15 @@ sol::table snapshot_live_vehicle(
     state["precollision_on"] =
         entry.precollision_on;
     state["falling"] = entry.is_falling;
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     state["driven"] =
-        entry.player_in_control( here, get_avatar() );
+        entry.player_in_control( here, player );
     state["remote_controlled"] =
-        entry.remote_controlled( get_avatar() );
+        entry.remote_controlled( player );
     state["driver_present"] =
         entry.has_driver( here );
     state["avatar_passenger"] =
-        entry.is_passenger( get_player_character() );
+        entry.is_passenger( player );
     state["watercraft"] =
         entry.is_watercraft();
     state["can_float"] =

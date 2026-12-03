@@ -90,6 +90,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -421,7 +422,7 @@ std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  
 
 std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  const bool for_display, const bool for_calc )
 {
-    return ccb::domains::items::dps( item_self,  for_display, for_calc, get_avatar() );
+    return ccb::domains::items::dps( item_self,  for_display, for_calc, g->runtime().u() );
 }
 
 double ccb::domains::items::average_dps( const item &item_self,  const Character &guy )
@@ -530,7 +531,8 @@ void ccb::domains::items::on_wield( item &item_self,  Character &you, bool comba
     msg = _( "You wield your %s." );
 
     // if game is loaded - don't want ownership assigned during char creation
-    if( get_player_character().getID().is_valid() ) {
+    if( ( you.world() != nullptr ? you.world()->player() :
+          g->runtime().player() ).getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  you );
     }
     you.add_msg_if_player( m_neutral, msg, item_self.tname() );

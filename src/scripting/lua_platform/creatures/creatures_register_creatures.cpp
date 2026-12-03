@@ -20,7 +20,7 @@ void register_creatures_query_functions(
         [current_runtime_generation, current_world_generation, require_read]() {
         require_read();
         return make_creature_handle(
-                   get_avatar(), current_runtime_generation(), current_world_generation() );
+                   g->runtime().u(), current_runtime_generation(), current_world_generation() );
     } );
     creatures.set_function(
         "snapshot",

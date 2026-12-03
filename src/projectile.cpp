@@ -168,7 +168,9 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
     map &here = ( source != nullptr && source->world() != nullptr &&
                   source->world()->active_map_context() != nullptr ) ? source->world()->current_map() :
                 g->runtime().current_map();
-    Character &player_character = get_player_character();
+    Character &player_character = ( source != nullptr && source->world() != nullptr ) ?
+                                  source->world()->player() :
+                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
 
     for( const ammo_effect_str_id &ae_str : effects ) {
         ammo_effect ae = ae_str.obj();
@@ -265,7 +267,10 @@ void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_
                         critter->world()->active_map_context() != nullptr ) ? critter->world()->current_map() :
                       g->runtime().current_map();
 
-    if( hit_count > 0 && get_player_character().sees( here, *critter ) ) {
+    if( hit_count > 0 &&
+        ( ( critter != nullptr && critter->world() != nullptr ) ? critter->world()->player() :
+          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ).sees(
+            here, *critter ) ) {
         std::string damage_description = ( damage_taken > 0 ) ?
                                          string_format( _( "dealing %d damage" ), damage_taken ) :
                                          _( "but they deal no damage" );

@@ -551,7 +551,9 @@ static void apply_technique_knockback( Character &attacker, map &here,
             ( to_swimmable && to_deepwater ) || // Dive into deep water
             attacker.is_mounted() ||
             ( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) || // Diving from moving vehicle
-            ( veh0 != nullptr && veh0->player_in_control( here, get_avatar() ) ) || // Player is driving
+            ( veh0 != nullptr &&
+              veh0->player_in_control( here,
+                                       ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) ) || // Player is driving
             attacker.has_effect( effect_amigara ) ||
             attacker.has_flag( json_flag_GRAB );
         if( !move_issue && t_pos != prev_pos ) {

@@ -208,7 +208,7 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
             }
         }
         Character *guy = d.actor( is_npc )->get_character();
-        guy = guy ? guy : &get_player_character();
+        guy = guy ? guy : &( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
         const auto f = [d, guy, title, center, min_radius,
         max_radius, accessible]( const item_location_filter & filter ) {
             return prompt_inv_pick_map_item(

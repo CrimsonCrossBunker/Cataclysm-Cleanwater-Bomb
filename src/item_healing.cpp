@@ -58,8 +58,9 @@ Character *find_healing_patient( Character &healer, character_id id )
     if( id == healer.getID() ) {
         return &healer;
     }
-    if( id == get_avatar().getID() ) {
-        return &get_avatar();
+    avatar &player_character = ( healer.world() != nullptr ? healer.world()->u() : g->runtime().u() );
+    if( id == player_character.getID() ) {
+        return &player_character;
     }
     // Loaded actors only: treatment must never reach an unloaded NPC by ID.
     return g->critter_by_id<npc>( id );

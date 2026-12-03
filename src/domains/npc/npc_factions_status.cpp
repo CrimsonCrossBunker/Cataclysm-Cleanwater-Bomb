@@ -187,7 +187,7 @@ bool npc::is_ally( const Character &p ) const
             return true;
         }
         if( identity_.faction_api_version < 2 ) {
-            Character &player_character = get_player_character();
+            Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
             if( is_ally( player_character ) && p.is_ally( player_character ) ) {
                 return true;
             }
@@ -202,7 +202,7 @@ bool npc::is_ally( const Character &p ) const
 
 bool npc::is_player_ally() const
 {
-    return is_ally( get_player_character() );
+    return is_ally( world() != nullptr ? world()->player() : g->runtime().player() );
 }
 
 bool npc::is_friendly( const Character &p ) const
@@ -217,7 +217,8 @@ bool npc::is_minion() const
 
 bool npc::guaranteed_hostile() const
 {
-    return ( attitude_to( get_player_character() ) == Attitude::HOSTILE ) ||
+    return ( attitude_to( world() != nullptr ? world()->player() : g->runtime().player() ) ==
+             Attitude::HOSTILE ) ||
            is_enemy() ||
            ( identity_.my_fac && identity_.my_fac->likes_u < -10 );
 }
@@ -235,7 +236,7 @@ bool npc::can_follow_player_now() const
     if( has_flag( json_flag_CANNOT_MOVE ) ) {
         return false;
     }
-    const Character &player = get_player_character();
+    const Character &player = world() != nullptr ? world()->player() : g->runtime().player();
     if( player.body_state().in_vehicle && !body_state_.in_vehicle ) {
         return false;
     }
@@ -331,7 +332,7 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( is_player_ally() ) {
         // Friendly NPCs share player's alliances
         return player_character.attitude_to( other );
@@ -453,7 +454,7 @@ bool npc::is_active() const
 
 int npc::follow_distance() const
 {
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
@@ -628,12 +629,13 @@ bool npc::has_activity() const
 
 character_id npc::follower_leader_id() const
 {
-    return follower_leader_.is_valid() ? follower_leader_ : get_player_character().getID();
+    return follower_leader_.is_valid() ? follower_leader_ :
+           ( world() != nullptr ? world()->player() : g->runtime().player() ).getID();
 }
 
 Character *npc::follower_leader() const
 {
-    Character &host = get_player_character();
+    Character &host = world() != nullptr ? world()->player() : g->runtime().player();
     if( !follower_leader_.is_valid() || follower_leader_ == host.getID() ) {
         return host.is_dead_state() ? nullptr : &host;
     }

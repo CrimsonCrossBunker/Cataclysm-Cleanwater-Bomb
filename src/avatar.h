@@ -412,6 +412,4 @@ class avatar : public Character
         mutable cata::mdarray<bool, point_bub_ms> aim_cache;
 };
 
-avatar &get_avatar();
-
 #endif // CATA_SRC_AVATAR_H

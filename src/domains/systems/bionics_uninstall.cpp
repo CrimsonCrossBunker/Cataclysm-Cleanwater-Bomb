@@ -293,7 +293,8 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
+                                  g->runtime().player();
 
     const auto notify_uninstall_popup = []( const char *source, const std::string &msg ) {
         if( ccb::sim::prompts::notify_gameplay_popup( source, msg ) ) {

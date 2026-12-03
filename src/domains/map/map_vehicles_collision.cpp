@@ -3,6 +3,7 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -198,7 +199,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
     ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
     // Check whether avatar sees the collision, and log a message if so
-    const avatar &you = get_avatar();
+    const avatar &you = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
     const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
     const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
     if( you.sees( map_self, part1_pos ) || you.sees( map_self, part2_pos ) ) {
@@ -550,7 +551,8 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
 
     ccb::domains::maps::memory_clear_vehicle_points( map_self, veh );
 
-    Character &player_character = get_player_character();
+    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
+                                  g->runtime().player();
     // Need old coordinates to check for remote control
     const bool remote = veh.remote_controlled( player_character );
 

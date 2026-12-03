@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "character.h"
 #include "game.h"
 #include "game_inventory.h"
 #include "inventory.h"
@@ -210,7 +211,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
                              *world()->overmaps() : *g->runtime().overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
-        Character *pc = &get_player_character();
+        Character *pc = &( world() != nullptr ? world()->player() : g->runtime().player() );
         const auto equipment_filter = []( const item_location & location ) {
             return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
@@ -267,7 +268,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
                              *world()->overmaps() : *g->runtime().overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
-        Character *pc = &get_player_character();
+        Character *pc = &( world() != nullptr ? world()->player() : g->runtime().player() );
         const auto equipment_filter = []( const item_location & location ) {
             return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
@@ -481,8 +482,9 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
             travel_time += companion_travel_time_calc( path, 2 );
             dist += path.dist * 2;
         }
-        build_time += making.batch_duration( get_player_character(),
-                                             crafting_cost_context::for_recipe( get_player_character(),
+        Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+        build_time += making.batch_duration( who,
+                                             crafting_cost_context::for_recipe( who,
                                                  making ) ); // TODO calculate for NPC, not player
     }
     // trench requires just one triangular trip

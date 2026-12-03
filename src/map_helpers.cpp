@@ -140,7 +140,7 @@ void clear_zones()
 
 void clear_basecamps()
 {
-    g->runtime().overmaps()->clear_camps( get_avatar().pos_abs_omt().xy() );
+    g->runtime().overmaps()->clear_camps( g->runtime().u().pos_abs_omt().xy() );
 }
 
 static std::bitset<24 * 24> impassable_omt;
@@ -199,7 +199,7 @@ void clear_map_and_put_player_underground()
     map &here = g->runtime().current_map();
     clear_map_without_vision();
     // Make sure the player doesn't block the path of the monster being tested.
-    get_player_character().setpos( here, tripoint_bub_ms{ 0, 0, -2 } );
+    g->runtime().player().setpos( here, tripoint_bub_ms{ 0, 0, -2 } );
 }
 
 void clear_overmaps()

@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
@@ -143,7 +144,7 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const
 
 void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  const vehicle &veh )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
     for( const tripoint_abs_ms &p : veh.get_points() ) {
         if( !map_self.inbounds( p ) ) {
             continue;
@@ -513,13 +514,16 @@ void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool s
         map_self.cache_state().skew_vision_cache.clear();
         map_self.cache_state().skew_vision_wo_fields_cache.clear();
     }
-    avatar &u = get_avatar();
+    avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
     Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
     std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
     camera_cache_dirty |= !diff.empty();
-    const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,  get_player_character() ) );
+    const Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
+                                        g->runtime().player();
+    const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,
+        player_character ) );
     int const sr = u.unimpaired_range();
     const auto observer = std::make_pair( p, sr );
     seen_cache_dirty |= !map_self.cache_state().previous_visibility_observer ||
@@ -563,7 +567,7 @@ void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool s
             }
         };
 
-        record_light( get_player_character() );
+        record_light( player_character );
         for( const npc &guy : g->all_npcs() ) {
             record_light( guy );
         }

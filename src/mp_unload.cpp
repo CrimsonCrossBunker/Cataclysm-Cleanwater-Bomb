@@ -6,6 +6,7 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
@@ -15,6 +16,7 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "vpart_position.h"
 
@@ -103,12 +105,13 @@ unload_liquid_choice query_owned_liquid_destination( const item &liquid, const i
 
 void client_select_unload( const item_location &root, const item_location &new_container )
 {
-    if( !is_client_mode() || is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ) {
+    avatar &u = g->runtime().u();
+    if( !is_client_mode() || is_client_waiting_for_ack() || u.get_moves() <= 0 ) {
         return;
     }
     if( new_container ) {
-        unload_intent intent = make_unload_intent( get_avatar(), root, { root, {} }, {} );
-        intent.destination = capture_item_source( get_avatar(), new_container );
+        unload_intent intent = make_unload_intent( u, root, { root, {} }, {} );
+        intent.destination = capture_item_source( u, new_container );
         client_start_unload( intent );
         return;
     }
@@ -125,6 +128,6 @@ void client_select_unload( const item_location &root, const item_location &new_c
         }
         choices.push_back( query_owned_liquid_destination( preview, &*selection->target, identity ) );
     } );
-    client_start_unload( make_unload_intent( get_avatar(), root, *selection, choices ) );
+    client_start_unload( make_unload_intent( u, root, *selection, choices ) );
 }
 } // namespace cata_mp

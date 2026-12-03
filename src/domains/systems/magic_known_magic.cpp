@@ -275,7 +275,7 @@ void known_magic::forget_spell( const spell_id &sp )
     }
     add_msg( m_bad, _( "All knowledge of %s leaves you." ), sp->name );
     // TODO: add parameter for owner of known_magic for this function
-    get_event_bus().send<event_type::character_forgets_spell>( get_player_character().getID(), sp->id );
+    get_event_bus().send<event_type::character_forgets_spell>( g->runtime().player().getID(), sp->id );
     spellbook.erase( sp );
 }
 

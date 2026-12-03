@@ -303,7 +303,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
             item_location consume_loc;
             ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr,
                                                  consume_loc );
-            avatar_action::eat_or_use( get_avatar(), consume_loc );
+            avatar_action::eat_or_use( g->runtime().u(), consume_loc );
         };
     }
 }

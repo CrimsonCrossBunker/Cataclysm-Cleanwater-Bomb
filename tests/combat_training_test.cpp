@@ -4,6 +4,7 @@
 #include "cata_catch.h"
 #include "combat_training.h"
 #include "coordinates.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
 #include "monster.h"

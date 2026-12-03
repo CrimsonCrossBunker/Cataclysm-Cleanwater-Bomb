@@ -301,7 +301,7 @@ sol::table safety_snapshot( sol::this_state lua )
         "southwest", "west", "northwest", "local"
     };
     const monster_visible_info &visible =
-        get_avatar().get_mon_visible();
+        g->runtime().u().get_mon_visible();
     sol::table directions = state.create_table( 9, 0 );
     for( std::size_t index = 0;
          index < direction_names.size(); ++index ) {

@@ -518,7 +518,9 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
         }
         bool enabled = true;
         if( operation == "drink" ) {
-            enabled = ccb::domains::character::will_eat( get_player_character(),  target.part(
+            Character &who = ( target.world() != nullptr ? target.world()->player() :
+                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+            enabled = ccb::domains::character::will_eat( who, target.part(
                           water_part ).get_base().only_item() ).success();
         } else if( operation == "purify" ) {
             enabled = target.fuel_left( here, water ) > 0 &&
@@ -533,7 +535,8 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
             {
                 return;
             }
-            Character &who = get_player_character();
+            Character &who = ( current->world() != nullptr ? current->world()->player() :
+                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
             const auto request = query_vehicle_water( who, here, *current, position, operation );
             if( request && !cata_mp::client_vehicle_control( *request ) )
             {

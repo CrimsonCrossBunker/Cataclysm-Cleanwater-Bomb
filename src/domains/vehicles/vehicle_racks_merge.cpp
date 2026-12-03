@@ -64,7 +64,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "hsv_color.h"
 #include "item_components.h"
 #include "item_group.h"
@@ -456,7 +458,8 @@ bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_s
             who.grab( object_type::NONE );
         }
     };
-    release_grab( get_avatar() );
+    release_grab( veh_self.world() != nullptr ? veh_self.world()->u() :
+                  ( here != nullptr && here->world() != nullptr ? here->world()->u() : g->runtime().u() ) );
     for( npc &who : g->all_npcs() ) {
         if( ccb::domains::character::is_player_controlled( who ) ) {
             release_grab( who );

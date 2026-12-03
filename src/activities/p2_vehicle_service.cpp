@@ -95,10 +95,11 @@ void vehicle_part_repair_service_activity_actor::finish( player_activity &act, C
         vehicle *target = ovp ? &ovp->vehicle() : nullptr;
         const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                    nullptr;
+        avatar &u = who.world() != nullptr ? who.world()->u() : g->runtime().u();
         const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                                   marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                                  target->is_owned_by( get_avatar() ) &&
-                                  !target->player_in_control( here, get_avatar() ) &&
+                                  target->is_owned_by( u ) &&
+                                  !target->player_in_control( here, u ) &&
                                   talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
         const bool valid_part = valid_target && part_index >= 0 && part_index < target->part_count() &&
                                 vehicle_service_part_needs_repair( target->part( part_index ) );
@@ -288,10 +289,11 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
+    avatar &u = who.world() != nullptr ? who.world()->u() : g->runtime().u();
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                              target->is_owned_by( get_avatar() ) &&
-                              !target->player_in_control( here, get_avatar() ) &&
+                              target->is_owned_by( u ) &&
+                              !target->player_in_control( here, u ) &&
                               talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
     if( !valid_target || !can_install_order( here, *target, part_id, entries ) ) {
         settle_failed_order( who, "invalidated" );
@@ -494,7 +496,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
-    avatar &player_character = get_avatar();
+    avatar &player_character = who.world() != nullptr ? who.world()->u() : g->runtime().u();
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
                               target->is_owned_by( player_character ) &&
@@ -566,7 +568,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
         return;
     }
     for( item &output : outputs ) {
-        output.set_owner( get_avatar() );
+        output.set_owner( player_character );
     }
 
     const std::string part_name = part.name();
@@ -583,9 +585,10 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     if( removes_entire_vehicle ) {
         here.destroy_vehicle( target );
     } else {
-        ccb::domains::vehicles::topology::unlink_cables( *(target),  here, part_mount, get_avatar(), false,
-                               info.location == vpart_location_structure,
-                               info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );
+        ccb::domains::vehicles::topology::unlink_cables( *( target ),  here, part_mount, player_character,
+                false,
+                info.location == vpart_location_structure,
+                info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );
         vehicle_service_remove_handler handler;
         ccb::domains::vehicles::topology::remove_part( *(target),  part, handler );
         ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );

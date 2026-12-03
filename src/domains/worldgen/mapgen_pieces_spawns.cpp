@@ -473,7 +473,7 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     map *const bubble = bubble_map_or_null( dat.m );
                     if( bubble != nullptr && bubble->inbounds( npc->pos_abs() ) ) {
                         g->remove_npc( npc->getID() );
-                        get_avatar().get_mon_visible().remove_npc( npc.get() );
+                        g->runtime().u().get_mon_visible().remove_npc( npc.get() );
                     }
                 }
             }

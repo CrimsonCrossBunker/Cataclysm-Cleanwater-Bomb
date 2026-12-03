@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
@@ -289,8 +290,9 @@ Character *get_character_from_id( const std::string &id_str, game *g )
     }
 
     // Check Avatar
-    if( char_id == get_avatar().getID() ) {
-        return &get_avatar();
+    avatar &player_character = ( g != nullptr ? g->runtime().u() : ::g->runtime().u() );
+    if( char_id == player_character.getID() ) {
+        return &player_character;
     }
 
     // Check visible NPC
@@ -315,7 +317,11 @@ void run_item_eocs( const dialogue &d, bool is_npc,
                     const item_menu &f, const item_menu_mul &f_mul )
 {
     Character *guy = d.actor( is_npc )->get_character();
-    guy = guy ? guy : &get_player_character();
+    const Creature *actor_creature = d.has_actor( is_npc ) ? d.actor( is_npc )->get_creature() :
+                                     nullptr;
+    guy = guy ? guy : &( ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                         ? actor_creature->world()->player()
+                         : g->runtime().player() );
     std::vector < item_location > true_items;
     for( const item_location &loc : items ) {
         // Check if item matches any search_data.
@@ -384,7 +390,12 @@ void run_item_eocs( const dialogue &d, bool is_npc,
 
 void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
 {
-    std::unique_ptr<talker> default_talker = talker::create( get_player_character() );
+    const Creature *actor_creature = d.has_alpha ? d.actor( false )->get_creature() :
+                                     ( d.has_beta ? d.actor( true )->get_creature() : nullptr );
+    std::unique_ptr<talker> default_talker = talker::create(
+            ( actor_creature != nullptr && actor_creature->world() != nullptr )
+            ? actor_creature->world()->player()
+            : g->runtime().player() );
     talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
     talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
     parse_tags( text, alpha, beta, d );
@@ -444,7 +455,12 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
         } else if( str == "npc" && d.has_beta ) {
             return d.actor( true )->clone();
         } else if( str == "avatar" ) {
-            return talker::create( get_avatar() );
+            const Creature *actor_creature = d.has_alpha ? d.actor( false )->get_creature() :
+                                             ( d.has_beta ? d.actor( true )->get_creature() : nullptr );
+            return talker::create(
+                       ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                       ? actor_creature->world()->u()
+                       : g->runtime().u() );
         } else {
             crit = get_character_from_id( str, g.get() );
         }

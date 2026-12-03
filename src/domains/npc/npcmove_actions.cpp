@@ -165,7 +165,8 @@ static void execute_npc_heal_player( npc &who, npc_short_term_cache &ai_cache )
         who.heal_player( *patient );
     } else if( !who.path.empty() ) {
         std::string talktag = who.chat_snippets().snip_heal_player.translated();
-        parse_tags( talktag, get_player_character(), who );
+        parse_tags( talktag, who.world() != nullptr ? who.world()->player() : g->runtime().player(),
+                    who );
         who.say( string_format( talktag, patient->disp_name() ) );
         who.move_to_next();
     } else {
@@ -449,7 +450,7 @@ void npc::execute_action( npc_action action )
         tar = cur->pos_bub();
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
@@ -513,7 +514,7 @@ void npc::execute_action( npc_action action )
             execute_npc_follow_embarked( *this, here, could_move_fn );
             break;
         case npc_talk_to_player:
-            get_avatar().talk_to( talker::create( this ) );
+            ( world() != nullptr ? world()->u() : g->runtime().u() ).talk_to( talker::create( this ) );
             set_moves( 0 );
             break;
         case npc_mug_player:

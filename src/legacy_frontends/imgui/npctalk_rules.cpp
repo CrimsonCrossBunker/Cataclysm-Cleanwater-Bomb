@@ -21,6 +21,7 @@
 #include "imgui/imgui_internal.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "pimpl.h"
 #include "string_formatter.h"

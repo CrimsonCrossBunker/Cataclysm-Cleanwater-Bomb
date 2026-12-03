@@ -303,7 +303,7 @@ npc_action npc::address_player()
                         world()->active_map_context() != nullptr ) ? world()->current_map() :
                       g->runtime().current_map();
 
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( ( attitude == NPCATT_TALK || attitude == NPCATT_RECOVER_GOODS ) &&
         sees( here, player_character ) ) {
         if( player_character.in_sleep_state() ) {

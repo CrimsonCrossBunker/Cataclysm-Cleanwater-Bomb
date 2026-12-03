@@ -1,6 +1,7 @@
 #if defined(TILES)
 #include "avatar.h"
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 

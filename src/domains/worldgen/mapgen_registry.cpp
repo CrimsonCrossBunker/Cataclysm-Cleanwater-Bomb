@@ -16,12 +16,14 @@
 #include "condition.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
 #include "map_extras.h"
 #include "mapgen_functions.h"
 #include "omdata.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "talker.h"
 #include "weighted_list.h"
@@ -47,7 +49,7 @@ class mapgen_basic_container
         }
         bool generate( mapgendata &dat, const int hardcoded_weight ) {
             for( const std::shared_ptr<mapgen_function> &ptr : mapgens_to_recalc_ ) {
-                dialogue d( talker::create( get_avatar() ), std::make_unique<talker>() );
+                dialogue d( talker::create( g->runtime().u() ), std::make_unique<talker>() );
                 int const weight = ptr->weight.evaluate( d );
                 if( weight >= 1 ) {
                     weights_.add_or_replace( ptr, weight );

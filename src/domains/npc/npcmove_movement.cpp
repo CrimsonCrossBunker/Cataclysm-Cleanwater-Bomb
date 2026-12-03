@@ -332,7 +332,7 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
             continue;
         }
 
-        if( p == get_player_character().pos_bub() ) {
+        if( p == ( world() != nullptr ? world()->player() : g->runtime().player() ).pos_bub() ) {
             continue;
         }
 

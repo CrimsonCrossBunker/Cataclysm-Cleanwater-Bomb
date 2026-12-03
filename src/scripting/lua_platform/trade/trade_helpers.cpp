@@ -41,6 +41,8 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/trade/trade_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const skill_id skill_speech( "speech" );
 
@@ -629,7 +631,8 @@ std::optional<game_handle_error> bind_allowance_offer(
     double &price )
 {
     npc *provider = seller.as_npc();
-    if( provider == nullptr || &buyer != &get_avatar() ) {
+    if( provider == nullptr ||
+        &buyer != &( buyer.world() != nullptr ? buyer.world()->u() : g->runtime().u() ) ) {
         return game_handle_error{
             "unsupported_participants", "npc_allowance requires an NPC seller and the active avatar buyer"
         };

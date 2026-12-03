@@ -1927,7 +1927,8 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
 
     // update speculative values
     if( char_self.capabilities().requires_prompts ) {
-        get_avatar().add_ingested_kcal( ingested.nutr.calories / 1000 );
+        ( char_self.world() != nullptr ? char_self.world()->u() :
+          g->runtime().u() ).add_ingested_kcal( ingested.nutr.calories / 1000 );
     }
     for( const auto &v : ingested.nutr.vitamins() ) {
         // update the estimated values for daily vitamins

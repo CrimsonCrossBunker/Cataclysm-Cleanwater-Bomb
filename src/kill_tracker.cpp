@@ -17,6 +17,7 @@
 #include "mp_actor_binding.h"
 #include "mp_client_conn.h"
 #include "npc.h"
+#include "sim/world/world_runtime.h"
 #include "weakpoint.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -157,7 +158,7 @@ void kill_tracker::notify( const cata::event &event )
     if( !lifetime ) {
         return;
     }
-    avatar &local = get_avatar();
+    avatar &local = killer->world() != nullptr ? killer->world()->u() : g->runtime().u();
     // Remote player bodies also appear in the legacy follower list. Their
     // persistent server-assigned proxy marker prevents credit leaking to host,
     // including between admission and connection-state publication.

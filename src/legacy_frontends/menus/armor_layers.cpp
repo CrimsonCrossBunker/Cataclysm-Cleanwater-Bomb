@@ -14,6 +14,7 @@
 #include "bodypart.h"
 #include "catacharset.h"
 #include "character.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/character_ui.h"
 #include "character_attire.h"
 #include "color.h"

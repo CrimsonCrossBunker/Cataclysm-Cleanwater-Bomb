@@ -33,7 +33,7 @@ static bool within_visual_range( monster *z, int max_range )
 {
     const map &here = target_map( z );
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     return !( rl_dist( z->pos_abs(), player_character.pos_abs() ) > max_range ||
               !z->sees( here, player_character ) );
 }
@@ -46,7 +46,7 @@ bool mattack::photograph( monster *z )
         return false;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     const item_location weapon = player_character.get_wielded_item();
     // Badges should NOT be swappable between roles.
     // Hence separate checking.
@@ -217,7 +217,8 @@ void mattack::taze( monster *z, Creature *target )
         return;
     }
 
-    game_message_type m_type = target->attitude_to( get_player_character() ) ==
+    game_message_type m_type = target->attitude_to(
+                                   z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ==
                                Creature::Attitude::FRIENDLY ?
                                m_bad : m_neutral;
     target->add_msg_player_or_npc( m_type,
@@ -382,7 +383,7 @@ bool mattack::searchlight( monster *z )
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     for( int i = 0; i < max_lamp_count; i++ ) {
         item &settings = z->inv[i];
         if( settings.get_var( "SL_POWER" ) == "OFF" ) {

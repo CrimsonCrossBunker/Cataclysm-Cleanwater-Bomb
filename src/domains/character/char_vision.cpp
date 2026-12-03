@@ -512,7 +512,8 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     // Same calculation as above, but with a result 3 lower.
     float ambient_light{};
     tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
-    tripoint_bub_ms const avatar_p = get_avatar().pos_bub();
+    tripoint_bub_ms const avatar_p = ( world() != nullptr ? world()->u() :
+                                       g->runtime().u() ).pos_bub();
     if( capabilities().requires_prompts || check_p.z() == avatar_p.z() ) {
         const map &here = ( world() != nullptr &&
                             world()->active_map_context() != nullptr ) ? world()->current_map() :

@@ -17,6 +17,7 @@
 #include "item_components.h"
 #include "item_factory.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "output.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"

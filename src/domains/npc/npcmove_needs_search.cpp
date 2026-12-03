@@ -475,7 +475,7 @@ std::vector<npc::need_candidate> npc::find_food_candidates()
     // Real consumption in consume_food_from_camp has stricter thresholds
     // (hunger, stomach room, calorie balance). This is intentional: the
     // candidate exists for predicate reporting, not for sticky planning.
-    const Character &pc = get_player_character();
+    const Character &pc = world() != nullptr ? world()->player() : g->runtime().player();
     overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
                          *g->runtime().overmaps();
     for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
@@ -530,7 +530,7 @@ std::vector<npc::need_candidate> npc::find_water_candidates()
     }
 
     // Camp water: same optimistic-availability pattern as camp food above.
-    const Character &pc = get_player_character();
+    const Character &pc = world() != nullptr ? world()->player() : g->runtime().player();
     overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
                          *g->runtime().overmaps();
     for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {

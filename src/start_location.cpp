@@ -304,7 +304,7 @@ static void board_up( tinymap &m, const tripoint_range<tripoint_omt_ms> &range )
         ///\EFFECT_STR determines what furniture might be used as a starting area barricade
         const furn_t &fo = m.furn( p ).obj();
         if( fo.is_movable() &&
-            fo.move_str_req < get_player_character().get_str() ) {
+            fo.move_str_req < g->runtime().player().get_str() ) {
             if( fo.movecost == 0 ) {
                 // Obstacles are better, prefer them
                 furnitures1.push_back( p );
@@ -522,7 +522,7 @@ static int rate_location( map &m, const tripoint_bub_ms &p,
         const tripoint_bub_ms pt( add_p, p.z() );
         if( m.passable_through( pt ) ||
             m.bash_resistance( pt ) <= bash_str ||
-            m.open_door( get_avatar(), pt, !m.is_outside( from ), true ) ) {
+            m.open_door( g->runtime().u(), pt, !m.is_outside( from ), true ) ) {
             st.push_back( pt );
         }
     };
@@ -643,7 +643,7 @@ void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
     swap_map swap( *m.cast_to_map() );
     m.load( omtstart, false );
     m.build_outside_cache( m.get_abs_sub().z() );
-    point_bub_ms player_pos = get_player_character().pos_bub().xy();
+    point_bub_ms player_pos = g->runtime().player().pos_bub().xy();
     const point_bub_ms u( player_pos.x() % HALF_MAPSIZE_X, player_pos.y() % HALF_MAPSIZE_Y );
     std::vector<tripoint_omt_ms> valid;
     for( const tripoint_omt_ms &p : m.points_on_zlevel() ) {

@@ -16,6 +16,7 @@
 #include "mp_world_session.h"
 #include "npc.h"
 #include "sim/world/message_sink.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata_mp
 {
@@ -58,7 +59,7 @@ std::string resolve_entity_display_name( const ccb::protocol::entity_ref ref )
     if( !g || !char_id ) {
         return {};
     }
-    const Character &local_player = get_player_character();
+    const Character &local_player = g->runtime().player();
     if( local_player.getID().get_value() == *char_id ) {
         return local_player.get_name();
     }
@@ -322,7 +323,7 @@ void apply_observer_messages( const JsonObject &state )
         }
         entries.push_back( std::move( item ) );
     }
-    const Character &local_player = get_player_character();
+    const Character &local_player = g->runtime().player();
     const int64_t self_actor_id = state.has_int( "self_actor_id" ) ? state.get_int64( "self_actor_id" )
                                   :
                                   local_player.getID().get_value();

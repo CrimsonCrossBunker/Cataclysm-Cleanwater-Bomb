@@ -30,7 +30,8 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
 
 void ccb::domains::maps::grow_plant( map &map_self,  const tripoint_bub_ms &p )
 {
-    ccb::domains::maps::grow_plant( map_self,  p, &get_avatar() );
+    avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    ccb::domains::maps::grow_plant( map_self,  p, &u );
 }
 
 

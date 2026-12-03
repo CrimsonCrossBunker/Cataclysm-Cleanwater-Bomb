@@ -117,7 +117,8 @@ bool talk_function::scavenging_patrol_return( npc &p )
     }
 
     item merch = item( itype_FMCNote );
-    get_player_character().i_add_or_drop( merch, merch_amount );
+    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
+            merch_amount );
 
     companion_return( *comp );
     return true;
@@ -165,7 +166,7 @@ bool talk_function::scavenging_raid_return( npc &p )
             }
         }
     }
-    Character &player_character = get_player_character();
+    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
     overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
@@ -291,13 +292,13 @@ bool talk_function::hospital_raid_return( npc &p )
                 omb.remove_npc( comp->getID() );
 
                 // Let the player retry if everybody dies
-                get_player_character().set_value(
+                ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).set_value(
                     ccb::internal::mission_split::var_SCAVENGER_HOSPITAL_RAID_STARTED, "no" );
                 return false;
             }
         }
     }
-    Character &player_character = get_player_character();
+    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
     overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
@@ -403,7 +404,8 @@ bool talk_function::labor_return( npc &p )
     }
 
     item merch = item( itype_FMCNote );
-    get_player_character().i_add_or_drop( merch, merch_amount );
+    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
+            merch_amount );
 
     return true;
 }
@@ -479,7 +481,8 @@ bool talk_function::carpenter_return( npc &p )
                           "experience…" ), comp->get_name(), merch_amount ) );
 
     item merch = item( itype_FMCNote );
-    get_player_character().i_add_or_drop( merch, merch_amount );
+    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
+            merch_amount );
 
     companion_return( *comp );
     return true;
@@ -560,7 +563,7 @@ bool talk_function::forage_return( npc &p )
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
     float hours = to_hours<float>( calendar::turn - comp->companion_mission_time );
     int merch_amount = 4 * hours;
 

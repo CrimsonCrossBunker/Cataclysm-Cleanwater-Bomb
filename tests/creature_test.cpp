@@ -10,6 +10,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "enum_traits.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mtype.h"
 #include "npc.h"
 #include "player_helpers.h"

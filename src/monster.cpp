@@ -123,7 +123,8 @@ void monster::get_HP_Bar( nc_color &color, std::string &text ) const
 
 std::pair<std::string, nc_color> monster::get_attitude() const
 {
-    const auto att = attitude_names.at( attitude( &get_player_character() ) );
+    const auto att = attitude_names.at( attitude( &( world() != nullptr ? world()->player() :
+        g->runtime().player() ) ) );
     return {
         _( att.first ),
         all_colors.get( att.second )
@@ -170,7 +171,7 @@ std::string monster::speed_description( float mon_speed_rating,
         return std::string();
     }
 
-    const avatar &ply = get_avatar();
+    const avatar &ply = g->runtime().u();
     double player_runcost = ccb::domains::character::run_cost( ply,  100 );
     if( player_runcost <= 0.00 ) {
         player_runcost = 0.01f;
@@ -447,7 +448,7 @@ std::vector<std::string> monster::extended_description() const
     const map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
                       ? world()->current_map()
                       : g->runtime().current_map();
-    Character &pc = get_player_character();
+    Character &pc = ( world() != nullptr ? world()->player() : g->runtime().player() );
 
     std::vector<std::string> tmp;
     // Reserve the number of elements we know we will need.

@@ -1,5 +1,6 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
 
 TEST_CASE( "lua_platform_recipe_item_staging_is_atomic_and_rejects_double_spend",

@@ -7,6 +7,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -346,7 +347,7 @@ void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminf
 
     insert_separation_line( info );
     const islot_book &book = *item_self.type->book;
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     // Some things about a book you CAN tell by it's cover.
     if( !book.skill && !item_self.type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
         ccb::domains::character::studied_all_recipes( player_character,  *item_self.type ) ) {
@@ -483,7 +484,7 @@ void ccb::domains::items::battery_info( const item &item_self,  std::vector<item
 void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
                       bool /*debug*/ )
 {
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
 
     if( !item_self.is_tool() ) {
         return;

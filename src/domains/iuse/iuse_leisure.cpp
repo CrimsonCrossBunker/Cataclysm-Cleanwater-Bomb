@@ -233,7 +233,8 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     }
 
     // player is not a NPC so they need to check separately
-    Character &player_character = get_player_character();
+    Character &player_character = ( ( p != nullptr &&
+                                      p->world() != nullptr ) ? p->world()->player() : g->runtime().player() );
     if( lambda_should_do_effects( &player_character ) ) {
         lambda_add_music_effects( player_character );
     }

@@ -232,7 +232,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             if( npcselect < 0 ) {
                 return;
             }
-            get_avatar().talk_to( talker::create( *ctx.available[npcselect] ) );
+            runtime().u().talk_to( talker::create( *ctx.available[npcselect] ) );
             break;
         }
         case NPC_CHAT_YELL:
@@ -261,12 +261,12 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         }
         case NPC_CHAT_START_SEMINAR: {
-            const std::string t = training_select_menu( get_player_character(),
+            const std::string t = training_select_menu( runtime().player(),
                 _( "What would you like to teach?" ) );
             if( t.empty() ) {
                 return;
             }
-            start_seminar_for_selection( get_player_character(), ctx.followers, t );
+            start_seminar_for_selection( runtime().player(), ctx.followers, t );
             break;
         }
         case NPC_CHAT_GUARD: {
@@ -377,7 +377,7 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
     if( !is_avatar ) {
         return std::nullopt;
     }
-    const Character &avatar_char = get_avatar();
+    const Character &avatar_char = g->runtime().u();
     map &here = target_map( avatar_char );
     if( type == "anywhere" ) {
         const tripoint_abs_ms abs_center = here.get_abs( center );
@@ -393,7 +393,8 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
                 ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
         }
     } else if( type == "line_of_sight" ) {
-        const tripoint_abs_ms origin = get_avatar().pos_abs();
+        const tripoint_abs_ms origin = ( avatar_char.world() != nullptr ? avatar_char.world()->u() :
+                                         g->runtime().u() ).pos_abs();
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
                                              "ranged::dialogue_los", message,
                                              { { "range", std::to_string( range ), true } } );

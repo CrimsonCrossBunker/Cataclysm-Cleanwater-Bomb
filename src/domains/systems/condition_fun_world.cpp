@@ -304,7 +304,7 @@ conditional_t::func f_vehicle_owned_by_avatar( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
         const vehicle *veh = d.const_actor( is_npc )->get_const_vehicle();
-        return veh && veh->is_owned_by( get_avatar() );
+        return veh && veh->is_owned_by( veh->world() != nullptr ? veh->world()->u() : g->runtime().u() );
     };
 }
 
@@ -448,7 +448,7 @@ conditional_t::func f_is_on_rails( bool is_npc )
 conditional_t::func f_is_avatar_passenger( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        return d.const_actor( is_npc )->is_passenger( get_player_character() );
+        return d.const_actor( is_npc )->is_passenger( g->runtime().player() );
     };
 }
 

@@ -107,6 +107,9 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 static const ammotype ammo_money( "money" );
@@ -152,7 +155,8 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
         // If we're a special revival zombie, wait to get up until the player is nearby.
         const bool isReviveSpecial = item_self.has_flag( flag_REVIVE_SPECIAL );
         if( isReviveSpecial ) {
-            const int distance = rl_dist( pos, get_player_character().pos_bub() );
+            const int distance = rl_dist( pos,
+                                          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ).pos_bub() );
             if( distance > 3 ) {
                 return false;
             }

@@ -24,6 +24,7 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "character_attire.h"
 #include "character_action_guard.h"
 #include "color.h"
@@ -40,9 +41,11 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
+#include "sim/world/world_runtime.h"
 #include "itype.h"
 #include "line.h"
 #include "magic_enchantment.h"
@@ -250,7 +253,8 @@ void ccb::domains::character::calc_discomfort( Character &char_self )
 
 void ccb::domains::character::apply_murder_penalties( Character &char_self,  Creature *victim )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
+                                  g->runtime().player();
     // Currently no support for handling anyone else's murdering
     cata_assert( (&char_self) == &player_character );
     if( !victim || !victim->is_dead_state() || victim->get_killer() != &player_character ) {

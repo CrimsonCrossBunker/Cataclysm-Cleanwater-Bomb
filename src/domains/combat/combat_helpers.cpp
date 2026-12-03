@@ -308,7 +308,8 @@ void player_hit_message( Character *attacker, const std::string &message,
     std::string sSCTmod;
     game_message_type gmtSCTcolor = m_good;
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                    g->runtime().player() );
     if( dam <= 0 ) {
         if( !attacker->capabilities().requires_prompts ) {
             //~ NPC hits something but does no damage
@@ -375,14 +376,15 @@ bool pl_sees( const Creature &cr )
 {
     const map &here = target_map( cr );
 
-    Character &u = get_player_character();
+    Character &u = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
     return u.sees( here, cr ) || ccb::domains::character::sees_with_specials( u,  cr );
 }
 
 // Whether player character knows vehicle's position and can roughly track it with the aim cursor
 bool pl_sees( const optional_vpart_position &ovp )
 {
-    Character &u = get_player_character();
+    Character &u = ( ( ovp &&
+                       ovp->vehicle().world() != nullptr ) ? ovp->vehicle().world()->player() : g->runtime().player() );
     const map &here = target_map( u );
 
     return u.sees( here, ovp.value().pos_bub( here ) );

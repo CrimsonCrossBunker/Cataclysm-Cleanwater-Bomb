@@ -276,7 +276,7 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
             }
         }
     };
-    walk_character( get_avatar() );
+    walk_character( world() != nullptr ? world()->u() : g->runtime().u() );
     for( npc &n : g->all_npcs() ) {
         walk_character( n );
     }

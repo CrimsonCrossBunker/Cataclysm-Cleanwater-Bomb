@@ -405,7 +405,9 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     //checks done start activity:
     tent_placement_activity_actor actor( to_moves<int>( 20_minutes ), direction, radius, it, wall,
                                          floor, floor_center, door_closed );
-    get_player_character().assign_activity( actor );
+    ( ( p != nullptr &&
+        p->world() != nullptr ) ? p->world()->player() : ( here->world() != nullptr ?
+                here->world()->player() : g->runtime().player() ) ).assign_activity( actor );
     p->i_rem( &it );
     return 0;
 }

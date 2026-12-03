@@ -1,5 +1,6 @@
 #include "domains/map/map_internal.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/world/world_runtime.h"
 
 // a check to see if the lower floor needs to be rendered in tiles
 bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const tripoint_bub_ms &p )
@@ -16,7 +17,7 @@ bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const trip
 tripoint_bub_ms drawsq_params::center() const
 {
     if( view_center.raw() == tripoint::min ) {
-        avatar &player_character = get_avatar();
+        avatar &player_character = g->runtime().u();
         return player_character.pos_bub() + player_character.mind().view_offset;
     } else {
         return view_center;

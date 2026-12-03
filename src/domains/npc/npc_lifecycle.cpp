@@ -465,7 +465,7 @@ void npc::die( map *here, Creature *nkiller )
         get_event_bus().send<event_type::character_kills_character>( character_id( *killer_id ), getID(),
             get_name(), myclass.c_str() );
     }
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( killer == &player_character ) {
         ccb::domains::character::apply_murder_penalties( player_character,  this );
     }

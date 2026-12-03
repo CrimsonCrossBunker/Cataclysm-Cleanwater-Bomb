@@ -8,6 +8,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "mp_queue.h"

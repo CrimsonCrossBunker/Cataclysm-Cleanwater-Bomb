@@ -16,6 +16,7 @@
 #include "item_factory.h"
 #include "item_location.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "melee.h"
 #include "monster.h"
 #include "player_helpers.h"

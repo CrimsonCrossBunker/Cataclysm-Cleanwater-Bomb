@@ -350,7 +350,7 @@ widget::reading widget::make_reading( const std::string &name,
         }
         if( name == "vitamin" ) {
             return [id = vitamin_id( *argument )]( const const_dialogue & ) {
-                return get_avatar().vitamin_get( id );
+                return g->runtime().u().vitamin_get( id );
             };
         }
         if( name == "spell_level" ) {
@@ -376,7 +376,7 @@ widget::reading widget::make_reading( const std::string &name,
                 throw std::invalid_argument( "safe mode triggers require a compass direction" );
             }
             return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & ) {
-                const auto &visible = get_avatar().get_mon_visible();
+                const auto &visible = g->runtime().u().get_mon_visible();
                 return danger ? visible.dangerous[direction] : !visible.unique_mons[direction].empty();
             };
         }

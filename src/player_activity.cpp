@@ -41,6 +41,7 @@
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "sounds.h"
 #include "stomach.h"
@@ -702,7 +703,7 @@ std::map<distraction_type, std::string> player_activity::get_distractions() cons
                          string_format( _( "You stand in %s!" ), field->name() ) );
         }
     }
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( uistate.distraction_hunger && !is_distraction_ignored( distraction_type::hunger ) ) {
         // Starvation value of 5300 equates to about 5kCal.
         if( calendar::once_every( 2_hours ) &&

@@ -16,6 +16,7 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -1644,7 +1645,8 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
         return;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                                    ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
     const Character *driver = veh_self.get_driver( *here );
     const bool seen = player_character.sees( *here, p );
     const bool known = tr.can_see( p, player_character );

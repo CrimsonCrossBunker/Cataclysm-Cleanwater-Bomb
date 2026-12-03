@@ -356,7 +356,8 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
     sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), false, false );
     const ma_technique miss_recovery =
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
-    Character &player_character = get_player_character();
+    Character &player_character = ( char_self.world() != nullptr ? char_self.world()->player() :
+                                    g->runtime().player() );
 
     if( char_self.capabilities().requires_prompts ) {
         if( one_in( 2 ) ) {
@@ -446,7 +447,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
     commit.kind = ccb::sim::combat::CombatKind::melee;
     commit.critical = hit_roll.critical;
     melee::melee_stats.hit_count += 1;
-    Character &player_character = get_player_character();
+    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                    g->runtime().player() );
     const bool seen = player_character.sees( here, t );
     if( hit_roll.critical ) {
         melee::melee_stats.actual_crit_count += 1;

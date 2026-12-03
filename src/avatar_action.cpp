@@ -696,7 +696,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
 
     bool in_mech = false;
     if( you.is_mounted() ) {
-        monster *mons = get_player_character().body_state().mounted_creature.get();
+        monster *mons = you.body_state().mounted_creature.get();
         if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !mons->check_mech_powered() ) {
                 add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
@@ -842,7 +842,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
             manage = ans->selected_id == "manage";
         }
         if( manage ) {
-            if( avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
+            if( avatar_action::check_stealing( you, *loc.get_item() ) ) {
                 uistate.reopen_gunmod_loc = loc;
                 uistate.reopen_gunmod_wait = false;
             }
@@ -871,7 +871,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
         return;
     }
 
-    if( !avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
+    if( !avatar_action::check_stealing( you, *loc.get_item() ) ) {
         return;
     }
 

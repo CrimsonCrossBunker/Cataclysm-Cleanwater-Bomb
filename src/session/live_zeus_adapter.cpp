@@ -106,7 +106,7 @@ Character *resolve_character( const std::int64_t raw_id, shared_ptr_fast<npc> &k
         err = "Invalid character id";
         return nullptr;
     }
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     if( you.getID() == cid ) {
         return !you.is_dead_state() ? &you : ( err = "Avatar is dead", nullptr );
     }
@@ -238,7 +238,7 @@ core::status delete_npc_by_id( const character_id cid, sim::creatures::ai_order_
     if( !cid.is_valid() ) {
         return fail_st( core::status_code::invalid_argument, "Invalid character id" );
     }
-    if( get_avatar().getID() == cid ) {
+    if( g->runtime().u().getID() == cid ) {
         return fail_st( core::status_code::invalid_argument, "Cannot delete the player avatar" );
     }
     overmapbuffer &omb = *g->runtime().overmaps();
@@ -541,7 +541,7 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
         g->remove_zombie( *mon );
     }
     std::vector<character_id> npcs;
-    const character_id avatar_id = get_avatar().getID();
+    const character_id avatar_id = g->runtime().u().getID();
     const tripoint_abs_sm center_sm = project_to<coords::sm>( here->get_abs( center ) );
     for( const shared_ptr_fast<npc> &guy : g->runtime().overmaps()->get_npcs_near( center_sm, 2 ) ) {
         if( guy && guy->getID().is_valid() && guy->getID() != avatar_id &&

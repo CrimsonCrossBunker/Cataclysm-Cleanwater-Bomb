@@ -6,6 +6,7 @@
 
 #include "activity_actor_definitions.h"
 #include "calendar.h"
+#include "character.h"
 #include "character_action_guard.h"
 #include "craft_reservation.h"
 #include "creature.h"
@@ -13,6 +14,7 @@
 #include "domains/game/game_internal.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "gates.h"
 #include "map.h"
 #include "messages.h"
@@ -22,6 +24,7 @@
 #include "player_activity.h"
 #include "rng.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "units.h"
 #include "vpart_position.h"
@@ -168,7 +171,8 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
     out_aborted = false;
     const tripoint_bub_ms pos = who.pos_bub();
     bool moved = false;
-    Character &player_character = get_player_character();
+    Character &player_character = who.world() != nullptr ? who.world()->player() :
+                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
     if( p.z() != pos.z() ) {
         if( who.is_mounted() ) {
             who.move_pause();

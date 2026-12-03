@@ -23,7 +23,7 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
                    disp_name(), description, static_cast < int >( spriority ), heard_volume,
                    s_abs_pos.x(), s_abs_pos.y(), my_abs_pos.x(), my_abs_pos.y() );
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     bool player_ally = player_character.pos_bub() == spos && is_player_ally();
     Character *const sound_source = get_creature_tracker().creature_at < Character > ( spos );
     bool npc_ally = sound_source && !sound_source->capabilities().requires_prompts && is_ally( *sound_source );

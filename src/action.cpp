@@ -40,6 +40,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "sling.h"
 #include "translations.h"
 #include "type_id.h"
@@ -617,7 +618,8 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     if( items.empty() ) {
         return false;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = here.world() != nullptr ? here.world()->player() :
+                                  g->runtime().player();
     // TODO: unify this with game::butcher
     const int factor = player_character.max_quality( qual_BUTCHER, pickup_range );
     const int factorD = player_character.max_quality( qual_CUT_FINE, pickup_range );
@@ -659,7 +661,8 @@ bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez 
         vp && ccb::domains::vehicles::topology::deck_transition( vp->vehicle(),  here, p, movez ) ) {
         return true;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = here.world() != nullptr ? here.world()->player() :
+                                  g->runtime().player();
     // TODO: unify this with game::move_vertical
     if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
@@ -707,7 +710,8 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
         return true;
     }
 
-    return here.can_see_trap_at( p, get_player_character() );
+    return here.can_see_trap_at( p, here.world() != nullptr ? here.world()->player() :
+                                 g->runtime().player() );
 }
 
 static bool can_pickup_at( map &here, const tripoint_bub_ms &p )
@@ -727,10 +731,11 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
     if( ccb::domains::maps::impassable_field_at( here,  p ) ) {
         return false;
     }
-    tripoint_bub_ms player_pos = get_player_character().pos_bub();
+    avatar &u = here.world() != nullptr ? here.world()->u() : g->runtime().u();
+    tripoint_bub_ms player_pos = u.pos_bub();
     switch( action ) {
         case ACTION_OPEN:
-            return here.open_door( get_avatar(), p, !here.is_outside( player_pos ), true );
+            return here.open_door( u, p, !here.is_outside( player_pos ), true );
         case ACTION_CLOSE: {
             const optional_vpart_position vp = here.veh_at( p );
             return ( vp &&
@@ -754,7 +759,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
             return ccb::domains::maps::is_bashable( here,  p );
         case ACTION_CHAT: {
             Creature *c = get_creature_tracker().creature_at( p );
-            return c != nullptr && !c->capabilities().requires_prompts && get_avatar().sees( here, p );
+            return c != nullptr && !c->capabilities().requires_prompts && u.sees( here, p );
         }
         default:
             return false;

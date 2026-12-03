@@ -105,10 +105,12 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
             Creature *psg = r.psg;
             const tripoint_bub_ms part_pos = veh.bub_part_pos( here, prt );
             if( psg == nullptr ) {
+                const Character &player_character = here.world() != nullptr ? here.world()->player() :
+                                                    g->runtime().player();
                 debugmsg( "Empty passenger for part #%d at %d,%d,%d player at %d,%d,%d?",
                           prt, part_pos.x(), part_pos.y(), part_pos.z(),
-                          get_player_character().posx( here ),  get_player_character().posy( here ),
-                          get_player_character().posz() );
+                          player_character.posx( here ), player_character.posy( here ),
+                          player_character.posz() );
                 veh.part( prt ).remove_flag( vp_flag::passenger_flag );
                 r.moved = true;
                 continue;
@@ -439,7 +441,8 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
 
     ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
 
-    Character &player_character = get_player_character();
+    Character &player_character = here.world() != nullptr ? here.world()->player() :
+                                  g->runtime().player();
     tripoint_bub_ms src = veh.pos_bub( here );
     auto pos_abs_offset = dp - veh.pos_abs();
 

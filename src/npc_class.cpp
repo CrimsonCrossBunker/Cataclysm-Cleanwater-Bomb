@@ -17,6 +17,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "item_group.h"
 #include "lua_platform_content.h"
@@ -24,6 +25,7 @@
 #include "npc.h"
 #include "rng.h"
 #include "shop_cons_rate.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "trait_group.h"
@@ -207,7 +209,8 @@ static distribution load_distribution( const JsonObject &jo, std::string_view na
 
 bool shopkeeper_item_group::can_sell( npc const &guy, const Character *buyer ) const
 {
-    const Character &customer = buyer ? *buyer : get_avatar();
+    const Character &customer = buyer ? *buyer :
+                                ( guy.world() != nullptr ? guy.world()->u() : g->runtime().u() );
     const_dialogue temp( get_const_talker_for( customer ), get_const_talker_for( guy ) );
     faction *const fac = guy.get_faction();
 

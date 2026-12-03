@@ -1167,7 +1167,7 @@ void item_location::deserialize( const JsonObject &obj )
         } else {
             // This is for migrating saves before npc item locations were supported and all
             // character item locations were assumed to be on g->u
-            who_id = get_player_character().getID();
+            who_id = g->runtime().player().getID();
         }
         ptr = std::make_shared<impl::item_on_person>( who_id, idx, uid );
 
@@ -1754,7 +1754,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         case item_locator_hint::place::character: {
             const character_id *cid = std::get_if<character_id>( &hint.location );
             if( cid != nullptr && cid->is_valid() ) {
-                Character &u = get_player_character();
+                Character &u = g->runtime().player();
                 if( u.getID() == *cid ) {
                     if( item_location loc = find_uid_on_character( &u, uid ) ) {
                         return loc;
@@ -1792,7 +1792,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 
     // Bounded fallback: avatar + nearby NPCs + loaded vehicles + map tiles.
     // No world-wide scan.
-    if( item_location loc = find_uid_on_character( &get_player_character(), uid ) ) {
+    if( item_location loc = find_uid_on_character( &g->runtime().player(), uid ) ) {
         return loc;
     }
     for( npc &n : g->all_npcs() ) {

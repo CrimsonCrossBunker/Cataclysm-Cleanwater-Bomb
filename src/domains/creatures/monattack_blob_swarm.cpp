@@ -281,7 +281,8 @@ bool mattack::callblobs( monster *z )
     // if we want to deal with NPCS and friendly monsters as well.
     // The strategy is to send about 1/3 of the available blobs after the player,
     // and keep the rest near the brain blob for protection.
-    const tripoint_abs_ms enemy = get_player_character().pos_abs();
+    const tripoint_abs_ms enemy = ( z->world() != nullptr ? z->world()->player() :
+                                    g->runtime().player() ).pos_abs();
     const std::vector<tripoint_abs_ms> nearby_points = closest_points_first( z->pos_abs(), 3 );
     std::list<monster *> allies;
     for( monster &candidate : g->all_monsters() ) {
@@ -448,7 +449,7 @@ bool mattack::ratking( monster *z )
         // TODO: handle friendly monsters
         return false;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     // Disable z-level ratting or it can get silly
     if( rl_dist( z->pos_bub(), player_character.pos_bub() ) > 50 ||
         z->posz() != player_character.posz() ) {
@@ -483,7 +484,7 @@ bool mattack::slimespring( monster *z )
 {
     const map &here = target_map( z );
 
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     if( rl_dist( z->pos_abs(), player_character.pos_abs() ) > 30 ) {
         return false;
     }

@@ -8,6 +8,7 @@
 #include "damage.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "pocket_type.h"
 #include "ret_val.h"

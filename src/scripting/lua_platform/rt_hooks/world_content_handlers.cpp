@@ -6,6 +6,7 @@
 #include "omdata.h"
 #include "profession.h"
 #include "scenario.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -84,7 +85,7 @@ std::optional<bool> invoke_shop_condition_handler(
     }
 
     sol::table payload = platform_callback_payload( *owner, {
-        { "avatar", static_cast<const Character *>( &get_avatar() ) },
+        { "avatar", static_cast<const Character *>( &( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() ) ) },
         { "customer", &customer },
         { "shopkeeper", static_cast<const Character *>( &shopkeeper ) },
         { "item", candidate },

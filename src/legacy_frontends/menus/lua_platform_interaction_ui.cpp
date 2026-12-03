@@ -21,6 +21,7 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "legacy_frontends/menus/game_inventory_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_interaction.h"
 #include "legacy_frontends/menus/lua_platform_interaction_ui.h"
 #include "output.h"

@@ -1297,7 +1297,8 @@ void suffer::from_bad_bionics( Character &you )
         }
         you.hurtall( 1, nullptr );
         sfx::play_variant_sound( "bionics", "acid_discharge", 100 );
-        sfx::do_player_death_hurt( get_player_character(), false );
+        sfx::do_player_death_hurt( you.world() != nullptr ? you.world()->player() : g->runtime().player(),
+                                   false );
     }
     if( you.has_bionic( bio_power_weakness ) && you.has_max_power() &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {

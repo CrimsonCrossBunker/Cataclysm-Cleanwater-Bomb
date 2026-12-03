@@ -19,8 +19,10 @@
 #include "dialogue_helpers.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "translation.h"
 #include "type_id.h"
@@ -349,7 +351,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
 
 bool widget_clause::meets_condition( const std::string &opt_var ) const
 {
-    dialogue d( talker::create( get_avatar() ), nullptr );
+    dialogue d( talker::create( g->runtime().u() ), nullptr );
     d.reason = opt_var;
     write_var_value( var_type::context, "widget", &d, opt_var );
     return !has_condition || condition( d );

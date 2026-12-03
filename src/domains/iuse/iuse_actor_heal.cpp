@@ -377,8 +377,10 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         patient.apply_damage( nullptr, healed, -dam );
     }
 
-    Character &player_character = get_player_character();
-    const bool u_see = healer.capabilities().requires_prompts || patient.capabilities().requires_prompts ||
+    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                    g->runtime().player() );
+    const bool u_see = healer.capabilities().requires_prompts ||
+                       patient.capabilities().requires_prompts ||
                        player_character.sees( here, healer ) || player_character.sees( here, patient );
     const bool player_healing_player = healer.capabilities().requires_prompts &&
                                        patient.capabilities().requires_prompts;
@@ -616,7 +618,7 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
         dump.emplace_back( "HEAL", _( "<bold>Healing effects</bold> " ) );
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( head_power > 0 || torso_power > 0 || limb_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base healing: " ) );
         dump.emplace_back( "HEAL_BASE", _( "Head: " ), "", iteminfo::no_newline, head_power );
@@ -654,7 +656,7 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
         dump.emplace_back( "HEAL", _( "Effect on bleeding: " ), texitify_bandage_power( bleed ) );
         if( g != nullptr ) {
             dump.emplace_back( "HEAL", _( "Actual effect on bleeding: " ),
-                               texitify_healing_power( get_stopbleed_level( get_player_character() ) ) );
+                               texitify_healing_power( get_stopbleed_level( g->runtime().player() ) ) );
         }
     }
     if( bite > 0.0f || infect > 0.0f ) {

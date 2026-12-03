@@ -345,7 +345,8 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
                 if( map_self.inbounds( pt ) ) {
                     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( pt ), true );
                 }
-                get_avatar().memorize_clear_decoration( pt, "vp_" );
+                avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+                u.memorize_clear_decoration( pt, "vp_" );
             }
             ch.vehicle_list.erase( veh );
             ch.zone_vehicles.erase( veh );

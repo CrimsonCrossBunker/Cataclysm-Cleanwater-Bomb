@@ -357,7 +357,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
         const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(gmode) );
         bool is_mech_weapon = false;
         if( you.is_mounted() ) {
-            monster *mons = get_player_character().body_state().mounted_creature.get();
+            monster *mons = ( you.world() != nullptr ? you.world()->player() :
+                              g->runtime().player() ).body_state().mounted_creature.get();
             if( !mons->type->mech_weapon.is_empty() ) {
                 is_mech_weapon = true;
             }

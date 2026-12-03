@@ -223,8 +223,10 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
     return [item_name, cost, count]( dialogue & d ) {
         int current_count = count.evaluate( d );
         itype_id current_item_name = itype_id( item_name.evaluate( d ) );
+        Character *alpha = mission_dialogue::resolve_dialogue_character( d, false );
         const bool is_local_avatar =
-            mission_dialogue::resolve_dialogue_character( d, false ) == &get_avatar();
+            alpha == &( ( alpha != nullptr && alpha->world() != nullptr ) ? alpha->world()->u() :
+                        g->runtime().u() );
         if( item::count_by_charges( current_item_name ) &&
             d.actor( false )->has_charges( current_item_name, current_count ) ) {
             for( item &it : d.actor( false )->use_charges( current_item_name, current_count ) ) {
@@ -361,10 +363,12 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
         if( !speaker || !speaker->capabilities().requires_prompts ) {
             return false;
         }
+        avatar &player_character = ( speaker->world() != nullptr ? speaker->world()->u() :
+                                     g->runtime().u() );
         if( actual_topic.empty() ) {
-            get_avatar().talk_to( d.actor( true )->clone() );
+            player_character.talk_to( d.actor( true )->clone() );
         } else {
-            get_avatar().talk_to( talker::create( std::vector<std::string> { actual_topic } ),
+            player_character.talk_to( talker::create( std::vector<std::string> { actual_topic } ),
                                   false, false, true );
         }
         return true;

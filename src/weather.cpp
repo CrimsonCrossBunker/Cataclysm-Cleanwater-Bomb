@@ -167,7 +167,7 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
 
 void glare( const weather_type_id &w )
 {
-    apply_glare( w, get_player_character() );
+    apply_glare( w, g->runtime().player() );
 }
 
 ////// food vs weather
@@ -476,7 +476,7 @@ void wet_character( Character &target, int amount )
 
 void weather_sound( const translation &sound_message, std::string_view sound_effect )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const map &here = ( player_character.world() != nullptr &&
                         player_character.world()->active_map_context() != nullptr ) ?
                       player_character.world()->current_map() : g->runtime().current_map();
@@ -570,7 +570,8 @@ void handle_weather_effects( const weather_type_id &w )
         return;
     }
     apply_rain_to_map( here, w, nullptr );
-    apply_weather_to_player( here, w, get_player_character() );
+    apply_weather_to_player( here, w, here.world() != nullptr ? here.world()->player() :
+                             g->runtime().player() );
     for( Creature &c : g->all_creatures() ) {
         ccb::domains::maps::maybe_apply_field_effect( here,  w->passive_effect, c );
     }
@@ -1131,7 +1132,7 @@ void weather_manager::on_game_start()
 void weather_manager::update_solar_location()
 {
     if( north_america::active() ) {
-        const auto solar_location = north_america::location( get_player_character().pos_abs().xy() );
+        const auto solar_location = north_america::location( g->runtime().player().pos_abs().xy() );
         calendar::set_location( solar_location.latitude, solar_location.longitude );
     } else if( g && g->sim_world().north_america_world ) {
         calendar::set_location( get_option<float>( "LATITUDE" ), get_option<float>( "LONGITUDE" ) );
@@ -1141,7 +1142,7 @@ void weather_manager::update_solar_location()
 void weather_manager::update_weather()
 {
     CATA_PROFILE_SCOPE();
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( last_weather_turn && ( calendar::turn < *last_weather_turn ||
                                calendar::turn - *last_weather_turn > 1_hours ) ) {
         if( calendar::turn < *last_weather_turn ) {
@@ -1342,7 +1343,7 @@ void weather_manager::update_snow_depth()
         }
     }
 
-    const tripoint_abs_omt cell = snow_climate_cell( get_player_character().pos_abs_omt() );
+    const tripoint_abs_omt cell = snow_climate_cell( g->runtime().player().pos_abs_omt() );
     auto existing = snow_depth_map.find( cell );
     if( existing == snow_depth_map.end() ) {
         get_snow_depth_mm( cell );
@@ -1473,7 +1474,8 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
 
     if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
         const map &here = g->runtime().current_map();
-        const tripoint_bub_ms player = get_player_character().pos_bub();
+        const tripoint_bub_ms player = ( here.world() != nullptr ? here.world()->player() :
+                                         g->runtime().player() ).pos_bub();
         if( location.z() >= 0 && here.inbounds( location ) &&
             std::abs( location.z() - player.z() ) <= 1 &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 &&

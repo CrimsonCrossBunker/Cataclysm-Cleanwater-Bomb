@@ -343,7 +343,8 @@ static sol::table spawn_monster_population(
                     critter->make_friendly_to_player( -1 );
                 }
                 ++spawned;
-                if( get_avatar().sees( *here, *critter ) ) {
+                if( ( ( here != nullptr &&
+                        here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ).sees( *here, *critter ) ) {
                     ++visible;
                 }
             }
@@ -362,7 +363,8 @@ static sol::table spawn_monster_population(
                 critter->friendly = -1;
             }
             ++spawned;
-            if( get_avatar().sees( *here, *critter ) ) {
+            if( ( ( here != nullptr &&
+                    here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ).sees( *here, *critter ) ) {
                 ++visible;
             }
             const std::optional<time_duration> duration = lifespan();
@@ -391,7 +393,7 @@ static bool spawn_hostile_hallucination(
     }
     map &here = require_active_map( api_name );
     const tripoint_bub_ms center = require_loaded_position( here, position, api_name );
-    const avatar &observer = get_avatar();
+    const avatar &observer = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
     const tripoint_bub_ms origin = observer.pos_bub();
     const std::vector<Creature *> candidates = g->get_creatures_if( [&]( const Creature & candidate ) {
         return candidate.monster_type_id().has_value() && candidate.pos_bub() != origin &&

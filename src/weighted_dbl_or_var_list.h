@@ -5,6 +5,8 @@
 #include "avatar.h"
 #include "condition.h"
 #include "dialogue.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "weighted_list.h"
 
@@ -276,7 +278,7 @@ template <typename T> struct weighted_dbl_or_var_list {
 
     private:
         dialogue d() const {
-            return { talker::create( get_avatar() ), std::make_unique<talker>() };
+            return { talker::create( g->runtime().u() ), std::make_unique<talker>() };
         }
         void invalidate_precalc() {
             _is_constant = true;

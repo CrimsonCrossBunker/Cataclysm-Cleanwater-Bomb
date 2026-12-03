@@ -3,6 +3,7 @@
 
 #include "cata_catch.h"
 #include "coordinates.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "overmap_ui.h"
 #include "point.h"
 

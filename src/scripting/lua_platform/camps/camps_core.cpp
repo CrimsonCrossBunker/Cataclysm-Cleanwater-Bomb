@@ -125,7 +125,7 @@ static sol::table list_camps( sol::this_state lua,
 
 static bool player_has_owned_camp()
 {
-    Character &player = get_player_character();
+    Character &player = g->runtime().player();
     const faction *player_faction = player.get_faction();
     if( player_faction == nullptr ) {
         return false;

@@ -40,6 +40,8 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/trade/trade_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::trade_detail
 {
@@ -626,7 +628,7 @@ sol::table interactive_trade( sol::this_state lua, const game_handle &seller_han
     if( buyer == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( buyer != &get_avatar() ) {
+    if( buyer != &( buyer->world() != nullptr ? buyer->world()->u() : g->runtime().u() ) ) {
         return make_game_error_result( state, {
             "unsupported_participants", "The native trade UI requires the active avatar as buyer"
         } );

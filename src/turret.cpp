@@ -561,32 +561,32 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
 
 void ccb::domains::vehicles::interaction::turrets_aim_and_fire_single( vehicle &veh_self )
 {
-    avatar &who = get_avatar();
+    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_single" );
 }
 
 bool ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( vehicle &veh_self,  bool show_msg )
 {
-    avatar &who = get_avatar();
+    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     return use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(),
                                 "aim_manual", show_msg );
 }
 
 void ccb::domains::vehicles::interaction::turrets_override_automatic_aim( vehicle &veh_self )
 {
-    avatar &who = get_avatar();
+    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_auto" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_targeting( vehicle &veh_self )
 {
-    avatar &who = get_avatar();
+    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "targeting" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
 {
-    avatar &who = get_avatar();
+    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "mode" );
 }
 
@@ -658,7 +658,8 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
         area += area == 1 ? 1 : 2;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
+                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
     const bool u_see = player_character.sees( here, pos );
     const bool u_hear = !player_character.is_deaf();
     // The current target of the turret.

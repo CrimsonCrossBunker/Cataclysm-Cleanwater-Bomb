@@ -24,7 +24,8 @@ character_id npc::opinion_owner() const
 {
     // Old saves have only op_of_u. Bind that slot to the world owner, never to
     // whichever remote participant happens to speak to the NPC first.
-    return legacy_opinion_owner.is_valid() ? legacy_opinion_owner : get_avatar().getID();
+    return legacy_opinion_owner.is_valid() ? legacy_opinion_owner :
+           ( world() != nullptr ? world()->u() : g->runtime().u() ).getID();
 }
 
 const npc_opinion &npc::opinion_of( const character_id who ) const
@@ -106,7 +107,8 @@ npc_opinion npc::get_opinion_values( const Character &you ) const
     npc_values.fear += ( you.get_str_base() / 4 ) - 2;
 
     // is your health low
-    for( const std::pair<const bodypart_str_id, bodypart> &elem : get_player_character().get_body() ) {
+    for( const std::pair<const bodypart_str_id, bodypart> &elem :
+         ( world() != nullptr ? world()->player() : g->runtime().player() ).get_body() ) {
         const int hp_max = elem.second.get_hp_max();
         const int hp_cur = elem.second.get_hp_cur();
         if( hp_cur <= hp_max / 2 ) {

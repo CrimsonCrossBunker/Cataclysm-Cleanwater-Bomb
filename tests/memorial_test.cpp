@@ -18,6 +18,7 @@
 #include "event.h"
 #include "event_bus.h"
 #include "filesystem.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers_tests.h"
 #include "memorial_logger.h"
 #include "monster.h"

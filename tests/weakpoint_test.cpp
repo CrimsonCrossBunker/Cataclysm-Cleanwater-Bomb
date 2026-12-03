@@ -15,6 +15,7 @@
 #include "coordinates.h"
 #include "damage.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "monster.h"
 #include "mtype.h"
 #include "player_helpers.h"

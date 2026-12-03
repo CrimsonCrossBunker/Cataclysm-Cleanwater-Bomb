@@ -286,7 +286,7 @@ void inventory::update_cache_with_item( item &newit )
 
 char inventory::find_usable_cached_invlet( const itype_id &item_type )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     // Some of our preferred letters might already be used.
     for( char invlet : invlet_cache.invlets_for( item_type ) ) {
         // Don't overwrite user assignments.
@@ -307,7 +307,7 @@ item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, boo
 {
     binned = false;
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( should_stack ) {
         // See if we can't stack this item.
         for( auto &elem : items ) {
@@ -810,7 +810,7 @@ item *inventory::most_appropriate_painkiller( int pain )
 
 void inventory::rust_iron_items()
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr )
                 ? player_character.world()->current_map()
@@ -1023,7 +1023,7 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
         }
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     // Remove letters that have been assigned to other items in the inventory
     if( newit.invlet ) {
         char tmp_invlet = newit.invlet;

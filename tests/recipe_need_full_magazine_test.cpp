@@ -3,6 +3,7 @@
 #include "cata_catch.h"
 #include "character.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "player_helpers.h"
 #include "recipe.h"

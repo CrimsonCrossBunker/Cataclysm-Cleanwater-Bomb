@@ -13,6 +13,7 @@
 
 #include "calendar.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
@@ -360,7 +361,10 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
         }
         if( is_avatar ) {
             // Special case monster -> player visibility, forcing it to be symmetric with player vision.
-            const float player_visibility_factor = ccb::domains::character::visibility( get_player_character() ) / 100.0f;
+            const float player_visibility_factor =
+                ccb::domains::character::visibility(
+                    world() != nullptr ? world()->player() :
+                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) / 100.0f;
             int adj_range = std::floor( range * player_visibility_factor );
             return adj_range >= wanted_range &&
                    here.get_cache_ref( pos.z() ).seen_cache[pos.x()][pos.y()] > LIGHT_TRANSPARENCY_SOLID;
@@ -377,7 +381,7 @@ Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area 
     map &here = target_map( *this );
 
     Creature *target = nullptr;
-    Character &player_character = get_player_character();
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     tripoint_bub_ms player_pos = player_character.pos_bub();
     constexpr int hostile_adj = 2; // Priority bonus for hostile targets
     const int iff_dist = ( range + area ) * 3 / 2 + 6; // iff check triggers at this distance
@@ -594,8 +598,10 @@ Creature *Creature::get_summoner() const
 {
     if( !summoner ) {
         return nullptr;
-    } else if( summoner.value() == get_player_character().getID() ) {
-        return &get_player_character();
+    }
+    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    if( summoner.value() == player_character.getID() ) {
+        return &player_character;
     } else {
         return g->find_npc( summoner.value() );
     }

@@ -69,6 +69,8 @@
 #include <unordered_map>
 #include "lua_platform_sol.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -216,8 +218,9 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
             if( g ) {
                 owner->world_runtime = &g->runtime();
             }
-            get_avatar().identity().lua_character_state.migrate_legacy( owner->mod_id,
-                    std::move( owner->character_state ) );
+            ( owner->world_runtime != nullptr ? owner->world_runtime->u() :
+              g->runtime().u() ).identity().lua_character_state.migrate_legacy( owner->mod_id,
+                      std::move( owner->character_state ) );
             owner->character_state.clear();
             owner->world_is_ready = true;
         }

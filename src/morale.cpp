@@ -16,12 +16,14 @@
 #include "color.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "item.h"
 #include "localized_comparator.h"
 #include "messages.h"
 #include "morale_types.h"
 #include "output.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "domains/items/item_armor_ops.h"
@@ -640,7 +642,7 @@ bool player_morale::has_mutation( const trait_id &mid )
 
 bool player_morale::has_flag( const json_character_flag &flag )
 {
-    return get_player_character().has_flag( flag );
+    return g->runtime().player().has_flag( flag );
 }
 
 void player_morale::set_mutation( const trait_id &mid, bool active )
@@ -698,7 +700,7 @@ void player_morale::on_worn_item_washed( const item &it )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
-        for( const bodypart_id &bp : get_player_character().get_all_body_parts() ) {
+        for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
             if( covered.test( bp.id() ) ) {
                 update_body_part( body_parts[bp] );
             }
@@ -743,7 +745,7 @@ void player_morale::set_worn( const item &it, bool worn )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
-        for( const bodypart_id &bp : get_player_character().get_all_body_parts() ) {
+        for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
             if( covered.test( bp.id() ) ) {
                 update_body_part( body_parts[bp] );
             }

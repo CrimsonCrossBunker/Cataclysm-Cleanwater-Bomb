@@ -42,6 +42,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const std::string CLOTHING_MOD_VAR_PREFIX( "clothing_mod_" );
 static const std::string var_lateral( "lateral" );
@@ -347,7 +349,7 @@ bool ccb::domains::items::is_worn_only_with( const item &item_self,  const item 
 }
 bool ccb::domains::items::is_worn_by_player( const item &item_self )
 {
-    return get_player_character().is_worn( item_self );
+    return g->runtime().player().is_worn( item_self );
 }
 
 item::sizing ccb::domains::items::get_sizing( const item &item_self,  const Character &p )
@@ -463,7 +465,7 @@ void ccb::domains::items::on_wear( item &item_self,  Character &p )
     }
 
     // if game is loaded - don't want ownership assigned during char creation
-    if( get_player_character().getID().is_valid() ) {
+    if( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
     ccb::domains::character::on_item_acquire( p,  item_self );
@@ -774,7 +776,7 @@ item::cover_type ccb::domains::items::get_cover_type(  const damage_type_id &typ
 
 int ccb::domains::items::get_avg_coverage( const item &item_self,  const item::cover_type &type )
 {
-    const Character &viewer = get_player_character();
+    const Character &viewer = g->runtime().player();
     body_part_set viewer_parts;
     viewer_parts.fill( viewer.get_all_body_parts() );
     return ccb::domains::items::get_avg_coverage( item_self,  viewer_parts, type );

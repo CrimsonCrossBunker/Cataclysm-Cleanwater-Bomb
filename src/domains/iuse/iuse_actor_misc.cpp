@@ -450,11 +450,14 @@ void explosion_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
                                         const tripoint_bub_ms &pos ) const
 {
+    Character &player_character = ( p != nullptr && p->world() != nullptr ) ? p->world()->player() :
+                                  ( ( here != nullptr &&
+                                      here->world() != nullptr ) ? here->world()->player() : g->runtime().player() );
     Character *source = p;
     if( it.has_var( "last_act_by_char_id" ) ) {
         character_id thrower( it.get_var( "last_act_by_char_id", 0 ) );
-        if( thrower == get_player_character().getID() ) {
-            source = &get_player_character();
+        if( thrower == player_character.getID() ) {
+            source = &player_character;
         } else {
             source = g->find_npc( thrower );
         }
@@ -476,7 +479,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
     }
     if( do_flashbang ) {
         // TODO: Use map aware 'flashbang' operation when available.
-        explosion_handler::flashbang( pos, flashbang_player_immune ? &get_player_character() : nullptr );
+        explosion_handler::flashbang( pos, flashbang_player_immune ? &player_character : nullptr );
     }
     if( fields_radius >= 0 && fields_type.id() ) {
         const effect_source field_source = source != nullptr

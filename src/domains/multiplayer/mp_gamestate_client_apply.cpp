@@ -690,7 +690,7 @@ bool client_apply_message( const std::string &msg )
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    avatar &you = get_avatar();
+    avatar &you = g->runtime().u();
     if( try_apply_action_result_message( msg, you ) ) {
         return true;
     }

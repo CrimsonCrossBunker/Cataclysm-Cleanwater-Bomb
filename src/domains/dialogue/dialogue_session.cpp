@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -162,7 +163,8 @@ std::string dialogue::offer_item_to_interlocutor( bool use_item )
         return {};
     }
     Character *donor = mission_dialogue::resolve_dialogue_character( *this );
-    if( donor && donor != &get_avatar() && donor->has_native_player_control() &&
+    if( donor && donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
+        donor->has_native_player_control() &&
         mission_dialogue::resolve_dialogue_npc( *this ) ) {
         if( !by_radio && queue_remote_request( dialogue_item_offer_request{ use_item } ) ) {
             reason.clear();

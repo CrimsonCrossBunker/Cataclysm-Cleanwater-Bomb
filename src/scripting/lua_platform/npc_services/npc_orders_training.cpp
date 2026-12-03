@@ -51,6 +51,8 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 
@@ -219,7 +221,8 @@ sol::table drop_stolen_npc_items(
         return make_game_error_result( state, *error );
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = ( entry->world() != nullptr ? entry->world()->player() :
+                                    g->runtime().player() );
     std::vector<item *> stolen_items;
     if( entry->get_faction() != nullptr ) {
         for( item *const candidate : player_character.inv_dump() ) {
@@ -624,7 +627,8 @@ sol::table start_selected_npc_training(
     ::dialogue *conversation = service_conversation( *provider, runtime_generation,
         world_generation );
     if( !owns_dialogue_service( conversation, *student ) ||
-        ( !conversation && student != &get_avatar() ) ) {
+        ( !conversation &&
+          student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) ) ) {
         return make_game_error_result( state, {
             "invalid_patient", "Selected training requires the current player participant"
         } );

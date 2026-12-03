@@ -127,7 +127,7 @@ static int maptile_field_intensity( maptile &mt, field_type_id fld )
 units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = g->runtime().current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();
@@ -170,7 +170,7 @@ units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
 int get_best_fire( const tripoint_bub_ms &location )
 {
     int best_fire = 0;
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     map &here = g->runtime().current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();

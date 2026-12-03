@@ -32,6 +32,7 @@
 #include "path_info.h"
 #include "pimpl.h"
 #include "proficiency.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "text_snippets.h"
@@ -140,7 +141,7 @@ void diary::open_summary_page()
     add_to_change_list( string_format( _( "%s will last for %d more days." ), season_name,
                                        to_days<int>( calendar::season_length() ) - day_of_season<int>( calendar::turn ) ) );
     add_to_change_list( "" );
-    auto snippets = get_avatar().get_snippets();
+    auto snippets = g->runtime().u().get_snippets();
     if( snippets.empty() ) {
         add_to_change_list( _( "You haven't learned anything about the world." ) );
         return;
@@ -207,7 +208,7 @@ void diary::changes( Container diary_page::* member, Fn &&get_entry,
 static diary_entry_opt spell_change( const std::pair<const string_id<spell_type>, int> &elem,
                                      diary_page *const prevpage )
 {
-    avatar *u = &get_avatar();
+    avatar *u = &g->runtime().u();
     const bool improved = prevpage && prevpage->known_spells.count( elem.first ) > 0;
     const int prevlvl = improved ? prevpage->known_spells[ elem.first ] : -1;
     if( elem.second != prevlvl ) {
@@ -534,7 +535,7 @@ void diary::add_summary_page()
 
 diary::diary()
 {
-    owner = get_avatar().identity().name;
+    owner = g->runtime().u().identity().name;
     add_summary_page();
 }
 
@@ -545,7 +546,7 @@ void diary::set_page_text( std::string text )
 
 time_accuracy diary::time_acc() const
 {
-    avatar *u = &get_avatar();
+    avatar *u = &g->runtime().u();
     return u->has_watch() ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
            time_accuracy::NONE;
 }
@@ -557,7 +558,7 @@ void diary::new_page()
     page -> turn = calendar::turn;
     page -> kills = g ->get_kill_tracker().monster_kills();
     page -> npc_kills = g->get_kill_tracker().character_kills();
-    avatar *u = &get_avatar();
+    avatar *u = &g->runtime().u();
     page -> time_acc = time_acc();
     page -> mission_completed = mission::to_uid_vector( u->get_completed_missions() );
     page -> mission_active = mission::to_uid_vector( u->get_active_missions() );
@@ -622,7 +623,7 @@ void diary::export_to_txt( bool lastexport )
 
 bool diary::store() const
 {
-    std::string name = base64_encode( get_avatar().get_save_id() + "_diary" );
+    std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
     const bool iswriten = write_to_file( path, [&]( std::ostream & fout ) {
         serialize( fout );
@@ -676,7 +677,7 @@ void diary::serialize( JsonOut &jsout ) const
 
 void diary::load()
 {
-    std::string name = base64_encode( get_avatar().get_save_id() + "_diary" );
+    std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
     if( file_exist( path ) ) {
         read_from_file_json( path, [&]( const JsonValue & jv ) {

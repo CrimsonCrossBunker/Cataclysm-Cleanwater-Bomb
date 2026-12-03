@@ -37,6 +37,9 @@ extern "C" {
 #include "weather_type.h"
 
 #include "scripting/lua_platform/weather/weather_internal.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -217,7 +220,7 @@ sol::table activate_lightning(
     // Preserve the legacy lightning EOC's altitude gate.  The effect only
     // arms lightning for an above-ground player; it never clears a pending
     // strike when the player is underground.
-    if( get_player_character().posz() >= 0 ) {
+    if( g->runtime().player().posz() >= 0 ) {
         weather.lightning_active = true;
     }
     sol::state_view state( lua );

@@ -2,6 +2,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -12,7 +13,7 @@ static const itype_id itype_rm13_armor( "rm13_armor" );
 static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &info )
 {
     std::string format;
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const bool sizing_matters = ccb::domains::items::get_sizing( it,  player_character ) != item::sizing::ignore;
 
     if( it.has_flag( flag_FIT ) ) {
@@ -289,7 +290,7 @@ void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info )
         }
         return colorize( sym, clr );
     };
-    std::vector<std::string> bg_lines = get_bodygraph_lines( get_player_character(), bg_cb,
+    std::vector<std::string> bg_lines = get_bodygraph_lines( g->runtime().player(), bg_cb,
                                         bodygraph_full_body_iteminfo );
     for( const std::string &line : bg_lines ) {
         info.emplace_back( "ARMOR", rtrim( line ), iteminfo::is_art );
@@ -312,7 +313,7 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
 
     // Filter displayed body parts to the viewing character's actual anatomy.
     // A human sees "arms", a feathered-arm mutant sees "feathered arms", etc.
-    const Character &viewer = get_player_character();
+    const Character &viewer = g->runtime().player();
     body_part_set viewer_parts;
     viewer_parts.fill( viewer.get_all_body_parts() );
     body_part_set display_parts = covered_parts.make_intersection( viewer_parts );
@@ -524,7 +525,7 @@ void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<ite
         return;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     const item::sizing sizing_level = ccb::domains::items::get_sizing( item_self, player_character );
 
     if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_FITS ) ) {

@@ -201,12 +201,13 @@ bool _discard_temporary( std::filesystem::path const &dep )
 
 void write_min_archive()
 {
-    tripoint_abs_seg const seg = project_to<coords::seg>( get_avatar().pos_abs() );
+    const avatar &u = g->runtime().u();
+    tripoint_abs_seg const seg = project_to<coords::seg>( u.pos_abs() );
     tripoint_range<tripoint> const segs = points_in_radius( tripoint{ seg.xy().raw(), 0 }, 1 );
-    point sm = project_to<coords::sm>( get_avatar().pos_abs() ).raw().xy();
+    point sm = project_to<coords::sm>( u.pos_abs() ).raw().xy();
     point const reg = sm_to_mmr_remain( sm.x, sm.y );
     tripoint_range<tripoint> const regs = points_in_radius( tripoint{ reg, 0 }, 1 );
-    tripoint_abs_om const om = project_to<coords::om>( get_avatar().pos_abs() );
+    tripoint_abs_om const om = project_to<coords::om>( u.pos_abs() );
     tripoint_range<tripoint> const oms = points_in_radius( tripoint{ om.raw().xy(), 0 }, 1 );
 
     std::filesystem::path const save_root( PATH_INFO::world_base_save_path() );
@@ -308,7 +309,7 @@ bool is_debug_character()
         "Debug", "Test", "Sandbox", "Staging", "QA", "UAT"
     };
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    return debug_names.count( first_word( get_player_character().identity().name ) ) ||
+    return debug_names.count( first_word( g->runtime().player().identity().name ) ) ||
            ( cur != nullptr && debug_names.count( first_word( cur->world_name ) ) );
 }
 
@@ -388,7 +389,7 @@ void do_debug_quick_setup()
 {
     debug_mode = true;
 
-    Character &u = get_avatar();
+    Character &u = g->runtime().u();
     normalize_body( u );
     ccb::domains::character::set_mutations( u, get_setup_traits() );
     u.remove_weapon();

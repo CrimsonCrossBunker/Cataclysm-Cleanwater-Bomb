@@ -74,7 +74,7 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 item_location client_firearm_weapon()
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     item_location weapon;
     if( who.mind().activity && who.mind().activity.actor && who.mind().activity.actor->resolve_aim_weapon( who, weapon ) ) {
         return weapon;
@@ -134,7 +134,8 @@ void client_start_firearm_activity( unsigned int bionic_uid )
         const int64_t next_request = mp_session().client_firearm.next_request;
         mp_session().client_firearm = {};
         firearm_view_state &view = mp_session().client_firearm;
-        const item *installed = bionic_uid ? bionic_firearm_source( get_avatar(), bionic_uid ) : nullptr;
+        const item *installed = bionic_uid ? bionic_firearm_source( g->runtime().u(),
+            bionic_uid ) : nullptr;
         view.weapon = installed ? installed->uid().get_value() : weapon->uid().get_value();
         view.phase = firearm_view_phase::preparing;
         view.bionic = bionic_uid;
@@ -165,7 +166,7 @@ firearm_view_phase client_firearm_phase()
 
 void client_finish_ready_firearm_activity()
 {
-    avatar &u = get_avatar();
+    avatar &u = g->runtime().u();
     if( !is_client_mode() ) {
         return;
     }
@@ -224,14 +225,14 @@ void client_cancel_firearm_activity( bool unload_ras )
     out.member( "unload_ras", unload_ras );
     out.end_object();
     client_send( encoded.str() );
-    get_avatar().set_moves( 0 );
+    g->runtime().u().set_moves( 0 );
     client_mark_action_sent();
 }
 
 void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
                              const item_location &ammo, int burst_rounds )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     const item_location weapon = client_firearm_weapon();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ||
         !weapon || !client_uses_firearm_intents( *weapon ) ) {
@@ -287,7 +288,7 @@ void client_close_peek( int64_t request )
 bool client_name_monster( const monster &subject, const tripoint_abs_ms &origin,
                           const std::string &name, const std::optional<map_viewpoint> &observation )
 {
-    if( !is_client_mode() || origin != get_avatar().pos_abs() || name.size() > 1024 ) {
+    if( !is_client_mode() || origin != g->runtime().u().pos_abs() || name.size() > 1024 ) {
         return false;
     }
     const uint32_t nid = mp_session().replication.client.monsters.known_id( subject );
@@ -319,7 +320,7 @@ bool client_name_monster( const monster &subject, const tripoint_abs_ms &origin,
 
 void client_request_throw( const throw_intent &intent )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     const auto peek = client_peek_authorization();
     if( !is_client_mode() || who.get_moves() <= 0 ||
         is_client_waiting_for_ack() ||
@@ -362,7 +363,7 @@ void client_request_throw( const throw_intent &intent )
 void client_request_melee( const tripoint_bub_ms &target, melee_action action,
                            const matec_id &technique )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
         return;
     }
@@ -428,7 +429,7 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
 
 void client_request_pickup( const Pickup::selection &selection )
 {
-    avatar &who = get_avatar();
+    avatar &who = g->runtime().u();
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
         return;
     }
@@ -470,11 +471,12 @@ void mp_client_post_action( int pre_moves )
         // fire UI also handles reach attacks, which send their own request.
         return;
     }
-    if( get_avatar().get_moves() >= pre_moves ) {
+    avatar &u = g->runtime().u();
+    if( u.get_moves() >= pre_moves ) {
         return;
     }
     client_send( client_enrich_action( R"({"type":"action","action":"wait"})" ) );
-    get_avatar().set_moves( 0 );
+    u.set_moves( 0 );
     client_mark_action_sent();
 }
 
@@ -488,7 +490,7 @@ int ms_since_last_grant()
 
 bool client_render_can_throttle()
 {
-    return is_client_mode() && static_cast<bool>( get_avatar().mind().activity );
+    return is_client_mode() && static_cast<bool>( g->runtime().u().mind().activity );
 }
 
 bool client_ctrl_veh()
@@ -522,7 +524,7 @@ void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_id
         mp_log( "[cdda-mp] dispatch_wait: ack pending, skip" );
         return;
     }
-    const player_activity &pact = get_avatar().mind().activity;
+    const player_activity &pact = g->runtime().u().mind().activity;
     const activity_id &id = pact ? pact.id() : pre_id;
     if( !id && !force_idle ) {
         mp_log( "[cdda-mp] dispatch_wait: no activity, skip" );
@@ -553,11 +555,12 @@ void client_send_activity_start( const std::string &activity_id_str )
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_start\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const player_activity &cur = get_avatar().mind().activity;
+    const avatar &u = g->runtime().u();
+    const player_activity &cur = u.mind().activity;
     mp_log( "[cdda-mp] ACT-START SEND: id=" + activity_id_str
             + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
             + " av.activity=" + ( cur ? cur.id().str() : "none" )
-            + " moves=" + std::to_string( get_avatar().get_moves() ) );
+            + " moves=" + std::to_string( u.get_moves() ) );
     client_send( json );
 }
 
@@ -577,12 +580,13 @@ void client_send_activity_end( const std::string &activity_id_str )
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_end\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const player_activity &cur = get_avatar().mind().activity;
+    const avatar &u = g->runtime().u();
+    const player_activity &cur = u.mind().activity;
     mp_log( "[cdda-mp] ACT-END SEND: id=" + activity_id_str
             + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
             + " av.activity=" + ( cur ? cur.id().str() : "none" )
             + " ack=" + std::to_string( mp_session().client_turn.client_waiting_for_ack )
-            + " moves=" + std::to_string( get_avatar().get_moves() ) );
+            + " moves=" + std::to_string( u.get_moves() ) );
     client_send( json );
 }
 } // namespace cata_mp

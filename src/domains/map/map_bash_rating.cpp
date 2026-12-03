@@ -473,8 +473,10 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
         }
     }
 
-    const bool player_is_driver = veh != nullptr && &get_player_character() == veh->get_driver( map_self );
-    const bool player_sees_damage = get_player_character().sees( map_self, p );
+    const Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
+                                        g->runtime().player();
+    const bool player_is_driver = veh != nullptr && &player_character == veh->get_driver( map_self );
+    const bool player_sees_damage = player_character.sees( map_self, p );
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
             add_msg( m_bad, msg );

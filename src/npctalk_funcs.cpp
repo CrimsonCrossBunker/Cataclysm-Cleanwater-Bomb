@@ -271,7 +271,7 @@ void talk_function::select_vehicle_part_service( npc &p )
     map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
                 ? p.world()->current_map()
                 : g->runtime().current_map();
-    avatar &player_character = get_avatar();
+    avatar &player_character = ( p.world() != nullptr ? p.world()->u() : g->runtime().u() );
     p.set_value( vehicle_part_service_status, "cancelled" );
     vehicle *veh = marked_vehicle_part_repair_target( here );
     if( veh == nullptr ) {
@@ -348,7 +348,8 @@ void talk_function::goto_location( npc &p )
 {
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
-    Character &player_character = get_player_character();
+    Character &player_character = ( p.world() != nullptr ? p.world()->player() :
+                                    g->runtime().player() );
     overmapbuffer &omb = ( p.world() && p.world()->overmaps() )
                          ? *p.world()->overmaps()
                          : ( ( player_character.world() && player_character.world()->overmaps() )
@@ -492,7 +493,7 @@ static void bionic_remove_common( npc &p, Character &patient )
 
 void talk_function::bionic_remove( npc &p )
 {
-    bionic_remove( p, get_player_character() );
+    bionic_remove( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
 }
 
 void talk_function::bionic_remove( npc &p, Character &patient )
@@ -520,7 +521,7 @@ static void generic_barber( const std::string &mut_type )
     std::vector<ccb::protocol::ChoiceOption> options;
     options.push_back( { "cancel", _( "Actually…  I've changed my mind." ), true } );
     std::vector<trait_and_var> hair_muts = mutations_var_in_type( mut_type );
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     trait_and_var cur_hair;
     for( const trait_and_var &elem : hair_muts ) {
         if( ccb::domains::character::has_trait_variant( player_character, elem ) ) {

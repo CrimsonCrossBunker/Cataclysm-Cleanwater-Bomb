@@ -6,6 +6,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -42,7 +43,7 @@ static std::string get_freshness_description( const item &food_item )
         time_left = shelf_life;
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( ccb::domains::items::is_fresh( food_item ) ) {
         // Fresh food is assumed to be obviously so regardless of skill.
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
@@ -102,7 +103,7 @@ void ccb::domains::items::med_info( const item &item_self,  const item *med_item
         info.emplace_back( "MED", _( "Quench: " ), med_com->quench );
     }
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     if( ccb::domains::items::get_comestible_fun( *(med_item) ) != 0 && parts->test( iteminfo_parts::MED_JOY ) ) {
         info.emplace_back( "MED", _( "Enjoyability: " ),
                            ccb::domains::character::fun_for( player_character,  *med_item ).first );
@@ -241,7 +242,7 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
     nutrients min_nutr;
     nutrients max_nutr;
 
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
     std::string recipe_exemplar = item_self.get_var( "recipe_exemplar", std::string{} );
     if( recipe_exemplar.empty() ) {
         min_nutr = max_nutr = ccb::domains::character::compute_effective_nutrients( player_character,  *food_item );
@@ -350,7 +351,7 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
 void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *const food_item, std::vector<iteminfo> &info,
                      const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/ )
 {
-    Character &player_character = get_player_character();
+    Character &player_character = g->runtime().player();
 
     if( ccb::domains::items::goes_bad( *(food_item) ) && parts->test( iteminfo_parts::FOOD_ROT ) ) {
         const std::string rot_time = to_string_clipped( ccb::domains::items::get_shelf_life( *(food_item) ) );

@@ -937,7 +937,8 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     tripoint_bub_ms target_pos = target->pos_bub( here );
 
     const game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
-    const std::string mon_name = get_player_character().sees( here, monster_pos ) ?
+    const std::string mon_name = ( here.world() != nullptr ? here.world()->player() :
+                                   g->runtime().player() ).sees( here, monster_pos ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     Character *foe = target->as_character();
 
@@ -1069,7 +1070,8 @@ bool melee_actor::call( monster &z ) const
     }
     z.mod_moves( -eff_cost );
 
-    const std::string mon_name = get_player_character().sees( here, z.pos_bub( here ) ) ?
+    const std::string mon_name = ( here.world() != nullptr ? here.world()->player() :
+                                   g->runtime().player() ).sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
 
     for( const mon_effect_data &eff : self_effects_always ) {
@@ -1175,11 +1177,13 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target.play_hurt_sfx( false );
     }
-    game_message_type msg_type = target.attitude_to( get_player_character() ) ==
+    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
+                                    g->runtime().player() );
+    game_message_type msg_type = target.attitude_to( player_character ) ==
                                  Creature::Attitude::FRIENDLY ?
                                  m_bad : m_neutral;
     const bodypart_id &bp = dealt.bp_hit ;
-    const std::string mon_name = get_player_character().sees( here, z.pos_bub( here ) ) ?
+    const std::string mon_name = player_character.sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     target.add_msg_player_or_npc( msg_type, hit_dmg_u,
                                   get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? hit_dmg_npc : translation(),

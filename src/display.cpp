@@ -1432,7 +1432,7 @@ point display::mission_arrow_offset( const avatar &you, int width, int height )
 static std::string get_compass_for_direction( const cardinal_direction dir, int max_width )
 {
     const int d = static_cast<int>( dir );
-    const monster_visible_info &mon_visible = get_avatar().get_mon_visible();
+    const monster_visible_info &mon_visible = g->runtime().u().get_mon_visible();
     std::vector<std::pair<std::string, nc_color>> syms;
     for( const safe_reference<Creature> &entry : mon_visible.unique_types[d] ) {
         if( !entry ) {
@@ -1475,7 +1475,7 @@ std::string display::colorized_compass_text( const cardinal_direction dir, int w
 
 std::string display::colorized_compass_legend_text( int width, int max_height, int &height )
 {
-    const monster_visible_info &mon_visible = get_avatar().get_mon_visible();
+    const monster_visible_info &mon_visible = g->runtime().u().get_mon_visible();
     std::vector<std::string> names;
     for( const auto &visible : mon_visible.unique_types ) {
         for( const safe_reference<Creature> &entry : visible ) {

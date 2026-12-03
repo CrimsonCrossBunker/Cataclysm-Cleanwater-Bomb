@@ -74,7 +74,7 @@ mission mission_type::create( const character_id &npc_id ) const
     ret.monster_type = monster_type;
     ret.monster_kill_goal = monster_kill_goal;
 
-    struct dialogue d( talker::create( get_player_character() ),
+    struct dialogue d( talker::create( g->runtime().player() ),
                        talker::create( g->find_npc( npc_id ) ) );
     time_duration deadline_as_var = deadline.evaluate( d );
     if( deadline_as_var != 0_turns ) {
@@ -232,7 +232,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         }
     }
 
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     player_character.visit_items( [&]( item * it, item * ) {
         if( targets.count( it->typeId() ) != 0 ) {
             result.insert( it->typeId() );
@@ -275,7 +275,7 @@ void mission::process_all()
     if( cata_mp::is_client_mode() ) {
         return;
     }
-    avatar &player_character = get_avatar();
+    avatar &player_character = g->runtime().u();
     const std::unordered_set<itype_id> targets = find_item_mission_targets( player_character.getID() );
 
     // Activity blocks MGOAL_FIND_ITEM before it searches any items.
@@ -367,7 +367,7 @@ void mission::on_creature_death( Creature &poor_dead_dude )
             for( const auto &entry : world_missions ) {
                 const mission &task = entry.second;
                 if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
-                    task.player_id == get_avatar().getID() ) {
+                    task.player_id == g->runtime().u().getID() ) {
                     quest_ids.insert( entry.first );
                     break;
                 }
@@ -517,7 +517,7 @@ Character *mission::assigned_character() const
     if( !player_id.is_valid() ) {
         return nullptr;
     }
-    avatar &local = get_avatar();
+    avatar &local = g->runtime().u();
     if( local.getID() == player_id ) {
         return local.is_dead_state() ? nullptr : &local;
     }
@@ -817,7 +817,7 @@ bool mission::is_complete( const character_id &_npc_id ) const
     if( Character *owner = assigned_character() ) {
         return is_complete( _npc_id, *owner );
     }
-    return !is_assigned() && is_complete( _npc_id, get_avatar() );
+    return !is_assigned() && is_complete( _npc_id, g->runtime().u() );
 }
 
 namespace

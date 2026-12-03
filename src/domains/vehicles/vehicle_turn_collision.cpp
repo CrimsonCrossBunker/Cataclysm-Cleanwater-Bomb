@@ -64,7 +64,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "hsv_color.h"
 #include "item_components.h"
 #include "item_group.h"
@@ -156,7 +158,7 @@ Character *ccb::domains::vehicles::autopilot::get_follow_target( const vehicle &
         return nullptr;
     }
     Character *who = veh_self.following_character ? g->critter_by_id<Character>( *veh_self.following_character ) :
-                     &get_avatar();
+                     &( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
     return who && !who->is_dead_state() ? who : nullptr;
 }
 

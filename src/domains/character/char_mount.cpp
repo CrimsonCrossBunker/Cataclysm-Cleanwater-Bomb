@@ -195,7 +195,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     }
     char_self.body_state().mounted_creature = mons;
     mons->mounted_player = (&char_self);
-    avatar &player_avatar = get_avatar();
+    avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u();
     if( char_self.capabilities().requires_prompts && player_avatar.get_grab_type() != object_type::NONE ) {
         add_msg( m_warning, _( "You let go of the grabbed object." ) );
         player_avatar.grab( object_type::NONE );
@@ -529,7 +529,8 @@ void ccb::domains::character::forced_dismount( Character &char_self )
                        "Forced_dismount could not find a square to deposit player" );
     }
     if( char_self.capabilities().requires_prompts ) {
-        avatar &player_character = get_avatar();
+        avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
+                                   g->runtime().u();
         if( player_character.get_grab_type() != object_type::NONE ) {
             add_msg( m_warning, _( "You let go of the grabbed object." ) );
             player_character.grab( object_type::NONE );
@@ -579,7 +580,8 @@ void ccb::domains::character::dismount( Character &char_self )
             char_self.inventory_state().weapon.typeId() == critter->type->mech_weapon ) {
             char_self.remove_item( char_self.inventory_state().weapon );
         }
-        avatar &player_character = get_avatar();
+        avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
+                                   g->runtime().u();
         if( char_self.capabilities().requires_prompts && player_character.get_grab_type() != object_type::NONE ) {
             add_msg( m_warning, _( "You let go of the grabbed object." ) );
             player_character.grab( object_type::NONE );

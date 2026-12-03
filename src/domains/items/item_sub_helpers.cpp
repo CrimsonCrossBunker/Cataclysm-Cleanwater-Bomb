@@ -1,5 +1,6 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::item_sub_split
 {
@@ -74,7 +75,7 @@ void collect_nearby_pocket_item_names(
     std::vector<std::pair<itype_id, std::string>> &nearby_names )
 {
     cata::flat_set<itype_id> nearby_itypes;
-    get_player_character().crafting_inventory().visit_items(
+    g->runtime().player().crafting_inventory().visit_items(
     [&]( item * node, item * ) {
         nearby_itypes.insert( node->typeId() );
         return VisitResponse::NEXT;

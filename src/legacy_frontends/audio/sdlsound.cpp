@@ -41,6 +41,7 @@
 #include "avatar.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mp_gamestate.h"
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "

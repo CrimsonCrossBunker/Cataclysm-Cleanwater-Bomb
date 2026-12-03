@@ -388,7 +388,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
             return 0;
         }
 
-        avatar &player = get_avatar();
+        avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
 
         int success = -50;
         const float surv = player.get_skill_level( skill_survival );

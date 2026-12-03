@@ -126,7 +126,7 @@ bool mattack::nurse_operate( monster *z )
     if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ) {
         return false;
     }
-    Character &player_character = get_player_character();
+    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     const bool u_see = player_character.sees( here, *z );
 
     if( u_see && one_in( 100 ) ) {
