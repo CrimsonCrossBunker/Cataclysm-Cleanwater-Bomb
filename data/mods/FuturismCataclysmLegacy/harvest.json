@@ -1,5 +1,43 @@
 [
   {
+    "id": "fcl_zombie_humanoid_non_message",
+    "type": "harvest",
+    "copy-from": "zombie_decay_bone_human_skull",
+    "extend": {
+      "entries": [
+        { "drop": "meat_tainted_human", "type": "flesh", "mass_ratio": 0.25 },
+        { "drop": "blood_tainted_human", "type": "blood", "mass_ratio": 0.1 },
+        { "drop": "fat_tainted_human", "type": "flesh", "mass_ratio": 0.08 },
+        { "drop": "tainted_innards_human", "type": "offal", "mass_ratio": 0.15 },
+        { "drop": "tainted_marrow_human", "type": "bone", "mass_ratio": 0.005 },
+        { "drop": "sinew", "type": "bone", "mass_ratio": 0.00035 }
+      ]
+    }
+  },
+  {
+    "id": "dissect_CBM_CIV",
+    "type": "harvest",
+    "entries": [
+      {
+        "drop": "bio_power_storage",
+        "type": "bionic",
+        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+        "faults": [ "fault_bionic_salvaged" ]
+      },
+      {
+        "drop": "bionics_common",
+        "type": "bionic_group",
+        "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+        "faults": [ "fault_bionic_salvaged" ]
+      }
+    ]
+  },
+  {
+    "id": "CBM_CIV",
+    "type": "harvest",
+    "copy-from": "fcl_zombie_humanoid_non_message"
+  },
+  {
     "id": "dissect_CBM_DOG",
     "type": "harvest",
     "entries": [

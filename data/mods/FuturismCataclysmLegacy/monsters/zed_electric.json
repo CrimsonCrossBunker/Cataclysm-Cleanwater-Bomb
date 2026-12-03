@@ -1,0 +1,16 @@
+[
+  {
+    "id": "mon_zombie_electric",
+    "type": "MONSTER",
+    "name": { "str": "shocker zombie" },
+    "copy-from": "mon_zombie_electric",
+    "harvest": "CBM_CIV"
+  },
+  {
+    "id": "mon_skeleton_electric",
+    "type": "MONSTER",
+    "name": { "str": "skeletal shocker" },
+    "copy-from": "mon_skeleton_electric",
+    "harvest": "CBM_CIV"
+  }
+]
