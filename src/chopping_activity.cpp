@@ -82,9 +82,9 @@ bool start_chopping_work( Character &who, const item_location &tool,
             who.add_msg_if_player( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
         }
     }
-    player_activity proposed = tree ? player_activity( chop_tree_activity_actor( moves, tool,
-                               automatic ) ) :
-                               player_activity( chop_logs_activity_actor( moves, tool ) );
+    player_activity proposed =
+        tree ? player_activity( chop_tree_activity_actor( moves, tool, automatic, source ) ) :
+        player_activity( chop_logs_activity_actor( moves, tool, source ) );
     proposed.placement = position;
     proposed.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );
@@ -156,6 +156,23 @@ tripoint_rel_ms automatic_fall_direction( const Character &who, const tripoint_b
 bool chop_logs_activity_actor::continue_work( player_activity &act, Character &who )
 {
     return continue_chopping( act, who, tool, source, false );
+}
+
+bool chop_logs_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const chop_logs_activity_actor &next = static_cast<const chop_logs_activity_actor &>( other );
+    return source && next.source && source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( get_map() ) && tool == next.tool;
+}
+
+void chop_logs_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const chop_logs_activity_actor &next = static_cast<const chop_logs_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
 }
 
 void chop_logs_activity_actor::start( player_activity &act, Character &who )
@@ -237,6 +254,26 @@ std::unique_ptr<activity_actor> chop_logs_activity_actor::deserialize( JsonValue
 bool chop_tree_activity_actor::continue_work( player_activity &act, Character &who )
 {
     return continue_chopping( act, who, tool, source, true );
+}
+
+bool chop_tree_activity_actor::can_resume_with_internal( const activity_actor &other,
+        const Character &who ) const
+{
+    const chop_tree_activity_actor &next = static_cast<const chop_tree_activity_actor &>( other );
+    return automatic == next.automatic && source && next.source &&
+           source->operator_id == who.getID() &&
+           source->target.position == next.source->target.position &&
+           source->target.matches( get_map() ) && tool == next.tool;
+}
+
+void chop_tree_activity_actor::set_resume_values_internal( const activity_actor &other,
+        const Character & )
+{
+    const chop_tree_activity_actor &next = static_cast<const chop_tree_activity_actor &>( other );
+    tool = next.tool;
+    source = next.source;
+    waiting_for_direction = false;
+    direction.reset();
 }
 
 void chop_tree_activity_actor::start( player_activity &act, Character &who )

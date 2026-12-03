@@ -726,6 +726,13 @@ class item : public visitable
         bool same_contents( const item &rhs ) const;
 
         /**
+         * Compare item state against a saved snapshot without rejecting items
+         * that intentionally never stack (such as in-progress crafts or
+         * disassemblies).
+         */
+        bool same_snapshot( const item &rhs, int depth = 0, int maxdepth = 999 ) const;
+
+        /**
          * Whether item is the same as `rhs` for RLE compression purposes.
          * Essentially a stricter version of `stacks_with`.
          * @return true if items are same, i.e. *this is "equal" to `item(rhs)`

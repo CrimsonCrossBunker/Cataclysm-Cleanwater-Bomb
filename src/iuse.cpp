@@ -8430,7 +8430,9 @@ std::optional<int> iuse::disassemble( Character *p, item *it, const tripoint_bub
     }
     // Disassembly owns placement and any wielded-item disposition. Its frontend
     // must select first, before a client or another player's inventory is mutated.
-    p->disassemble( target_loc, false );
+    if( !p->disassemble( target_loc, false ) ) {
+        return std::nullopt;
+    }
 
     return 0;
 }

@@ -2631,8 +2631,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         return lifetime && context && tool && cutter.typeId() == cutter_type && !cutter.is_broken() &&
                cutter.ammo_sufficient( &p, "salvage" ) && p.pos_abs() == origin &&
                p.activity.identity_generation() == generation && cut &&
-               resolve_item_source( p, here, source ) == cut && cut->count() == original.count() &&
-               cut->stacks_with( original, true, false, false, 0, 999, true );
+               resolve_item_source( p, here, source ) == cut && cut->same_snapshot( original );
     };
 
     // Retain native loss rolls and practice order. A practice hook may replace

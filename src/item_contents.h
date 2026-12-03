@@ -446,6 +446,7 @@ class item_contents
 
         bool item_has_uses_recursive() const;
         bool stacks_with( const item_contents &rhs, int depth = 0, int maxdepth = 2 ) const;
+        bool same_snapshot( const item_contents &rhs, int depth = 0, int maxdepth = 999 ) const;
         bool same_contents( const item_contents &rhs ) const;
         /** Can this item be used as a funnel? */
         bool is_funnel_container( units::volume &bigger_than ) const;

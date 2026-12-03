@@ -214,7 +214,10 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     disassembly_preparation choice;
     choice.source = target->uid().get_value();
     const item preview = preview_disassembly( *target, selected.quantity );
-    if( who.is_avatar() ) {
+    if( target == who.get_wielded_item() &&
+        can_place_selected_craft( who, preview, std::nullopt, false, craft_placement::wield ) ) {
+        choice.placement = craft_placement::wield;
+    } else if( who.is_avatar() ) {
         const auto placement = query_craft_placement( who, preview, std::nullopt, false );
         if( !placement ) {
             return std::nullopt;
