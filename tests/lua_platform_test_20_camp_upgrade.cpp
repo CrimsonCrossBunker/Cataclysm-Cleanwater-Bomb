@@ -1,4 +1,5 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_test_support.h"
 
 TEST_CASE( "lua_platform_camp_api_exposes_only_explicit_create_remove_and_expansion_routes",

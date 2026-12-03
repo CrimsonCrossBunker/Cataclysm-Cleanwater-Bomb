@@ -12,9 +12,11 @@
 #include "common_types.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "mapdata.h"
 #include "omdata.h"
@@ -55,7 +57,7 @@ void stamp_railroad( map &here, const point_bub_ms &offset, const std::string &t
         }
     }
     overmap_buffer.ter_set( pos, id.id() );
-    smallmap generated;
+    smallmap generated( &g->runtime() );
     generated.generate( pos, calendar::turn, false, true );
     for( int x = 0; x < 24; ++x ) {
         for( int y = 0; y < 24; ++y ) {
@@ -369,7 +371,7 @@ TEST_CASE( "railroad_station_starter_vehicle", "[.][railroads][vehicle][mapgen]"
     const std::string suffix = GENERATE( "north", "east", "south", "west" );
     const tripoint_abs_omt pos = project_to<coords::omt>( get_map().get_abs_sub() );
     overmap_buffer.ter_set( pos, oter_str_id( "railroad_station_0_4_" + suffix ).id() );
-    smallmap generated;
+    smallmap generated( &g->runtime() );
     generated.generate( pos, calendar::turn, false, true );
     vehicle *starter = nullptr;
     for( const wrapped_vehicle &entry : generated.get_vehicles() ) {

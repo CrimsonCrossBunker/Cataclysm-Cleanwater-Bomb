@@ -149,9 +149,12 @@ void visit_tile_views( map &here, const tripoint_bub_ms &p, const Visitor &visit
     if( !g || !g->multiplayer_session().has_regions() || !here.has_loaded_submap( p ) ) {
         return;
     }
+    if( here.world() == nullptr ) {
+        return;
+    }
     const submap *const storage = here.unsafe_get_submap_at( p );
     const tripoint_abs_ms absolute = here.get_abs( p );
-    g->multiplayer_session().visit_resident_maps( reality_bubble(), [&]( map & view ) {
+    g->multiplayer_session().visit_resident_maps( here.bubble_map(), [&]( map & view ) {
         const tripoint_bub_ms local = view.get_bub( absolute );
         if( &view != &here && view.has_loaded_submap( local ) &&
             view.unsafe_get_submap_at( local ) == storage ) {

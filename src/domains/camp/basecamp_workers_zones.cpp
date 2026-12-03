@@ -10,6 +10,7 @@
 
 #include "clzones.h"
 #include "debug.h"
+#include "game.h"
 #include "game_constants.h"
 #include "map_iterator.h"
 #include "overmapbuffer.h"
@@ -355,6 +356,7 @@ map &basecamp::get_camp_map()
     if( by_radio ) {
         if( !camp_map.map_ ) {
             camp_map.map_ = std::make_unique<map>();
+            camp_map.map_->bind_world( world() ? world() : &g->runtime() );
             camp_map.map_->load( project_to<coords::sm>( omt_pos ) - point( 5, 5 ), false );
         }
         return *camp_map.map_;

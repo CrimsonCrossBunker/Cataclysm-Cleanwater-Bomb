@@ -51,6 +51,7 @@
 #include "filesystem.h"
 #include "get_version.h"
 #include "path_info.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include "mp_mod_compat.h"
 #include "mp_log.h"
@@ -75,7 +76,8 @@ static std::optional<host_request> g_pending_host_start;
 
 static cata_path mp_world_marker_path( const std::string &worldname )
 {
-    WORLD *w = world_generator->get_world( worldname );
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    WORLD *w = wf != nullptr ? wf->get_world( worldname ) : nullptr;
     if( !w ) {
         return cata_path();
     }
@@ -176,10 +178,11 @@ void mp_start_pending_host()
     const host_request request = std::move( *g_pending_host_start );
     g_pending_host_start.reset();
     try {
-        if( !world_generator || !world_generator->active_world ) {
+        WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+        if( cur == nullptr ) {
             throw std::runtime_error( "No active world" );
         }
-        WORLD &world = *world_generator->active_world;
+        WORLD &world = *cur;
         const tripoint_abs_omt location = get_avatar().pos_abs_omt();
         mp_session().host_info = {
             world.world_name, get_avatar().identity().name, g->get_seed(),
@@ -340,8 +343,9 @@ void mp_menu_cancel_host()
 
 bool mp_close_host_session()
 {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
     if( !is_host_mode() || is_client_mode() || is_server_mode() || g->sim_world().uquit != QUIT_NO ||
-        !world_generator || !world_generator->active_world || !g->save() ) {
+        cur == nullptr || !g->save() ) {
         return false;
     }
 
@@ -396,11 +400,15 @@ WORLD *mp_ensure_client_scratch_world()
     // the host.  Named to make it obvious in the world menu that it's internal
     // and must not be hand-selected.  (ASCII only — this becomes a directory.)
     static const std::string SCRATCH_NAME = "Co-op (auto) - DO NOT SELECT";
-    if( world_generator->has_world( SCRATCH_NAME ) ) {
-        return world_generator->get_world( SCRATCH_NAME );
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    if( wf == nullptr ) {
+        return nullptr;
+    }
+    if( wf->has_world( SCRATCH_NAME ) ) {
+        return wf->get_world( SCRATCH_NAME );
     }
     const std::vector<mod_id> default_mods = { mod_id( "ccb" ) };
-    WORLD *neww = world_generator->make_new_world( SCRATCH_NAME, default_mods );
+    WORLD *neww = wf->make_new_world( SCRATCH_NAME, default_mods );
     if( neww ) {
         mp_log( "[cdda-mp] MENU: created client scratch world '" + SCRATCH_NAME + "'" );
     } else {
@@ -413,7 +421,8 @@ bool mp_world_coop_block( const std::string &worldname,
                           std::vector<std::string> &block_reasons,
                           std::vector<std::string> &warn_reasons )
 {
-    WORLD *w = world_generator->get_world( worldname );
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    WORLD *w = wf != nullptr ? wf->get_world( worldname ) : nullptr;
     if( !w ) {
         return false;
     }
@@ -476,7 +485,8 @@ mp_world_marker mp_world_marker_load( const std::string &worldname )
 
 bool mp_world_has_history( const std::string &worldname )
 {
-    WORLD *w = world_generator->get_world( worldname );
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    WORLD *w = wf != nullptr ? wf->get_world( worldname ) : nullptr;
     if( !w ) {
         return false;
     }
@@ -513,10 +523,11 @@ void mp_world_marker_update()
     if( !is_host_mode() && !is_client_mode() ) {
         return;
     }
-    if( !world_generator || !world_generator->active_world ) {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( cur == nullptr ) {
         return;
     }
-    const std::string &worldname = world_generator->active_world->world_name;
+    const std::string &worldname = cur->world_name;
     if( worldname.empty() ) {
         return;
     }

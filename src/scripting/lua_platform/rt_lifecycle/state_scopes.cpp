@@ -32,6 +32,7 @@
 #include "effect.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "lua_platform_dialogue.h"
@@ -44,6 +45,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "path_info.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "worldfactory.h"
 #include <cata_utility.h>
@@ -78,10 +80,23 @@ cata_path character_state_path()
 
 std::optional<cata_path> world_state_path()
 {
-    if( !world_generator || world_generator->active_world == nullptr ) {
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+    if( rt == nullptr ) {
+        for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+            if( owner && owner->world_runtime != nullptr ) {
+                rt = owner->world_runtime;
+                break;
+            }
+        }
+    }
+    WORLD *cur_world = rt ? rt->current_world() : nullptr;
+    if( cur_world == nullptr && rt != nullptr && rt->worlds() != nullptr ) {
+        cur_world = rt->worlds()->current_world;
+    }
+    if( cur_world == nullptr ) {
         return std::nullopt;
     }
-    return world_generator->active_world->folder_path() / "lua_platform_world.json";
+    return cur_world->folder_path() / "lua_platform_world.json";
 }
 
 void clear_scope( const std::string &scope )

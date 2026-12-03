@@ -5,6 +5,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
@@ -282,7 +283,10 @@ static void populate_monster_corpse_drops( monster &mon, map *here, item_locatio
     }
     if( corpse ) {
         ccb::domains::items::process( *( corpse ), *here, nullptr, corpse.pos_bub( *here ) );
-        if( reality_bubble().inbounds( mon.pos_abs() ) ) {
+        const map *bubble_map = ( here && here->world() ) ? &here->bubble_map() :
+                                ( mon.world() ? &mon.bubble_map() :
+                                  ( g ? g->runtime().primary_map() : nullptr ) );
+        if( bubble_map != nullptr && bubble_map->inbounds( mon.pos_abs() ) ) {
             corpse.make_active();
         }
     }

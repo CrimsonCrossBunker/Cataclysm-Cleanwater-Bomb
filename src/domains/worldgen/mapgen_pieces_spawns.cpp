@@ -18,6 +18,7 @@
 #include "debug.h"
 #include "enum_conversions.h"
 #include "enums.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "map_iterator.h"
 #include "messages.h"
@@ -26,6 +27,7 @@
 #include "options.h"
 #include "overmapbuffer.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "text_snippets.h"
 #include "tileray.h"
@@ -38,6 +40,13 @@
 
 namespace
 {
+
+map *bubble_map_or_null( const map &m )
+{
+    ccb::sim::WorldRuntime *const rt = m.world() != nullptr ? m.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    return rt != nullptr ? rt->primary_map() : nullptr;
+}
 
 /**
  * Place an NPC.
@@ -77,7 +86,8 @@ class jmapgen_npc : public jmapgen_piece
             }
             tripoint_bub_ms const dst( x.get(), y.get(), dat.zlevel() + z.get() );
             character_id npc_id = dat.m.place_npc( dst.xy(), chosen_id );
-            if( reality_bubble().inbounds( dat.m.get_abs( dst ) ) ) {
+            map *const bubble = bubble_map_or_null( dat.m );
+            if( bubble != nullptr && bubble->inbounds( dat.m.get_abs( dst ) ) ) {
                 dat.m.queue_main_cleanup();
             }
             if( dat.mission() && target ) {
@@ -326,7 +336,8 @@ class jmapgen_vehicle : public jmapgen_piece_with_has_vehicle_collision
             if( veh && !faction.empty() ) {
                 veh->set_owner( faction_id( faction ) );
             }
-            if( reality_bubble().inbounds( dat.m.get_abs( dst ) ) ) {
+            map *const bubble = bubble_map_or_null( dat.m );
+            if( bubble != nullptr && bubble->inbounds( dat.m.get_abs( dst ) ) ) {
                 dat.m.queue_main_cleanup();
             }
         }
@@ -419,10 +430,13 @@ class jmapgen_remove_vehicles : public jmapgen_piece
             auto is_in_vehicles_to_remove = [&]( vproto_id & vproto ) -> bool {
                 return std::find( vehicles_to_remove.begin(), vehicles_to_remove.end(), vproto ) != vehicles_to_remove.end();
             };
+            map *const bubble = bubble_map_or_null( dat.m );
             for( const tripoint_bub_ms &p : range ) {
                 optional_vpart_position vp = dat.m.veh_at( p );
                 if( vp && ( vehicles_to_remove.empty() || is_in_vehicles_to_remove( vp->vehicle().type ) ) ) {
-                    ccb::domains::maps::remove_vehicle_from_cache( reality_bubble(),  &vp->vehicle(), start.z(), end.z() );
+                    if( bubble != nullptr ) {
+                        ccb::domains::maps::remove_vehicle_from_cache( *bubble, &vp->vehicle(), start.z(), end.z() );
+                    }
                     dat.m.destroy_vehicle( &vp->vehicle() );
                 }
             }
@@ -454,7 +468,8 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     if( !unique_id.empty() ) {
                         g->unique_npc_despawn( unique_id );
                     }
-                    if( reality_bubble().inbounds( npc->pos_abs() ) ) {
+                    map *const bubble = bubble_map_or_null( dat.m );
+                    if( bubble != nullptr && bubble->inbounds( npc->pos_abs() ) ) {
                         g->remove_npc( npc->getID() );
                         get_avatar().get_mon_visible().remove_npc( npc.get() );
                     }
@@ -485,10 +500,10 @@ class jmapgen_remove_all : public jmapgen_piece
                 dat.m.clear_fields( p );
                 dat.m.delete_graffiti( p );
                 if( optional_vpart_position vp = dat.m.veh_at( p ) ) {
-                    map &bubble_map = reality_bubble();
+                    map *const bubble = bubble_map_or_null( dat.m );
 
-                    if( bubble_map.inbounds( dat.m.get_abs( start ) ) ) {
-                        ccb::domains::maps::remove_vehicle_from_cache( bubble_map,  &vp->vehicle(), start.z(), end.z() );
+                    if( bubble != nullptr && bubble->inbounds( dat.m.get_abs( start ) ) ) {
+                        ccb::domains::maps::remove_vehicle_from_cache( *bubble, &vp->vehicle(), start.z(), end.z() );
                     }
                     dat.m.destroy_vehicle( &vp->vehicle() );
                 }

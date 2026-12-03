@@ -33,6 +33,8 @@
 #include "submap.h"
 #include "type_id.h"
 #include "world_identity.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -358,9 +360,10 @@ TEST_CASE( "legacy_map_buffer_binds_on_insertion_and_rebinds_only_after_clear", 
 {
     storage_fixture fixture;
     const std::string old_save = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     on_out_of_scope restore( [&]() {
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_save );
     } );
     PATH_INFO::set_savedir( fixture.root.generic_u8string() );
@@ -372,10 +375,13 @@ TEST_CASE( "legacy_map_buffer_binds_on_insertion_and_rebinds_only_after_clear", 
             first_world.folder_path(), false );
     const map_storage_context second_context( second_world.identity(), g->get_dimension_prefix(),
             second_world.folder_path(), false );
-    world_generator->active_world = &first_world;
+    world_generator->current_world = &first_world;
+    g->runtime().set_current_world( &first_world );
     mapbuffer legacy;
+    legacy.bind_world( &g->runtime() );
     insert_quad( legacy, tripoint_abs_sm::zero, ter_t_dirt );
-    world_generator->active_world = &second_world;
+    world_generator->current_world = &second_world;
+    g->runtime().set_current_world( &second_world );
     legacy.save( true );
     mapbuffer first_reader( first_context );
     check_quad( first_reader, tripoint_abs_sm::zero, ter_t_dirt );

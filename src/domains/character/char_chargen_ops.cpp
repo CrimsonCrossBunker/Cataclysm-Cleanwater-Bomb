@@ -16,6 +16,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"
@@ -27,6 +28,7 @@
 #include "recipe_dictionary.h"
 #include "rng.h"
 #include "scenario.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "text_snippets.h"
 #include "trait_group.h"
@@ -60,7 +62,11 @@ bool &chargen_outfit_gender()
 
 bool chargen_cities_enabled()
 {
-    options_manager::options_container &wopts = world_generator->active_world->WORLD_OPTIONS;
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( cur == nullptr ) {
+        return get_options().get_option( "CITY_SIZE" ).getValue() != "0";
+    }
+    options_manager::options_container &wopts = cur->WORLD_OPTIONS;
     return wopts["CITY_SIZE"].getValue() != "0";
 }
 

@@ -4,6 +4,7 @@
 #include "cata_catch.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
@@ -89,7 +90,7 @@ void remote_test( vehicle *veh, tripoint_bub_ms const &test_loc, F const &fmg, I
     REQUIRE( here.get_vehicles().size() == 1 );
     check_vehicle_still_works( *veh );
 
-    tinymap tm;
+    tinymap tm( &g->runtime() );
     tm.load( this_test_omt, true );
     REQUIRE( tm.get_vehicles().empty() );
 }

@@ -1,6 +1,38 @@
 #include "dialogue_internal.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_sleep( "sleep" );
+
+namespace
+{
+ccb::sim::WorldRuntime *dialogue_runtime( const dialogue &d, bool is_npc )
+{
+    talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    if( actor_creature != nullptr && actor_creature->world() != nullptr ) {
+        return actor_creature->world();
+    }
+    return g ? &g->runtime() : nullptr;
+}
+
+map *dialogue_bubble_map( const dialogue &d, bool is_npc, ccb::sim::WorldRuntime *rt = nullptr )
+{
+    talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    if( actor_creature != nullptr && actor_creature->world() != nullptr ) {
+        return &actor_creature->bubble_map();
+    }
+    ccb::sim::WorldRuntime *resolved = rt != nullptr ? rt : ( g ? &g->runtime() : nullptr );
+    return resolved != nullptr ? resolved->primary_map() : nullptr;
+}
+
+void invalidate_bubble_cache( const dialogue &d, ccb::sim::WorldRuntime *rt, int z )
+{
+    if( map *bubble = dialogue_bubble_map( d, false, rt ) ) {
+        bubble->invalidate_map_cache( z );
+    }
+}
+} // namespace
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -34,13 +66,15 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
                                     //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
                                     -1, target_pos, radius, transform.evaluate( d ), key.evaluate( d ) );
         } else {
-            map &bubble_map = reality_bubble();
+            ccb::sim::WorldRuntime *rt = dialogue_runtime( d, is_npc );
+            map *primary = dialogue_bubble_map( d, is_npc, rt );
             // Use the main map when possible to reduce performance overhead.
-            if( bubble_map.inbounds( target_pos - point{ radius, radius} ) &&
-                bubble_map.inbounds( target_pos + point{ radius, radius} ) ) {
-                bubble_map.transform_radius( ter_furn_transform_id( transform.evaluate( d ) ), radius, target_pos );
+            if( primary != nullptr && primary->inbounds( target_pos - point{ radius, radius} ) &&
+                primary->inbounds( target_pos + point{ radius, radius} ) ) {
+                primary->transform_radius( ter_furn_transform_id( transform.evaluate( d ) ), radius, target_pos );
             } else {
                 map tm;
+                tm.bind_world( rt );
                 tm.load( project_to < coords::sm > ( target_pos - point{ radius, radius} ), false );
                 tm.transform_radius( ter_furn_transform_id( transform.evaluate( d ) ), radius, target_pos );
             }
@@ -136,7 +170,9 @@ talk_effect_fun_t::func f_transform_line( const JsonObject &jo, std::string_view
         tripoint_abs_ms const t_first = read_var_value( first, d ).tripoint();
         tripoint_abs_ms const t_second = read_var_value( second, d ).tripoint();
         tripoint_abs_ms const orig = coord_min( t_first, t_second );
+        ccb::sim::WorldRuntime *rt = dialogue_runtime( d, false );
         map tm;
+        tm.bind_world( rt );
         tm.load( project_to < coords::sm > ( orig ), false );
         tm.transform_line( ter_furn_transform_id( transform.evaluate( d ) ), t_first, t_second );
     };
@@ -228,8 +264,10 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
         // maptile is 4 submaps so queue up 4 submap reverts
         const tripoint_abs_sm revert_sm_base = project_to < coords::sm > ( omt_pos );
 
-        if( !MAPBUFFER.submap_exists( revert_sm_base ) ) {
-            tinymap tm;
+        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+        mapbuffer &submaps = *rt->submaps();
+        if( !submaps.submap_exists( revert_sm_base ) ) {
+            tinymap tm( rt );
             // This creates the submaps if they didn't already exist.
             // Note that all four submaps are loaded/created by this
             // call, so the submap lookup can fail at most once.
@@ -238,14 +276,14 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
         for( int x = 0; x < 2; x++ ) {
             for( int y = 0; y < 2; y++ ) {
                 const tripoint_abs_sm revert_sm = revert_sm_base + point( x, y );
-                submap *sm = MAPBUFFER.lookup_submap( revert_sm );
+                submap *sm = submaps.lookup_submap( revert_sm );
                 get_timed_events().add( timed_event_type::REVERT_SUBMAP, tif, -1,
                                         project_to < coords::ms > ( revert_sm ), 0, "",
                                         sm->get_revert_submap(), key.evaluate( d ) );
             }
         }
 
-        reality_bubble().invalidate_map_cache( omt_pos.z() );
+        invalidate_bubble_cache( d, rt, omt_pos.z() );
     };
 }
 
@@ -272,8 +310,10 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
         const tripoint_abs_sm new_sm_base = project_to < coords::sm > ( omt_pos_new );
         const tripoint_rel_ms copy_offset = project_to < coords::ms > ( omt_pos_new ) -
                                             project_to < coords::ms > ( omt_pos );
-        if( !MAPBUFFER.submap_exists( new_sm_base ) ) {
-            tinymap tm;
+        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+        mapbuffer &submaps = *rt->submaps();
+        if( !submaps.submap_exists( new_sm_base ) ) {
+            tinymap tm( rt );
             // This creates the submaps if they didn't already exist.
             // Note that all four submaps are loaded/created by this
             // call, so the submap lookup can fail at most once.
@@ -284,7 +324,7 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
                 const tripoint_abs_sm new_sm = new_sm_base + point( x, y );
 
                 const tripoint_abs_sm revert_sm = revert_sm_base + point( x, y );
-                submap *sm = MAPBUFFER.lookup_submap( revert_sm );
+                submap *sm = submaps.lookup_submap( revert_sm );
                 submap copied_submap = sm->get_revert_submap();
                 translate_submap_linked_items( copied_submap, copy_offset );
                 get_timed_events().add( timed_event_type::REVERT_SUBMAP, tif, -1,
@@ -295,7 +335,7 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
         // We need to copy the translocator to target omt pos if it exists
         avatar &player_character = get_avatar();
         player_character.translocators.copy_translocator( omt_pos, omt_pos_new );
-        reality_bubble().invalidate_map_cache( omt_pos_new.z() );
+        invalidate_bubble_cache( d, rt, omt_pos_new.z() );
     };
 }
 
@@ -432,9 +472,12 @@ talk_effect_fun_t::func f_make_sound( const JsonObject &jo, std::string_view mem
         } else {
             translated_message = message.evaluate( d ).translated();
         }
-        sounds::sound( reality_bubble().get_bub( target_pos ), volume.evaluate( d ), type,
-                       translated_message,
-                       ambient );
+        const map *bubble_map = dialogue_bubble_map( d, is_npc );
+        if( bubble_map != nullptr ) {
+            sounds::sound( bubble_map->get_bub( target_pos ), volume.evaluate( d ), type,
+                           translated_message,
+                           ambient );
+        }
     };
 }
 

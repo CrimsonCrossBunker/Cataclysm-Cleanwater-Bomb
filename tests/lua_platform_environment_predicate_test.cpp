@@ -27,6 +27,7 @@
 #include "dialogue_helpers.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "global_vars.h"
 #include "json_loader.h"
 #include "line.h"
@@ -40,6 +41,8 @@
 #include "map_scale_constants.h"
 #include "player_helpers.h"
 #include "trap.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #if defined(LOCALIZE)
     #include "translation_manager.h"
@@ -1829,16 +1832,18 @@ TEST_CASE( "lua_platform_mod_world_query_matches_native_alias_predicate",
     using namespace cata::lua_platform;
     clear_active_runtimes();
     REQUIRE( world_generator != nullptr );
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "mod_active_order_semantics" );
     sol::state lua;
     sol::table ccb = lua.create_table();
     const std::shared_ptr<runtime> owner = make_runtime( "runtime_only_mod", 4904, lua );
     on_out_of_scope cleanup( [old_world]() {
         clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
     } );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     isolated_world.active_mod_order = { MOD_INFORMATION_dda, MOD_INFORMATION_aftershock };
     install_runtime_api( owner, lua, ccb );
     set_active_runtimes( { owner } );

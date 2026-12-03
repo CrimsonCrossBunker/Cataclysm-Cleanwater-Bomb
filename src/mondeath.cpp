@@ -14,6 +14,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "enums.h"
+#include "game.h"
 #include "harvest.h"
 #include "item.h"
 #include "itype.h"
@@ -26,6 +27,7 @@
 #include "mtype.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "translations.h"
 #include "type_id.h"
@@ -145,7 +147,10 @@ item_location mdeath::splatter( map *here, monster &z )
 
         if( z.type->size >= creature_size::medium ) {
             number_of_gibs += rng( 1, 6 );
-            if( reality_bubble().inbounds( z.pos_abs() ) ) {
+            const map *bubble_map = ( here && here->world() ) ? &here->bubble_map() :
+                                    ( z.world() ? &z.bubble_map() :
+                                      ( g ? g->runtime().primary_map() : nullptr ) );
+            if( bubble_map != nullptr && bubble_map->inbounds( z.pos_abs() ) ) {
                 sfx::play_variant_sound( "mon_death", "zombie_gibbed", sfx::get_heard_volume( z.pos_bub() ) );
             }
         }

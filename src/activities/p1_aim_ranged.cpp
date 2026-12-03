@@ -30,6 +30,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "gun_mode.h"
@@ -60,6 +61,7 @@
 #include "ranged_actions.h"
 #include "recipe.h"
 #include "requirements.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "veh_type.h"
 #include "veh_utils.h"
@@ -438,8 +440,10 @@ void aim_activity_actor::restore_view() const
     bool changed_z = player_character.mind().view_offset.z() != initial_view_offset.z();
     player_character.mind().view_offset = initial_view_offset;
     if( changed_z ) {
-        // reality_bubble to indicate need to adjust when/if remote operation is implemented.
-        reality_bubble().invalidate_map_cache( player_character.mind().view_offset.z() );
+        // bubble_map to indicate need to adjust when/if remote operation is implemented.
+        map &bubble_map = player_character.world() ? player_character.bubble_map() :
+                          *g->runtime().primary_map();
+        bubble_map.invalidate_map_cache( player_character.mind().view_offset.z() );
         ccb::sim::session::invalidate_main_ui();
     }
 }

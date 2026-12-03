@@ -40,6 +40,7 @@
 #include "npc.h"
 #include "npc_lifetime.h"
 #include "options.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "player_helpers.h"
 #include "player_activity.h"
@@ -138,8 +139,8 @@ void reset_test_globals()
 
 void restore_active_world_options()
 {
-    if( world_generator && world_generator->active_world ) {
-        get_options().set_world_options( &world_generator->active_world->WORLD_OPTIONS );
+    if( world_generator && world_generator->current_world ) {
+        get_options().set_world_options( &world_generator->current_world->WORLD_OPTIONS );
     } else {
         restore_active_world_options();
     }

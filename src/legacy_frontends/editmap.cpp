@@ -1313,7 +1313,7 @@ void editmap_ui::mapgen_preview( const real_coords &tc, oter_id previewed_omt ) 
     // Copy to store the original value, to restore it upon canceling
     const oter_id orig_oters = omt_ref;
     overmap_buffer.ter_set( omt_pos, previewed_omt );
-    smallmap tmpmap;
+    smallmap tmpmap( &g->runtime() );
     tmpmap.generate( omt_pos, calendar::turn, false, editmap_state.run_post_process );
 
     uilist gpmenu;

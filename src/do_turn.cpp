@@ -202,11 +202,15 @@ void handle_world_end_after_death( const avatar &u )
             }
         }
 
-        if( queryDelete || get_option<std::string>( "WORLD_END" ) == "delete" ) {
-            world_generator->delete_world( world_generator->active_world->world_name, true );
-
-        } else if( queryReset || get_option<std::string>( "WORLD_END" ) == "reset" ) {
-            world_generator->delete_world( world_generator->active_world->world_name, false );
+        if( queryDelete || get_option<std::string>( "WORLD_END" ) == "delete" ||
+            queryReset || get_option<std::string>( "WORLD_END" ) == "reset" ) {
+            ccb::sim::WorldRuntime *rt = u.world() ? u.world() : ( g ? &g->runtime() : nullptr );
+            worldfactory *wf = rt ? rt->worlds() : nullptr;
+            WORLD *cur = rt ? rt->current_world() : nullptr;
+            if( wf != nullptr && cur != nullptr ) {
+                const bool delete_folder = queryDelete || get_option<std::string>( "WORLD_END" ) == "delete";
+                wf->delete_world( cur->world_name, delete_folder );
+            }
         }
     } else if( get_option<std::string>( "WORLD_END" ) != "keep" ) {
         std::string tmpmessage;
@@ -296,7 +300,9 @@ bool cleanup_at_end()
 
     // Stop/join producers and invalidate session state before releasing maps.
     cata_mp::mp_on_world_exit();
-    MAPBUFFER.clear();
+    if( mapbuffer *mb = g ? g->runtime().submaps() : nullptr ) {
+        mb->clear();
+    }
     overmap_buffer.clear();
 
 #if defined(__ANDROID__)
@@ -343,7 +349,7 @@ void update_avatar_memory( avatar &u )
 
 void process_npc_sounds( game &owner, avatar &host )
 {
-    map &primary = reality_bubble();
+    map &primary = owner.sim_world().m;
     const auto &session = owner.multiplayer_session();
     const bool regional = session.has_regions();
     for( npc &actor : owner.all_npcs() ) {
@@ -1055,7 +1061,7 @@ void game::simulate_turn_prefix()
                 const std::size_t levels = terrain.supports_zlevels() ? OVERMAP_LAYERS : 1;
                 resident_capacity += width * width * levels;
             } );
-            if( MAPBUFFER.submap_count() > 2 * resident_capacity ) {
+            if( runtime().submaps()->submap_count() > 2 * resident_capacity ) {
                 autosave();
             }
         }

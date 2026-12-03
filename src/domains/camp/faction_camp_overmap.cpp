@@ -13,6 +13,7 @@
 #include "clzones.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "inventory.h"
@@ -69,7 +70,7 @@ int om_harvest_ter( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_id &t,
                     bool estimate, bool bring_back )
 {
     const ter_t &ter_tgt = t.obj();
-    tinymap target_bay;
+    tinymap target_bay( &g->runtime() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );
@@ -118,7 +119,7 @@ int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance )
 int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate,
                       bool force_cut_trunk )
 {
-    smallmap target_bay;
+    smallmap target_bay( &g->runtime() );
     // Redundant as long as map operations used aren't using get_map() transitively, but this makes it safe to do so later.
     swap_map swap( *target_bay.cast_to_map() );
     target_bay.load( omt_tgt, false );
@@ -163,7 +164,7 @@ int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate
 mass_volume om_harvest_itm( const npc_ptr &comp, const tripoint_abs_omt &omt_tgt, int chance,
                             bool take )
 {
-    tinymap target_bay;
+    tinymap target_bay( &g->runtime() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );
@@ -283,7 +284,7 @@ bool om_set_hide_site( npc &comp, const tripoint_abs_omt &omt_tgt,
                        const drop_locations &itms,
                        const drop_locations &itms_rem )
 {
-    tinymap target_bay;
+    tinymap target_bay( &g->runtime() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );

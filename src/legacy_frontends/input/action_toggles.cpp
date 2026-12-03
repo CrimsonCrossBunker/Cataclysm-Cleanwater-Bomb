@@ -114,6 +114,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 
 #include "mp_client_conn.h"
@@ -293,8 +294,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
 
         case ACTION_WORLD_MODS: {
             std::vector<std::string> mod_ids;
-            mod_ids.reserve( world_generator->active_world->active_mod_order.size() );
-            for( const mod_id &id : world_generator->active_world->active_mod_order ) {
+            mod_ids.reserve( world_generator->current_world->active_mod_order.size() );
+            for( const mod_id &id : world_generator->current_world->active_mod_order ) {
                 mod_ids.push_back( id.str() );
             }
             ccb::sim::prompts::show_active_world_mods_ui( mod_ids );

@@ -199,7 +199,7 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     miss->target = place;
     omb.reveal( place, 6 );
 
-    tinymap compmap;
+    tinymap compmap( &g->runtime() );
     compmap.load( place, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *compmap.cast_to_map() );
@@ -244,7 +244,7 @@ void mission_start::place_deposit_box( mission *miss, Character & )
     miss->target = site;
     omb.reveal( site, 2 );
 
-    tinymap compmap;
+    tinymap compmap( &g->runtime() );
     compmap.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *compmap.cast_to_map() );

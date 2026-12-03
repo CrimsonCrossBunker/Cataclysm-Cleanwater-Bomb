@@ -150,7 +150,7 @@ void place_monster_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    if( here != &reality_bubble() ) { // Because of the g usage below
+    if( !here || !here->is_reality_bubble() ) { // Because of the g usage below
         debugmsg( "Not supported for maps other than the reality bubble" );
         return std::nullopt;
     }

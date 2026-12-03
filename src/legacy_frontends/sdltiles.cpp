@@ -103,6 +103,7 @@
 #include "view_snapshot.h"
 #include "wcwidth.h"
 #include "worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 
 std::unique_ptr<cataimgui::client> imclient;
@@ -5619,7 +5620,7 @@ std::map<std::string, quick_shortcuts_t> quick_shortcuts_map;
 // quick shortcuts to disappear momentarily.
 static bool android_has_active_world()
 {
-    return world_generator && world_generator->active_world;
+    return world_generator && world_generator->current_world;
 }
 
 std::string get_quick_shortcut_name( const std::string &category )
@@ -7021,7 +7022,7 @@ static void CheckMessages()
                 // to be destroyed pretty quickly when it goes out of focus due to memory usage.
                 case CATA_WINDOWEVENT_FOCUS_LOST:
                     if( world_generator &&
-                        world_generator->active_world &&
+                        world_generator->current_world &&
                         g && g->sim_world().uquit == QUIT_NO &&
                         get_option<bool>( "ANDROID_QUICKSAVE" ) &&
                         !std::uncaught_exception() ) {

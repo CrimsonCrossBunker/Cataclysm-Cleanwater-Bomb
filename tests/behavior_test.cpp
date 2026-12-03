@@ -623,7 +623,7 @@ TEST_CASE( "check_monster_behavior_tree_locust", "[monster][behavior]" )
         tripoint_abs_omt pos;
         point_omt_ms pos_rel;
         std::tie( pos, pos_rel ) = project_remain<coords::omt>( abs_pos );
-        tinymap tm;
+        tinymap tm( &g->runtime() );
         tm.load( pos, true );
         mapgendata md( pos, *tm.cast_to_map(), 0.0f, calendar::turn, nullptr );
         const auto &ptr = nested_mapgens[nested_mapgen_test_seedling].funcs().pick();

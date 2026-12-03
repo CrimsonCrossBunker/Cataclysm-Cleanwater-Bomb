@@ -142,7 +142,7 @@ std::unique_ptr<iuse_actor> firestarter_actor::clone() const
 firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character &p,
         map *here, tripoint_bub_ms &pos, bool preview, bool confirmed )
 {
-    if( here != &reality_bubble() ) { // Unless 'choose_adjacent' gets map aware.
+    if( !here || !here->is_reality_bubble() ) { // Unless 'choose_adjacent' gets map aware.
         debugmsg( "Usage outside reality bubble is not supported" );
         return start_type::NONE;
     }
@@ -338,7 +338,7 @@ ret_val<void> firestarter_actor::can_use( const Character &p, const item &it,
 
 float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) const
 {
-    if( here != &reality_bubble() ) {
+    if( !here || !here->is_reality_bubble() ) {
         debugmsg( "not supported outside the reality bubble" );
         return 0.0f;
     }

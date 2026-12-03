@@ -10,11 +10,13 @@
 
 #include "character.h"
 #include "coordinates.h"
+#include "current_map.h"
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "item.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "monster.h"
 #include "mtype.h"
@@ -193,6 +195,9 @@ void Creature::move_to( const tripoint_abs_ms &loc )
 
 void Creature::set_pos_bub_only( const map &here, const tripoint_bub_ms &p )
 {
+    if( here.world() != nullptr ) {
+        bind_world( here.world() );
+    }
     location = here.get_abs( p );
 }
 
@@ -413,4 +418,52 @@ units::volume Creature::get_volume() const
 std::string Creature::display_name_and_activity() const
 {
     return disp_name();
+}
+
+namespace
+{
+template<typename Service>
+Service &require_world_service( const ccb::sim::WorldRuntime *rt,
+                                Service * ( ccb::sim::WorldRuntime::*getter )() const noexcept )
+{
+    cata_assert( rt != nullptr );
+    Service *const service = ( rt->*getter )();
+    cata_assert( service != nullptr );
+    return *service;
+}
+} // namespace
+
+map &Creature::active_map() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::active_map_context ).get_map();
+}
+
+map &Creature::bubble_map() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::primary_map );
+}
+
+overmapbuffer &Creature::overmaps() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::overmaps );
+}
+
+creature_tracker &Creature::creatures() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::creatures );
+}
+
+weather_manager &Creature::weather() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::weather );
+}
+
+event_bus &Creature::events() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::events );
+}
+
+zone_manager &Creature::zones() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::zones );
 }

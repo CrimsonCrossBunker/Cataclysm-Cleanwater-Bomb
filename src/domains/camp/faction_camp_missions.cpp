@@ -19,6 +19,7 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "global_vars.h"
 #include "item_components.h"
 #include "itype.h"
@@ -440,7 +441,7 @@ void basecamp::scan_pseudo_items()
     for( auto &expansion : expansions ) {
         expansion.second.available_pseudo_items.clear();
         tripoint_abs_omt tile = omt_pos + expansion.first;
-        tinymap expansion_map;
+        tinymap expansion_map( world() ? world() : &g->runtime() );
         expansion_map.load( tile, false );
 
         const tripoint_omt_ms mapmin{ 0, 0, omt_pos.z() };

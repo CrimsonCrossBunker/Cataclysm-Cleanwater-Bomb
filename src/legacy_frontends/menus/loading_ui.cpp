@@ -17,6 +17,7 @@
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "legacy_frontends/imgui/cata_imgui.h"
+    #include "legacy_frontends/legacy_world_globals.h"
     #include "worldfactory.h"
 #else
     #include "cursesdef.h"
@@ -164,7 +165,7 @@ static void update_state( const std::string &context, const std::string &step )
 
         // get image
         std::vector<cata_path> imgs;
-        std::vector<mod_id> &active_mod_list = world_generator->active_world->active_mod_order;
+        std::vector<mod_id> &active_mod_list = world_generator->current_world->active_mod_order;
         bool only_mod_loading_screens = false;
         for( mod_id &some_mod : active_mod_list ) {
             // We haven't migrated mods yet

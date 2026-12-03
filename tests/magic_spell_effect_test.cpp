@@ -26,6 +26,7 @@
 #include "point.h"
 #include "rng.h"
 #include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -47,8 +48,8 @@ TEST_CASE( "artifact_mutation_spell_uses_world_probability_and_preserves_calorie
         REQUIRE( spell_to_cast->additional_spells.size() == 1 );
         CHECK( spell_to_cast->additional_spells.front().self );
     }
-    REQUIRE( world_generator->active_world );
-    const auto &mods = world_generator->active_world->active_mod_order;
+    REQUIRE( world_generator->current_world );
+    const auto &mods = world_generator->current_world->active_mod_order;
     const bool magiclysm = std::find( mods.begin(), mods.end(), mod_id( "magiclysm" ) ) != mods.end();
     const unsigned int seed = GENERATE( 1u, 2u, 3u );
     CAPTURE( spell_to_cast, magiclysm, seed );

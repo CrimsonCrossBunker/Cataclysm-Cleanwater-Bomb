@@ -1029,6 +1029,14 @@ class overmap
         void migrate_camps( const std::vector<tripoint_abs_omt> &points ) const;
         void migrate_oter_ids( const std::unordered_map<tripoint_om_omt, std::string> &points );
         oter_id get_or_migrate_oter( const std::string &oterid );
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+    private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 // A small LRU cache: most oter_id's occur in clumps like forests of swamps.

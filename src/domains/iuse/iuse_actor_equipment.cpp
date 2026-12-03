@@ -56,6 +56,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "hsv_color.h"
@@ -98,6 +99,7 @@
 #include "requirements.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -131,6 +133,17 @@ static const efftype_id effect_stunned( "stunned" );
 
 using namespace ccb::internal::iuse_split;
 
+static const map *resolve_bubble_map( const map *here, const Character *p )
+{
+    if( here != nullptr && here->world() != nullptr ) {
+        return &here->bubble_map();
+    }
+    if( p != nullptr && p->world() != nullptr ) {
+        return &p->bubble_map();
+    }
+    return g ? g->runtime().primary_map() : nullptr;
+}
+
 void fireweapon_off_actor::load( const JsonObject &obj, const std::string & )
 {
     optional( obj, false, "target_id", target_id );
@@ -147,7 +160,7 @@ std::unique_ptr<iuse_actor> fireweapon_off_actor::clone() const
 }
 
 std::optional<int> fireweapon_off_actor::use( Character *p, item &it,
-        map *, const tripoint_bub_ms & ) const
+        map *here, const tripoint_bub_ms & ) const
 {
     if( !p ) {
         debugmsg( "%s called action fireweapon_off that requires character but no character is present",
@@ -159,10 +172,10 @@ std::optional<int> fireweapon_off_actor::use( Character *p, item &it,
     p->mod_moves( -moves );
     if( rng( 0, 10 ) - it.damage_level() > success_chance && !p->is_underwater() ) {
         if( noise > 0 ) {
-            map &bubble_map = reality_bubble();
+            const map *bubble_map = resolve_bubble_map( here, p );
 
-            if( bubble_map.inbounds( p->pos_abs() ) ) {
-                sounds::sound( bubble_map.get_bub( p->pos_abs( ) ), noise, sounds::sound_t::combat,
+            if( bubble_map != nullptr && bubble_map->inbounds( p->pos_abs() ) ) {
+                sounds::sound( bubble_map->get_bub( p->pos_abs() ), noise, sounds::sound_t::combat,
                                success_message );
             }
         } else {
@@ -254,15 +267,15 @@ std::unique_ptr<iuse_actor> manualnoise_actor::clone() const
     return std::make_unique<manualnoise_actor>( *this );
 }
 
-std::optional<int> manualnoise_actor::use( Character *p, item &, map *,
+std::optional<int> manualnoise_actor::use( Character *p, item &, map *here,
         const tripoint_bub_ms & ) const
 {
-    map &bubble_map = reality_bubble();
+    const map *bubble_map = resolve_bubble_map( here, p );
 
     // Uses the moves specified by iuse_actor's definition
     p->mod_moves( -moves );
-    if( noise > 0 && bubble_map.inbounds( p->pos_abs() ) ) {
-        sounds::sound( bubble_map.get_bub( p->pos_abs( ) ), noise, sounds::sound_t::activity,
+    if( noise > 0 && bubble_map != nullptr && bubble_map->inbounds( p->pos_abs() ) ) {
+        sounds::sound( bubble_map->get_bub( p->pos_abs() ), noise, sounds::sound_t::activity,
                        noise_message.empty() ? _( "Hsss" ) : noise_message.translated(), true, noise_id, noise_variant );
     }
     p->add_msg_if_player( "%s", use_message );
@@ -351,9 +364,7 @@ void musical_instrument_actor::load( const JsonObject &obj, const std::string & 
 std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         map *here, const tripoint_bub_ms & ) const
 {
-    map &bubble_map = reality_bubble();
-
-    if( here != &bubble_map ) { // Or change 'sound', 'can_hear', and 'play' below
+    if( !here || !here->is_reality_bubble() ) { // Or change 'sound', 'can_hear', and 'play' below
         debugmsg( "musical instrument used outside of the reality bubble" );
         return std::nullopt;
     }

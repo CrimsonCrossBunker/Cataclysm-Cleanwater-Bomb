@@ -231,9 +231,7 @@ static void place_and_add_as_known( Character &p, const tripoint_bub_ms &pos,
 std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    map &bubble_map = reality_bubble();
-
-    if( here != &bubble_map ) { // Or make 'choose_adjacent' and 'is_allowed' map aware.
+    if( !here || !here->is_reality_bubble() ) { // Or make 'choose_adjacent' and 'is_allowed' map aware.
         debugmsg( "place_trap_actor::use cannot act on non reality bubble map." );
         return std::nullopt;
     }
@@ -346,9 +344,7 @@ void deploy_tent_actor::load( const JsonObject &obj, const std::string & )
 std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    map &bubble_map = reality_bubble();
-
-    if( here != &bubble_map ) { // Or make 'choose_direction' map aware.
+    if( !here || !here->is_reality_bubble() ) { // Or make 'choose_direction' map aware.
         debugmsg( "deply_tent_actor::use can only be called from the reality bubble" );
         return std::nullopt;
     }

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "submap_prefetch.h"
 #include "type_id.h"
 
@@ -22,6 +23,10 @@ class cata_path;
 class map;
 class map_storage_context;
 class submap;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 /**
  * Store, buffer, save and load the entire world map.
@@ -37,6 +42,13 @@ class mapbuffer
         // resolver belongs to the same world and is called only on the owner thread.
         explicit mapbuffer( map_storage_context storage, uniform_terrain_lookup uniform = {} );
         ~mapbuffer();
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
 
         std::size_t submap_count() const;
 
@@ -158,8 +170,7 @@ class mapbuffer
         uniform_terrain_lookup uniform_terrain_;
         // Destroy/join the worker before releasing its owner's context and maps.
         submap_prefetcher prefetcher_;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-
-extern mapbuffer MAPBUFFER;
 
 #endif // CATA_SRC_MAPBUFFER_H

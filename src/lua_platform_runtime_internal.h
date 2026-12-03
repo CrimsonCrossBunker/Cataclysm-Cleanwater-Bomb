@@ -34,6 +34,10 @@ class mission;
 class spell;
 struct const_dialogue;
 struct dialogue;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -208,6 +212,7 @@ class runtime : public std::enable_shared_from_this<runtime>
         bool avatar_death_callback = false;
         bool native_enchantment_random = false;
         bool world_is_ready = false;
+        ccb::sim::WorldRuntime *world_runtime = nullptr;
 };
 
 namespace detail

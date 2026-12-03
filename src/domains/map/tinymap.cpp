@@ -16,7 +16,23 @@ tinymap::tinymap()
 {
 }
 
+tinymap::tinymap( ccb::sim::WorldRuntime *w )
+    : tinymap( 2, false )
+{
+    backing_map_.bind_world( w );
+}
+
 tinymap::~tinymap() = default;
+
+void tinymap::bind_world( ccb::sim::WorldRuntime *w ) noexcept
+{
+    backing_map_.bind_world( w );
+}
+
+ccb::sim::WorldRuntime *tinymap::world() const noexcept
+{
+    return backing_map_.world();
+}
 
 // NOLINTNEXTLINE(performance-noexcept-move-constructor)
 tinymap::tinymap( tinymap && ) = default;
@@ -482,6 +498,12 @@ fake_map::~fake_map() = default;
 smallmap::smallmap()
     : tinymap( 2, true )
 {
+}
+
+smallmap::smallmap( ccb::sim::WorldRuntime *w )
+    : tinymap( 2, true )
+{
+    bind_world( w );
 }
 
 smallmap::~smallmap() = default;

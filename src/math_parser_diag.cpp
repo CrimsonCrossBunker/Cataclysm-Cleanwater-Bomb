@@ -39,6 +39,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "magic.h"
 #include "map.h"
 #include "math_parser_diag_value.h"
@@ -906,7 +907,11 @@ double mod_order_eval( const_dialogue const & d, char /* scope */,
 {
     int count = 0;
     mod_id our_mod_id( params[0].str( d ) );
-    for( const mod_id &mod : world_generator->active_world->active_mod_order ) {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( cur == nullptr ) {
+        return -1;
+    }
+    for( const mod_id &mod : cur->active_mod_order ) {
         if( our_mod_id == mod ) {
             return count;
         }

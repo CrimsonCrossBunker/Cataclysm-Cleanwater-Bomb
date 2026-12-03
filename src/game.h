@@ -32,6 +32,9 @@
 #include "units_fwd.h"
 #include "view_action.h"
 
+class mapbuffer;
+class overmapbuffer;
+class worldfactory;
 extern std::unique_ptr<game> g;
 extern const int savegame_version;
 extern int savegame_loading_version;
@@ -63,7 +66,8 @@ class game
         using npc_range = game_npc_range;
         using Creature_range = game_creature_range;
 
-        game();
+        explicit game( mapbuffer *submaps = nullptr, overmapbuffer *overmaps = nullptr,
+                       worldfactory *worlds = nullptr );
         ~game();
 
         ccb::sim::WorldRuntime &runtime();

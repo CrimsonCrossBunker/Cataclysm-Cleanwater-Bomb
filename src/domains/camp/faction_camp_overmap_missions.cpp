@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -277,7 +278,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         total_export_mass = units::from_gram( total_export_mass_gram );
 
         //Check items in improvised shelters at hide site
-        tinymap target_bay;
+        tinymap target_bay( world() ? world() : &g->runtime() );
         target_bay.load( forest, false );
         // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
         swap_map swap( *target_bay.cast_to_map() );

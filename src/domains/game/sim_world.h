@@ -34,8 +34,10 @@ class game;
 class item_wakeup_manager;
 class kill_tracker;
 class map;
+class mapbuffer;
 class memorial_logger;
 class npc_lifetime_registry;
+class overmapbuffer;
 class player_control;
 class player_control_registry;
 class power_network_manager;
@@ -44,6 +46,7 @@ class scent_map;
 class spell_events;
 class stats_tracker;
 class timed_event_manager;
+class worldfactory;
 struct special_game;
 
 namespace cata_mp
@@ -89,6 +92,9 @@ struct SimWorld {
     std::unique_ptr<ccb::sim::ContentDatabase> content_db_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::SimConfig> sim_config_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::SimulationRegion> primary_region_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<mapbuffer> owned_submaps_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<overmapbuffer> owned_overmaps_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<worldfactory> owned_worlds_ptr; // NOLINT(cata-serialize)
 
     map &m; // NOLINT(cata-serialize)
     ::current_map &current_map; // NOLINT(cata-serialize)

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map_scale_constants.h"
@@ -20,6 +21,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "submap.h"
 #include "translations.h"
@@ -89,6 +91,12 @@ bool capture_submap_snapshots(
     std::vector<tx_submap_snapshot> &snapshots,
     std::string &error )
 {
+    mapbuffer *const mb = overmap_buffer.world() != nullptr ? overmap_buffer.world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    if( mb == nullptr ) {
+        error = "Platform mapgen transaction target submap storage is unavailable";
+        return false;
+    }
     const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
     const int z_count = footprint.max_z - footprint.min_z + 1;
     const point count( footprint.max_submap_x - footprint.min_submap_x + 1,
@@ -100,7 +108,7 @@ bool capture_submap_snapshots(
             for( int x = footprint.min_submap_x; x <= footprint.max_submap_x; ++x ) {
                 for( int y = footprint.min_submap_y; y <= footprint.max_submap_y; ++y ) {
                     const tripoint_abs_sm position{ base.x() + x, base.y() + y, z };
-                    submap *source = MAPBUFFER.lookup_submap( position );
+                    submap *source = mb->lookup_submap( position );
                     if( source == nullptr ) {
                         error = "Platform mapgen transaction target submap disappeared";
                         return false;
@@ -135,8 +143,11 @@ bool rollback_transactional_update(
             restored = false;
         }
     }
+    ccb::sim::WorldRuntime *const rt = overmap_buffer.world() != nullptr ? overmap_buffer.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    mapbuffer *const mb = rt != nullptr ? rt->submaps() : nullptr;
     for( tx_submap_snapshot &snapshot : snapshots ) {
-        submap *target = MAPBUFFER.lookup_submap( snapshot.position );
+        submap *target = mb != nullptr ? mb->lookup_submap( snapshot.position ) : nullptr;
         if( target == nullptr ) {
             restored = false;
             continue;
@@ -147,7 +158,9 @@ bool rollback_transactional_update(
             restored = false;
         }
     }
-    reality_bubble().invalidate_map_cache( omt_pos.z() );
+    if( map *const primary = rt != nullptr ? rt->primary_map() : nullptr ) {
+        primary->invalidate_map_cache( omt_pos.z() );
+    }
     return restored;
 }
 
@@ -435,13 +448,20 @@ bool platform_transaction_safe(
     footprint.min_z = -OVERMAP_DEPTH;
     footprint.max_z = OVERMAP_HEIGHT;
     footprint.complete_omt_z_stack = true;
+    mapbuffer *const mb = overmap_buffer.world() != nullptr ? overmap_buffer.world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    if( mb == nullptr ) {
+        error = "Platform mapgen transaction target submap storage is unavailable";
+        footprint = {};
+        return false;
+    }
     const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
     for( int z = footprint.min_z; z <= footprint.max_z; ++z ) {
         for( int x = footprint.min_submap_x; x <= footprint.max_submap_x; ++x ) {
             for( int y = footprint.min_submap_y; y <= footprint.max_submap_y; ++y ) {
                 const tripoint_abs_sm position{ base.x() + x, base.y() + y, z };
-                if( !MAPBUFFER.submap_exists( position ) ||
-                    MAPBUFFER.lookup_submap( position ) == nullptr ) {
+                if( !mb->submap_exists( position ) ||
+                    mb->lookup_submap( position ) == nullptr ) {
                     error = "Platform mapgen transaction target footprint is not fully loaded";
                     footprint = {};
                     return false;

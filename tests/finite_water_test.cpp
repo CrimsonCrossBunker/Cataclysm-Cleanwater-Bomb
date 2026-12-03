@@ -22,6 +22,7 @@
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
 #include "map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "npc.h"
 #include "overmapbuffer.h"

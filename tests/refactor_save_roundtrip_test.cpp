@@ -64,6 +64,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -102,7 +103,7 @@ struct isolated_save_world {
 
     explicit isolated_save_world( const std::string &name_prefix )
         : old_savedir( PATH_INFO::savedir() )
-        , old_world( world_generator->active_world )
+        , old_world( world_generator->current_world )
         , old_last_world( world_generator->last_world_name )
         , old_last_character( world_generator->last_character_name )
         , world_name( name_prefix ) {

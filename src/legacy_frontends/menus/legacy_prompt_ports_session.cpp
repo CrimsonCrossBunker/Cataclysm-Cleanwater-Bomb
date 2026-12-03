@@ -42,6 +42,7 @@
 #include "legacy_frontends/menus/ranged_target_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/ui_prompt_hook.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
 #include "magic.h"
 #include "martial_style_selection.h"

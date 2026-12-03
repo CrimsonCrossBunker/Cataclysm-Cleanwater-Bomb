@@ -60,7 +60,9 @@
 #include "worldfactory.h"
 #include "input_replay.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "mapbuffer.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -150,7 +152,8 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     init_colors();
     inp_mngr.init();
 
-    g = std::make_unique<game>( );
+    world_generator = std::make_unique<worldfactory>();
+    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get() );
     g->sim_world().new_game = true;
     g->load_static_data();
 
@@ -165,7 +168,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     WORLD *test_world = world_generator->make_new_world( test_world_name, mods );
     cata_assert( test_world != nullptr );
     world_generator->set_active_world( test_world );
-    cata_assert( world_generator->active_world != nullptr );
+    cata_assert( world_generator->current_world != nullptr );
 
     calendar::set_eternal_season( get_option<bool>( "ETERNAL_SEASON" ) );
     calendar::set_season_length( get_option<int>( "SEASON_LENGTH" ) );
@@ -368,8 +371,8 @@ struct CataListener : Catch::TestEventListenerBase {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
         cata::lua_platform::restore_baseline_session_for_tests();
 #endif
-        if( world_generator && world_generator->active_world ) {
-            get_options().set_world_options( &world_generator->active_world->WORLD_OPTIONS );
+        if( world_generator && world_generator->current_world ) {
+            get_options().set_world_options( &world_generator->current_world->WORLD_OPTIONS );
         }
         // Reset lightweight global state that tests commonly modify without
         // restoring.  Expensive operations like clear_map() stay manual.
@@ -599,7 +602,7 @@ int main( int argc, const char *argv[] )
     }
 
     if( game_initialized && world_generator ) {
-        std::string world_name = world_generator->active_world->world_name;
+        std::string world_name = world_generator->current_world->world_name;
         if( result == 0 || dont_save || fail_to_init_game_state ) {
             world_generator->delete_world( world_name, true );
         } else {

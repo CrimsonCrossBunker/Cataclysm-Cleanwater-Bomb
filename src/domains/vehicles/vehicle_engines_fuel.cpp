@@ -221,7 +221,7 @@ void ccb::domains::vehicles::fuel::backfire( const vehicle &veh_self,  map *here
     const std::string text = _( "a loud BANG! from the %s" ); // NOLINT(cata-text-style);
     const tripoint_bub_ms pos = veh_self.bub_part_pos( *here, vp );
     const int volume = 40 + units::to_watt( ccb::domains::vehicles::fuel::part_vpower_w( veh_self,  *here, vp, true ) ) / 10000;
-    if( here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+    if( here != nullptr && here->is_reality_bubble() ) { // TODO: Make sound handling map aware.
         sounds::sound( pos, volume, sounds::sound_t::movement,
                        string_format( text, vp.name() ), true, "vehicle", "engine_backfire" );
     }

@@ -4,6 +4,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "coordinates.h"
+#include "game.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "mapdata.h"
@@ -33,7 +34,7 @@ TEST_CASE( "railroad_end_vehicle_spawns", "[.][railroads][vehicle][mapgen]" )
     int six_seat_spawns = 0;
     // Keep the existing 40% chances; a fixed, bounded sample exercises both entries.
     for( int attempt = 0; attempt < 12; ++attempt ) {
-        smallmap generated;
+        smallmap generated( &g->runtime() );
         generated.generate( pos, calendar::turn, false, true );
         map &generated_map = *generated.cast_to_map();
         for( const wrapped_vehicle &entry : generated.get_vehicles() ) {

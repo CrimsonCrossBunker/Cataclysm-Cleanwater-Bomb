@@ -23,6 +23,7 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"
@@ -470,7 +471,7 @@ void start_location::set_parameters( const tripoint_abs_omt &omtstart,
 void start_location::prepare_map( const tripoint_abs_omt &omtstart ) const
 {
     // Now prepare the initial map (change terrain etc.)
-    tinymap player_start;
+    tinymap player_start( &g->runtime() );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *player_start.cast_to_map() );
     player_start.load( omtstart, false );
@@ -632,7 +633,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
 void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
                            const int rad ) const
 {
-    tinymap m;
+    tinymap m( &g->runtime() );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *m.cast_to_map() );
     m.load( omtstart, false );
@@ -662,7 +663,7 @@ void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
 void start_location::add_map_extra( const tripoint_abs_omt &omtstart,
                                     const map_extra_id &map_extra ) const
 {
-    tinymap m;
+    tinymap m( &g->runtime() );
     m.load( omtstart, false );
 
     MapExtras::apply_function( map_extra, m, omtstart );
@@ -703,7 +704,7 @@ void start_location::handle_heli_crash( avatar &you ) const
 static void add_monsters( const tripoint_abs_omt &omtstart, const mongroup_id &type,
                           float expected_points )
 {
-    tinymap m;
+    tinymap m( &g->runtime() );
     m.load( omtstart, false );
     // map::place_spawns internally multiplies density by rng(10, 50)
     const float density = expected_points / ( ( 10 + 50 ) / 2.0 );

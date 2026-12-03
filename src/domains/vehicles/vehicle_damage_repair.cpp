@@ -197,7 +197,7 @@ void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m, float
             if( vpi1.id == vpi2.id ||
                 ( !vpi1.location.is_empty() && vpi1.location == vpi2.location ) ) {
                 if( !handler_ptr ) {
-                    if( g && &reality_bubble() == &m ) {
+                    if( g && m.is_reality_bubble() ) {
                         handler_ptr = std::make_unique<DefaultRemovePartHandler>();
                     } else {
                         handler_ptr = std::make_unique<MapgenRemovePartHandler>( m );
@@ -364,8 +364,7 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
         }
     };
     std::unique_ptr < RemovePartHandler > handler_ptr;
-    if( g && &reality_bubble() ==
-        &here ) { // TODO: Refine logic to determine whether it's mapgen or game play.
+    if( g && here.is_reality_bubble() ) { // TODO: Refine logic to determine whether it's mapgen or game play.
         handler_ptr = std::make_unique < DefaultRemovePartHandler > ();
     } else {
         handler_ptr = std::make_unique < MapgenRemovePartHandler > ( here );
@@ -584,8 +583,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
             if( !veh_self.magic ) {
                 here.add_item_or_charges( vppos, part_as_item );
             }
-            if( !g || &reality_bubble() !=
-                &here ) { // TODO: Refine logic to determine if this is mapgen or gameplay.
+            if( !g || !here.is_reality_bubble() ) { // TODO: Refine logic to determine if this is mapgen or gameplay.
                 MapgenRemovePartHandler handler( here );
                 ccb::domains::vehicles::topology::remove_part( veh_self,  vp, handler );
             } else {

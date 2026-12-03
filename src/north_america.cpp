@@ -14,6 +14,7 @@
 #include "mp_client_conn.h"
 #include "options.h"
 #include "path_info.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 
 namespace north_america
@@ -499,8 +500,9 @@ mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
 
 bool offer_starting_city()
 {
-    return !cata_mp::is_client_mode() && world_generator && world_generator->active_world &&
-           world_generator->active_world->world_saves.empty() && available();
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    return !cata_mp::is_client_mode() && cur != nullptr &&
+           cur->world_saves.empty() && available();
 }
 
 const std::vector<place> &cities()

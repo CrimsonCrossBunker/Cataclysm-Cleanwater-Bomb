@@ -88,6 +88,7 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
@@ -670,7 +671,7 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
         sim_world().u.body_state().mounted_creature->remove_effect( effect_ridden );
         sim_world().u.body_state().mounted_creature = nullptr;
     }
-    const bool hosting = cata_mp::is_hosting() && &here == &reality_bubble();
+    const bool hosting = cata_mp::is_hosting() && here.is_reality_bubble();
     if( hosting ) {
         cata_mp::refresh_resident_regions( true );
     }

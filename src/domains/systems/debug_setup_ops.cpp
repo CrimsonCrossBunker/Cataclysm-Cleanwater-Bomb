@@ -41,6 +41,7 @@
 #include "proficiency.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "tgz_archiver.h"
@@ -306,8 +307,9 @@ bool is_debug_character()
     static const std::unordered_set<std::string> debug_names = {
         "Debug", "Test", "Sandbox", "Staging", "QA", "UAT"
     };
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
     return debug_names.count( first_word( get_player_character().identity().name ) ) ||
-           debug_names.count( first_word( world_generator->active_world->world_name ) );
+           ( cur != nullptr && debug_names.count( first_word( cur->world_name ) ) );
 }
 
 void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )

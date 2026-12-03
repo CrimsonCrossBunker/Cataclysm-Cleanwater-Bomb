@@ -24,6 +24,7 @@
 #include "character_id.h"
 #include "compatibility.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "damage.h"
 #include "debug.h"
 #include "effect_source.h"
@@ -45,10 +46,12 @@ class JsonObject;
 class JsonOut;
 class body_part_set;
 class const_talker;
+class creature_tracker;
 class effect;
 class effect_type;
 class effects_map;
 class enchant_cache;
+class event_bus;
 class field;
 class field_entry;
 class item;
@@ -56,9 +59,17 @@ class map;
 class monster;
 class nc_color;
 class npc;
+class overmapbuffer;
 class spell;
 class talker;
 class vehicle;
+class weather_manager;
+class zone_manager;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 enum class event_type : int;
 
@@ -1475,6 +1486,20 @@ class Creature : public viewer
          * Returns the location of the creature in global overmap terrain coordinates.
          */
         tripoint_abs_omt pos_abs_omt() const;
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+        map &active_map() const;
+        map &bubble_map() const;
+        overmapbuffer &overmaps() const;
+        creature_tracker &creatures() const;
+        weather_manager &weather() const;
+        event_bus &events() const;
+        zone_manager &zones() const;
     protected:
         /**
          * These two functions are responsible for storing and loading the members
@@ -1518,6 +1543,7 @@ class Creature : public viewer
         void messaging_projectile_attack( const Creature *source,
                                           const projectile_attack_results &hit_selection, int total_damage ) const;
         void print_proj_avoid_msg( Creature *source, viewer &player_view ) const;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 std::unique_ptr<talker> get_talker_for( Creature &me );
 std::unique_ptr<const_talker> get_const_talker_for( const Creature &me );

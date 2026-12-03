@@ -22,6 +22,7 @@
 #include "messages.h"
 #include "options.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "units.h"
 #include "weather.h"
@@ -230,16 +231,27 @@ void validate_mod_id_text(
     }
 }
 
+WORLD *resolve_current_world()
+{
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+    if( rt == nullptr ) {
+        return nullptr;
+    }
+    if( rt->current_world() != nullptr ) {
+        return rt->current_world();
+    }
+    return rt->worlds() != nullptr ? rt->worlds()->current_world : nullptr;
+}
+
 bool mod_is_active( const std::string &id )
 {
     validate_mod_id_text( id, "services.mods.is_active" );
-    if( !world_generator ||
-        world_generator->active_world == nullptr ) {
+    const WORLD *cur_world = resolve_current_world();
+    if( cur_world == nullptr ) {
         return false;
     }
     const mod_id requested( id );
-    const std::vector<mod_id> &active =
-        world_generator->active_world->active_mod_order;
+    const std::vector<mod_id> &active = cur_world->active_mod_order;
     return std::find(
                active.begin(), active.end(), requested ) !=
            active.end();
@@ -248,10 +260,10 @@ bool mod_is_active( const std::string &id )
 sol::table active_mods( sol::this_state lua )
 {
     sol::state_view state( lua );
+    const WORLD *cur_world = resolve_current_world();
     const std::vector<mod_id> empty;
     const std::vector<mod_id> &active =
-        world_generator && world_generator->active_world != nullptr ?
-        world_generator->active_world->active_mod_order : empty;
+        cur_world != nullptr ? cur_world->active_mod_order : empty;
     sol::table items = state.create_table(
                            static_cast<int>( active.size() ), 0 );
     for( std::size_t index = 0; index < active.size(); ++index ) {
@@ -260,8 +272,7 @@ sol::table active_mods( sol::this_state lua )
     sol::table result = state.create_table();
     result["items"] = std::move( items );
     result["total"] = active.size();
-    result["world_active"] =
-        world_generator && world_generator->active_world != nullptr;
+    result["world_active"] = cur_world != nullptr;
     return result;
 }
 

@@ -13,6 +13,7 @@
 #include "json_loader.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "point.h"
 #include "submap.h"

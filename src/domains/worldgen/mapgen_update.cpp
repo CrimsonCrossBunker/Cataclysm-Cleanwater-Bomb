@@ -12,12 +12,14 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "field_type.h"
+#include "game.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"
 #include "north_america.h"
 #include "overmap.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "translations.h"
 #include "weighted_dbl_or_var_list.h"
@@ -166,7 +168,8 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
         return ret_val<void>::make_failure( _( "invalid position (not vehicle/appliance)" ) );
     }
 
-    std::unique_ptr<smallmap> p_update_smap = std::make_unique<smallmap>();
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    std::unique_ptr<smallmap> p_update_smap = std::make_unique<smallmap>( rt );
     smallmap &update_smap = *p_update_smap;
 
     update_smap.load( omt_pos, true );
@@ -180,13 +183,14 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
     update_smap.mirror( mirror_horizontal, mirror_vertical );
     update_smap.rotate( rotation );
 
-    if( !platform_transaction && reality_bubble().inbounds( project_to<coords::ms>( omt_pos ) ) ) {
+    map *const primary = !platform_transaction && rt != nullptr ? rt->primary_map() : nullptr;
+    if( primary != nullptr && primary->inbounds( project_to<coords::ms>( omt_pos ) ) ) {
         p_update_smap.reset();
         g->place_player( get_avatar().pos_bub(), true );
     }
 
     if( !platform_transaction && omt_pos.z() < OVERMAP_HEIGHT ) {
-        std::unique_ptr<smallmap> p_roof_smap = std::make_unique<smallmap>();
+        std::unique_ptr<smallmap> p_roof_smap = std::make_unique<smallmap>( rt );
         smallmap &roof_smap = *p_roof_smap;
         const tripoint_abs_omt omt_above = { omt_pos.x(), omt_pos.y(), omt_pos.z() + 1 };
         roof_smap.load( omt_above, false );
@@ -412,9 +416,11 @@ ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *acti
     const ret_val<void> result = prepared.update_map( position, {}, tripoint_rel_ms::zero,
         active_mission,
         cancel_on_collision );
-    for( int offset = min_z_offset_; offset <= max_z_offset_; ++offset ) {
-        if( offset != 0 ) {
-            reality_bubble().invalidate_map_cache( position.z() + offset );
+    if( map *const bubble = g != nullptr ? g->runtime().primary_map() : nullptr ) {
+        for( int offset = min_z_offset_; offset <= max_z_offset_; ++offset ) {
+            if( offset != 0 ) {
+                bubble->invalidate_map_cache( position.z() + offset );
+            }
         }
     }
     return result;
@@ -484,13 +490,15 @@ bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
         return false;
     }
 
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     small_fake_map tmp_map( ccb::internal::mapgen_split::ter_t_grass );
+    tmp_map.bind_world( rt );
 
     mapgendata base_fake_md( *tmp_map.cast_to_map(), mapgendata::dummy_settings );
     mapgendata fake_md( base_fake_md, args );
     fake_md.skip = { mapgen_phase::zones };
 
-    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>();
+    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>( rt );
     tinymap &update_tmap = *p_update_tmap;
 
     update_tmap.load( omt_pos, true );
@@ -538,6 +546,9 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
     }
 
     small_fake_map tmp_map( base_ter );
+    if( g != nullptr ) {
+        tmp_map.bind_world( &g->runtime() );
+    }
 
     mapgendata base_fake_md( *tmp_map.cast_to_map(), mapgendata::dummy_settings );
     mapgendata fake_md( base_fake_md, mapgen_args );

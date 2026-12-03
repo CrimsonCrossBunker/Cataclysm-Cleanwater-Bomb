@@ -29,6 +29,7 @@ extern "C" {
 #include "clzones.h"
 #include "computer.h"
 #include "debug.h"
+#include "game.h"
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -41,6 +42,7 @@ extern "C" {
 #include "mongroup.h"
 #include "omdata.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "timed_event.h"
 #include "trap.h"
@@ -163,7 +165,9 @@ bool script_mapgen_context::publish_deferred(
                 placed->set_unique_id( request.unique_id );
             }
             // Match native mapgen NPC placement, including reality-bubble activation.
-            if( reality_bubble().inbounds( state.data->m.get_abs( request.position ) ) ) {
+            const map *bubble = state.data->m.world() ? &state.data->m.bubble_map() :
+                                ( g ? g->runtime().primary_map() : nullptr );
+            if( bubble != nullptr && bubble->inbounds( state.data->m.get_abs( request.position ) ) ) {
                 state.data->m.queue_main_cleanup();
             }
         } catch( ... ) {

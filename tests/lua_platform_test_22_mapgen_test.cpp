@@ -19,6 +19,7 @@ extern "C" {
 #include <lua_platform_world.h>
 #include <map.h>
 #include <map_scale_constants.h>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <mapbuffer.h>
 #include <mapgen_functions.h>
 #include <mapgendata.h>

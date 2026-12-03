@@ -1,5 +1,19 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "sim/scripting/domain_content_registries.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+
+bool overmap_compression_enabled( const overmap &om )
+{
+    const ccb::sim::WorldRuntime *const rt = om.world() != nullptr ? om.world() :
+        ( g != nullptr ? &g->runtime() : nullptr );
+    const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
+    return cur_world != nullptr && cur_world->has_compression_enabled();
+}
+
+} // namespace
 
 void overmap::populate( overmap_special_batch &enabled_specials )
 {
@@ -155,6 +169,11 @@ void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
             continue;
         }
         basecamp *temp_camp = *bcp;
+        if( world() != nullptr ) {
+            temp_camp->bind_world( world() );
+        } else if( temp_camp->world() == nullptr && g != nullptr ) {
+            temp_camp->bind_world( &g->runtime() );
+        }
         const oter_type_str_id &keyvalue = ter( project_remain<coords::om>
                                                 ( point ).remainder_tripoint )->get_type_id();
         temp_camp->set_owner( camp_migration_map[keyvalue].second );
@@ -175,7 +194,7 @@ oter_id overmap::get_or_migrate_oter( const std::string &oterid )
 
 void overmap::open( overmap_special_batch &enabled_specials )
 {
-    if( world_generator->active_world->has_compression_enabled() ) {
+    if( overmap_compression_enabled( *this ) ) {
         assure_dir_exist( PATH_INFO::current_dimension_save_path() / zzip_overmap_directory );
         const std::string terfilename = overmapbuffer::terrain_filename( loc );
         const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
@@ -231,7 +250,7 @@ void overmap::save() const
         serialize_view( stream );
     } );
 
-    if( world_generator->active_world->has_compression_enabled() ) {
+    if( overmap_compression_enabled( *this ) ) {
         const std::string terfilename = overmapbuffer::terrain_filename( loc );
         const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
         const cata_path overmaps_folder = PATH_INFO::current_dimension_save_path() / zzip_overmap_directory;

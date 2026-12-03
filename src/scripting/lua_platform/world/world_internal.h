@@ -42,6 +42,7 @@ extern "C" {
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "clzones.h"
 #include "coordinates.h"
@@ -66,6 +67,7 @@ extern "C" {
 #include "point.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "timed_event.h"
 #include "trap.h"

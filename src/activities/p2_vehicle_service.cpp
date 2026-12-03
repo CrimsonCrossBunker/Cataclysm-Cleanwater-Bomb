@@ -11,6 +11,7 @@
 #include "cata_utility.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "item_group.h"
 #include "json.h"
 #include "json_loader.h"
@@ -18,6 +19,7 @@
 #include "messages.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "veh_type.h"
 #include "vpart_position.h"
@@ -196,7 +198,7 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
     preview.engine_on = true;
     // Installing on a preview can remove fake parts from map caches.  Keep those
     // changes on a separate unloaded map, away from the customer's vehicle.
-    tinymap preview_map;
+    tinymap preview_map( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
     for( const vehicle_part_install_service_entry &entry : entries ) {
         if( entry.reserved_part.is_null() || entry.reserved_part.typeId() != part_id->base_item ) {
             return false;

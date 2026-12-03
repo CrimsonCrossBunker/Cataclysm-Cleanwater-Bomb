@@ -18,6 +18,7 @@
 
 #include "coordinates.h"
 #include "character_id.h"
+#include "core/world_services_fwd.h"
 #include "cuboid_rectangle.h"
 #include "game.h"
 #include "map_scale_constants.h"
@@ -899,6 +900,7 @@ class zone_manager
         const std::map < zone_type_id, zone_type > &get_types() const {
             return types;
         }
+        void refresh_types();
         std::string get_name_from_type( const zone_type_id &type ) const;
         bool has_type( const zone_type_id &type ) const;
         bool has_defined( const zone_type_id &type, const faction_id &fac = your_fac ) const;
@@ -992,6 +994,15 @@ class zone_manager
          */
         static bool paste_personal_zones( const cata_path &zones_file,
                                           const std::string &personal_zones_json );
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+    private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 /**

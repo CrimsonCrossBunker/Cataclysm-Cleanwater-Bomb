@@ -22,6 +22,7 @@
 #include "craft_reservation.h"
 #include "debug.h"
 #include "flag.h"
+#include "game.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_contents.h"
@@ -666,7 +667,8 @@ VisitResponse map_cursor::visit_items(
     if( get_map().inbounds( pos_bub() ) ) {
         return visit_items_internal( &get_map(), pos_bub(), func );
     } else {
-        tinymap here; // Tinymap is sufficient. Only looking at single location, so no Z level need.
+        // Tinymap is sufficient. Only looking at single location, so no Z level need.
+        tinymap here( &g->runtime() );
         // pos returns the pos_bub location of the target relative to the reality bubble
         // even though the location isn't actually inside of it. Thus, we're loading a map
         // around that location to do our work.

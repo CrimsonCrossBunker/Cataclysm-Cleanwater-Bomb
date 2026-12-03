@@ -15,6 +15,7 @@
 #include "event_subscriber.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
 #include "save_snapshot.h"
@@ -36,9 +37,9 @@ struct save_observer : event_subscriber {
 TEST_CASE( "quicksave_ignores_a_session_still_loading", "[save][regression]" )
 {
     REQUIRE( world_generator != nullptr );
-    REQUIRE( world_generator->active_world != nullptr );
-    restore_on_out_of_scope restore_saves( world_generator->active_world->world_saves );
-    world_generator->active_world->world_saves.clear();
+    REQUIRE( world_generator->current_world != nullptr );
+    restore_on_out_of_scope restore_saves( world_generator->current_world->world_saves );
+    world_generator->current_world->world_saves.clear();
     restore_on_out_of_scope restore_should_draw( g->should_draw );
     restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     restore_on_out_of_scope restore_new_game( g->sim_world().new_game );
@@ -55,7 +56,7 @@ TEST_CASE( "quicksave_ignores_a_session_still_loading", "[save][regression]" )
     } ).empty() );
     CHECK( observer.saves == 0 );
     CHECK( g->sim_world().dimension_checkpoint_pending == pending );
-    CHECK( world_generator->active_world->world_saves.empty() );
+    CHECK( world_generator->current_world->world_saves.empty() );
 }
 
 namespace
@@ -76,7 +77,7 @@ TEST_CASE( "dimension_checkpoint_ignores_periodic_autosave_settings", "[save][di
 {
     clear_avatar();
     REQUIRE( world_generator != nullptr );
-    REQUIRE( world_generator->active_world != nullptr );
+    REQUIRE( world_generator->current_world != nullptr );
     const override_option autosave( "AUTOSAVE", "false" );
     restore_on_out_of_scope restore_should_draw( g->should_draw );
     restore_on_out_of_scope restore_quit( g->sim_world().uquit );

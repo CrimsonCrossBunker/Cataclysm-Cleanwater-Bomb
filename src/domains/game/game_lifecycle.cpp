@@ -180,10 +180,12 @@ bool game::setup()
     // Establish durable world identity before replacing the current registries.
     // Menu/load callers already handle setup failures; activation itself stays
     // free of I/O and cannot publish an identity whose write failed.
-    if( !world_generator || !world_generator->active_world ) {
+    worldfactory *wf = runtime().worlds();
+    WORLD *cur = runtime().current_world();
+    if( wf == nullptr || cur == nullptr ) {
         return false;
     }
-    world_generator->active_world->identity();
+    cur->identity();
     sim_world().new_game = true;
     // A full world setup replaces every finalized registry.  Retire the
     // previous world's Platform states while their world and native content
@@ -201,7 +203,7 @@ bool game::setup()
     // must be called before load_world_modfiles() #81904
     calendar::set_season_length( ::get_option<int>( "SEASON_LENGTH" ) );
 
-    if( !world_generator->get_mod_manager().check_mods_list( world_generator->active_world ) ) {
+    if( !wf->get_mod_manager().check_mods_list( cur ) ) {
         return false;
     }
     load_world_modfiles();
@@ -304,7 +306,7 @@ bool game::reload_active_save( const save_t &save_file )
 
     // These are world-level and not reset by reset_game_state(); the full
     // main-menu reload clears them via teardown, so do it here too.
-    MAPBUFFER.clear();
+    runtime().submaps()->clear();
     overmap_buffer.clear();
 
     sim_world().m = map();

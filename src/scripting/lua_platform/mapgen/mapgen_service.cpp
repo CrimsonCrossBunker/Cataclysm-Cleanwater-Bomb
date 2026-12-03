@@ -29,6 +29,7 @@ extern "C" {
 #include "clzones.h"
 #include "computer.h"
 #include "debug.h"
+#include "game.h"
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -41,6 +42,7 @@ extern "C" {
 #include "mongroup.h"
 #include "omdata.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "timed_event.h"
 #include "trap.h"
@@ -50,6 +52,16 @@ extern "C" {
 
 namespace cata::lua_platform
 {
+namespace
+{
+void invalidate_bubble_cache( const int z )
+{
+    if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
+        bubble->invalidate_map_cache( z );
+    }
+}
+} // namespace
+
 std::optional<game_handle_error> validate_mapgen_update_token(
     const mapgen_update_token &token,
     const game_handle_runtime &runtime_generation,
@@ -345,7 +357,7 @@ sol::table apply_mapgen_update(
 
     if( report.state == platform_mapgen_transaction_state::committed ) {
         set_queued_points();
-        reality_bubble().invalidate_map_cache( target.native_position().z() );
+        invalidate_bubble_cache( target.native_position().z() );
         bump_map_mutation_epoch();
         notify_overmap_tile_mutation( target.native_position() );
         return make_game_value_result(
@@ -355,7 +367,7 @@ sol::table apply_mapgen_update(
     }
 
     if( report.state == platform_mapgen_transaction_state::rollback_failed ) {
-        reality_bubble().invalidate_map_cache( target.native_position().z() );
+        invalidate_bubble_cache( target.native_position().z() );
         bump_map_mutation_epoch();
         notify_overmap_tile_mutation( target.native_position() );
     }
@@ -542,7 +554,7 @@ sol::table run_mapgen_update(
                                   run_mapgen_update_func( update->native_id(), target.native_position(), {},
                                       active_mission, cancel_on_collision );
     set_queued_points();
-    reality_bubble().invalidate_map_cache( target.native_position().z() );
+    invalidate_bubble_cache( target.native_position().z() );
     // A native failure can still have changed map state before it returned.
     bump_map_mutation_epoch();
     notify_overmap_tile_mutation( target.native_position() );

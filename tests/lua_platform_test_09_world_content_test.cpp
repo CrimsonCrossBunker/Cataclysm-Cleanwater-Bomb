@@ -19,6 +19,7 @@
 #include <lua_platform_runtime.h>
 #include <lua_platform_world.h>
 #include <lua_platform_world_content.h>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <map.h>
 #include <mapbuffer.h>
 #include <math_parser_diag_value.h>
@@ -589,7 +590,7 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
     on_out_of_scope clear_revert_maps( []() {
         MAPBUFFER.clear_outside_reality_bubble();
     } );
-    tinymap loaded;
+    tinymap loaded( &g->runtime() );
     loaded.load( source, true );
     const point_sm_ms sample( 2, 3 );
     const std::string text = std::string( "saved graffiti" ) + '\0' + "尾部";
@@ -791,7 +792,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     restore_on_out_of_scope<timed_event_manager> restore_events( std::move( events ) );
     events = timed_event_manager();
 
-    tinymap source_map;
+    tinymap source_map( &g->runtime() );
     source_map.load( source, true );
     submap *source_submap = MAPBUFFER.lookup_submap( source_base );
     REQUIRE( source_submap != nullptr );
@@ -1096,7 +1097,7 @@ TEST_CASE( "lua_platform_location_copy_provider_owns_each_snapshot_and_fixes_due
     timed_event_manager &events = get_timed_events();
     restore_on_out_of_scope<timed_event_manager> restore_events( std::move( events ) );
     events = timed_event_manager();
-    tinymap source_map;
+    tinymap source_map( &g->runtime() );
     source_map.load( source, true );
     const sol::protected_function copy = fixture.services["world"]["schedule_location_copy"];
     const cata::lua_platform::script_time_duration delay =

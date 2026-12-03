@@ -242,7 +242,7 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
 std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
                                         const tripoint_bub_ms & ) const
 {
-    if( here != &reality_bubble() ) { // or make 'choose_adjacent' map aware.
+    if( !here || !here->is_reality_bubble() ) { // or make 'choose_adjacent' map aware.
         debugmsg( "%s called action inscribe that can only be performed in the reality bubble",
                   it.typeId().str() );
         return std::nullopt;

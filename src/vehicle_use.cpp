@@ -726,7 +726,7 @@ void ccb::domains::vehicles::interaction::play_chimes( const vehicle &veh_self, 
     }
 
     for( const vpart_reference &vp : veh_self.get_enabled_parts( "CHIMES" ) ) {
-        if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware
+        if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware
             sounds::sound( vp.pos_bub( here ), 40, sounds::sound_t::music,
                            _( "a simple melody blaring from the loudspeakers." ), false, "vehicle", "chimes" );
         }
@@ -761,7 +761,7 @@ void ccb::domains::vehicles::collision::crash_terrain_around( vehicle &veh_self,
             veh_self.velocity = 0;
             veh_self.cruise_velocity = 0;
             ccb::domains::maps::destroy( here,  crush_target );
-            if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware
+            if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware
                 sounds::sound( crush_target, 500, sounds::sound_t::combat, _( "Clanggggg!" ), false,
                                "smash_success", "hit_vehicle" );
             }
@@ -795,7 +795,7 @@ void ccb::domains::vehicles::interaction::transform_terrain( vehicle &veh_self, 
             const int speed = std::abs( veh_self.velocity );
             int v_damage = rng( 3, speed );
             ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash, false );
-            if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+            if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                 sounds::sound( start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ), false,
                                "smash_success", "hit_vehicle" );
             }
@@ -943,7 +943,7 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         if( !operation.valid() ) {
             return;
         }
-        if( &here == &reality_bubble() ) {
+        if( here.is_reality_bubble() ) {
             sounds::sound( position, rng( 10, 25 ), sounds::sound_t::combat,
                            _( "Swish" ), false, "vehicle", "reaper" );
         }
@@ -1052,7 +1052,7 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             if( !operation.valid() ) {
                 return;
             }
-            if( &here == &reality_bubble() ) {
+            if( here.is_reality_bubble() ) {
                 sounds::sound( position, rng( 10, 20 ), sounds::sound_t::combat,
                                _( "Clink" ), false, "smash_success", "hit_vehicle" );
             }
@@ -1093,7 +1093,7 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
                 _( "Whirrrr" ), _( "Ker-chunk" ), _( "Swish" ), _( "Cugugugugug" )
             }
         };
-        if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+        if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
             sounds::sound( veh_self.bub_part_pos( here, scoop ), rng( 20, 35 ), sounds::sound_t::combat,
                            random_entry_ref( sound_msgs ), false, "vehicle", "scoop" );
         }
@@ -1127,7 +1127,7 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
                 //The scoop will not destroy the item, but it may damage it a bit.
                 ccb::domains::items::inc_damage( *(that_item_there) );
                 //The scoop gets a lot louder when breaking an item.
-                if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+                if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                     sounds::sound( position, rng( 10,
                                                   that_item_there->volume() * 2 / 250_ml + 10 ),
                                    sounds::sound_t::combat, _( "BEEEThump" ), false, "vehicle", "scoop_thump" );
@@ -1151,7 +1151,7 @@ void ccb::domains::vehicles::interaction::alarm( vehicle &veh_self,  map &here )
 
         //if alarm found, make noise, else set alarm disabled
         if( found_alarm ) {
-            if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+            if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                 const std::array<std::string, 4> sound_msgs = { {
                         _( "WHOOP WHOOP" ), _( "NEEeu NEEeu NEEeu" ), _( "BLEEEEEEP" ), _( "WREEP" )
                     }

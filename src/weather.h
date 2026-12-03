@@ -10,6 +10,7 @@
 #include "catacharset.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "pimpl.h"
 #include "ret_val.h"
 #include "type_id.h"
@@ -20,6 +21,10 @@
 class JsonObject;
 class JsonOut;
 class translation;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 /**
  * @name BODYTEMP
@@ -276,11 +281,18 @@ class weather_manager
         void clear_temp_cache();
         static void serialize_all( JsonOut &json );
         static void unserialize_all( const JsonObject &w );
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
 
     private:
         std::optional<time_point> last_weather_turn;
         std::optional<time_point> indoor_reference_time;
         units::temperature indoor_reference_temperature;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 weather_manager &get_weather();

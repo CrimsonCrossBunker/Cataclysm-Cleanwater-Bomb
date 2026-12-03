@@ -231,7 +231,7 @@ std::string build_overmap_sync( remote_player_session &recipient )
         return std::string();
     }
     const npc *const remote = mp_remote_actor( recipient );
-    const bool regional = remote && &remote_actor_map( recipient, *remote ) != &reality_bubble();
+    const bool regional = remote && !remote_actor_map( recipient, *remote ).is_reality_bubble();
     const tripoint_abs_omt center = regional ? remote->pos_abs_omt() : get_avatar().pos_abs_omt();
     const int host_z = center.z();
     int client_z = host_z;
@@ -384,7 +384,7 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
 
     // Which floors to sync this turn: the host's, plus the client's if its proxy
     // is on a different one.
-    const int host_z = &terrain == &reality_bubble() ? get_avatar().posz() : origin.z();
+    const int host_z = terrain.is_reality_bubble() ? get_avatar().posz() : origin.z();
     int client_z = host_z;
     const npc *remote = mp_remote_actor( recipient );
     if( remote ) {
@@ -406,7 +406,7 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
         it = in_bubble ? std::next( it ) : recipient.replication.map_sync_sent.erase( it );
     }
 
-    const bool regional = &terrain != &reality_bubble();
+    const bool regional = !terrain.is_reality_bubble();
     std::string out = build_map_sync_z( recipient, host_z, complete || regional );
     if( two_floors ) {
         const std::string client_msg = build_map_sync_z( recipient, client_z, complete || regional );

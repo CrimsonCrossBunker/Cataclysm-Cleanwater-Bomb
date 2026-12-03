@@ -9,6 +9,7 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "json.h"
 #include "json_loader.h"
@@ -32,6 +33,8 @@
 #include "itype.h"
 #include "lua_platform_runtime_internal.h"
 #include "path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 
 static const efftype_id effect_lua_first_nano_recovery( "lua_first_nano_recovery" );
@@ -56,19 +59,21 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     const time_point old_turn = calendar::turn;
     const std::string old_savedir = PATH_INFO::savedir();
     REQUIRE( world_generator != nullptr );
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     const platform_lua_test_directory temporary;
     const std::filesystem::path &directory = temporary.root;
     WORLD isolated_world( directory.filename().u8string() + "_tonic" );
     const on_out_of_scope cleanup( [&]() {
         platform::shutdown();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
         calendar::turn = old_turn;
         clear_avatar();
     } );
     PATH_INFO::set_savedir( directory.u8string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     // A committed static catalog lasts until the game data is unloaded. Keep
     // discovery, activation and reload acceptance in one case so this shared

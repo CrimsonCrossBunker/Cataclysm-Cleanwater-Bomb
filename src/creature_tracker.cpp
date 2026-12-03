@@ -44,6 +44,7 @@
 #include "options.h"
 #include "point.h"
 #include "profiling.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "submap.h"  // IWYU pragma: keep
 #include "thread_pool.h"
@@ -213,6 +214,9 @@ bool creature_tracker::add( const shared_ptr_fast<monster> &critter_ptr )
         return false;
     }
 
+    if( world() != nullptr ) {
+        critter.bind_world( world() );
+    }
     target_candidates_.reset();
     monsters_list.emplace_back( critter_ptr );
     cache_location( critter.pos_abs(), critter_ptr );
@@ -286,9 +290,10 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
 
     if( g->multiplayer_session().has_regions() ) {
         const cata_mp::world_session &session = g->multiplayer_session();
+        map &primary = *world()->primary_map();
         if( square_dist( old_pos, new_pos ) > 1 ||
-            session.loaded_map_at( reality_bubble(), project_to<coords::sm>( old_pos ) ) !=
-            session.loaded_map_at( reality_bubble(), project_to<coords::sm>( new_pos ) ) ) {
+            session.loaded_map_at( primary, project_to<coords::sm>( old_pos ) ) !=
+            session.loaded_map_at( primary, project_to<coords::sm>( new_pos ) ) ) {
             invalidate_reachability_cache();
         }
     }
@@ -470,7 +475,7 @@ bool creature_tracker::kill_marked_for_death()
                                         critter.pos_abs().to_string_writable(),
                                         critter.get_hp(), critter.name() );
         if( regional ) {
-            map &owner = session.map_for( reality_bubble(), critter.pos_abs_sm() );
+            map &owner = session.map_for( *world()->primary_map(), critter.pos_abs_sm() );
             const swap_map context( owner );
             critter.die( &owner, nullptr );
         } else {

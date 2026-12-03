@@ -471,7 +471,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                     }
 
                     if( !handler_ptr ) {
-                        if( !g || &reality_bubble() != (&map_self) ) {
+                        if( !g || !map_self.is_reality_bubble() ) {
                             handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
                         }
                     }

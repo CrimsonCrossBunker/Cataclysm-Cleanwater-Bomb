@@ -36,12 +36,10 @@
 #include "path_info.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "text_snippets.h"
 #include "translations.h"
-
-// single instance of world generator
-std::unique_ptr<worldfactory> world_generator;
 
 namespace
 {
@@ -124,21 +122,32 @@ bool remove_world_directory( const std::filesystem::path &worldpath,
 } // namespace
 
 WORLD::WORLD()
+    : WORLD( static_cast<mod_manager *>( nullptr ) )
+{
+}
+
+WORLD::WORLD( mod_manager *mman )
+    : mman_( mman )
 {
     world_name = get_next_valid_worldname();
     WORLD_OPTIONS = get_options().get_world_defaults();
 
     world_saves.clear();
-    active_mod_order = world_generator->get_mod_manager().get_default_mods();
+    if( mman_ != nullptr ) {
+        active_mod_order = mman_->get_default_mods();
+    }
 }
 
-WORLD::WORLD( const std::string &name )
+WORLD::WORLD( const std::string &name, mod_manager *mman )
+    : mman_( mman )
 {
     world_name = name;
     WORLD_OPTIONS = get_options().get_world_defaults();
 
     world_saves.clear();
-    active_mod_order = world_generator->get_mod_manager().get_default_mods();
+    if( mman_ != nullptr ) {
+        active_mod_order = mman_->get_default_mods();
+    }
 }
 
 void WORLD::COPY_WORLD( const WORLD *world_to_copy )
@@ -148,10 +157,13 @@ void WORLD::COPY_WORLD( const WORLD *world_to_copy )
     WORLD_OPTIONS = world_to_copy->WORLD_OPTIONS;
     active_mod_order = world_to_copy->active_mod_order;
     is_compressed = world_to_copy->is_compressed;
+    if( world_to_copy->mman_ != nullptr ) {
+        mman_ = world_to_copy->mman_;
+    }
 }
 
 worldfactory::worldfactory()
-    : active_world( nullptr )
+    : current_world( nullptr )
 {
 }
 
@@ -159,7 +171,8 @@ worldfactory::~worldfactory() = default;
 
 WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
 {
-    if( !retworld->save() ) {
+    retworld->bind_mod_manager( &*mman );
+    if( !retworld->save( &*mman ) ) {
         return nullptr;
     }
     if( get_option<bool>( "WORLD_COMPRESSION2" ) ) {
@@ -179,7 +192,7 @@ WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
 
 WORLD *worldfactory::make_new_world( const std::vector<mod_id> &mods )
 {
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>();
+    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>( &*mman );
     retworld->active_mod_order = mods;
     retworld->create_timestamp();
     return add_world( std::move( retworld ) );
@@ -190,7 +203,7 @@ WORLD *worldfactory::make_new_world( const std::string &name, const std::vector<
     if( !is_lexically_valid( std::filesystem::u8path( name ) ) ) {
         return nullptr;
     }
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>( name );
+    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>( name, &*mman );
     retworld->active_mod_order = mods;
     retworld->create_timestamp();
     return add_world( std::move( retworld ) );
@@ -198,10 +211,10 @@ WORLD *worldfactory::make_new_world( const std::string &name, const std::vector<
 
 WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_to_copy )
 {
-    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>();
+    std::unique_ptr<WORLD> retworld = std::make_unique<WORLD>( &*mman );
 
     if( !world_to_copy.empty() ) {
-        retworld->COPY_WORLD( world_generator->get_world( world_to_copy ) );
+        retworld->COPY_WORLD( get_world( world_to_copy ) );
     }
 
     if( show_prompt ) {
@@ -264,14 +277,14 @@ WORLD *worldfactory::make_new_world( special_game_type special_type )
         return all_worlds[worldname].get();
     }
 
-    std::unique_ptr<WORLD> special_world = std::make_unique<WORLD>();
+    std::unique_ptr<WORLD> special_world = std::make_unique<WORLD>( &*mman );
     special_world->world_name = worldname;
 
     special_world->WORLD_OPTIONS["WORLD_END"].setValue( "delete" );
 
     special_world->create_timestamp();
 
-    if( !special_world->save() ) {
+    if( !special_world->save( &*mman ) ) {
         return nullptr;
     }
 
@@ -280,10 +293,13 @@ WORLD *worldfactory::make_new_world( special_game_type special_type )
 
 void worldfactory::set_active_world( WORLD *world )
 {
-    if( world_generator->active_world != world ) {
+    if( current_world != world ) {
         get_options().restore_mod_world_options();
     }
-    world_generator->active_world = world;
+    current_world = world;
+    if( ccb::sim::WorldRuntime *const rt = this->world() ) {
+        rt->set_current_world( world );
+    }
     if( world ) {
         get_options().set_world_options( &world->WORLD_OPTIONS );
     } else {
@@ -291,7 +307,7 @@ void worldfactory::set_active_world( WORLD *world )
     }
 }
 
-bool WORLD::save() const
+bool WORLD::save( mod_manager *mman ) const
 {
     if( !assure_dir_exist( folder_path() ) ) {
         debugmsg( "Unable to create or open world[%s] directory for saving", world_name );
@@ -336,7 +352,10 @@ bool WORLD::save() const
         return false;
     }
 
-    world_generator->get_mod_manager().save_mods_list( this );
+    mod_manager *mm = mman != nullptr ? mman : mman_;
+    if( mm != nullptr ) {
+        mm->save_mods_list( this );
+    }
     return true;
 }
 
@@ -363,7 +382,7 @@ void worldfactory::init()
         const size_t name_index = world_dir.find_last_of( "/\\" );
         const std::string worldname = world_dir.substr( name_index + 1 );
 
-        all_worlds[worldname] = std::make_unique<WORLD>();
+        all_worlds[worldname] = std::make_unique<WORLD>( &*mman );
         all_worlds[worldname]->world_name = worldname;
 
         bool save = false;
@@ -412,9 +431,12 @@ void worldfactory::remove_world( const std::string &worldname )
     const auto it = all_worlds.find( worldname );
     if( it != all_worlds.end() ) {
         WORLD *wptr = it->second.get();
-        if( active_world == wptr ) {
+        if( current_world == wptr ) {
             get_options().set_world_options( nullptr );
-            active_world = nullptr;
+            current_world = nullptr;
+            if( ccb::sim::WorldRuntime *const rt = world() ) {
+                rt->set_current_world( nullptr );
+            }
         }
         all_worlds.erase( it );
     }

@@ -42,6 +42,10 @@ class vehicle;
 enum class cube_direction : int;
 enum class oter_travel_cost_type : int;
 struct pp_resolved_generator;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 enum class platform_npc_lookup_status {
     found,
@@ -785,7 +789,14 @@ class overmapbuffer
          * Reads deprecated placed unique specials data, replaced by overmap_global_state.
          */
         void deserialize_placed_unique_specials( const JsonValue &jsin );
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
     private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         /**
          * Go thorough the monster groups of the overmap and move out-of-bounds
          * groups to the correct overmap (if it exists), also removes empty groups.

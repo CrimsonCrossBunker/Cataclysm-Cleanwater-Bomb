@@ -2,6 +2,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
@@ -276,7 +277,13 @@ void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicl
     if( !old_storage && !new_storage ) {
         return;
     }
-    for( const auto &entry : g->multiplayer_session().active_maps( reality_bubble() ) ) {
+    ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
+    if( primary == nullptr ) {
+        return;
+    }
+    for( const auto &entry : g->multiplayer_session().active_maps( *primary ) ) {
         map &view = entry.get();
         if( &view == (&map_self) ) {
             continue;

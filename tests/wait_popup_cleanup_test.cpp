@@ -17,6 +17,7 @@
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "imgui/imgui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "player_activity.h"
 #include "point.h"

@@ -65,6 +65,7 @@
 #include "filesystem.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gates.h"
 #include "get_version.h"
 #include "global_vars.h"
@@ -129,6 +130,7 @@
 #include "scenario.h"
 #include "scent_map.h"
 #include "shop_cons_rate.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "sounds.h"
 #include "speech.h"
@@ -793,7 +795,9 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
     cata_assert( !finalized &&
                  "Can't load additional data after finalization.  Must be unloaded first." );
 
-    std::vector<mod_id> &loaded_mods = world_generator->active_world->active_mod_order;
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    static const std::vector<mod_id> empty_mods;
+    const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
     struct interaction_lua_entry {
         cata_path path;
         bool ordered;
@@ -1261,9 +1265,9 @@ void DynamicDataLoader::finalize_loaded_data()
     if( !get_option<bool>( "SKIP_VERIFICATION" ) ) {
         std::uint64_t sig_h1 = fingerprint_h1;
         std::uint64_t sig_h2 = fingerprint_h2;
-        if( world_generator && world_generator->active_world ) {
+        if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
             std::vector<std::string> opt_keys;
-            const auto &world_opts = world_generator->active_world->WORLD_OPTIONS;
+            const auto &world_opts = cur->WORLD_OPTIONS;
             opt_keys.reserve( world_opts.size() );
             for( const auto &[opt_name, opt_val] : world_opts ) {
                 ( void )opt_val;

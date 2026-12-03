@@ -96,6 +96,8 @@ struct WorldRuntimeServices {
     Character *primary_character = nullptr;
     viewer *player_view = nullptr;
     const scenario *active_scenario = nullptr;
+    worldfactory *worlds = nullptr;
+    WORLD *current_world = nullptr;
 };
 
 /**
@@ -177,6 +179,88 @@ class WorldRuntime
         }
         const scenario *scenario_ptr() const noexcept {
             return services_.active_scenario;
+        }
+
+        map *primary_map() const noexcept {
+            return services_.primary_map;
+        }
+        current_map *active_map_context() const noexcept {
+            return services_.active_map;
+        }
+        mapbuffer *submaps() const noexcept {
+            return services_.submaps;
+        }
+        void set_submaps( mapbuffer *mb ) noexcept {
+            services_.submaps = mb;
+        }
+        overmapbuffer *overmaps() const noexcept {
+            return services_.overmaps;
+        }
+        void set_overmaps( overmapbuffer *ob ) noexcept {
+            services_.overmaps = ob;
+        }
+        creature_tracker *creatures() const noexcept {
+            return services_.creatures;
+        }
+        weather_manager *weather() const noexcept {
+            return services_.weather;
+        }
+        event_bus *events() const noexcept {
+            return services_.events;
+        }
+        timed_event_manager *timed_events() const noexcept {
+            return services_.timed_events;
+        }
+        stats_tracker *stats() const noexcept {
+            return services_.stats;
+        }
+        achievements_tracker *achievements() const noexcept {
+            return services_.achievements;
+        }
+        memorial_logger *memorial() const noexcept {
+            return services_.memorial;
+        }
+        global_variables *globals() const noexcept {
+            return services_.globals;
+        }
+        item_wakeup_manager *item_wakeups() const noexcept {
+            return services_.item_wakeups;
+        }
+        zone_manager *zones() const noexcept {
+            return services_.zones;
+        }
+        void set_zones( zone_manager *zm ) noexcept {
+            services_.zones = zm;
+        }
+        scent_map *scent() const noexcept {
+            return services_.primary_scent;
+        }
+        player_control_registry *controls() const noexcept {
+            return services_.controls;
+        }
+        npc_lifetime_registry *npc_lifetimes() const noexcept {
+            return services_.npc_lifetimes;
+        }
+        avatar *primary_avatar() const noexcept {
+            return services_.primary_avatar;
+        }
+        Character *primary_character() const noexcept {
+            return services_.primary_character;
+        }
+        viewer *player_view() const noexcept {
+            return services_.player_view;
+        }
+        worldfactory *worlds() const noexcept {
+            return services_.worlds;
+        }
+        void set_worlds( worldfactory *wf ) noexcept {
+            services_.worlds = wf;
+        }
+        WORLD *current_world() const noexcept {
+            return services_.current_world;
+        }
+        void set_current_world( WORLD *w ) noexcept {
+            services_.current_world = w;
         }
 
         void bind_owner_thread( std::uint64_t token ) noexcept {

@@ -170,7 +170,7 @@ void map::remove_trap( const tripoint_bub_ms &p )
 
     trap_id tid = current_submap->get_trap( l );
     if( tid != tr_null ) {
-        if( g != nullptr && this == &reality_bubble() ) {
+        if( g != nullptr && is_reality_bubble() ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
             set_draw_points_cache_dirty();
             avatar &player_character = get_avatar();

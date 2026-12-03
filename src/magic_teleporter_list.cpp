@@ -53,7 +53,7 @@ static std::optional<tripoint_abs_ms> find_valid_teleporters_omt( const tripoint
     // this is the top left hand square of the global absolute coordinate
     // of the overmap terrain we want to try to teleport to.
     // an OMT is (2 * SEEX) * (2 * SEEY) in size
-    tinymap checker;
+    tinymap checker( &g->runtime() );
     checker.load( omt_pt, true );
     for( const tripoint_omt_ms &p : checker.points_on_zlevel() ) {
         if( checker.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR, p ) ) {
@@ -65,7 +65,7 @@ static std::optional<tripoint_abs_ms> find_valid_teleporters_omt( const tripoint
 
 bool teleporter_list::place_avatar_overmap( Character &you, const tripoint_abs_omt &omt_pt ) const
 {
-    tinymap omt_dest;
+    tinymap omt_dest( &g->runtime() );
     omt_dest.load( omt_pt, true );
     std::optional<tripoint_abs_ms> global_dest = find_valid_teleporters_omt( omt_pt );
     if( !global_dest ) {

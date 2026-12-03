@@ -129,7 +129,7 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     }
     set_abs_sub( abs + sp );
 
-    if( !regions || this == &reality_bubble() ) {
+    if( !regions || is_reality_bubble() ) {
         g->shift_destination_preview( { -sp.x() * SEEX, -sp.y() * SEEY } );
     }
 

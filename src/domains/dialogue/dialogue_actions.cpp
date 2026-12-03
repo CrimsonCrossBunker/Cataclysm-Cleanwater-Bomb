@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -296,7 +297,9 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
                                         d.actor( d.has_beta )->selected_mission() );
                 set_queued_points();
             }
-            reality_bubble().invalidate_map_cache( omt_pos.z() );
+            if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
+                bubble->invalidate_map_cache( omt_pos.z() );
+            }
         }
     };
 }

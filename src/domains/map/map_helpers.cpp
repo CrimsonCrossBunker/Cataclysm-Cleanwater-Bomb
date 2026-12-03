@@ -29,7 +29,7 @@ void update_tile_index( std::vector<tripoint_bub_ms> &locations,
 
 bool is_replica_window( const map &terrain )
 {
-    return cata_mp::is_client_mode() && &terrain == &reality_bubble();
+    return cata_mp::is_client_mode() && terrain.is_reality_bubble();
 }
 
 // Sim-side replicas of the per-tile memorise side effects that used to live in

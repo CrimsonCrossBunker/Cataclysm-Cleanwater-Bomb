@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/world_services_fwd.h"
 #include "options.h"
 #include "pimpl.h"
 #include "type_id.h"
@@ -20,6 +21,7 @@ enum class special_game_type;
 
 class JsonArray;
 class JsonObject;
+class mod_manager;
 
 constexpr std::string_view zzip_overmap_directory = "overmaps";
 constexpr std::string_view zzip_suffix = ".zzip";
@@ -68,13 +70,17 @@ struct WORLD {
         std::string timestamp;
 
         WORLD();
-        explicit WORLD( const std::string &name );
+        explicit WORLD( mod_manager *mman );
+        explicit WORLD( const std::string &name, mod_manager *mman = nullptr );
         void COPY_WORLD( const WORLD *world_to_copy );
+        void bind_mod_manager( mod_manager *mman ) noexcept {
+            mman_ = mman;
+        }
 
         bool save_exists( const save_t &name ) const;
         void add_save( const save_t &name );
 
-        bool save() const;
+        bool save( mod_manager *mman = nullptr ) const;
 
         // Lazily read/migrate durable identity at a checked load/save boundary.
         // May throw on persistence failure. Never infer this from name or seed.
@@ -96,11 +102,15 @@ struct WORLD {
     private:
         mutable world_id identity_;
         mutable std::optional<bool> is_compressed;
+        mod_manager *mman_ = nullptr;
 
 };
 
-class mod_manager;
 struct worldfactory_ui;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class worldfactory
 {
@@ -128,7 +138,13 @@ class worldfactory
 
         WORLD *pick_world( bool show_prompt = true, bool empty_only = false );
 
-        WORLD *active_world;
+        WORLD *current_world = nullptr;
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
 
         std::vector<std::string> all_worldnames() const;
 
@@ -165,13 +181,12 @@ class worldfactory
         WORLD *add_world( std::unique_ptr<WORLD> retworld );
 
         pimpl<mod_manager> mman;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 void load_world_option( const JsonObject &jo );
 
 //load external option from json
 void load_external_option( const JsonObject &jo );
-
-extern std::unique_ptr<worldfactory> world_generator;
 
 #endif // CATA_SRC_WORLDFACTORY_H

@@ -14,6 +14,7 @@
 #include "debug.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "inventory.h"
@@ -62,6 +63,9 @@ bool init_farm_json_map(
     const expansion_data &exp_data )
 {
     farm_json = std::make_unique<small_fake_map>();
+    if( g != nullptr ) {
+        farm_json->bind_world( &g->runtime() );
+    }
     mapgendata dat( omt_tgt, *farm_json->cast_to_map(), 0, calendar::turn, nullptr );
     std::string omt_id = dat.terrain_type()->get_mapgen_id();
     if( !run_mapgen_func( omt_id, dat ) ) {
@@ -220,7 +224,7 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
     }
 
     // farm_map is what the area actually looks like
-    smallmap farm_map;
+    smallmap farm_map( world() ? world() : &g->runtime() );
     farm_map.load( omt_tgt, false );
     // farm_json is what the area should look like according to jsons (loaded on demand)
     std::unique_ptr<small_fake_map> farm_json;

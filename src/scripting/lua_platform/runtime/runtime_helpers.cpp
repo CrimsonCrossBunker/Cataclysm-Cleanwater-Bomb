@@ -40,6 +40,7 @@ extern "C" {
 #include <utility>
 #include <vector>
 
+#include "game.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_state.h"
 #include "mapdata.h"
@@ -471,7 +472,11 @@ std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        sol::state &lua,
                                        const std::filesystem::path &mod_root )
 {
-    return std::make_shared<runtime>( mod_id, generation, lua, mod_root );
+    std::shared_ptr<runtime> created = std::make_shared<runtime>( mod_id, generation, lua, mod_root );
+    if( g != nullptr ) {
+        created->world_runtime = &g->runtime();
+    }
+    return created;
 }
 
 cata::lua_platform::game_handle_runtime detail::runtime_handle_identity(

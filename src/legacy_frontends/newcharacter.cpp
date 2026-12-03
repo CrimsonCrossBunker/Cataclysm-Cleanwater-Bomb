@@ -99,6 +99,7 @@
 #include "units_utility.h"
 #include "veh_type.h"
 #include "worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
@@ -537,7 +538,7 @@ bool avatar::create( character_type type, const std::string &tempname )
     }
 
     auto nameExists = [&]( const std::string & name ) {
-        return world_generator->active_world->save_exists( save_t::from_save_id( name ) ) &&
+        return world_generator->current_world->save_exists( save_t::from_save_id( name ) ) &&
                !query_yn( _( "A save with the name '%s' already exists in this world.\n"
                       "Saving will overwrite the already existing character.\n\n"
                       "Continue anyways?" ), name );

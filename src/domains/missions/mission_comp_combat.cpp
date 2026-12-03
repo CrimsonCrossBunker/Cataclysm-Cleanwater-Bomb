@@ -18,6 +18,7 @@
 #include "current_map.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "item_group.h"
@@ -186,7 +187,7 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
         //return true;
     }
 
-    tinymap target_bay;
+    tinymap target_bay( &g->runtime() );
     target_bay.load( om_tgt, false );
     std::vector< monster * > monsters_around;
     for( int x = 0; x < 2; x++ ) {
@@ -403,7 +404,7 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
 std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         const oter_str_id &looted_replacement )
 {
-    tinymap bay;
+    tinymap bay( &g->runtime() );
     bay.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *bay.cast_to_map() );

@@ -34,6 +34,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -340,7 +341,7 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
     zone_manager &zm = zone_manager::get_manager();
     zm.clear();
 
-    tinymap other_map;
+    tinymap other_map( &g->runtime() );
     const tripoint_abs_omt other_location =
         tripoint_abs_omt( project_to<coords::omt>( here.get_abs_sub().xy() ), 0 ) +
         tripoint_rel_omt( 10, 10, 0 );

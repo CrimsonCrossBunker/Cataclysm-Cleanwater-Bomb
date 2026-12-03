@@ -6,6 +6,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
@@ -409,8 +410,11 @@ void ccb::domains::maps::support_dirty( map &map_self,  const tripoint_bub_ms &p
     if( g && g->multiplayer_session().has_regions() && map_self.has_loaded_submap( p ) ) {
         auto &session = g->multiplayer_session();
         const tripoint_abs_ms absolute = map_self.get_abs( p );
-        const map *const owner = session.loaded_map_at( reality_bubble(), project_to<coords::sm>(
-                absolute ) );
+        ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
+                                           ( g != nullptr ? &g->runtime() : nullptr );
+        map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
+        const map *const owner = primary != nullptr ?
+                                 session.loaded_map_at( *primary, project_to<coords::sm>( absolute ) ) : nullptr;
         if( owner && owner->unsafe_get_submap_at( owner->get_bub( absolute ) ) ==
             map_self.unsafe_get_submap_at( p ) ) {
             session.pending_support.insert( absolute );
@@ -429,7 +433,7 @@ void ccb::domains::maps::process_falling( map &map_self )
         return;
     }
 
-    if( g && (&map_self) == &reality_bubble() && g->multiplayer_session().has_regions() ) {
+    if( g && map_self.is_reality_bubble() && g->multiplayer_session().has_regions() ) {
         auto &session = g->multiplayer_session();
         // Local queues can contain work scheduled just before a view joined.
         // Collect all due cells before dropping anything. A drop can enqueue

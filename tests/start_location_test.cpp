@@ -9,6 +9,7 @@
 #include "coordinates.h"
 #include "current_map.h"
 #include "debug.h"
+#include "game.h"
 #include "item.h"
 #include "map.h"
 #include "pocket_type.h"
@@ -50,7 +51,7 @@ TEST_CASE( "start_location_prepare_map_spills_decayed_corpse_contents_onto_tinym
     const tripoint_omt_ms corpse_pos( 9, 14, 0 );
 
     {
-        tinymap setup_map;
+        tinymap setup_map( &g->runtime() );
         setup_map.load( omtstart, false );
         setup_map.ter_set( corpse_pos, ter_t_floor );
         setup_map.furn_set( corpse_pos, furn_str_id::NULL_ID() );
@@ -73,7 +74,7 @@ TEST_CASE( "start_location_prepare_map_spills_decayed_corpse_contents_onto_tinym
     } );
     CHECK( err.empty() );
 
-    tinymap verify_map;
+    tinymap verify_map( &g->runtime() );
     verify_map.load( omtstart, false );
     const map_stack items = verify_map.i_at( corpse_pos );
     const bool has_spilled_jeans = std::any_of( items.begin(), items.end(), []( const item & it ) {

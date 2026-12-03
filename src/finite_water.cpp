@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "game.h"
 #include "item.h"
 #include "map.h"
 #include "mapbuffer.h"
@@ -16,6 +17,7 @@
 #include "messages.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "translations.h"
 #include "weather.h"
@@ -126,7 +128,9 @@ bool locate_tile( map &here, const tripoint_abs_ms &p, tile_location &loc )
     std::tie( abs_sm, local ) = project_remain<coords::sm>( p );
     loc.local = local;
     loc.in_bubble = here.inbounds( loc.bub );
-    loc.sm = MAPBUFFER.lookup_submap( abs_sm );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    loc.sm = mb != nullptr ? mb->lookup_submap( abs_sm ) : nullptr;
     return loc.sm != nullptr;
 }
 

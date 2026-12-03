@@ -289,11 +289,6 @@ map &get_map()
     return legacy_runtime().services().active_map->get_map();
 }
 
-map &reality_bubble()
-{
-    return *legacy_runtime().services().primary_map;
-}
-
 creature_tracker &get_creature_tracker()
 {
     return *legacy_runtime().services().creatures;

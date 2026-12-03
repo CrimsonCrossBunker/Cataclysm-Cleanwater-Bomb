@@ -5,6 +5,7 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "localized_comparator.h"
 #include "overmap_ui.h"
+#include "sim/world/world_runtime.h"
 #include "uistate.h"
 #include "weather_gen.h"
 #include "weather_type.h"
@@ -510,7 +511,9 @@ bool overmap::is_omt_generated( const tripoint_om_omt &loc ) const
     tripoint_abs_sm global_sm_loc =
         project_to<coords::sm>( project_combine( pos(), loc ) );
 
-    return MAPBUFFER.submap_exists( global_sm_loc );
+    mapbuffer *const mb = world() != nullptr ? world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    return mb != nullptr && mb->submap_exists( global_sm_loc );
 }
 
 namespace

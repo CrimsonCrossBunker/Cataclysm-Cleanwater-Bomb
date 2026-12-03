@@ -38,6 +38,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #ifdef TILES
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -414,7 +415,7 @@ void mp_open_chat()
 void mp_open_session_menu()
 {
     if( is_client_mode() || is_server_mode() || g->sim_world().uquit != QUIT_NO ||
-        !world_generator || !world_generator->active_world ) {
+        !world_generator || !world_generator->current_world ) {
         return;
     }
     constexpr int change_mode = 1;

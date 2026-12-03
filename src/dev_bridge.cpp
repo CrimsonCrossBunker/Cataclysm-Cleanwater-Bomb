@@ -188,13 +188,17 @@ std::string json_rpc_error( const std::string &id_json, const int code, const st
     return "{\"jsonrpc\":\"2.0\",\"id\":" + id_json + ",\"error\":" + os.str() + "}\n";
 }
 
-bool is_world_ready()
+bool is_world_ready( WORLD **world_out = nullptr )
 {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( world_out != nullptr ) {
+        *world_out = cur;
+    }
     return state().in_world.load( std::memory_order_acquire ) &&
            g != nullptr &&
            g->sim_world().uquit == QUIT_NO &&
-           world_generator != nullptr &&
-           world_generator->active_world != nullptr;
+           g->runtime().worlds() != nullptr &&
+           cur != nullptr;
 }
 
 void write_point_obj( JsonOut &js, const std::string &name, const tripoint_bub_ms &p )
@@ -219,15 +223,13 @@ void write_point_obj( JsonOut &js, const std::string &name, const tripoint_abs_m
 
 void write_status_fields( JsonOut &js )
 {
-    const bool ready = is_world_ready();
+    WORLD *cur = nullptr;
+    const bool ready = is_world_ready( &cur );
     js.member( "ok", true );
     js.member( "pid", current_pid() );
     js.member( "version", getVersionString() );
     js.member( "in_world", ready );
-    js.member( "world_name",
-               ( world_generator != nullptr && world_generator->active_world != nullptr )
-               ? world_generator->active_world->world_name
-               : "" );
+    js.member( "world_name", cur != nullptr ? cur->world_name : "" );
     js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
     js.member( "turn", ready ? to_turn<int>( calendar::turn ) : 0 );
     js.member( "mods", cata::lua_platform::loaded_mod_ids() );
@@ -614,7 +616,8 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
 
 std::string handle_snapshot( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    WORLD *cur = nullptr;
+    if( !is_world_ready( &cur ) ) {
         throw std::runtime_error( "snapshot requires an active in-world game session" );
     }
     const int radius = std::clamp( params.get_int( "radius", 8 ), 1, 30 );
@@ -654,7 +657,7 @@ std::string handle_snapshot( const JsonObject &params )
     js.start_object();
     js.member( "ok", true );
     js.member( "turn", to_turn<int>( calendar::turn ) );
-    js.member( "world_name", world_generator->active_world->world_name );
+    js.member( "world_name", cur != nullptr ? cur->world_name : "" );
     js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
 
     if( want_mods ) {

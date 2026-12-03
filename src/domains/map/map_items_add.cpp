@@ -2,6 +2,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_salt_water( "salt_water" );
 static const itype_id itype_water( "water" );
@@ -396,10 +397,12 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
         tripoint_abs_sm const loc( abs_sub.x() + p.x() / SEEX, abs_sub.y() + p.y() / SEEY, p.z() );
         indices_.submaps_with_active_items_dirty.insert( loc );
 
-        map &bubble_map = reality_bubble();
+        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                           ( g != nullptr ? &g->runtime() : nullptr );
+        map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
 
-        if( this != &bubble_map && bubble_map.inbounds( loc ) ) {
-            ccb::domains::maps::make_active( bubble_map,  loc );
+        if( primary != nullptr && this != primary && primary->inbounds( loc ) ) {
+            ccb::domains::maps::make_active( *primary,  loc );
         }
     }
 

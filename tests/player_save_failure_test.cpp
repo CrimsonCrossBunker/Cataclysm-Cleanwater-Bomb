@@ -14,6 +14,8 @@
 #include "game.h"
 #include "path_info.h"
 #include "player_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include "zzip.h"
 
@@ -34,16 +36,18 @@ TEST_CASE( "compressed_player_save_reports_unopenable_archive", "[save][regressi
     }
     REQUIRE_FALSE( root.empty() );
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "unopenable_player_archive" );
     const on_out_of_scope cleanup( [&]() {
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
         std::error_code error;
         std::filesystem::remove_all( root, error );
     } );
     PATH_INFO::set_savedir( root.generic_u8string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     const std::filesystem::path directory = isolated_world.folder_path().get_unrelative_path();
     REQUIRE( std::filesystem::create_directory( directory ) );
     for( const char *name : {

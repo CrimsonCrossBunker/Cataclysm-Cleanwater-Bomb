@@ -340,7 +340,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
             }
 
             // TODO: Refine critera to handle overlapping maps.
-            if( here == &reality_bubble() ) {
+            if( here->is_reality_bubble() ) {
                 sfx::play_variant_sound( "fire_gun", "brass_eject", sfx::get_heard_volume( eject ),
                                          sfx::get_heard_angle( eject ) );
             }

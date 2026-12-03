@@ -21,6 +21,7 @@
 #include "json.h"
 #include "map.h"
 #include "mp_world_session.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
@@ -479,7 +480,7 @@ void item_wakeup_manager::process( time_point now )
         std::optional<swap_map> context;
         if( g->multiplayer_session().has_regions() ) {
             map *const terrain = g->multiplayer_session().loaded_map_at(
-                                     reality_bubble(), project_to<coords::sm>( loc.pos_abs() ) );
+                                     *g->runtime().primary_map(), project_to<coords::sm>( loc.pos_abs() ) );
             if( !terrain ) {
                 // A later region load reconstructs the schedule from the item.
                 continue;

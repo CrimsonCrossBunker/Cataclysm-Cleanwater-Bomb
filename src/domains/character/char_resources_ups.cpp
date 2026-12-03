@@ -81,6 +81,7 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -122,6 +123,7 @@
 #include "riding_config.h"
 #include "rng.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "sounds.h"
 #include "stomach.h"
@@ -464,7 +466,9 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
 
 void ccb::domains::character::place_corpse( Character &char_self,  const tripoint_abs_omt &om_target )
 {
-    tinymap bay;
+    ccb::sim::WorldRuntime *rt = char_self.world() != nullptr ? char_self.world() :
+                                 ( g != nullptr ? &g->runtime() : nullptr );
+    tinymap bay( rt );
     bay.load( om_target, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *bay.cast_to_map() );

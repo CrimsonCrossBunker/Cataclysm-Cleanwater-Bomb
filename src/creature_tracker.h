@@ -15,6 +15,7 @@
 
 #include "coordinates.h"
 #include "core/character_fwd.h"
+#include "core/world_services_fwd.h"
 #include "map_scale_constants.h"
 #include "memory_fast.h"
 #include "type_id.h"
@@ -23,6 +24,10 @@ namespace ai_reachability
 {
 struct output;
 } // namespace ai_reachability
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class JsonArray;
 class JsonOut;
@@ -35,6 +40,12 @@ class creature_tracker
     public:
         creature_tracker();
         ~creature_tracker();
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
         /**
          * Returns the monster at the given location.
          * If there is no monster, it returns a `nullptr`.
@@ -227,6 +238,7 @@ class creature_tracker
         double reachability_bitmap_cost_ms_ = 0.0; // NOLINT(cata-serialize)
         struct target_candidate_state;
         std::unique_ptr<target_candidate_state> target_candidates_; // NOLINT(cata-serialize)
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 
         friend game;
         friend class game_creature_range;

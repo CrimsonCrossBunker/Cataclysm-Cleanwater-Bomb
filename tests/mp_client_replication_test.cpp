@@ -31,6 +31,7 @@
 #include "player_helpers.h"
 #include "submap.h"
 #include "widget.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "domains/map/map_vision_ops.h"
 
@@ -118,7 +119,7 @@ TEST_CASE( "mp_client_pins_authority_world_independently_of_local_world",
     const on_out_of_scope cleanup( [&]() {
         session.reset();
     } );
-    const world_id local = world_generator->active_world->identity();
+    const world_id local = world_generator->current_world->identity();
     const std::string remote_id( 32, local.str() == std::string( 32, '1' ) ? '2' : '1' );
     cata_mp::set_client_mode( true );
     cata_mp::mp_store_pending_welcome( "{\"type\":\"welcome\",\"world_id\":\"" + remote_id + "\"}" );
@@ -133,7 +134,7 @@ TEST_CASE( "mp_client_pins_authority_world_independently_of_local_world",
     CHECK( session.admission.pending_welcome == pending );
     CHECK( session.admission.host_world.str() == remote_id );
     CHECK( g->get_seed() == seed );
-    CHECK( world_generator->active_world->identity() == local );
+    CHECK( world_generator->current_world->identity() == local );
     session.reset();
     CHECK_FALSE( session.admission.host_world.valid() );
 }

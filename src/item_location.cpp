@@ -46,6 +46,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "talker.h"
 #include "talker_item.h"
@@ -1714,7 +1715,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 
     map &here = get_map();
     const auto &session = g->multiplayer_session();
-    map &primary = reality_bubble();
+    map &primary = here.world() ? here.bubble_map() : *g->runtime().primary_map();
     const bool regional = session.has_regions();
     const auto map_at = [&]( const tripoint_abs_ms & position ) -> map & {
         return regional ? session.map_for( primary, project_to<coords::sm>( position ) ) : here;

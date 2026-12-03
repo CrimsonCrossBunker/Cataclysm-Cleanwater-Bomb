@@ -121,6 +121,12 @@ static const std::unordered_map< std::string, zone_type_id> legacy_zone_types = 
 
 zone_manager::zone_manager()
 {
+    refresh_types();
+}
+
+void zone_manager::refresh_types()
+{
+    types.clear();
     for( const zone_type &zone : zone_type::get_all() ) {
         types.emplace( zone.id, zone );
     }
@@ -209,11 +215,13 @@ void zone_type::load_zones( const JsonObject &jo, const std::string &src )
 void zone_type::finalize_all()
 {
     zone_type_factory.finalize();
+    zone_manager::get_manager().refresh_types();
 }
 
 void zone_type::reset()
 {
     zone_type_factory.reset();
+    zone_manager::get_manager().refresh_types();
 }
 
 void zone_type::load( const JsonObject &jo, std::string_view )
@@ -1065,7 +1073,7 @@ void zone_data::refresh_display() const
         return;
     }
 
-    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>();
+    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>( &g->runtime() );
     tinymap &update_tmap = *p_update_tmap;
 
     std::pair<tripoint_abs_ms, tripoint_abs_ms> bounds = get_corners( get_start_point(),

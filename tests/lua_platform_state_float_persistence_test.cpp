@@ -20,9 +20,12 @@
 #include <limits>
 
 #include "cata_path.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_state.h"
 #include "lua_platform_runtime_internal.h"
 #include "path_info.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 
 TEST_CASE( "lua_platform_state_codec_preserves_double_precision_and_signed_zero",
@@ -89,17 +92,19 @@ TEST_CASE( "lua_platform_runtime_scope_files_preserve_small_and_adjacent_doubles
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "state_float_precision" );
     sol::state old_lua;
     sol::state new_lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const std::shared_ptr<platform::runtime> before = platform::make_runtime( "float-owner", 2014,
             old_lua );

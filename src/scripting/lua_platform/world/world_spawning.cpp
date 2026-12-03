@@ -295,7 +295,7 @@ static sol::table place_world_spawn_items(
             items[++added_count] = std::move( entry );
         }
     } else {
-        tinymap distant;
+        tinymap distant( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
         const tripoint_abs_omt distant_origin =
             project_to<coords::omt>( absolute );
         const int factor = coords::map_squares_per( coords::scale::overmap_terrain );

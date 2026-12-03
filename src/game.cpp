@@ -24,6 +24,7 @@
 #include "cata_path.h"
 #include "char_validity_check.h"
 #include "character.h"
+#include "clzones.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -48,6 +49,7 @@
 #include "map.h"
 #include "map_memory.h"
 #include "map_viewpoint.h"
+#include "mapbuffer.h"
 #include "memorial_logger.h"
 #include "messages.h"
 #include "mp_world_session.h"
@@ -167,12 +169,27 @@ SimWorld::~SimWorld() = default;
 
 } // namespace ccb::sim
 
-game::game() :
+game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) :
     last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
     frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
     auto sim_world_owned = std::make_shared<ccb::sim::SimWorld>( *this );
     ccb::sim::SimWorld &sw = *sim_world_owned;
+
+    if( submaps == nullptr ) {
+        sw.owned_submaps_ptr = std::make_unique<mapbuffer>();
+        submaps = sw.owned_submaps_ptr.get();
+    }
+    if( overmaps == nullptr ) {
+        sw.owned_overmaps_ptr = std::make_unique<overmapbuffer>();
+        overmaps = sw.owned_overmaps_ptr.get();
+    }
+    if( worlds == nullptr ) {
+        sw.owned_worlds_ptr = std::make_unique<worldfactory>();
+        worlds = sw.owned_worlds_ptr.get();
+    }
+
+    zone_manager &zones = zone_manager::get_manager();
 
     ccb::sim::WorldRuntimeServices services;
     services.content = sw.content_db_ptr.get();
@@ -180,8 +197,9 @@ game::game() :
     services.primary_map = &sw.m;
     services.active_map = &sw.current_map;
     services.primary_scent = &sw.scent;
+    services.submaps = submaps;
     services.creatures = &*sw.critter_tracker;
-    services.overmaps = &overmap_buffer;
+    services.overmaps = overmaps;
     services.weather = &sw.weather;
     services.events = &*sw.event_bus_ptr;
     services.timed_events = &sw.timed_events;
@@ -190,18 +208,32 @@ game::game() :
     services.memorial = &*sw.memorial_logger_ptr;
     services.globals = &sw.global_variables_instance;
     services.item_wakeups = &*sw.item_wakeup_manager_ptr;
+    services.zones = &zones;
     services.controls = &*sw.player_controls_ptr;
     services.npc_lifetimes = &*sw.npc_lifetimes_ptr;
     services.primary_avatar = &sw.u;
     services.primary_character = &sw.u;
     services.player_view = &sw.u;
     services.active_scenario = sw.scen;
+    services.worlds = worlds;
+    services.current_world = worlds->current_world;
 
     world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
     world_runtime_ptr->attach_sim_world( std::move( sim_world_owned ) );
     world_runtime_ptr->regions().register_primary( sw.primary_region_ptr.get() );
     world_runtime_ptr->bind_owner_thread(
         static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
+
+    ccb::sim::WorldRuntime *const rt = world_runtime_ptr.get();
+    sw.m.bind_world( rt );
+    sw.u.bind_world( rt );
+    sw.critter_tracker->bind_world( rt );
+    sw.weather.bind_world( rt );
+    submaps->bind_world( rt );
+    overmaps->bind_world( rt );
+    zones.bind_world( rt );
+    worlds->bind_world( rt );
+
     ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
 
     first_redraw_since_waiting_started = true;
@@ -212,7 +244,6 @@ game::game() :
     events().subscribe( &*sw.achievements_tracker_ptr );
     events().subscribe( &*sw.spell_events_ptr );
     debug_menu::debug_capture::instance().on_game_load( events() );
-    world_generator = std::make_unique<worldfactory>();
     render_backend_ptr = create_render_backend();
 }
 

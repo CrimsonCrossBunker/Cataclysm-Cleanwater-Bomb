@@ -22,9 +22,9 @@
 #include "cata_utility.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "domains/game/sim_world.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "json_loader_buffer.h"
@@ -35,6 +35,7 @@
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "point.h"
 #include "profiling.h"
 #include "std_hash_fs_path.h"
@@ -63,18 +64,19 @@ cata_path mapbuffer::find_dirname( const tripoint_abs_omt &om_addr )
     return storage().directory() / "maps" / segment;
 }
 
-mapbuffer MAPBUFFER;
-
 mapbuffer::mapbuffer() : active_world_adapter_( true )
 {
     uniform_terrain_ = [this]( const tripoint_abs_omt & p ) {
         const map_storage_context &context = storage();
-        if( !world_generator || !world_generator->active_world || !g ||
-            world_generator->active_world->identity() != context.world() ||
-            g->get_dimension_prefix() != context.dimension() ) {
+        ccb::sim::WorldRuntime *rt = world();
+        WORLD *cur_world = rt ? rt->current_world() : nullptr;
+        const ccb::sim::SimWorld *sw = rt ? rt->sim_world() : nullptr;
+        if( !rt || !cur_world || !sw || !rt->overmaps() ||
+            cur_world->identity() != context.world() ||
+            sw->dimension_prefix != context.dimension() ) {
             throw std::logic_error( "Map buffer uniform terrain belongs to another world or dimension" );
         }
-        return overmap_buffer.ter( p );
+        return rt->overmaps()->ter( p );
     };
 }
 
@@ -96,12 +98,14 @@ std::size_t mapbuffer::submap_count() const
 const map_storage_context &mapbuffer::storage()
 {
     if( !storage_ ) {
-        if( !world_generator || !world_generator->active_world || !g ) {
+        ccb::sim::WorldRuntime *rt = world();
+        WORLD *cur_world = rt ? rt->current_world() : nullptr;
+        const ccb::sim::SimWorld *sw = rt ? rt->sim_world() : nullptr;
+        if( !rt || !cur_world || !sw ) {
             throw std::logic_error( "Cannot bind map storage without an active world" );
         }
-        const WORLD &world = *world_generator->active_world;
-        storage_ = std::make_unique<const map_storage_context>( world.identity(),
-            g->get_dimension_prefix(), world.folder_path(), world.has_compression_enabled() );
+        storage_ = std::make_unique<const map_storage_context>( cur_world->identity(),
+            sw->dimension_prefix, cur_world->folder_path(), cur_world->has_compression_enabled() );
     }
     return *storage_;
 }
@@ -121,7 +125,9 @@ void mapbuffer::clear()
 
 void mapbuffer::clear_outside_reality_bubble()
 {
-    map &here = get_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_map() != nullptr );
+    map &here = *rt->primary_map();
     auto it = submaps.begin();
     while( it != submaps.end() ) {
         if( here.inbounds( it->first ) ) {
@@ -143,8 +149,12 @@ bool mapbuffer::add_submap( const tripoint_abs_sm &p, std::unique_ptr<submap> &s
     // Vehicles store their mount origin within the submap, not its absolute
     // coordinates. Cable lookup can load this submap without map::loadn(), so
     // establish the absolute origin here before any off-bubble processing.
+    ccb::sim::WorldRuntime *const rt = world();
     for( const std::unique_ptr<vehicle> &veh : sm->vehicles ) {
         veh->sm_pos = p;
+        if( rt != nullptr ) {
+            veh->bind_world( rt );
+        }
     }
     submaps[p] = std::move( sm );
 

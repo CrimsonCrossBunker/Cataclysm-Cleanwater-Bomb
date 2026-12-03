@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -154,6 +155,7 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
         map *here_ptr = &get_map();
         std::unique_ptr<map> distant_map = std::make_unique<map>();
         if( !here_ptr->inbounds( abs_ms ) ) {
+            distant_map->bind_world( here_ptr->world() ? here_ptr->world() : ( g ? &g->runtime() : nullptr ) );
             distant_map->load( project_to<coords::sm>( abs_ms ), false );
             here_ptr = distant_map.get();
         }

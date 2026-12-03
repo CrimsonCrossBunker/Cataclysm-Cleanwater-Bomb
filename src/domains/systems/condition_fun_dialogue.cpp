@@ -36,6 +36,7 @@
 #include "field.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "global_vars.h"
 #include "item_category.h"
@@ -62,6 +63,7 @@
 #include "profession.h"
 #include "recipe_groups.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -446,8 +448,9 @@ conditional_t::func f_mod_is_loaded( const JsonObject &jo, std::string_view memb
     str_or_var compared_mod = get_str_or_var( jo.get_member( member ), member, true );
     return [compared_mod]( const_dialogue const & d ) {
         const mod_id comp_mod( compared_mod.evaluate( d ) );
-        return mod_id_is_in_active_order(
-                   comp_mod, world_generator->active_world->active_mod_order );
+        WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+        return cur != nullptr &&
+               mod_id_is_in_active_order( comp_mod, cur->active_mod_order );
     };
 }
 

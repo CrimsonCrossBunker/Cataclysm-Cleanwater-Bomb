@@ -366,6 +366,7 @@ sol::table find_world_location(
         const int factor = coords::map_squares_per( coords::scale::submap ) /
                            coords::map_squares_per( coords::scale::map_square );
         distant_map = std::make_unique<map>();
+        distant_map->bind_world( active_map.world() ? active_map.world() : ( g ? &g->runtime() : nullptr ) );
         const int detached_map_max_offset =
             distant_map->getmapsize() * coords::map_squares_per( coords::scale::submap ) - 1;
         checked_scale_up_axis(

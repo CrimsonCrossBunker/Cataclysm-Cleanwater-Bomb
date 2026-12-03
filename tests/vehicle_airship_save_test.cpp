@@ -8,8 +8,10 @@
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "player_helpers.h"
 #include "point.h"
@@ -98,7 +100,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
         int parts = 0;
         std::set<tripoint_abs_ms> footprint;
         {
-            tinymap surface;
+            tinymap surface( &g->runtime() );
             surface.load( parking, true );
             map &here = *surface.cast_to_map();
             clear_vehicles( &here );
@@ -119,7 +121,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
             footprint = airship->get_points();
             surface.save();
             {
-                tinymap lower;
+                tinymap lower( &g->runtime() );
                 lower.load( underground, true );
                 lower.save();
             }
@@ -130,7 +132,7 @@ TEST_CASE( "airship_survives_an_underground_visit_and_mapbuffer_save_reload",
         // Evict only after both map views have released their submap pointers.
         MAPBUFFER.clear_outside_reality_bubble();
         {
-            tinymap loaded;
+            tinymap loaded( &g->runtime() );
             loaded.load( parking, true );
             const VehicleList vehicles = loaded.get_vehicles();
             REQUIRE( vehicles.size() == 1 );

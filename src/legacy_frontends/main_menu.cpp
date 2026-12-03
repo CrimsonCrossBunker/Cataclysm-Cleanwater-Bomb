@@ -86,6 +86,7 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "wcwidth.h"
 #include "worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
 #include "domains/character/char_progression_social_ops.h"
 

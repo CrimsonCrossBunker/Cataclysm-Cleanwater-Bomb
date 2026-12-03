@@ -48,6 +48,7 @@
 #include "rng.h"
 #include "talker.h"
 #include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 
 static const itype_id itype_item_hedge_cure_cold_or_flu( "item_hedge_cure_cold_or_flu" );
@@ -489,7 +490,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
 
 static bool sky_island_test_mod_active()
 {
-    const auto &mods = world_generator->active_world->active_mod_order;
+    const auto &mods = world_generator->current_world->active_mod_order;
     return std::any_of( mods.begin(), mods.end(), []( const mod_id & active ) {
         return active.str() == "skyisland";
     } );

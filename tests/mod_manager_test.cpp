@@ -17,6 +17,7 @@
 #include "mod_id_compat.h"
 #include "mod_manager.h"
 #include "path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 
 static const mod_id MOD_INFORMATION_Lua_First_Example( "Lua_First_Example" );

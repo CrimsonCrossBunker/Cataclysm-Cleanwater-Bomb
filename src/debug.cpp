@@ -35,9 +35,11 @@
 #include "color.h"
 #include "dev_bridge.h"
 #include "filesystem.h"
+#include "game.h"
 #include "get_version.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/session/frontend_hooks.h"
+#include "sim/world/world_runtime.h"
 #include "mod_manager.h"
 #include "mp_gamestate.h"
 #include "options.h"
@@ -1990,11 +1992,12 @@ std::string game_info::graphics_version()
 
 std::string game_info::mods_loaded()
 {
-    if( world_generator->active_world == nullptr ) {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( cur == nullptr ) {
         return "No active world";
     }
 
-    const std::vector<mod_id> &mod_ids = world_generator->active_world->active_mod_order;
+    const std::vector<mod_id> &mod_ids = cur->active_mod_order;
     if( mod_ids.empty() ) {
         return "No loaded mods";
     }

@@ -2928,6 +2928,8 @@ TEST_CASE( "blueprint_client_only_requests_work_and_preserves_its_planner",
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_test_support.h"
 #include "path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include <filesystem>
 #include <variant>
@@ -2941,15 +2943,17 @@ TEST_CASE( "mp_item_activation_keeps_character_state_and_delayed_work_owned",
     const restore_on_out_of_scope restore_turn( calendar::turn );
     const platform_lua_test_directory directory;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "item_activation_ownership" );
     const on_out_of_scope cleanup( [&]() {
         platform::shutdown();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( directory.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     directory.write( "main.lua", R"lua(
 local ccb = require("ccb")

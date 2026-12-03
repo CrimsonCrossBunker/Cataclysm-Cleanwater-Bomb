@@ -6,6 +6,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "enums.h"
+#include "game.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "point.h"
@@ -100,7 +101,7 @@ TEST_CASE( "conjoined_vehicles", "[vehicle]" )
 
 TEST_CASE( "crater_crash", "[vehicle]" )
 {
-    tinymap here;
+    tinymap here( &g->runtime() );
     tripoint_abs_omt map_location( 30, 30, 0 );
     here.load( map_location, true );
     here.add_vehicle( vehicle_prototype_car, { 14, 11, 0 }, 45_degrees );
@@ -119,7 +120,7 @@ TEST_CASE( "split_vehicle_during_mapgen", "[vehicle]" )
     clear_vehicles();
     REQUIRE( here.get_vehicles().empty() );
 
-    tinymap tm;
+    tinymap tm( &g->runtime() );
     // Wherever the main map is, create this tinymap outside its bounds.
     tm.load( tripoint_abs_omt( project_to<coords::omt>( here.get_abs_sub().xy() ), 0 )
              + tripoint_rel_omt( 10, 10, 0 ), false );

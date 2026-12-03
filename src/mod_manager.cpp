@@ -23,11 +23,13 @@
 #include "dependency_tree.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "get_version.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "localized_comparator.h"
 #include "lua_platform_loader.h"
 #include "output.h"
@@ -149,11 +151,16 @@ mod_id get_mod_base_id_from_src( mod_id src )
 template<>
 const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
 {
-    const auto &map = world_generator->get_mod_manager().mod_map;
+    static const MOD_INFORMATION dummy{};
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    if( wf == nullptr ) {
+        debugmsg( "Invalid mod %s requested", str() );
+        return dummy;
+    }
+    const auto &map = wf->get_mod_manager().mod_map;
     const auto iter = map.find( get_mod_base_id_from_src( *this ) );
     if( iter == map.end() ) {
         debugmsg( "Invalid mod %s requested", str() );
-        static const MOD_INFORMATION dummy{};
         return dummy;
     }
     return iter->second;
@@ -162,7 +169,9 @@ const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
 template<>
 bool string_id<MOD_INFORMATION>::is_valid() const
 {
-    return world_generator->get_mod_manager().mod_map.count( canonical_mod_id( *this ) ) > 0;
+    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    return wf != nullptr &&
+           wf->get_mod_manager().mod_map.count( canonical_mod_id( *this ) ) > 0;
 }
 
 std::string MOD_INFORMATION::name() const

@@ -236,12 +236,23 @@ tripoint_rel_ms checked_world_location_offset(
 }
 
 void ensure_omt_submaps( const tripoint_abs_omt &position,
-                         const tripoint_abs_sm &base )
+                         const tripoint_abs_sm &base,
+                         ccb::sim::WorldRuntime *rt )
 {
-    if( !MAPBUFFER.submap_exists( base ) ) {
-        tinymap generated;
+    cata_assert( rt != nullptr && rt->submaps() != nullptr );
+    if( !rt->submaps()->submap_exists( base ) ) {
+        tinymap generated( rt );
         generated.load( position, true );
     }
+}
+
+map *resolve_bubble_map( ccb::sim::WorldRuntime *rt )
+{
+    map &here = get_map();
+    if( here.world() != nullptr ) {
+        return &here.bubble_map();
+    }
+    return rt != nullptr ? rt->primary_map() : nullptr;
 }
 
 world_location_event_key read_world_location_event_key(
@@ -327,7 +338,8 @@ sol::table transform_world_radius(
         value["when"] = script_time_point::from_native( when );
         value["key"] = options.key;
     } else {
-        map &bubble = reality_bubble();
+        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+        map &bubble = *resolve_bubble_map( rt );
         std::unique_ptr<map> distant;
         map *target = &bubble;
         const std::optional<tripoint_bub_ms> local_lower =
@@ -341,6 +353,7 @@ sol::table transform_world_radius(
                 project_to<coords::sm>( lower );
             require_transform_radius_native_footprint( lower, api_name );
             distant = std::make_unique<map>();
+            distant->bind_world( bubble.world() ? bubble.world() : rt );
             distant->load( detached_origin, false );
             target = distant.get();
         }
@@ -378,13 +391,14 @@ sol::table schedule_world_location_revert(
                                                  base + point( x, y ), api_name );
         }
     }
-    ensure_omt_submaps( omt, base );
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+    ensure_omt_submaps( omt, base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();
     for( int x = 0; x < 2; ++x ) {
         for( int y = 0; y < 2; ++y ) {
             const tripoint_abs_sm source_position = base + point( x, y );
-            submap *source = MAPBUFFER.lookup_submap( source_position );
+            submap *source = rt->submaps()->lookup_submap( source_position );
             if( source == nullptr ) {
                 throw std::runtime_error( "world OMT snapshot could not load a source submap" );
             }
@@ -398,7 +412,9 @@ sol::table schedule_world_location_revert(
             keys[index + 1] = key;
         }
     }
-    reality_bubble().invalidate_map_cache( omt.z() );
+    if( map *bubble = resolve_bubble_map( rt ) ) {
+        bubble->invalidate_map_cache( omt.z() );
+    }
     sol::table value = state.create_table();
     value["position"] = script_tripoint_coord::from_native(
                             coords::origin::abs,
@@ -447,12 +463,13 @@ sol::table schedule_world_location_copy(
     }
     // Match native f_copy_location's ordering: prepare the destination first,
     // then read existing source submaps without generating a missing source.
-    ensure_omt_submaps( destination, destination_base );
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+    ensure_omt_submaps( destination, destination_base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();
     for( int x = 0; x < 2; ++x ) {
         for( int y = 0; y < 2; ++y ) {
-            submap *source_submap = MAPBUFFER.lookup_submap( source_base + point( x, y ) );
+            submap *source_submap = rt->submaps()->lookup_submap( source_base + point( x, y ) );
             if( source_submap == nullptr ) {
                 throw std::invalid_argument(
                     "services.world.schedule_location_copy source OMT "
@@ -470,8 +487,9 @@ sol::table schedule_world_location_copy(
     }
     get_avatar().translocators.copy_translocator(
         source, destination );
-    reality_bubble().invalidate_map_cache(
-        destination.z() );
+    if( map *bubble = resolve_bubble_map( rt ) ) {
+        bubble->invalidate_map_cache( destination.z() );
+    }
     sol::table value = state.create_table();
     value["source"] = script_tripoint_coord::from_native(
                           coords::origin::abs,

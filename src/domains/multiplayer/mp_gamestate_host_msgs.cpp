@@ -51,6 +51,7 @@
 #include "mp_pickup.h"
 #include "mp_log.h"
 #include "sim/vehicles/vehicle_ops.h"
+#include "sim/world/world_runtime.h"
 
 #include "mp_queue.h"
 
@@ -229,7 +230,9 @@ void host_broadcast_post_action()
 
 void process_mp_events()
 {
-    if( mp_session().refreshing_regions || ( is_hosting() && &get_map() != &reality_bubble() ) ) {
+    map &here = get_map();
+    if( mp_session().refreshing_regions ||
+        ( is_hosting() && here.world() != nullptr && !here.is_reality_bubble() ) ) {
         return;
     }
     // Menu and CLI hosting both start on the first world turn, after the

@@ -71,20 +71,24 @@
 #include "input_replay.h"
 #include "json.h"
 #include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
+#include "mapbuffer.h"
 #include "mapsharing.h"
 #include "memory_fast.h"
 #include "mod_manager.h"
 #include "options.h"
 #include "ordered_static_globals.h"
 #include "output.h"
+#include "overmapbuffer.h"
 #include "path_info.h"
 #include "rng.h"
 #include "system_locale.h"
 #include "translations.h"
 #include "type_id.h"
+#include "worldfactory.h"
 #define MP_ENABLED
 #include "mp_server.h"
 #include "mp_gamestate.h"
@@ -1349,7 +1353,8 @@ int main( int argc, const char *argv[] )
         }
     }
 
-    g = std::make_unique<game>();
+    world_generator = std::make_unique<worldfactory>();
+    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get() );
 
     // Multiplayer mode setup
 #ifdef MP_ENABLED

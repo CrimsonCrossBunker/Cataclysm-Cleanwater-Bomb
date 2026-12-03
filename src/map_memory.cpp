@@ -19,6 +19,7 @@
 #include "debug.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "json_loader.h"
 #include "map_memory.h"
@@ -28,6 +29,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "profiling.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -54,6 +56,12 @@ static cata_path find_mm_dir()
 static std::string find_region_filename( const tripoint &p )
 {
     return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
+}
+
+static bool world_compression_enabled()
+{
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    return cur != nullptr && cur->has_compression_enabled();
 }
 
 namespace
@@ -429,7 +437,7 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
 
     try {
 
-        if( !private_store && world_generator->active_world->has_compression_enabled() ) {
+        if( !private_store && world_compression_enabled() ) {
             if( !reader ) {
                 reader = zzip_stack::load( mm_dir.get_unrelative_path(),
                                            ( PATH_INFO::world_base_save_path() / "mmr.dict" ).get_unrelative_path() );
@@ -534,7 +542,7 @@ bool map_memory::save( const tripoint_abs_ms &pos )
     if( !assure_dir_exist( dirname ) ) {
         return false;
     }
-    const bool compressed = !private_store && world_generator->active_world->has_compression_enabled();
+    const bool compressed = !private_store && world_compression_enabled();
 
     clear_cache();
 

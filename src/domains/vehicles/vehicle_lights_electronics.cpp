@@ -63,6 +63,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "item_components.h"
@@ -93,6 +94,7 @@
 #include "recipe.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "submap.h"
@@ -134,7 +136,9 @@ vehicle *vehicle::find_vehicle( const map &here, const tripoint_abs_ms &where )
     point_sm_ms_ib veh_in_sm;
     tripoint_abs_sm veh_sm;
     std::tie( veh_sm, veh_in_sm ) = project_remain < coords::sm > ( where );
-    const submap *sm = MAPBUFFER.lookup_submap( veh_sm );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    const submap *sm = mb != nullptr ? mb->lookup_submap( veh_sm ) : nullptr;
     if( sm == nullptr ) {
         return nullptr;
     }
@@ -176,7 +180,9 @@ vehicle *vehicle::find_vehicle_using_parts( const map &here,  const tripoint_abs
     }
     // Nope. Load up its submap...
     const tripoint_abs_sm veh_sm = project_to < coords::sm > ( where );
-    const submap *sm = MAPBUFFER.lookup_submap( veh_sm );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
+                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    const submap *sm = mb != nullptr ? mb->lookup_submap( veh_sm ) : nullptr;
     if( sm == nullptr ) {
         return nullptr;
     }

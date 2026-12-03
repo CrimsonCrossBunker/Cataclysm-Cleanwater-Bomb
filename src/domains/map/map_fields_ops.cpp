@@ -261,7 +261,7 @@ bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int
 
     if( hit_player ) {
         Character &player_character = get_player_character();
-        if( g != nullptr && this == &reality_bubble() && p == player_character.pos_bub() ) {
+        if( g != nullptr && is_reality_bubble() && p == player_character.pos_bub() ) {
             //Hit the player with the field if it spawned on top of them.
             ccb::domains::maps::creature_in_field( *this,  player_character );
         }

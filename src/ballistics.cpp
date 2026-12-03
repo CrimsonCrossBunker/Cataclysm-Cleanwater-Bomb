@@ -40,6 +40,7 @@
 #include "ranged.h"
 #include "rng.h"
 #include "sim/combat/combat_pipeline.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "translations.h"
 #include "trap.h"
@@ -87,6 +88,18 @@ static const damage_type_id damage_stab( "stab" );
 static const itype_id itype_glass_shard( "glass_shard" );
 
 static const json_character_flag json_flag_HARDTOHIT( "HARDTOHIT" );
+
+static const map &resolve_bubble_map( const map *here )
+{
+    if( here != nullptr && here->world() != nullptr ) {
+        return here->bubble_map();
+    }
+    if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
+        return *bubble;
+    }
+    return *here;
+}
+
 static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &attack,
                                       projectile &proj_arg, bool is_thrown )
 {
@@ -112,7 +125,7 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
         // TODO: Non-glass breaking
         // TODO: Wine glass breaking vs. entire sheet of glass breaking
         // TODO: Refine logic to allow for overlapping maps.
-        if( here == &reality_bubble() ) {
+        if( here->is_reality_bubble() ) {
             sounds::sound( pt, 16, sounds::sound_t::combat, _( "glass breaking!" ), false, "bullet_hit",
                            "hit_glass" );
         }
@@ -132,7 +145,8 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
 
     if( effects.count( ammo_effect_BURST ) ) {
         // Drop the contents, not the thrown item.
-        add_msg_if_player_sees( reality_bubble().get_bub( here->get_abs( pt ) ), _( "The %s bursts!" ),
+        const map &bubble_map = resolve_bubble_map( here );
+        add_msg_if_player_sees( bubble_map.get_bub( here->get_abs( pt ) ), _( "The %s bursts!" ),
                                 drop_item.tname() );
 
         // copies the drop item to spill the contents
@@ -484,8 +498,9 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
         ctx.range = trig_dist( source, ctx.target );
         ctx.extend_to_range = ctx.range;
 
-        if( reality_bubble().inbounds( here->get_abs( ctx.target ) ) ) {
-            const tripoint_bub_ms bub_target = reality_bubble().get_bub( here->get_abs( ctx.target ) );
+        const map &bubble_map = resolve_bubble_map( here );
+        if( bubble_map.inbounds( here->get_abs( ctx.target ) ) ) {
+            const tripoint_bub_ms bub_target = bubble_map.get_bub( here->get_abs( ctx.target ) );
             sfx::play_variant_sound( "bullet_hit", "hit_wall", sfx::get_heard_volume( bub_target ),
                                      sfx::get_heard_angle( bub_target ) );
         }
@@ -590,7 +605,7 @@ void resolve_projectile_creature_hit( const ballistics_shot_context &ctx,
             ccb::domains::maps::add_splatter_trail( *here, blood_type, tp, dest );
         }
     }
-    if( here == &reality_bubble() ) {
+    if( here->is_reality_bubble() ) {
         sfx::do_projectile_hit( *attack.last_hit_critter );
     }
     if( proj.proj_effects.count( ammo_effect_EXCESS_PEN ) &&
@@ -624,7 +639,7 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
         } else {
             ccb::sim::session::draw_bullet_line( t_wc, ctx.bullet, ctx.custom_bullet_sprite );
         }
-    } else if( ctx.async_anim && !ctx.do_draw_line && here == &reality_bubble() ) {
+    } else if( ctx.async_anim && !ctx.do_draw_line && here->is_reality_bubble() ) {
         const size_t draw_len = std::min( traj_len, stop_idx );
         const size_t end_idx = std::min( t_copy.size(), draw_len + 1 );
         if( end_idx > 1 ) {
@@ -637,7 +652,7 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
         }
     }
 
-    if( ctx.do_animation && !wp_attack.is_thrown && here == &reality_bubble() ) {
+    if( ctx.do_animation && !wp_attack.is_thrown && here->is_reality_bubble() ) {
         const bool energy_beam = proj.proj_effects.count( ammo_effect_LASER ) > 0 ||
                                  proj.proj_effects.count( ammo_effect_PLASMA ) > 0 ||
                                  proj.proj_effects.count( ammo_effect_LIGHTNING ) > 0;
@@ -826,7 +841,7 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
         }
         if( first && ctx.do_animation && !ctx.do_draw_line && !ctx.async_anim ) {
             if( projectile_skip_current_frame >= projectile_skip_calculation ) {
-                if( here == &reality_bubble() ) {
+                if( here->is_reality_bubble() ) {
                     std::vector<ccb::protocol::world_coord> traj_wc;
                     traj_wc.reserve( ctx.trajectory.size() );
                     for( const tripoint_bub_ms &pt : ctx.trajectory ) {
@@ -908,7 +923,7 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
         attack.targets_hit[&z].first += 0;
         add_msg( _( "The attack bounced to %s!" ), z.get_name() );
         projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
-        if( here == &reality_bubble() ) {
+        if( here->is_reality_bubble() ) {
             sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",
                                      sfx::get_heard_volume( z.pos_bub() ),
                                      sfx::get_heard_angle( z.pos_bub() ) );

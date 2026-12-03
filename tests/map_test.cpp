@@ -164,6 +164,7 @@ TEST_CASE( "map_bounds_checking" )
     // inelegant solution.
     clear_map_without_vision();
     map m;
+    m.bind_world( &g->runtime() );
     tripoint_abs_sm point_away_from_real_map( get_map().get_abs_sub() + point( MAPSIZE_X, 0 ) );
     m.load( point_away_from_real_map, false );
     for( int x = -1; x <= MAPSIZE_X; ++x ) {
@@ -235,7 +236,7 @@ TEST_CASE( "tinymap_bounds_checking" )
     // work around the problem we clear the map of vehicles, but this is an
     // inelegant solution.
     clear_map_without_vision();
-    tinymap m;
+    tinymap m( &g->runtime() );
     tripoint_abs_sm point_away_from_real_map( get_map().get_abs_sub() + point( MAPSIZE_X, 0 ) );
     m.load( project_to<coords::omt>( point_away_from_real_map + point::east ),
             false ); // Add submap to ensure to OMT lies beyond the reality bubble

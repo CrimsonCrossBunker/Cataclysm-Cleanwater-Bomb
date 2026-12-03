@@ -354,12 +354,21 @@ shared_ptr_fast<npc> overmap::find_npc_by_unique_id( const std::string &id ) con
 
 void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
 {
+    const auto bind_added_camp = [this]( basecamp & target ) {
+        if( world() != nullptr ) {
+            target.bind_world( world() );
+        } else if( target.world() == nullptr && g != nullptr ) {
+            target.bind_world( &g->runtime() );
+        }
+    };
     const auto inserted = camps.emplace( p, camp );
     if( inserted.second ) {
+        bind_added_camp( inserted.first->second );
         ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
         return;
     }
     if( inserted.first->second.platform_id() == camp.platform_id() ) {
+        bind_added_camp( inserted.first->second );
         return;
     }
     std::string removal_error;
@@ -371,6 +380,7 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     }
     ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( inserted.first->second );
     inserted.first->second = camp;
+    bind_added_camp( inserted.first->second );
     ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
 }
 

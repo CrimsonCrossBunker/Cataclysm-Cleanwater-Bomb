@@ -453,7 +453,7 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
             }
         }
 
-        tinymap target;
+        tinymap target( world() ? world() : &g->runtime() );
         target.load( where, false );
         int mismatch_tiles = 0;
         const tripoint_omt_ms mapmin{ 0, 0, where.z() };

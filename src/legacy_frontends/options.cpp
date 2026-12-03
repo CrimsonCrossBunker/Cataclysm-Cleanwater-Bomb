@@ -49,6 +49,7 @@
 #include "ui_profile.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
 
 #if defined(TILES)
@@ -3450,7 +3451,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
 
     options_container OPTIONS_OLD = OPTIONS;
     options_container WOPTIONS_OLD = ACTIVE_WORLD_OPTIONS;
-    if( world_generator->active_world == nullptr ) {
+    if( world_generator->current_world == nullptr ) {
         ingame = false;
     }
 
@@ -4138,8 +4139,8 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
 
             save();
             if( ingame && world_options_changed ) {
-                world_generator->active_world->WORLD_OPTIONS = ACTIVE_WORLD_OPTIONS;
-                world_generator->active_world->save();
+                world_generator->current_world->WORLD_OPTIONS = ACTIVE_WORLD_OPTIONS;
+                world_generator->current_world->save();
             }
 #if defined(__ANDROID__)
             android_apply_system_ui_mode();

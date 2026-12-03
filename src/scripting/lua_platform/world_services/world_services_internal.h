@@ -65,6 +65,7 @@ extern "C" {
 #include "path_info.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "teleport.h"
 #include "type_id.h"

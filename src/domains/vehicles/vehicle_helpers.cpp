@@ -64,6 +64,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "item_components.h"
@@ -94,6 +95,7 @@
 #include "recipe.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "submap.h"
@@ -172,7 +174,8 @@ bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos )
     tripoint_abs_sm smp;
     point_sm_ms_ib p;
     std::tie( smp, p ) = project_remain < coords::sm > ( real_global_pos );
-    const submap *sm = MAPBUFFER.lookup_submap( smp );
+    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    const submap *sm = mb != nullptr ? mb->lookup_submap( smp ) : nullptr;
     if( sm == nullptr ) {
         debugmsg( "is_sm_tile_over_water(): couldn't find submap %s", smp.to_string() );
         return false;
@@ -192,7 +195,8 @@ bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos )
     tripoint_abs_sm smp;
     point_sm_ms_ib p;
     std::tie( smp, p ) = project_remain < coords::sm > ( real_global_pos );
-    const submap *sm = MAPBUFFER.lookup_submap( smp );
+    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    const submap *sm = mb != nullptr ? mb->lookup_submap( smp ) : nullptr;
     if( sm == nullptr ) {
         debugmsg( "is_sm_tile_outside(): couldn't find submap %s", smp.to_string() );
         return false;

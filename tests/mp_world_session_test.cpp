@@ -41,6 +41,7 @@
 #include "player_helpers.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include <algorithm>
 #include <filesystem>
@@ -1137,7 +1138,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
 {
     cata_mp::mp_on_world_exit();
     const std::string world_name = "room_switch";
-    const restore_on_out_of_scope restore_world( world_generator->active_world );
+    const restore_on_out_of_scope restore_world( world_generator->current_world );
     const restore_on_out_of_scope restore_last_world( world_generator->last_world_name );
     const restore_on_out_of_scope restore_last_character( world_generator->last_character_name );
     const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
@@ -1145,7 +1146,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     const auto save_root = PATH_INFO::world_base_save_path() / "room_switch";
     REQUIRE( std::filesystem::create_directory( save_root.get_unrelative_path() ) );
     const std::string savedir = PATH_INFO::savedir();
-    WORLD *const previous_world = world_generator->active_world;
+    WORLD *const previous_world = world_generator->current_world;
     const on_out_of_scope cleanup( [&]() {
         cata_mp::mp_on_world_exit();
         world_generator->set_active_world( previous_world );

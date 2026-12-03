@@ -452,6 +452,14 @@ class vehicle
         static bool is_auto_cookable( const item &it );
         static void finish_auto_cooked_item( item &it, const islot_comestible &comest );
         static bool advance_auto_cooker_item_once( item &it, int energy_per_turn_kj );
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+    private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 #include "domains/vehicles/vehicle_remove_part_handler.h"

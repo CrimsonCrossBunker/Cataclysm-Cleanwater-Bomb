@@ -130,6 +130,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -147,7 +148,7 @@ namespace
 {
 
 tripoint_abs_omt find_starting_omt(
-    avatar &u, const start_location &start_loc, overmapbuffer &omb,
+    avatar &u, const start_location &start_loc, overmapbuffer &omb, mapbuffer &mb,
     std::unordered_map<std::string, std::string> &associated_parameters )
 {
 #ifdef MP_ENABLED
@@ -182,7 +183,7 @@ tripoint_abs_omt find_starting_omt(
             associated_parameters = ret.second;
         }
         if( omtstart.is_invalid() ) {
-            MAPBUFFER.clear();
+            mb.clear();
             omb.clear();
             omb.init_region_layout();
 
@@ -219,7 +220,8 @@ void prepare_starting_map_and_player(
     gm.load_map( lev, /*pump_events=*/true );
 
     start_loc.place_player( world.u, omtstart );
-    if( !world.weather.climate_origin && world_generator->active_world->world_saves.empty() ) {
+    WORLD *cur = gm.runtime().current_world();
+    if( !world.weather.climate_origin && cur != nullptr && cur->world_saves.empty() ) {
         world.weather.climate_origin = world.u.pos_abs().xy();
     }
     world.weather.update_solar_location();
@@ -483,7 +485,7 @@ bool game::start_game()
                                       sim_world().u.identity().start_location.obj();
     std::unordered_map<std::string, std::string> associated_parameters;
     const tripoint_abs_omt omtstart = find_starting_omt( sim_world().u, start_loc, omb,
-                                      associated_parameters );
+                                      *runtime().submaps(), associated_parameters );
     if( omtstart.is_invalid() ) {
         return false;
     }
@@ -550,7 +552,9 @@ vehicle *game::place_vehicle_nearby(
     class vehicle_spawn_map : public map
     {
         public:
-            explicit vehicle_spawn_map( int size ) : map( size, false ) {}
+            explicit vehicle_spawn_map( int size, ccb::sim::WorldRuntime *w ) : map( size, false ) {
+                bind_world( w );
+            }
     };
     if( search_types.empty() ) {
         const vehicle &veh = *id->blueprint;
@@ -574,7 +578,7 @@ vehicle *game::place_vehicle_nearby(
         const tripoint_abs_omt omt_origin( origin, 0 );
         for( const tripoint_abs_omt &goal : overmap_buffer.find_all( omt_origin, find_params ) ) {
             // try place vehicle there.
-            vehicle_spawn_map target_map( map_size );
+            vehicle_spawn_map target_map( map_size, &runtime() );
             const int offset = map_size / 2 - 1;
             target_map.load( project_to<coords::sm>( goal ) - tripoint( offset, offset, 0 ), false );
             // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.

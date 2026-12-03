@@ -3,6 +3,7 @@
 #include "cata_catch.h"
 #include "city.h"
 #include "coordinates.h"
+#include "game.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "omdata.h"
@@ -55,7 +56,7 @@ TEST_CASE( "nest_conditional_placement", "[map][nest]" )
         REQUIRE( mutable_placed_successfully );
     }
 
-    tinymap tm;
+    tinymap tm( &g->runtime() );
     tm.load( tinymap_point, false );
 
     //The y0 row has conditions that should result in t_linoleum_white being placed while the y1 row has conditions that should always fail to place t_linoleum_white

@@ -23,6 +23,7 @@
 #include "character.h"
 #include "color.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map.h"
@@ -31,6 +32,7 @@
 #include "mp_queue.h"
 #include "npc.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "type_id.h"
 
@@ -175,7 +177,7 @@ npc *mp_remote_actor( cata_mp::remote_player_session &recipient )
 
 map &remote_actor_map( const cata_mp::remote_player_session &recipient, const npc &actor )
 {
-    map &primary = reality_bubble();
+    map &primary = actor.world() != nullptr ? actor.bubble_map() : g->sim_world().m;
     if( const cata_mp::resident_region *region = mp_session().find_region(
             recipient.credentials.id ) ) {
         if( region->terrain->has_loaded_submap( actor.pos_abs_sm() ) ) {
@@ -188,7 +190,7 @@ map &remote_actor_map( const cata_mp::remote_player_session &recipient, const np
 map &recipient_map( cata_mp::remote_player_session &recipient )
 {
     const npc *const actor = mp_remote_actor( recipient );
-    return actor ? remote_actor_map( recipient, *actor ) : reality_bubble();
+    return actor ? remote_actor_map( recipient, *actor ) : g->sim_world().m;
 }
 
 const cata_mp::peer_observation &mp_partner_observation( character_id target )

@@ -12,6 +12,7 @@
 #include "current_map.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
 #include "iexamine.h"
 #include "item_location.h"
 #include "itype.h"
@@ -100,7 +101,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     //Now we need to find how many free plots we have to plant in...
     const tripoint_abs_omt site = overmap_buffer.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
-    tinymap bay;
+    tinymap bay( &g->runtime() );
     bay.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
 
@@ -281,7 +282,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
     //First we need a list of plants that can be harvested...
     const tripoint_abs_omt site = overmap_buffer.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
-    tinymap bay;
+    tinymap bay( &g->runtime() );
     std::vector<itype_id> seed_types;
     std::vector<itype_id> plant_types;
     std::vector<std::string> plant_names;

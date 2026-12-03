@@ -80,6 +80,7 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -121,6 +122,7 @@
 #include "riding_config.h"
 #include "rng.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "sounds.h"
 #include "stomach.h"
@@ -175,13 +177,16 @@ static const skill_id skill_pistol( "pistol" );
 static const skill_id skill_throw( "throw" );
 static const std::set<material_id> ferric = { material_iron, material_steel, material_budget_steel, material_ch_steel, material_hc_steel, material_lc_steel, material_mc_steel, material_qt_steel, material_budget_steel_chain, material_ch_steel_chain, material_hc_steel_chain, material_lc_steel_chain, material_mc_steel_chain, material_qt_steel_chain, material_copper_nickel };
 
-static bool fcl_mod_is_active()
+static bool fcl_mod_is_active( const Character &who )
 {
-    return world_generator && world_generator->active_world &&
-           std::find( world_generator->active_world->active_mod_order.begin(),
-                      world_generator->active_world->active_mod_order.end(),
+    ccb::sim::WorldRuntime *rt = who.world() != nullptr ? who.world() :
+                                 ( g != nullptr ? &g->runtime() : nullptr );
+    WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
+    return cur != nullptr &&
+           std::find( cur->active_mod_order.begin(),
+                      cur->active_mod_order.end(),
                       MOD_INFORMATION_catalegacy_future ) !=
-           world_generator->active_world->active_mod_order.end();
+           cur->active_mod_order.end();
 }
 
 
@@ -540,7 +545,7 @@ int ccb::domains::character::throw_range( const Character &char_self,  const ite
     float range_multiplier = 3.0f;
     if( do_railgun ) {
         const item_location wielded = char_self.get_wielded_item();
-        const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
+        const bool has_railgun_throw_multiplier = fcl_mod_is_active( char_self ) &&
             flag_RAILGUN_THROW_MULTIPLIER.is_valid();
         if( has_railgun_throw_multiplier && wielded &&
             wielded->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
@@ -577,7 +582,7 @@ static float throw_bonus_with_mods( const Character &thrower, const item &thrown
 {
     const item_location wielded = thrower.get_wielded_item();
     const float skill = thrower.get_skill_level( skill_throw );
-    const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
+    const bool has_railgun_throw_multiplier = fcl_mod_is_active( thrower ) &&
         flag_RAILGUN_THROW_MULTIPLIER.is_valid();
     float base = 1.0f;
     if( wielded &&
@@ -609,7 +614,7 @@ static float throw_bonus_with_mods( const Character &thrower, const item &thrown
 
 bool ccb::domains::character::is_fcl_railgun_throw( const Character &char_self,  const item &thrown )
 {
-    if( !fcl_mod_is_active() || !ccb::domains::character::has_active_bionic( char_self,  fcl_bio_railgun ) ||
+    if( !fcl_mod_is_active( char_self ) || !ccb::domains::character::has_active_bionic( char_self,  fcl_bio_railgun ) ||
         !ccb::domains::items::made_of_any( thrown,  ferric ) ) {
         return false;
     }

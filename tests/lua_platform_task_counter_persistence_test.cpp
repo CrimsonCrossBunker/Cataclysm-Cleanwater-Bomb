@@ -6,11 +6,14 @@
 #include <initializer_list>
 #include "cata_path.h"
 #include "calendar.h"
+#include "game.h"
 #include "lua_platform_state.h"
 #include "lua_platform_bindings_coords.h"
 #include <variant>
 #include "lua_platform_runtime_internal.h"
 #include "path_info.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include <cata_scope_helpers.h>
 #include "flexbuffer_json.h"
@@ -35,17 +38,19 @@ TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "task_counter_persistence" );
     sol::state old_lua;
     sol::state new_lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const auto install = []( sol::state & lua ) {
         const std::shared_ptr<platform::runtime> owner = platform::make_runtime(
@@ -121,16 +126,18 @@ TEST_CASE( "lua_platform_preserves_absent_mod_task_counters_and_reads_legacy_rec
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "orphan_task_counter" );
     sol::state lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     const cata_path saved = isolated_world.folder_path() / "lua_platform_world.json";
     std::string source;
@@ -169,18 +176,20 @@ TEST_CASE( "lua_platform_null_payload_and_world_state_survive_runtime_reload",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "null_payload_persistence" );
     sol::state old_lua;
     sol::state new_lua;
     restore_on_out_of_scope restore_turn( calendar::turn );
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     int calls = 0;
     const auto install = [&calls]( sol::state & lua ) {
@@ -257,16 +266,18 @@ TEST_CASE( "lua_platform_nil_task_payload_preserves_metadata_and_save_scope",
     REQUIRE( world_generator != nullptr );
     const platform_lua_test_directory temporary;
     const std::string old_savedir = PATH_INFO::savedir();
-    WORLD *old_world = world_generator->active_world;
+    WORLD *old_world = world_generator->current_world;
     WORLD isolated_world( "nil_task_payload" );
     sol::state lua;
     const on_out_of_scope cleanup( [&]() {
         platform::clear_active_runtimes();
-        world_generator->active_world = old_world;
+        world_generator->current_world = old_world;
+        g->runtime().set_current_world( old_world );
         PATH_INFO::set_savedir( old_savedir );
     } );
     PATH_INFO::set_savedir( temporary.root.string() + "/" );
-    world_generator->active_world = &isolated_world;
+    world_generator->current_world = &isolated_world;
+    g->runtime().set_current_world( &isolated_world );
     REQUIRE( std::filesystem::create_directory( isolated_world.folder_path().get_unrelative_path() ) );
     lua.open_libraries( sol::lib::base );
     const std::shared_ptr<platform::runtime> owner = platform::make_runtime(

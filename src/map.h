@@ -64,6 +64,10 @@ namespace cata::lua_platform
 {
 class script_mapgen_context;
 } // namespace cata::lua_platform
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 struct map_draw_ui;
 class Character;
 class Creature;
@@ -71,17 +75,23 @@ class avatar;
 class basecamp;
 class character_id;
 class computer;
+class creature_tracker;
+class event_bus;
 class field;
 class field_entry;
 class item_location;
 class mapgendata;
 class map_simulation_regions;
+class mapbuffer;
 class monster;
+class overmapbuffer;
 class relic_procgen_data;
 class scent_map;
 class submap;
 class vehicle;
+class weather_manager;
 class zone_data;
+class zone_manager;
 struct fragment_cloud;
 struct partial_con;
 struct spawn_data;
@@ -624,34 +634,35 @@ class map
         level_cache &access_cache( int zlev );
         const level_cache &access_cache( int zlev ) const;
 
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+        map &bubble_map() const;
+        bool is_reality_bubble() const;
+        mapbuffer &submaps() const;
+        overmapbuffer &overmaps() const;
+        creature_tracker &creatures() const;
+        weather_manager &weather() const;
+        event_bus &events() const;
+        zone_manager &zones() const;
+
     private:
         ccb::sim::SubmapGridView<submap> grid_view_;
         ccb::domains::maps::MapIndexState indices_;
         ccb::domains::maps::MapCacheState cache_state_;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
-// The map the code is currently processing. It is currently (incorrectly) fixed at the
-// reality bubble, but will will have to be constantly adjusted to match the map that's
-// actually processed (so reality bubble coordinates on a mapgen map are actually referring
-// to that map rather than the reality bubble).
+// The map the code is currently processing. Scheduled for removal in WP6.1c.
 map &get_map();
-
-// The reality bubble map, for when you need it to e.g. determine whether the map
-// you're operating on is the reality bubble. This can be to process things differently
-// between mapgen and the reality bubble, determine whether to carry over map cache info,
-// determine whether to produce a sound, etc.
-// Note that if the game will support more than one reality bubble map for a longer period
-// than a single tick, this operation will have to be split into one for the active bubble
-// for sound etc. processing, and another one for accessing all bubbles for cache
-// synchronization purposes.
-map &reality_bubble();
 
 template < int SIZE, int MULTIPLIER >
 void shift_bitset_cache( std::bitset < SIZE *SIZE > &cache, const point_rel_sm &s );
 
 bool ter_furn_has_flag( const ter_t &ter, const furn_t &furn, ter_furn_flag flag );
-bool generate_uniform( const tripoint_abs_sm &p, const ter_str_id &ter );
-bool generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &terrain_type );
 
 #include "domains/map/tinymap.h"
 

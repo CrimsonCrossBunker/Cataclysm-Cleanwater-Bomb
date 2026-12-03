@@ -20,6 +20,7 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "core/map_fwd.h"
+#include "core/world_services_fwd.h"
 #include "craft_command.h"
 #include "game_constants.h"
 #include "item_components.h"
@@ -919,6 +920,12 @@ class basecamp
         void unload_camp_map();
         void set_owner( faction_id new_owner );
         faction_id get_owner();
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
     private:
         friend class basecamp_action_components;
 
@@ -968,6 +975,7 @@ class basecamp
         std::vector<std::vector<ui_mission_id>> temp_ui_mission_keys;   // NOLINT(cata-serialize)
         temp_crafting_inventory _inv; // NOLINT(cata-serialize)
         bool by_radio = false; // NOLINT(cata-serialize)
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 class basecamp_action_components

@@ -16,6 +16,8 @@
 #include "mapbuffer.h"
 #include "overmapbuffer.h"
 #include "submap.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include "avatar.h"
 #include "mapgen_helpers.h"
@@ -179,6 +181,7 @@ namespace
 class mapgen_context_map : public smallmap
 {
     public:
+        using smallmap::smallmap;
         void attach_origin( submap &sm ) {
             setsubmap( get_nonant( tripoint_rel_sm::zero ), &sm );
         }
@@ -191,7 +194,7 @@ TEST_CASE( "edits_after_map_generation_are_player_adjustments", "[mapgen][contex
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
         overmap_buffer.ter_set( tripoint_abs_omt( position.xy(), z ), oter_id( "solid_earth" ) );
     }
-    smallmap generated;
+    smallmap generated( &g->runtime() );
     generated.main_cleanup_override( false );
     on_out_of_scope cleanup( [&]() {
         generated.delete_unmerged_submaps();
@@ -216,19 +219,22 @@ TEST_CASE( "failed_generation_does_not_leave_map_in_generation_mode", "[mapgen][
     // grid entries. No production-only hook or throwing test generator is used.
     get_map() = map();
     MAPBUFFER.clear();
-    WORLD *active = world_generator->active_world;
+    WORLD *active = world_generator->current_world;
     on_out_of_scope restore( [&]() {
-        world_generator->active_world = active;
+        world_generator->current_world = active;
+        g->runtime().set_current_world( active );
         clear_overmaps();
     } );
     submap existing;
     existing.set_all_ter( ter_t_soil );
-    mapgen_context_map target;
+    mapgen_context_map target( &g->runtime() );
     target.main_cleanup_override( false );
-    world_generator->active_world = nullptr;
+    world_generator->current_world = nullptr;
+    g->runtime().set_current_world( nullptr );
     REQUIRE_THROWS_AS( target.generate( tripoint_abs_omt::zero, calendar::turn, true, false ),
                        std::logic_error );
-    world_generator->active_world = active;
+    world_generator->current_world = active;
+    g->runtime().set_current_world( active );
     target.attach_origin( existing );
     REQUIRE_FALSE( existing.player_adjusted_map );
     REQUIRE( target.cast_to_map()->ter_set( tripoint_bub_ms::zero, ter_t_floor ) );

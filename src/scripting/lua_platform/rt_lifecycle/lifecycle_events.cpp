@@ -213,6 +213,9 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( owner ) {
+            if( g ) {
+                owner->world_runtime = &g->runtime();
+            }
             get_avatar().identity().lua_character_state.migrate_legacy( owner->mod_id,
                     std::move( owner->character_state ) );
             owner->character_state.clear();

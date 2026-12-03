@@ -54,6 +54,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "simple_pathfinding.h"
 #include "string_formatter.h"
 #include "text.h"
@@ -135,6 +136,7 @@ overmap &overmapbuffer::get( const point_abs_om &p )
         }
 
         overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( p ) );
+        new_om.bind_world( world() );
         global_state.overmap_count++;
         new_om_ptr = &new_om;
         last_requested_overmap = &new_om;
@@ -155,6 +157,7 @@ void overmapbuffer::create_custom_overmap( const point_abs_om &p, overmap_specia
         }
     }
     overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( p ) );
+    new_om.bind_world( world() );
     global_state.overmap_count++;
     new_om.populate( specials );
 }
@@ -372,7 +375,10 @@ overmap *overmapbuffer::get_existing( const point_abs_om &p )
     const std::string terfilename = overmapbuffer::terrain_filename( p );
     const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
 
-    if( world_generator->active_world->has_compression_enabled() ) {
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
+    if( cur_world != nullptr && cur_world->has_compression_enabled() ) {
         assure_dir_exist( PATH_INFO::current_dimension_save_path() / zzip_overmap_directory );
         path = PATH_INFO::current_dimension_save_path() / zzip_overmap_directory / terfilename_path
                +
@@ -933,7 +939,16 @@ void overmapbuffer::add_camp( const basecamp &camp )
 {
     const point_abs_omt omt = camp.camp_omt_pos().xy();
     const overmap_with_local_coords om_loc = get_om_global( omt );
-    om_loc.om->add_camp( omt, camp );
+    basecamp bound_camp( camp );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : om_loc.om->world();
+    if( bound_camp.world() == nullptr && rt != nullptr ) {
+        bound_camp.bind_world( rt );
+    }
+    om_loc.om->add_camp( omt, bound_camp );
+    if( std::optional<basecamp *> stored = om_loc.om->find_camp( omt );
+        stored && ( *stored )->world() == nullptr && rt != nullptr ) {
+        ( *stored )->bind_world( rt );
+    }
 }
 
 om_vision_level overmapbuffer::seen( const tripoint_abs_omt &p )

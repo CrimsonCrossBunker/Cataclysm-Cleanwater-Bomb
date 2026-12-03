@@ -1,6 +1,7 @@
 #include "explosion.h"
 #include "sim/combat/combat_pipeline.h"
 #include "sim/session/viewport_presentation_port.h" // IWYU pragma: associated
+#include "sim/world/world_runtime.h"
 #include "fragment_cloud.h" // IWYU pragma: associated
 
 #include <safe_reference.h>
@@ -144,6 +145,17 @@ static constexpr float MIN_FRAGMENT_DENSITY = 0.001f;
 
 namespace
 {
+map *resolve_bubble_map( const map *m, const Creature *critter = nullptr )
+{
+    if( m != nullptr && m->world() != nullptr ) {
+        return &m->bubble_map();
+    }
+    if( critter != nullptr && critter->world() != nullptr ) {
+        return &critter->bubble_map();
+    }
+    return g ? g->runtime().primary_map() : nullptr;
+}
+
 //reads shrapnel data as object or int
 class shrapnel_reader : public generic_typed_reader<shrapnel_reader>
 {
@@ -296,7 +308,8 @@ static void render_blast_visuals( map *m, const tripoint_bub_ms &p, const float 
                                   const std::map<tripoint_bub_ms, float> &dist_map,
                                   const explosion_light_str_id &light_effect )
 {
-    map &bubble_map = reality_bubble();
+    map *bubble_ptr = resolve_bubble_map( m );
+    map &bubble_map = bubble_ptr != nullptr ? *bubble_ptr : *m;
     if( !bubble_map.inbounds( m->get_abs( p ) ) ) {
         return;
     }
@@ -318,7 +331,9 @@ static void render_blast_visuals( map *m, const tripoint_bub_ms &p, const float 
 static void apply_blast_character_damage( Character &pl, Creature *mutable_source,
         const tripoint_abs_ms &pt_abs, const float force )
 {
-    if( reality_bubble().inbounds( pt_abs ) ) {
+    const map *bubble_map = pl.world() ? &pl.bubble_map() :
+                            resolve_bubble_map( nullptr, mutable_source );
+    if( bubble_map != nullptr && bubble_map->inbounds( pt_abs ) ) {
         pl.add_msg_player_or_npc( m_bad, _( "You're caught in the explosion!" ),
                                   _( "<npcname> is caught in the explosion!" ) );
     }
@@ -499,7 +514,8 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
                 }
             }
             auto it = frag.targets_hit[critter];
-            if( reality_bubble().inbounds(
+            const map *bubble_map = resolve_bubble_map( m, critter );
+            if( bubble_map != nullptr && bubble_map->inbounds(
                     abs_target ) ) { // Only report on critters in the reality bubble. Should probably be only for visible critters...
                 multi_projectile_hit_message( critter, it.first, it.second, n_gettext( "bomb fragment",
                                               "bomb fragments", it.first ) );
@@ -578,7 +594,8 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
         } );
     }
 
-    map &bubble_map = reality_bubble();
+    map *bubble_ptr = resolve_bubble_map( m );
+    map &bubble_map = bubble_ptr != nullptr ? *bubble_ptr : *m;
 
     if( bubble_map.inbounds( m->get_abs( p ) ) ) {
         tripoint_bub_ms bubble_pos = bubble_map.get_bub( m->get_abs( p ) );
@@ -1060,7 +1077,7 @@ void process_explosions()
 
     for( const queued_explosion &ex : explosions_copy ) {
         const int safe_range = ex.data.safe_range();
-        map &primary = reality_bubble();
+        map &primary = *resolve_bubble_map( &get_map() );
         const auto &session = g->multiplayer_session();
         const tripoint_abs_sm center = project_to<coords::sm>( ex.pos );
         map &terrain = session.has_regions() ? session.map_for( primary, center ) : primary;
@@ -1069,6 +1086,7 @@ void process_explosions()
         if( local.x() - safe_range < 0 || local.x() + safe_range > MAPSIZE_X ||
             local.y() - safe_range < 0 || local.y() + safe_range > MAPSIZE_Y ) {
             map m;
+            m.bind_world( primary.world() ? primary.world() : &g->runtime() );
             const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
             // Create a map centered around the explosion point to allow an explosion with a radius of up to 5 submaps
             // to be created without being cut off by the map's boundary. That also means there is no need for the map

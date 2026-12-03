@@ -2,6 +2,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -148,7 +149,7 @@ void map_add_item( item &it, tripoint_abs_ms target_pos )
     if( here.inbounds( target_pos ) ) {
         here.add_item_or_charges( here.get_bub( target_pos ), it );
     } else {
-        tinymap target_bay;
+        tinymap target_bay( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
         target_bay.load( project_to < coords::omt > ( target_pos ), false );
         // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
         swap_map swap( *target_bay.cast_to_map() );

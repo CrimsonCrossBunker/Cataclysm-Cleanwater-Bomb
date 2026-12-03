@@ -49,6 +49,7 @@
 #include "filesystem.h"
 #include "inventory.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "map_simulation_regions.h"
 #include "monster.h"
 #include "npc_opinion.h"
@@ -467,7 +468,7 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     }
 
     avatar &u = get_avatar();
-    map &primary = reality_bubble();
+    map &primary = u.world() != nullptr ? u.bubble_map() : *g->runtime().primary_map();
     bool saved_in_current_dimension = false;
     shared_ptr_fast<npc> remote =
         build_remote_player_actor( u, saved, initial, saved_in_current_dimension );
@@ -604,12 +605,12 @@ using namespace ccb::internal::mp_split;
 
 void mp_cleanup_stale_npcs_after_load()
 {
-    if( is_client_mode() || mp_session().stale_proxy_cleanup_done || !world_generator ||
-        !world_generator->active_world ) {
+    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    if( is_client_mode() || mp_session().stale_proxy_cleanup_done || cur == nullptr ) {
         return;
     }
 
-    const std::string &worldname = world_generator->active_world->world_name;
+    const std::string &worldname = cur->world_name;
     if( worldname.empty() || !mp_world_has_history( worldname ) ) {
         // A world with no co-op marker or legacy MP state cannot contain one of
         // our saved proxy NPCs.  Latch the migration for this load without

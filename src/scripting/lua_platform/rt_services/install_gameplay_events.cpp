@@ -32,6 +32,7 @@
 #include "mod_id_compat.h"
 #include "options.h"
 #include "path_info.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 // Supplies enum_traits<cardinal_direction> for string_to_enum_optional.
 #include "widget.h" // IWYU pragma: keep
@@ -135,8 +136,21 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
                             const service_install_context &ctx )
 {
     const auto &require_read = ctx.require_read;
+    const std::weak_ptr<runtime> weak = ctx.weak;
+    const auto resolve_current_world = [weak]() -> const WORLD * {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        ccb::sim::WorldRuntime *rt = ( owner && owner->world_runtime != nullptr ) ?
+                                     owner->world_runtime : ( g ? &g->runtime() : nullptr );
+        if( rt == nullptr ) {
+            return nullptr;
+        }
+        if( rt->current_world() != nullptr ) {
+            return rt->current_world();
+        }
+        return rt->worlds() != nullptr ? rt->worlds()->current_world : nullptr;
+    };
     sol::table mods = lua.create_table();
-    mods.set_function( "is_loaded", [require_read]( const std::string & id ) {
+    mods.set_function( "is_loaded", [require_read, resolve_current_world]( const std::string & id ) {
         require_read();
         if( id.empty() || id.size() > 256 || id.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
@@ -145,38 +159,40 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
         if( find_active_runtime( id ) ) {
             return true;
         }
-        if( !world_generator || world_generator->active_world == nullptr ) {
+        const WORLD *cur_world = resolve_current_world();
+        if( cur_world == nullptr ) {
             return false;
         }
         const mod_id requested = canonical_mod_id( mod_id( id ) );
-        const std::vector<mod_id> &order = world_generator->active_world->active_mod_order;
+        const std::vector<mod_id> &order = cur_world->active_mod_order;
         return std::find( order.begin(), order.end(), requested ) != order.end();
     } );
-    mods.set_function( "is_active_in_world", [require_read]( const std::string & id ) {
+    mods.set_function( "is_active_in_world", [require_read, resolve_current_world]( const std::string & id ) {
         require_read();
         if( id.empty() || id.size() > 256 || id.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
                 "services.gameplay.mods.is_active_in_world requires a bounded non-empty "
                 "Mod id" );
         }
-        if( !world_generator || world_generator->active_world == nullptr ) {
+        const WORLD *cur_world = resolve_current_world();
+        if( cur_world == nullptr ) {
             return false;
         }
         return mod_id_is_in_active_order(
-                   mod_id( id ), world_generator->active_world->active_mod_order );
+                   mod_id( id ), cur_world->active_mod_order );
     } );
-    mods.set_function( "load_order", [require_read]( const std::string & id ) {
+    mods.set_function( "load_order", [require_read, resolve_current_world]( const std::string & id ) {
         require_read();
         if( id.empty() || id.size() > 256 || id.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
                 "services.gameplay.mods.load_order requires a bounded non-empty Mod id" );
         }
-        if( !world_generator || world_generator->active_world == nullptr ) {
+        const WORLD *cur_world = resolve_current_world();
+        if( cur_world == nullptr ) {
             return -1;
         }
         const mod_id requested = canonical_mod_id( mod_id( id ) );
-        const std::vector<mod_id> &order =
-            world_generator->active_world->active_mod_order;
+        const std::vector<mod_id> &order = cur_world->active_mod_order;
         const auto found = std::find(
                                order.begin(), order.end(), requested );
         return found == order.end() ? -1 :

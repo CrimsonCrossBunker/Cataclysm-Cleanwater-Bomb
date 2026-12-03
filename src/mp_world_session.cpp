@@ -97,6 +97,7 @@ resident_region &world_session::load_region( const game &owner, map &primary,
     }
     auto region = std::make_unique<resident_region>( owner, player );
     map &terrain = *region->terrain;
+    terrain.bind_world( primary.world() );
     const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
     // Shared submaps are already live and must not age twice.
     const map_simulation_regions loaded = simulation_regions( primary );

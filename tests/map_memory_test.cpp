@@ -43,6 +43,7 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 #include "zzip_stack.h"
 #include "domains/character/char_movement_ops.h"
@@ -70,8 +71,8 @@ static const ter_str_id ter_t_wall( "t_wall" );
 // Disk-backed fixtures must opt out of test_mode's memory IO bypass.
 static void with_map_memory_world( bool compressed, const std::function<void()> &run )
 {
-    REQUIRE( world_generator->active_world != nullptr );
-    WORLD *const previous_world = world_generator->active_world;
+    REQUIRE( world_generator->current_world != nullptr );
+    WORLD *const previous_world = world_generator->current_world;
     WORLD world;
     world.WORLD_OPTIONS = previous_world->WORLD_OPTIONS;
     std::filesystem::path directory;
@@ -163,7 +164,7 @@ TEST_CASE( "guest_map_memory_is_private_to_the_selected_store",
            "[map_memory][save][multiplayer][regression]" )
 {
     with_map_memory_world( true, []() {
-        const auto root = world_generator->active_world->folder_path() / "guest-memory";
+        const auto root = world_generator->current_world->folder_path() / "guest-memory";
         const auto first = root / "first";
         const auto second = root / "second";
         const tripoint_abs_ms tile( 120, 120, 0 );

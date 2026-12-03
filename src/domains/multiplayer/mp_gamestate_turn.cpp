@@ -54,6 +54,7 @@
 #include "map_simulation_regions.h"
 #include "monster.h"
 #include "sleep.h"
+#include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include "mp_pickup.h"
 #include "mp_log.h"
@@ -74,7 +75,8 @@ static const efftype_id effect_sleep( "sleep" );
 
 static void activate_resident_region( map &terrain )
 {
-    const map_simulation_regions loaded = mp_session().simulation_regions( reality_bubble() );
+    map &primary = terrain.world() != nullptr ? terrain.bubble_map() : g->sim_world().m;
+    const map_simulation_regions loaded = mp_session().simulation_regions( primary );
     const swap_map context( terrain );
     g->load_npcs( &terrain );
     terrain.spawn_monsters( true, true, &loaded );
@@ -198,8 +200,8 @@ using namespace ccb::internal::mp_split;
 
 void refresh_resident_regions( bool before_primary_relocation )
 {
-    map &primary = reality_bubble();
-    if( !is_hosting() || &get_map() != &primary ) {
+    map &primary = get_map();
+    if( !is_hosting() || !primary.is_reality_bubble() ) {
         return;
     }
     world_session &session = mp_session();
@@ -303,9 +305,9 @@ void grant_client_turn()
     // Capture the host avatar's OMT for the join 'welcome' so a client spawns into
     // the host's area, not its own scenario start_location.
     mp_capture_host_omt( get_avatar().pos_abs_omt() );
-    if( world_generator && world_generator->active_world ) {
-        mp_set_host_world_name( world_generator->active_world->world_name );
-        mp_session().host_info.world = world_generator->active_world->identity();
+    if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
+        mp_set_host_world_name( cur->world_name );
+        mp_session().host_info.world = cur->identity();
     }
     // Cache the host's character name for the join 'welcome' so the client's
     // join dialog can show whose game it is. Runs before the connected-check so

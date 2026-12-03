@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "cata_path.h"
+#include "game.h"
 #include "lua_platform_dialogue.h"
 #include "lua_platform_hordes.h"
 #include "lua_platform_overmap.h"
@@ -259,6 +260,11 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
     active_runtimes = values;
+    for( const std::shared_ptr<runtime> &owner : active_runtimes ) {
+        if( owner && owner->world_runtime == nullptr && g != nullptr ) {
+            owner->world_runtime = &g->runtime();
+        }
+    }
     if( active_runtimes.empty() ) {
         unmount_lua_script_hook_registry();
     } else {
@@ -302,6 +308,9 @@ void hot_swap_active_runtimes(
         }
         const auto found = previous.find( owner->mod_id );
         if( found == previous.end() || !found->second ) {
+            if( owner->world_runtime == nullptr && g != nullptr ) {
+                owner->world_runtime = &g->runtime();
+            }
             continue;
         }
         runtime &old = *found->second;
@@ -311,6 +320,7 @@ void hot_swap_active_runtimes(
         owner->next_task_id = old.next_task_id;
         owner->random_engine = old.random_engine;
         owner->world_is_ready = previously_ready.count( owner->mod_id ) != 0;
+        owner->world_runtime = old.world_runtime ? old.world_runtime : ( g ? &g->runtime() : nullptr );
         owner->tileset_registry_generation = old.tileset_registry_generation;
         old.tileset_registry_generation.reset();
     }

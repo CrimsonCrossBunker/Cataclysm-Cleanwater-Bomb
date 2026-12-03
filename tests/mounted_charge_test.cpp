@@ -81,6 +81,7 @@ static const skill_id skill_stabbing( "stabbing" );
 #include <utility>
 #include "item_factory.h"
 #include "melee.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 
 namespace
@@ -306,8 +307,8 @@ TEST_CASE( "mounted_charge_bundled_mod_variants_remain_usable",
             mod_weapon{ "magiclysm", "lizardfolk_trident" },
             mod_weapon{ "Isolation_Protocol", "iso_sorcerers_staff" } );
     CAPTURE( mod_name, weapon_type );
-    REQUIRE( world_generator->active_world );
-    const std::vector<mod_id> &mods = world_generator->active_world->active_mod_order;
+    REQUIRE( world_generator->current_world );
+    const std::vector<mod_id> &mods = world_generator->current_world->active_mod_order;
     if( std::find( mods.begin(), mods.end(), mod_id( mod_name ) ) == mods.end() ) {
         SUCCEED( "The optional mod is not loaded" );
         return;

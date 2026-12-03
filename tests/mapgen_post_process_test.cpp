@@ -10,10 +10,12 @@
 #include "coordinates.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "json.h"
 #include "json_loader.h"
 #include "city.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
@@ -175,7 +177,7 @@ TEST_CASE( "post_process_riot_damage_seeded_smoke", "[mapgen][post_process]" )
         rng_set_engine_seed( 42424242 );
         MAPBUFFER.clear_outside_reality_bubble();
 
-        smallmap tm;
+        smallmap tm( &g->runtime() );
         tm.generate( pos, calendar::turn, false, true );
 
         pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -194,7 +196,7 @@ TEST_CASE( "post_process_riot_damage_seeded_smoke", "[mapgen][post_process]" )
         rng_set_engine_seed( 42424242 );
         MAPBUFFER.clear_outside_reality_bubble();
 
-        smallmap tm;
+        smallmap tm( &g->runtime() );
         tm.generate( pos, calendar::turn, false, true );
 
         pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -264,14 +266,14 @@ TEST_CASE( "post_process_non_rerun_guard", "[mapgen][post_process]" )
 
     // First generation: save_results=true so submaps persist in MAPBUFFER.
     // any_missing=true (submaps don't exist yet), PP runs.
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, true, true );
 
     std::vector<tile_state> first_snap = snapshot_omt( *tm.cast_to_map(), 0 );
 
     // Second generation: save_results=true, submaps already in MAPBUFFER.
     // any_missing=false, !save_results=false, guard blocks PP.
-    smallmap tm2;
+    smallmap tm2( &g->runtime() );
     tm2.generate( pos, calendar::turn, true, true );
 
     std::vector<tile_state> second_snap = snapshot_omt( *tm2.cast_to_map(), 0 );
@@ -714,7 +716,7 @@ TEST_CASE( "post_process_oter_field_dispatch", "[mapgen][post_process]" )
     rng_set_engine_seed( 42424242 );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -757,7 +759,7 @@ TEST_CASE( "post_process_field_over_flag", "[mapgen][post_process]" )
         }
         rng_set_engine_seed( seed );
         MAPBUFFER.clear_outside_reality_bubble();
-        smallmap probe;
+        smallmap probe( &g->runtime() );
         probe.generate( pos, calendar::turn, false, true );
         pp_scan_result r = scan_omt( *probe.cast_to_map(), 0 );
         probe.delete_unmerged_submaps();
@@ -784,7 +786,7 @@ TEST_CASE( "post_process_field_over_flag", "[mapgen][post_process]" )
     rng_set_engine_seed( burn_seed );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -829,7 +831,7 @@ TEST_CASE( "post_process_real_core_inherited_riot", "[mapgen][post_process]" )
     rng_set_engine_seed( 42424242 );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );
@@ -861,7 +863,7 @@ TEST_CASE( "post_process_real_core_exempt", "[mapgen][post_process]" )
     rng_set_engine_seed( 42424242 );
     MAPBUFFER.clear_outside_reality_bubble();
 
-    smallmap tm;
+    smallmap tm( &g->runtime() );
     tm.generate( pos, calendar::turn, false, true );
 
     pp_scan_result result = scan_omt( *tm.cast_to_map(), 0 );

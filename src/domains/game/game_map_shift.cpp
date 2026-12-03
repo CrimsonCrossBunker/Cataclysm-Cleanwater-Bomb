@@ -89,6 +89,7 @@
 #include "safe_reference.h"
 #include "save_snapshot.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
@@ -139,9 +140,10 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     // Keep the last complete save before this trip writes source maps.  The
     // later safety checkpoint must not replace the player's quickload target.
     ensure_dimension_rollback_snapshot();
-    if( world_generator && world_generator->active_world &&
-        !world_generator->active_world->world_saves.empty() &&
-        !save_snapshot::begin_dimension_transition( world_generator->active_world->folder_path() ) ) {
+    WORLD *cur = runtime().current_world();
+    if( cur != nullptr &&
+        !cur->world_saves.empty() &&
+        !save_snapshot::begin_dimension_transition( cur->folder_path() ) ) {
         return false;
     }
     map &here = get_map();
@@ -216,7 +218,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     load_dimension_data();
 
     // Clear the immediate game area around the player
-    MAPBUFFER.clear();
+    runtime().submaps()->clear();
     // hack to prevent crashes from temperature checks
     // This returns to false in 'on_turn()' so it should be fine?
     sim_world().swapping_dimensions = true;
@@ -349,7 +351,7 @@ point_rel_sm game::update_map( Character &p, bool z_level_changed )
 // reality bubble in the direction of travel, so the next boundary crossing can
 // skip the synchronous disk read. Called after the bubble has already shifted,
 // so `here.get_abs_sub()` is the post-shift top-left grid submap.
-static void prefetch_leading_edge( const map &here, const point_rel_sm &shift )
+static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_rel_sm &shift )
 {
     const int distance = get_option<int>( "SUBMAP_PREFETCH_DISTANCE" );
     if( distance <= 0 || shift == point_rel_sm::zero ) {
@@ -391,7 +393,7 @@ static void prefetch_leading_edge( const map &here, const point_rel_sm &shift )
     // convert the submap-space radius (half-bubble + prefetch distance) to OMTs
     // (1 OMT = 2 submaps), rounding up so we never evict a quad still in range.
     const int evict_dist_sm = MAPSIZE / 2 + distance + 1;
-    MAPBUFFER.prefetch_evict_beyond( center_omt, ( evict_dist_sm + 1 ) / 2 );
+    mb.prefetch_evict_beyond( center_omt, ( evict_dist_sm + 1 ) / 2 );
 
     // Collect unique OMT quads (2x2 submaps share one .map file) outside the bubble,
     // each tagged with its submap-distance from the player so nearer edges are read
@@ -423,7 +425,7 @@ static void prefetch_leading_edge( const map &here, const point_rel_sm &shift )
     }
 
     for( const auto &entry : quads ) {
-        MAPBUFFER.prefetch_quad( entry.first, entry.second );
+        mb.prefetch_quad( entry.first, entry.second );
     }
 
     // TODO: preload_omt() was planned as a thread-pool-based direct
@@ -480,7 +482,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     inclusive_rectangle<point_rel_sm> size_1( {-1, -1}, { 1, 1 } );
     const cata_mp::world_session &session = multiplayer_session();
     std::optional<map_simulation_regions> regions;
-    if( session.has_regions() && &here == &reality_bubble() ) {
+    if( session.has_regions() && here.is_reality_bubble() ) {
         regions.emplace( session.simulation_regions( here ) );
     }
     point_rel_sm remaining_shift = shift;
@@ -494,7 +496,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     // reality bubble in the direction we're moving, so a subsequent shift can
     // skip the synchronous disk read. Only already-existing chunks are queued;
     // missing terrain is still generated on the main thread when reached.
-    prefetch_leading_edge( here, shift );
+    prefetch_leading_edge( here, *runtime().submaps(), shift );
 
     // Shift monsters
     shift_monsters( { shift, 0 } );

@@ -71,7 +71,7 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
                 const tripoint_rel_sm pos( gridx, gridy, gridz );
                 const size_t grid_pos = m.get_nonant( pos );
-                generated[grid_pos] = MAPBUFFER.submap_exists( p_sm_base.xy() + pos );
+                generated[grid_pos] = m.submaps().submap_exists( p_sm_base.xy() + pos );
 
                 if( !generated.at( grid_pos ) || !save_results ) {
                     m.setsubmap( grid_pos, new submap() );
@@ -82,7 +82,7 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                         m.getsubmap( grid_pos )->last_touched = calendar::turn;
                     }
                 } else {
-                    m.setsubmap( grid_pos, MAPBUFFER.lookup_submap( p_sm_base.xy() + pos ) );
+                    m.setsubmap( grid_pos, m.submaps().lookup_submap( p_sm_base.xy() + pos ) );
                 }
             }
         }
@@ -358,7 +358,8 @@ void map::delete_unmerged_submaps()
             offset = { ix % grid_view_.mapsize(), ix / grid_view_.mapsize(), sm_base.z()};
         }
 
-        if( grid_view_.raw_grid()[index] != nullptr && MAPBUFFER.lookup_submap( sm_base.xy() + offset ) != grid_view_.raw_grid()[index] ) {
+        if( grid_view_.raw_grid()[index] != nullptr &&
+            submaps().lookup_submap( sm_base.xy() + offset ) != grid_view_.raw_grid()[index] ) {
             delete grid_view_.raw_grid()[index];
             grid_view_.raw_grid()[index] = nullptr;
         }

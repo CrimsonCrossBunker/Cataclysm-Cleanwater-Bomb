@@ -55,6 +55,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "hsv_color.h"
@@ -97,6 +98,7 @@
 #include "requirements.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -353,6 +355,17 @@ std::unique_ptr<iuse_actor> sound_iuse::clone() const
     return std::make_unique<sound_iuse>( *this );
 }
 
+static const map *resolve_bubble_map( const map *here, const Character *source = nullptr )
+{
+    if( here != nullptr && here->world() != nullptr ) {
+        return &here->bubble_map();
+    }
+    if( source != nullptr && source->world() != nullptr ) {
+        return &source->bubble_map();
+    }
+    return g ? g->runtime().primary_map() : nullptr;
+}
+
 void sound_iuse::load( const JsonObject &obj, const std::string & )
 {
     optional( obj, false, "name", name );
@@ -366,10 +379,10 @@ void sound_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> sound_iuse::use( Character *, item &,
                                     map *here, const tripoint_bub_ms &pos ) const
 {
-    map &bubble_map = reality_bubble();
+    const map *bubble_map = resolve_bubble_map( here );
 
-    if( bubble_map.inbounds( here->get_abs( pos ) ) ) {
-        sounds::sound( bubble_map.get_bub( here->get_abs( pos ) ), sound_volume, sound_type,
+    if( bubble_map != nullptr && here != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
+        sounds::sound( bubble_map->get_bub( here->get_abs( pos ) ), sound_volume, sound_type,
                        sound_message.translated(), true,
                        sound_id, sound_variant );
     }
@@ -453,11 +466,12 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
 
     apply_ammo_effects( source, pos, ammo_effects, 0 );
 
-    map &bubble_map = reality_bubble();
+    const map *bubble_map = resolve_bubble_map( here, source );
 
     // todo: potentially move all this custom explosion stuff to json ammo_effects?
-    if( draw_explosion_radius >= 0 && bubble_map.inbounds( here->get_abs( pos ) ) ) {
-        explosion_handler::draw_explosion( bubble_map.get_bub( here->get_abs( pos ) ),
+    if( draw_explosion_radius >= 0 && bubble_map != nullptr &&
+        bubble_map->inbounds( here->get_abs( pos ) ) ) {
+        explosion_handler::draw_explosion( bubble_map->get_bub( here->get_abs( pos ) ),
                                            draw_explosion_radius, draw_explosion_color );
     }
     if( do_flashbang ) {
@@ -485,10 +499,10 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         // pure-EMP item like the EMP grenade has no explosion block (power < 0), so
         // draw the overlay here instead — otherwise its detonation is invisible.
         if( explosion.power < 0.0f && get_option<bool>( "ANIMATIONS" ) &&
-            bubble_map.inbounds( here->get_abs( pos ) ) ) {
+            bubble_map != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
             vfx_emit e;
             e.shape = vfx_shape::disc;
-            e.origin = bubble_map.get_bub( here->get_abs( pos ) );
+            e.origin = bubble_map->get_bub( here->get_abs( pos ) );
             e.target = e.origin;
             e.radius = std::max( 1, emp_blast_radius );
             e.light = explosion_lights::emp_blast;

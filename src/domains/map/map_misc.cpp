@@ -280,13 +280,21 @@ basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_b
         return basecamp();
     }
     basecamp *pcamp = current_submap->camp.get();
-    return pcamp ? *pcamp : basecamp();
+    if( pcamp == nullptr ) {
+        return basecamp();
+    }
+    basecamp hoisted = *pcamp;
+    if( hoisted.world() == nullptr ) {
+        hoisted.bind_world( map_self.world() ? map_self.world() : ( g ? &g->runtime() : nullptr ) );
+    }
+    return hoisted;
 }
 
 
 void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bool need_validate )
 {
     basecamp temp_camp = basecamp( name, omt_pos );
+    temp_camp.bind_world( world() ? world() : ( g ? &g->runtime() : nullptr ) );
     overmap_buffer.add_camp( temp_camp );
     get_player_character().identity().camps.insert( omt_pos );
     // Mapgen-spawned camps never need or want to validate, since they'll always be on newly generated OMTs

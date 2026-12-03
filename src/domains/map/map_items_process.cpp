@@ -5,6 +5,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );
@@ -65,10 +66,12 @@ void ccb::domains::maps::make_active( map &map_self,  item_location &loc )
                                      map_self.abs_sub.y() + loc.pos_bub( map_self ).y() / SEEY, loc.pos_abs().z() );
         map_self.indices().submaps_with_active_items_dirty.insert( smloc );
 
-        map &bubble_map = reality_bubble();
+        ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
+                                           ( g != nullptr ? &g->runtime() : nullptr );
+        map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
 
-        if( (&map_self) != &bubble_map && bubble_map.inbounds( smloc ) ) {
-            ccb::domains::maps::make_active( bubble_map,  smloc );
+        if( primary != nullptr && ( &map_self ) != primary && primary->inbounds( smloc ) ) {
+            ccb::domains::maps::make_active( *primary,  smloc );
         }
     }
 }

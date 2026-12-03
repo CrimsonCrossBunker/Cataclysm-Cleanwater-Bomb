@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 
 
@@ -47,12 +48,14 @@ map::map( int mapsize, bool zlev ) :
 map::~map()
 {
     cache_state_.context_lifetime_.reset();
-    if( ( cache_state_._main_requires_cleanup && !cache_state_._main_cleanup_override ) ||
-        ( cache_state_._main_cleanup_override && *cache_state_._main_cleanup_override ) ) {
-        map &bubble_map = reality_bubble();
+    ccb::sim::WorldRuntime *const rt = world();
+    if( ( ( cache_state_._main_requires_cleanup && !cache_state_._main_cleanup_override ) ||
+          ( cache_state_._main_cleanup_override && *cache_state_._main_cleanup_override ) ) &&
+        rt != nullptr && rt->primary_map() != nullptr ) {
+        map &bubble = bubble_map();
 
-        ccb::domains::maps::reset_vehicles_sm_pos( bubble_map );
-        ccb::domains::maps::rebuild_vehicle_level_caches( bubble_map );
+        ccb::domains::maps::reset_vehicles_sm_pos( bubble );
+        ccb::domains::maps::rebuild_vehicle_level_caches( bubble );
         g->load_npcs();
     }
 }
@@ -319,20 +322,7 @@ void map::saven( const tripoint_bub_sm &grid )
     dbg( D_INFO ) << "map::saven abs: " << abs
                   << "  gridn: " << gridn;
     submap_to_save->last_touched = calendar::turn;
-    MAPBUFFER.add_submap( abs, submap_to_save );
-}
-
-
-// Legacy active-world entry points. Explicit map owners use their buffer directly.
-bool generate_uniform( const tripoint_abs_sm &p, const ter_str_id &ter )
-{
-    return MAPBUFFER.generate_uniform( p, ter );
-}
-
-
-bool generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &terrain_type )
-{
-    return MAPBUFFER.generate_uniform_omt( p, terrain_type );
+    submaps().add_submap( abs, submap_to_save );
 }
 
 
@@ -356,18 +346,21 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         grid_view_.raw_grid()[get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) )] = nullptr;
     }
 
-    map &bubble_map = reality_bubble();
+    ccb::sim::WorldRuntime *const rt = world();
+    const map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
 
     bool const main_inbounds =
-        this != &bubble_map && bubble_map.inbounds( project_to<coords::ms>( grid_abs_sub ) );
+        primary != nullptr && this != primary &&
+        primary->inbounds( project_to<coords::ms>( grid_abs_sub ) );
 
+    mapbuffer &mb = submaps();
     // It might be possible to just check the (0, 0) submap as we should never have
     // a case where only one submap is missing from an OMT level.
     for( int gridx = 0; !map_incomplete && gridx <= 1; gridx++ ) {
         for( int gridy = 0; !map_incomplete && gridy <= 1; gridy++ ) {
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
                 const tripoint grid_pos( gridx, gridy, gridz );
-                if( !MAPBUFFER.submap_exists( grid_sm_base.xy() + grid_pos ) ) {
+                if( !mb.submap_exists( grid_sm_base.xy() + grid_pos ) ) {
                     map_incomplete = true;
                     break;
                 }
@@ -377,7 +370,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
     const bool replica = ccb::internal::map_split::is_replica_window( *this );
     if( map_incomplete ) {
-        smallmap tmp_map;
+        smallmap tmp_map( world() );
         swap_map swap( *tmp_map.cast_to_map() );
         tmp_map.main_cleanup_override( false );
         tmp_map.generate( grid_abs_omt, calendar::turn, true );
@@ -385,7 +378,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
 
         for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
             const tripoint_abs_sm pos = {grid_sm_base.xy(), gridz };
-            if( !MAPBUFFER.submap_exists( pos ) ) {
+            if( !mb.submap_exists( pos ) ) {
                 dbg( D_ERROR ) << "failed to generate a submap at " << pos;
                 debugmsg( "failed to generate a submap at %s", pos.to_string() );
                 return;
@@ -401,7 +394,7 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         set_outside_cache_dirty( z );
         set_floor_cache_dirty( z );
         set_pathfinding_cache_dirty( z );
-        submap *const tmpsub = MAPBUFFER.lookup_submap( pos );
+        submap *const tmpsub = mb.lookup_submap( pos );
         const size_t index = get_nonant( tripoint_rel_sm( grid.x(), grid.y(), z ) );
         if( !tmpsub ) {
             debugmsg( "Failed to load submap at %s", pos.to_string() );
@@ -420,13 +413,14 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
             if( veh->part_count() > 0 ) {
                 // Always fix submap coordinates for easier Z-level-related operations
                 veh->sm_pos = abs_sub.xy() + tripoint_rel_sm{ rebase_rel( grid ), z};
+                veh->bind_world( world() );
                 iter++;
                 if( main_inbounds ) {
                     cache_state_._main_requires_cleanup = true;
                 }
             } else {
                 if( veh->tracking_on ) {
-                    overmap_buffer.remove_vehicle( veh );
+                    overmaps().remove_vehicle( veh );
                 }
                 dirty_vehicle_list.erase( veh );
                 iter = veh_vec.erase( iter );
@@ -473,7 +467,7 @@ safe_reference<map> map::get_context_reference()
 
 void map::queue_main_cleanup()
 {
-    if( this != &reality_bubble() ) {
+    if( !is_reality_bubble() ) {
         cache_state_._main_requires_cleanup = true;
     }
 }
@@ -488,4 +482,66 @@ bool map::is_main_cleanup_queued() const
 void map::main_cleanup_override( bool over )
 {
     cache_state_._main_cleanup_override = over;
+}
+
+
+namespace
+{
+template<typename Service>
+Service &require_world_service( const ccb::sim::WorldRuntime *rt,
+                                Service * ( ccb::sim::WorldRuntime::*getter )() const noexcept )
+{
+    cata_assert( rt != nullptr );
+    Service *const service = ( rt->*getter )();
+    cata_assert( service != nullptr );
+    return *service;
+}
+} // namespace
+
+map &map::bubble_map() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::primary_map );
+}
+
+
+bool map::is_reality_bubble() const
+{
+    ccb::sim::WorldRuntime *const rt = world();
+    return rt != nullptr && rt->primary_map() == this;
+}
+
+
+mapbuffer &map::submaps() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::submaps );
+}
+
+
+overmapbuffer &map::overmaps() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::overmaps );
+}
+
+
+creature_tracker &map::creatures() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::creatures );
+}
+
+
+weather_manager &map::weather() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::weather );
+}
+
+
+event_bus &map::events() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::events );
+}
+
+
+zone_manager &map::zones() const
+{
+    return require_world_service( world(), &ccb::sim::WorldRuntime::zones );
 }

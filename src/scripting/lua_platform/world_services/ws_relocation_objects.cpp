@@ -327,7 +327,7 @@ sol::table relocate_item(
 
     bool placed = false;
     {
-        tinymap target_bay;
+        tinymap target_bay( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
         const tripoint_abs_omt target_omt = project_to<coords::omt>( destination );
         require_native_omt_map_load_range(
             target_omt, target_bay.cast_to_map()->getmapsize(), api_name );

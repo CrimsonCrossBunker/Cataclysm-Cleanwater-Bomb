@@ -1,4 +1,5 @@
 #include "worldfactory.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
 #include "world_identity_store.h"
 

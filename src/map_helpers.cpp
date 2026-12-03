@@ -18,6 +18,7 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "type_id.h"
 #include "weather.h"
@@ -204,7 +205,7 @@ void clear_overmaps()
     // Just drop all generated overmaps.
     overmap_buffer.clear();
     // Also all generated submaps.
-    MAPBUFFER.clear();
+    g->runtime().submaps()->clear();
     // Just make a new map.
     get_map() = map();
     g->place_player_overmap( tripoint_abs_omt() );

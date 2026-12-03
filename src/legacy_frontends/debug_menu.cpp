@@ -1535,6 +1535,7 @@ static void spawn_nested_mapgen()
         const tripoint_abs_sm abs_sub = project_to<coords::sm>( abs_ms );
 
         map target_map;
+        target_map.bind_world( &g->runtime() );
         target_map.load( abs_sub, true );
         const tripoint_bub_ms local_ms = target_map.get_bub( abs_ms );
         mapgendata md( abs_omt, target_map, 0.0f, calendar::turn, nullptr );
@@ -3439,7 +3440,7 @@ static void map_extra()
         const tripoint_abs_omt where_omt( ui::omap::choose_point(
                                               _( "Select location to spawn map extra." ), true ) );
         if( !where_omt.is_invalid() ) {
-            smallmap mx_map;
+            smallmap mx_map( &g->runtime() );
             swap_map swap( *mx_map.cast_to_map() );
             mx_map.load( where_omt, false );
             MapExtras::apply_function( mx_str[mx_choice], mx_map, where_omt );

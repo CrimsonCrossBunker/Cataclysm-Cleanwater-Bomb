@@ -59,6 +59,7 @@
 #include "level_cache.h"
 #include "line.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -148,14 +149,14 @@ void game::load_npcs( map *here )
     const tripoint_abs_sm center = here->get_abs_sub() + point_rel_sm( radius, radius );
     const swap_map context( *here );
     activate_npcs( *here, overmap_buffer.get_npcs_near( center, radius ) );
-    if( here == &reality_bubble() ) {
+    if( here != nullptr && here->is_reality_bubble() ) {
         sim_world().npcs_dirty = false;
     }
 }
 
 void game::unload_creatures_outside_resident_maps()
 {
-    map &primary = reality_bubble();
+    map &primary = sim_world().m;
     const cata_mp::world_session &session = multiplayer_session();
     for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
         npc &actor = **it;

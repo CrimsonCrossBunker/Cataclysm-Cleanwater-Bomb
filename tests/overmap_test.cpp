@@ -35,6 +35,7 @@
 #include "map_helpers_tests.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mapbuffer.h"
 #include "npc.h"
 #include "omdata.h"
@@ -653,7 +654,7 @@ TEST_CASE( "overmap_terrain_coverage", "[overmap][slow]" )
                 for( int i = 0; i < sample_size; ++i ) {
                     // clear the generated maps so we keep getting new results.
                     MAPBUFFER.clear_outside_reality_bubble();
-                    smallmap tm;
+                    smallmap tm( &g->runtime() );
                     tm.generate( pos, calendar::turn, false );
                     // Map edits without the "mapgen_in_progress" variable set will toggle
                     // player_adjusted_map to true, this should find callers that fail to do so.
@@ -746,7 +747,7 @@ TEST_CASE( "overmap_terrain_coverage", "[overmap][slow]" )
                 CAPTURE( oter_type_id );
                 const std::string msg = capture_debugmsg_during( [pos]() {
                     MAPBUFFER.clear_outside_reality_bubble();
-                    smallmap tm;
+                    smallmap tm( &g->runtime() );
                     tm.generate( pos, calendar::turn, false );
                     CHECK( !map_meddler::has_altered_submaps( *tm.cast_to_map() ) );
                     tm.delete_unmerged_submaps();

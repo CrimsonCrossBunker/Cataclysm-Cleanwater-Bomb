@@ -145,7 +145,7 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
                 continue;
             }
             const point_abs_sm queued_point_sm( project_to<coords::sm>( queued_point.second.xy() ) );
-            const point_bub_ms queued_point_bub( reality_bubble().get_bub( queued_point.second.xy() ) );
+            const point_bub_ms queued_point_bub( map_self.get_bub( queued_point.second.xy() ) );
             point_bub_ms old( queued_point_bub.x() % SEEX, queued_point_bub.y() % SEEY );
 
             if( queued_point_sm.x() % 2 != 0 ) {

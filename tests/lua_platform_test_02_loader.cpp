@@ -6,6 +6,7 @@
 #include <cata_scope_helpers.h>
 #include <cstdlib>
 #include <flexbuffer_json.h>
+#include <game.h>
 #include <init.h>
 #include <json_loader.h>
 #include <lua_platform_loader.h>
@@ -15,6 +16,8 @@
 #include <requirements.h>
 #include <speech.h>
 #include <text_snippets.h>
+#include <legacy_frontends/legacy_world_globals.h>
+#include <sim/world/world_runtime.h>
 #include <worldfactory.h>
 #include <filesystem>
 #include <string>
@@ -96,8 +99,13 @@ return mod
     // Only this fixture's data loader should be unfinalized.
     struct interaction_loader : DynamicDataLoader {} loader;
     WORLD world;
-    restore_on_out_of_scope restore_world( world_generator->active_world );
-    world_generator->active_world = &world;
+    restore_on_out_of_scope restore_world( world_generator->current_world );
+    WORLD *const old_runtime_world = g->runtime().current_world();
+    on_out_of_scope restore_runtime_world( [old_runtime_world]() {
+        g->runtime().set_current_world( old_runtime_world );
+    } );
+    world_generator->current_world = &world;
+    g->runtime().set_current_world( &world );
     options_manager &options = get_options();
     const std::string key = "LUA_TEST_INTERACTION";
     REQUIRE_FALSE( options.has_option( key ) );

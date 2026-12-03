@@ -25,6 +25,7 @@
 #include "talker.h"
 #include "talker_topic.h"
 #include "type_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
 
 static const dimension_id
@@ -113,9 +114,9 @@ TEST_CASE( "dimension_travel_invalidates_the_departed_terminal_safely",
 {
     clear_avatar();
     clear_map_without_vision();
-    REQUIRE( world_generator->active_world );
-    restore_on_out_of_scope restore_saves( world_generator->active_world->world_saves );
-    world_generator->active_world->world_saves.clear();
+    REQUIRE( world_generator->current_world );
+    restore_on_out_of_scope restore_saves( world_generator->current_world->world_saves );
+    world_generator->current_world->world_saves.clear();
     const dimension_id origin = g->get_dimension_prefix();
     const bool previous_checkpoint = g->sim_world().dimension_checkpoint_pending;
     on_out_of_scope return_home( [&]() {

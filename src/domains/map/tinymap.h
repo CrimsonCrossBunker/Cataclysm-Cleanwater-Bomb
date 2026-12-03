@@ -30,6 +30,10 @@ class map_stack;
 class optional_vpart_position;
 class submap;
 class vehicle;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 enum class ter_furn_flag : int;
 struct editmap_ui;
 struct map_draw_ui;
@@ -54,7 +58,10 @@ class tinymap
 
     public:
         tinymap();
+        explicit tinymap( ccb::sim::WorldRuntime *w );
         virtual ~tinymap();
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept;
+        ccb::sim::WorldRuntime *world() const noexcept;
         tinymap( const tinymap & ) = delete;
         tinymap &operator=( const tinymap & ) = delete;
         // NOLINTNEXTLINE(performance-noexcept-move-constructor)
@@ -205,6 +212,7 @@ class smallmap : public tinymap
 {
     public:
         smallmap();
+        explicit smallmap( ccb::sim::WorldRuntime *w );
         ~smallmap() override;
 
         void cut_down_tree( tripoint_omt_ms p, point_rel_ms dir );

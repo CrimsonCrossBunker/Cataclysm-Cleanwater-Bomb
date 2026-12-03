@@ -35,6 +35,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "text_snippets.h"
 #include "translation.h"
@@ -149,12 +150,16 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character )
         return;
     }
     int mod_load_type = 0;
-    for( const mod_id &mod : world_generator->active_world->active_mod_order ) {
-        if( mod == MOD_INFORMATION_aftershock_exoplanet && mod_load_type == 0 ) {
-            mod_load_type = 1;
-        }
-        if( mod == MOD_INFORMATION_catalegacy_future ) {
-            mod_load_type = 2;
+    ccb::sim::WorldRuntime *rt = player_character.world() != nullptr ? player_character.world() :
+                                 ( g != nullptr ? &g->runtime() : nullptr );
+    if( WORLD *cur = rt != nullptr ? rt->current_world() : nullptr ) {
+        for( const mod_id &mod : cur->active_mod_order ) {
+            if( mod == MOD_INFORMATION_aftershock_exoplanet && mod_load_type == 0 ) {
+                mod_load_type = 1;
+            }
+            if( mod == MOD_INFORMATION_catalegacy_future ) {
+                mod_load_type = 2;
+            }
         }
     }
     if( mod_load_type > 0 ) {
@@ -314,7 +319,10 @@ void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character,
         summoning.get_spell( player_character ).cast_all_effects( dispatcher, spot );
     } else {
         const tripoint_abs_omt omt_point = project_to<coords::omt>( ev.map_point );
-        tinymap mx_map;
+        ccb::sim::WorldRuntime *rt = here.world() != nullptr ? here.world() :
+                                     ( player_character.world() != nullptr ? player_character.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr ) );
+        tinymap mx_map( rt );
         mx_map.load( omt_point, false );
         MapExtras::apply_function( map_extra_mx_dsa_alrp, mx_map, omt_point );
         g->load_npcs();
@@ -329,6 +337,10 @@ void timed_event::actualize()
     avatar &player_character = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
+    ccb::sim::WorldRuntime *rt = here.world() != nullptr ? here.world() :
+                                 ( g != nullptr ? &g->runtime() : nullptr );
+    map *bubble = here.world() != nullptr ? &here.bubble_map() :
+                  ( rt != nullptr ? rt->primary_map() : nullptr );
 
     switch( type ) {
         case timed_event_type::HELP:
@@ -399,6 +411,7 @@ void timed_event::actualize()
 
         case timed_event_type::TRANSFORM_RADIUS: {
             map tm;
+            tm.bind_world( rt );
             tm.load( project_to<coords::sm>( map_square - point{ strength, strength} ), false );
             tm.transform_radius( ter_furn_transform_id( string_id ), strength,
                                  map_square );
@@ -408,13 +421,20 @@ void timed_event::actualize()
             run_mapgen_update_func(
                 update_mapgen_id( string_id ), project_to<coords::omt>( map_point ), {}, nullptr );
             set_queued_points();
-            reality_bubble().invalidate_map_cache( map_point.z() );
+            if( bubble != nullptr ) {
+                bubble->invalidate_map_cache( map_point.z() );
+            }
             break;
 
         case timed_event_type::REVERT_SUBMAP: {
-            submap *sm = MAPBUFFER.lookup_submap( map_point );
-            sm->revert_submap( revert );
-            reality_bubble().invalidate_map_cache( map_point.z() );
+            if( rt != nullptr && rt->submaps() != nullptr ) {
+                if( submap *sm = rt->submaps()->lookup_submap( map_point ) ) {
+                    sm->revert_submap( revert );
+                }
+            }
+            if( bubble != nullptr ) {
+                bubble->invalidate_map_cache( map_point.z() );
+            }
             break;
         }
 
