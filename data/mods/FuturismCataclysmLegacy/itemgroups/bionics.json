@@ -86,5 +86,28 @@
       [ "fcl_bio_dopamine_stimulators", 10 ],
       [ "bio_shock_absorber", 2 ]
     ]
+  },
+  {
+    "type": "item_group",
+    "id": "bionics_subs",
+    "subtype": "distribution",
+    "//": "Bionics dropped by substation mini-boss.",
+    "items": [
+      [ "bio_power_storage", 20 ],
+      [ "bio_batteries", 20 ],
+      [ "bio_ups", 15 ],
+      [ "bio_torsionratchet", 20 ],
+      [ "bio_sunglasses", 25 ],
+      [ "bio_dex_enhancer", 12 ],
+      [ "bio_str_enhancer", 12 ],
+      [ "bio_infrared", 25 ],
+      [ "bio_targeting", 20 ],
+      [ "bio_emp", 20 ],
+      [ "bio_chain_lightning", 15 ],
+      [ "bio_adrenaline", 20 ],
+      [ "bio_ods", 10 ],
+      [ "bio_weight", 15 ],
+      [ "fcl_bio_dopamine_stimulators", 15 ]
+    ]
   }
 ]
