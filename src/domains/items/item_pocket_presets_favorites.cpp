@@ -6,6 +6,8 @@
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
@@ -499,7 +501,8 @@ void item_pocket::favorite_settings::set_collapse( bool flag )
 
 bool item_pocket::favorite_settings::is_disabled() const
 {
-    return disabled.has_value() ? *disabled : get_option<bool>( "AUTO_INSERT_POCKETS_DISABLED" );
+    return disabled.has_value() ? *disabled : options_manager::get_option<bool>( (
+                g != nullptr ? g->runtime().options() : nullptr ),  "AUTO_INSERT_POCKETS_DISABLED" );
 }
 
 void item_pocket::favorite_settings::set_disabled( bool flag )

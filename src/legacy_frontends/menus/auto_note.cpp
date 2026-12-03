@@ -1,4 +1,5 @@
 #include "auto_note.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <cstddef>
 #include <functional>

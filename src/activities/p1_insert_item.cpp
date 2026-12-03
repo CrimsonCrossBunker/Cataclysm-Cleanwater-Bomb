@@ -212,7 +212,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
                                                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
                                                    holster->tname() );
                 const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                    ccb::sim::ChoiceSession::consume_active(
+                    ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
                         ccb::protocol::ChoiceSpec::confirm(
                             "activity::wield_to_fit", prompt_msg ) );
                 if( ans && ans->confirmed && !ans->cancelled &&
@@ -304,7 +304,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
                                            _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
                                            max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active(
+            ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "activity::wield_to_fit_charges", prompt_msg ) );
         if( ans && ans->confirmed && !ans->cancelled &&

@@ -1,5 +1,6 @@
 #if defined(TILES)
 #include <cstddef>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <cstdint>
 #include <initializer_list>
 #include <memory>

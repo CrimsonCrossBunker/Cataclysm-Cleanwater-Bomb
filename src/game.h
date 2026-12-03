@@ -33,6 +33,7 @@
 #include "view_action.h"
 
 class mapbuffer;
+class options_manager;
 class overmapbuffer;
 class worldfactory;
 class zone_manager;
@@ -68,7 +69,8 @@ class game
         using Creature_range = game_creature_range;
 
         explicit game( mapbuffer *submaps = nullptr, overmapbuffer *overmaps = nullptr,
-                       worldfactory *worlds = nullptr, zone_manager *zones = nullptr );
+                       worldfactory *worlds = nullptr, zone_manager *zones = nullptr,
+                       options_manager *opts = nullptr );
         ~game();
 
         ccb::sim::WorldRuntime &runtime();

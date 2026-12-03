@@ -4670,7 +4670,7 @@ void tab_data_view::draw_item_wakeups_table()
 
     if( rows.empty() ) {
         ImGui::TextUnformatted( "No scheduled item wakeups." );
-        const item_wakeup_manager::stats s0 = get_item_wakeups().get_stats();
+        const item_wakeup_manager::stats s0 = get_item_wakeups().wakeup_stats();
         ImGui::TextDisabled( "pending=%d  stale=%d  dup=%d  dropped=%d",
                              s0.total_pending, s0.stale_resolution,
                              s0.duplicate_event, s0.dropped_on_load );
@@ -4778,7 +4778,7 @@ void tab_data_view::draw_item_wakeups_table()
         ImGui::EndTable();
     }
 
-    const item_wakeup_manager::stats s = get_item_wakeups().get_stats();
+    const item_wakeup_manager::stats s = get_item_wakeups().wakeup_stats();
     ImGui::TextDisabled( "pending=%d  stale=%d  dup=%d  dropped=%d",
                          s.total_pending, s.stale_resolution,
                          s.duplicate_event, s.dropped_on_load );

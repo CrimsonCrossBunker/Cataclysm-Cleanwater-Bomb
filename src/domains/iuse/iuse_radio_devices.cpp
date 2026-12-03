@@ -212,7 +212,9 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse::radio_mod_target", _( "Modify what?" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -234,7 +236,9 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         { "blue", _( "\"Blue\"" ), true },
         { "green", _( "\"Green\"" ), true },
     };
-    const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one( "iuse::radio_mod", title, std::move( signal_options ) ) );
     const int choice = ( sig_ans && !sig_ans->cancelled && sig_ans->selected_index )
                        ? *sig_ans->selected_index : -1;
@@ -312,7 +316,9 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
             add_msg( m_info, _( "You don't have any modified tools." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::remove_all_mods", _( "Remove mods from tool?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -524,9 +530,10 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
-                                               std::move( prompt_opts ) ) );
+            std::move( prompt_opts ) ) );
     const int sel = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
                     ? *scan_ans->selected_index : -1;
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {

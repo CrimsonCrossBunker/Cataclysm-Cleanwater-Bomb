@@ -186,7 +186,9 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         const tripoint_abs_ms position = who.pos_abs();
         const optional_vpart_position at = here.veh_at( position );
         if( at && at->vehicle().uid().get_value() == turret_vehicle_id &&
-            get_option<bool>( "AIM_AFTER_FIRING" ) && !cata_mp::is_client_mode() ) {
+            options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
+                    ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AIM_AFTER_FIRING" ) &&
+            !cata_mp::is_client_mode() ) {
             vehicle &veh = at->vehicle();
             const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh,  position );
             if( turret && turret.base()->uid().get_value() == turret_gun_id ) {
@@ -306,8 +308,10 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
         }
     }
 
-    if( sweeping || !get_option<bool>( "AIM_AFTER_FIRING" ) ||
-        ccb::domains::items::has_fault_of_type( *(weapon.get_item()),  gun_mechanical_simple ) ) {
+    if( sweeping ||
+        !options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AIM_AFTER_FIRING" ) ||
+        ccb::domains::items::has_fault_of_type( *( weapon.get_item() ),  gun_mechanical_simple ) ) {
         if( remote && bionic_uid ) {
             cata_mp::client_cancel_firearm_activity( false );
         }

@@ -666,7 +666,8 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
     // we would assume there is some time between attacks, where you try to reach some sweet spot,
     // cut the part with a knife, or plain rest because you are not athletic enough
     // REGEN_RATE + 1 purely to prevent you regening all of your stamina in the process + apply muscle strain when it be implemented
-    pd.pulp_effort = get_option<float>( "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
+    pd.pulp_effort = options_manager::get_option<float>( g != nullptr ? g->runtime().options() :
+        nullptr,  "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
 
     return pd;
 }
@@ -755,7 +756,9 @@ bool game::can_pulp_corpse( const pulp_data &pd )
 
 bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype )
 {
-    if( &you == &sim_world().u && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
+    if( &you == &sim_world().u &&
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "ACID_DANGER_WARNING" ) ) {
         return true;
     }
     const bool acid_immune = you.is_immune_damage( damage_acid ) ||

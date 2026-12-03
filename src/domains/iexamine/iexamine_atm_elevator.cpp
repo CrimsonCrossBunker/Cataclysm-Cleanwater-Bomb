@@ -494,7 +494,8 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     const ccb::sim::scripting::DomainCallbackPoint elevator_destination = {
         "abs_omt", tripoint_rel_ms( that_omt.x(), that_omt.y(), that_omt.z() )
     };
-    if( !ccb::sim::scripting::domain_script_port().allow_native_elevator_use(
+    if( !ccb::sim::scripting::domain_script_port( ( you.world() != nullptr ? you.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ) ).allow_native_elevator_use(
             you, elevator_position, elevator_destination ) ) {
         return;
     }

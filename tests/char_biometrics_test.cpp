@@ -1,4 +1,5 @@
 #include <functional>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <map>
 #include <memory>
 #include <regex>

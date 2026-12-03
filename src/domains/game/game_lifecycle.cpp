@@ -196,7 +196,7 @@ bool game::setup()
     // A full world setup replaces every finalized registry.  Retire the
     // previous world's Platform states while their world and native content
     // are still valid, before load_core_data() unloads those registries.
-    ccb::sim::scripting::domain_script_port().shutdown();
+    ccb::sim::scripting::domain_script_port( &runtime() ).shutdown();
     ccb::sim::prompts::with_gameplay_static_popup(
         _( "Please wait while the world data loads…\nLoading core data" ),
     [&]() {
@@ -205,9 +205,11 @@ bool game::setup()
 
     // invalidate calendar caches in case we were previously playing
     // a different world
-    calendar::set_eternal_season( ::get_option<bool>( "ETERNAL_SEASON" ) );
+    calendar::set_eternal_season( options_manager::get_option<bool>( runtime().options(),
+            "ETERNAL_SEASON" ) );
     // must be called before load_world_modfiles() #81904
-    calendar::set_season_length( ::get_option<int>( "SEASON_LENGTH" ) );
+    calendar::set_season_length( options_manager::get_option<int>( runtime().options(),
+            "SEASON_LENGTH" ) );
 
     if( !wf->get_mod_manager().check_mods_list( cur ) ) {
         return false;
@@ -248,10 +250,13 @@ void game::reset_game_state()
     sim_world().uquit = QUIT_NO;   // We haven't quit the game
     bVMonsterLookFire = true;
 
-    calendar::set_eternal_night( ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
-    calendar::set_eternal_day( ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
+    calendar::set_eternal_night( options_manager::get_option<std::string>( runtime().options(),
+            "ETERNAL_TIME_OF_DAY" ) == "night" );
+    calendar::set_eternal_day( options_manager::get_option<std::string>( runtime().options(),
+            "ETERNAL_TIME_OF_DAY" ) == "day" );
 
-    calendar::set_location( ::get_option<float>( "LATITUDE" ), ::get_option<float>( "LONGITUDE" ) );
+    calendar::set_location( options_manager::get_option<float>( runtime().options(),  "LATITUDE" ),
+                            options_manager::get_option<float>( runtime().options(),  "LONGITUDE" ) );
 
     sim_world().weather.weather_id = WEATHER_CLEAR;
     sim_world().weather.climate_origin.reset();
@@ -416,20 +421,22 @@ bool game::is_game_over()
     }
     // is_dead_state() already checks hp_torso && hp_head, no need to for loop it
     if( sim_world().u.is_dead_state() ) {
-        ccb::sim::scripting::domain_script_port().dispatch_avatar_fatal( sim_world().u, sim_world().u.get_killer() );
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_avatar_fatal( sim_world().u,
+                sim_world().u.get_killer() );
         if( !sim_world().u.is_dead_state() ) {
             return false;
         }
         bury_screen();
-        ccb::sim::scripting::domain_script_port().notify_avatar_death( sim_world().u );
+        ccb::sim::scripting::domain_script_port( &runtime() ).notify_avatar_death( sim_world().u );
         Messages::deactivate();
-        if( get_option<std::string>( "DEATHCAM" ) == "always" ) {
+        if( options_manager::get_option<std::string>( runtime().options(),  "DEATHCAM" ) == "always" ) {
             sim_world().uquit = QUIT_WATCH;
-        } else if( get_option<std::string>( "DEATHCAM" ) == "ask" ) {
+        } else if( options_manager::get_option<std::string>( runtime().options(),  "DEATHCAM" ) == "ask" ) {
             sim_world().uquit = ccb::sim::prompts::confirm_gameplay_yn( "game::deathcam",
                 _( "Watch the last moments of your life…?" ) ) ?
-                    QUIT_WATCH : QUIT_DIED;
-        } else if( get_option<std::string>( "DEATHCAM" ) == "never" ) {
+                                QUIT_WATCH : QUIT_DIED;
+        } else if( options_manager::get_option<std::string>( runtime().options(),
+                "DEATHCAM" ) == "never" ) {
             sim_world().uquit = QUIT_DIED;
         } else {
             // Something funky happened here, just die.
@@ -548,7 +555,8 @@ void game::start_calendar()
     calendar::start_of_game = sim_world().scen->start_of_game();
     calendar::turn = calendar::start_of_game;
     calendar::initial_season = static_cast<season_type>( ( to_days<int>( calendar::start_of_game -
-        calendar::turn_zero ) / get_option<int>( "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );
+        calendar::turn_zero ) / options_manager::get_option<int>( runtime().options(),
+            "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );
 }
 
 overmap &game::get_cur_om() const

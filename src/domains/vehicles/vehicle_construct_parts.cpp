@@ -727,7 +727,8 @@ item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  m
 
     // quantize damage and degradation to the middle of each damage_level so that items will stack nicely
     tmp.set_damage( ( tmp.damage_level() - 0.5 ) * itype::damage_scale );
-    if( get_option < bool > ( "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
+    if( options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                           "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
         tmp.set_degradation( ( static_cast < double >( tmp.degradation() ) / itype::damage_scale - 0.5 ) *
                              itype::damage_scale );
     }

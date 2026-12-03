@@ -90,7 +90,7 @@ class item_wakeup_manager
         std::optional<scheduled_wakeup_info> peek_next_wakeup() const;
         // Sorted by (when, uid, kind).
         std::vector<scheduled_wakeup_info> dump() const;
-        stats get_stats() const;
+        stats wakeup_stats() const;
 
         // Two-phase: snapshot expired entries, erase, dispatch from snapshot.
         // Asserts non-reentrant.  Same-pass reschedule does not double-fire.

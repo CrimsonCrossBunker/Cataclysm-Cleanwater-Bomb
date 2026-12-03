@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/string_editor_window.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <algorithm>
 #include <cstddef>

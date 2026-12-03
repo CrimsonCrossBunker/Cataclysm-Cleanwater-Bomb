@@ -457,7 +457,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
     int plant_count = rng( skill_level / 2, skill_level );
     const auto &fp = here.furn( examp )->plant;
-    plant_count *= fp->harvest_multiplier * ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
+    plant_count *= fp->harvest_multiplier * ::options_manager::get_option<float>( (
+            you.world() != nullptr ? you.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
     const int seed_count = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
     const int stage_idx = get_plant_current_stage_idx_from_effective( here, examp );

@@ -155,7 +155,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     // checks for fuel are handled by use and the activity, not here
     if( pos == p.pos_bub( *here ) ) {
-        const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
+                here != nullptr &&
+                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::firestarter_pos", _( "Light where?" ) ) );
         if( pos_ans && !pos_ans->cancelled && pos_ans->target_coord ) {
@@ -204,7 +206,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     if( target_is_firewood && !confirmed ) {
         const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
-        const ccb::protocol::ChoiceAnswer *const fw_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const fw_ans = ccb::sim::ChoiceSession::query_active( (
+                here != nullptr &&
+                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::firestarter_firewood", prompt_msg ) );
         if( !fw_ans || fw_ans->cancelled || !fw_ans->confirmed ) {
             return start_type::NONE;
@@ -226,7 +230,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
                 const std::string prompt_msg =
                     _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
-                const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active( (
+                        here != nullptr &&
+                        here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                     ccb::protocol::ChoiceSpec::confirm(
                         "iuse_actor::firestarter_adjacent_container", prompt_msg ) );
                 if( !adj_ans || adj_ans->cancelled || !adj_ans->confirmed ) {
@@ -248,7 +254,9 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( !confirmed && has_unactivated_brazier ) {
         const std::string prompt_msg =
             _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
-        const ccb::protocol::ChoiceAnswer *const br_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const br_ans = ccb::sim::ChoiceSession::query_active( (
+                here != nullptr &&
+                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm(
                 "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) );
         if( !br_ans || br_ans->cancelled || !br_ans->confirmed ) {
@@ -419,7 +427,8 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::firestarter_tinder",
                     _( "Select tinder to use for lighting a fire" ), std::move( opts ) ) );

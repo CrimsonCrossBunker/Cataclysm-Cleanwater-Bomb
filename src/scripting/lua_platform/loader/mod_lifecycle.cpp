@@ -48,6 +48,7 @@ extern "C" {
 #include "fault.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "gates.h"
 #include "generic_factory.h"
 #include "harvest.h"
@@ -56,6 +57,7 @@ extern "C" {
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"
+#include "sim/world/world_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_ter_furn_transform.h"
@@ -469,7 +471,7 @@ void shutdown()
     flush_bytecode_cache();
     flush_static_fb_cache();
     discard_prepared_mods();
-    unmount_lua_script_hook_registry();
+    unmount_lua_script_hook_registry( g != nullptr ? &g->runtime() : nullptr );
     clear_active_runtimes();
     stash_baseline_states_if_active( s );
     s.active_states.clear();

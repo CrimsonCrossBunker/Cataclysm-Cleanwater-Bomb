@@ -253,7 +253,8 @@ units::temperature weather_generator::get_ground_temperature( const tripoint_abs
     return units::from_celsius( climate.annual_mean_c + seasonal + daily );
 }
 
-w_point weather_generator::get_weather( const tripoint_abs_ms &location, const time_point &real_t,
+w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
+        const time_point &real_t,
                                         unsigned seed, bool randomize_wind,
                                         const std::optional<regional_climate::normals> *known_climate ) const
 {
@@ -333,7 +334,7 @@ w_point weather_generator::get_weather( const tripoint_abs_ms &location, const t
 weather_type_id weather_generator::get_weather_conditions( const tripoint_abs_ms &location,
         const time_point &t, unsigned seed ) const
 {
-    w_point w( get_weather( location, t, seed ) );
+    w_point w( sample_weather( location, t, seed ) );
     weather_type_id wt = get_weather_conditions( w );
     return wt;
 }
@@ -477,7 +478,7 @@ void weather_generator::test_weather( unsigned seed ) const
         const time_point begin = calendar::turn;
         const time_point end = begin + 2 * calendar::year_length();
         for( time_point i = begin; i < end; i += 20_minutes ) {
-            w_point w = get_weather( tripoint_abs_ms::zero, i, seed );
+            w_point w = sample_weather( tripoint_abs_ms::zero, i, seed );
             weather_type_id conditions = get_weather_conditions( w );
 
             int year = to_turns<int>( i - calendar::turn_zero ) / to_turns<int>

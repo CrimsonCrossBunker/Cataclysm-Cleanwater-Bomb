@@ -411,7 +411,8 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
     mod_moves( -attack_air_move_cost() );
 
     // Attack animation
-    if( get_option<bool>( "ANIMATIONS" ) ) {
+    if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" ) ) {
         std::map<tripoint_bub_ms, nc_color> area_color;
         area_color[ p ] = c_black;
         explosion_handler::draw_custom_explosion( area_color, "animation_hit" );

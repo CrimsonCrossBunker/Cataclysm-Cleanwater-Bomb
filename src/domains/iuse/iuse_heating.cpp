@@ -180,7 +180,9 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
         const std::string prompt_msg =
             _( "There is no fire around; use your integrated toolset instead?" );
-        const ccb::protocol::ChoiceAnswer *const bio_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const bio_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::heat_food_bionic", prompt_msg ) );
         if( bio_ans && !bio_ans->cancelled && bio_ans->confirmed ) {
             if( heat_solid_items( p, it, p->pos_bub() ) ) {
@@ -275,7 +277,9 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
         p->add_msg_if_player( m_info, _( "There is no appliance nearby." ) );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const app_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const app_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse::select_appliance_heater", _( "Select an appliance." ),
             std::move( app_hints ) ) );
@@ -319,7 +323,9 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
                 for( const auto &[idx, id] : pseudo_tools ) {
                     options.push_back( { std::to_string( idx ), id->nname( 1 ), available[idx] } );
                 }
-                const ccb::protocol::ChoiceAnswer *const h_ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *const h_ans = ccb::sim::ChoiceSession::query_active( (
+                        p != nullptr &&
+                        p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                     ccb::protocol::ChoiceSpec::select_one(
                         "iuse::mounted_heating", _( "Select a built-in heater." ),
                         std::move( options ) ) );
@@ -434,7 +440,9 @@ heater find_heater( Character *p, item *it, bool force_use_it )
                     m_info,
                     _( "You don't have a proper heating tool.  Try selecting an appliance with a heater." ) );
             } else {
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                        p != nullptr &&
+                        p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                     ccb::protocol::ChoiceSpec::select_one(
                         "iuse::heat_select_tool",
                         _( "Select a tool to heat (or cancel to select an appliance):" ),
@@ -519,7 +527,8 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
             p->add_msg_if_player( m_info, _( "You don't have any appropriate food to heat up." ) );
             return {};
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::heat_single", _( "Heat up what?" ), std::move( food_opts ) ) );
         if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
@@ -557,7 +566,8 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
             p->add_msg_if_player( m_info, _( "You have nothing to heat." ) );
             return {};
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_many(
                 "iuse::heat_multi", _( "Items to heat:" ), std::move( heat_opts ) ) );
         if( ans && !ans->cancelled ) {

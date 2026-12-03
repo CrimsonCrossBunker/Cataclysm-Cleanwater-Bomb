@@ -158,8 +158,9 @@ static std::optional<std::string> restore_player( const player_credentials &play
             } );
         }
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
-                "mp::restore_player", prompt_text, std::move( options ) ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::restore_player", prompt_text, std::move( options ) ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : -1;
         if( chosen_ret < 0 ) {

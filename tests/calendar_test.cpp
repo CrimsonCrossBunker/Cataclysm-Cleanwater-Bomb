@@ -1,4 +1,5 @@
 #include <array>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <functional>
 #include <cstddef>
 #include <string>

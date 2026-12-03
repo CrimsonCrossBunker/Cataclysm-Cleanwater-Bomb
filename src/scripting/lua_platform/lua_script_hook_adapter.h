@@ -6,6 +6,11 @@
 
 #include "sim/scripting/script_hook_registry.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -27,8 +32,8 @@ class LuaScriptHookAdapter final : public ccb::sim::IScriptHookRegistry
 };
 
 LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept;
-void mount_lua_script_hook_registry() noexcept;
-void unmount_lua_script_hook_registry() noexcept;
+void mount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt = nullptr ) noexcept;
+void unmount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt = nullptr ) noexcept;
 
 } // namespace cata::lua_platform
 

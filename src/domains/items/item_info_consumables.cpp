@@ -8,6 +8,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -417,7 +419,8 @@ void ccb::domains::items::magazine_info( const item &item_self,  std::vector<ite
 
         for( const itype_id &gun_type_id : islot_magazine::compatible_guns[item_self.typeId()] ) {
             const itype &gun_type = gun_type_id.obj();
-            if( get_option<bool>( "SHOW_GUN_VARIANTS" ) ) {
+            if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                                   "SHOW_GUN_VARIANTS" ) ) {
                 if( gun_type.variants.empty() ) {
                     compatible_guns.insert( gun_type.nname( 1 ) );
                 }

@@ -387,7 +387,9 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
         const int current_water = get_plant_water( *seed );
         const int base_consumption = get_seed_water_consumption( *seed );
         const float consumption_mult = get_plant_water_consumption_multiplier( furn );
-        const float crop_water_consumption = ::get_option<float>( "CROP_WATER_CONSUMPTION" );
+        const float crop_water_consumption = ::options_manager::get_option<float>( (
+                here.world() != nullptr ? here.world()->options() : ( g != nullptr ? g->runtime().options() :
+                    nullptr ) ),  "CROP_WATER_CONSUMPTION" );
         const int consumption = std::max( 1,
                                           static_cast<int>( base_consumption * consumption_mult *
                                               crop_water_consumption ) );
@@ -658,7 +660,9 @@ void iexamine::run_plant_lifecycle_event(
     if( !lifetime || !context ) {
         return;
     }
-    ccb::sim::scripting::domain_script_port().invoke_plant_lifecycle_handlers(
-        phase, alpha, here, ccb::sim::scripting::to_domain_point3( plant_pos ), seed_id, old_stage, new_stage,
-        effective_growth_turns, water, strings, num_context );
+    ccb::sim::scripting::domain_script_port( ( here.world() != nullptr ? here.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_plant_lifecycle_handlers(
+                phase, alpha, here, ccb::sim::scripting::to_domain_point3( plant_pos ), seed_id, old_stage,
+                new_stage,
+                effective_growth_turns, water, strings, num_context );
 }

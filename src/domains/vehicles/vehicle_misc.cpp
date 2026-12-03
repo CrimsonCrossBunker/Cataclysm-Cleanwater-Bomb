@@ -110,6 +110,8 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 // Methods for setting/getting misc key/value pairs.
@@ -355,7 +357,8 @@ vpart_display ccb::domains::vehicles::interaction::get_display_of_tile(
     }
 
     // armor color override
-    if( get_option<bool>( "VEHICLE_ARMOR_COLOR" ) ) {
+    if( options_manager::get_option<bool>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_ARMOR_COLOR" ) ) {
         const int parm = veh_self.part_with_feature( dp, VPFLAG_ARMOR, true );
         if( parm != -1 ) {
             const vehicle_part &vp_armor = veh_self.parts[parm];

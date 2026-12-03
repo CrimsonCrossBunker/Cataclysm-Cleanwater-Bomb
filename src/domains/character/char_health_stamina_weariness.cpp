@@ -124,7 +124,9 @@ int ccb::domains::character::weariness( const Character &char_self )
 int ccb::domains::character::weary_threshold( const Character &char_self )
 {
     const int bmr = ccb::domains::character::base_bmr( char_self );
-    int threshold = bmr * get_option<float>( "WEARY_BMR_MULT" );
+    int threshold = bmr * options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "WEARY_BMR_MULT" );
     // reduce by 1% per 14 points of sleepiness after 150 points
     threshold *= 1.0f - ( ( std::max( char_self.metabolism().sleepiness, -20 ) - 150 ) / 1400.0f );
     // Each 2 points of morale increase or decrease by 1%
@@ -139,7 +141,9 @@ std::pair<int, int> ccb::domains::character::weariness_transition_progress( cons
     // Mostly a duplicate of the below function. No real way to clean this up
     int amount = ccb::domains::character::weariness( char_self );
     int threshold = ccb::domains::character::weary_threshold( char_self );
-    amount -= threshold * get_option<float>( "WEARY_INITIAL_STEP" );
+    amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return { std::abs( amount ), threshold };
@@ -147,7 +151,9 @@ std::pair<int, int> ccb::domains::character::weariness_transition_progress( cons
         while( amount >= 0 ) {
             amount -= threshold;
             if( threshold > 20 ) {
-                threshold *= get_option<float>( "WEARY_THRESH_SCALING" );
+                threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
+                    char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                    "WEARY_THRESH_SCALING" );
             }
         }
     }
@@ -162,7 +168,9 @@ int ccb::domains::character::weariness_level( const Character &char_self )
     int amount = ccb::domains::character::weariness( char_self );
     int threshold = ccb::domains::character::weary_threshold( char_self );
     int level = 0;
-    amount -= threshold * get_option<float>( "WEARY_INITIAL_STEP" );
+    amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return level;
@@ -170,7 +178,9 @@ int ccb::domains::character::weariness_level( const Character &char_self )
         while( amount >= 0 ) {
             amount -= threshold;
             if( threshold > 20 ) {
-                threshold *= get_option<float>( "WEARY_THRESH_SCALING" );
+                threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
+                    char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                    "WEARY_THRESH_SCALING" );
             }
             ++level;
         }
@@ -184,7 +194,9 @@ int ccb::domains::character::weariness_transition_level( const Character &char_s
 {
     int amount = ccb::domains::character::weariness( char_self );
     int threshold = ccb::domains::character::weary_threshold( char_self );
-    amount -= threshold * get_option<float>( "WEARY_INITIAL_STEP" );
+    amount -= threshold * options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "WEARY_INITIAL_STEP" );
     // failsafe if threshold is zero; see #72242
     if( threshold == 0 ) {
         return std::abs( amount );
@@ -192,7 +204,9 @@ int ccb::domains::character::weariness_transition_level( const Character &char_s
         while( amount >= 0 ) {
             amount -= threshold;
             if( threshold > 20 ) {
-                threshold *= get_option<float>( "WEARY_THRESH_SCALING" );
+                threshold *= options_manager::get_option<float>( char_self.world() != nullptr ?
+                    char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                    "WEARY_THRESH_SCALING" );
             }
         }
     }
@@ -258,8 +272,11 @@ int Character::get_stamina_max() const
 
     // Cardiofit stamina mod defaults to 5, and get_cardiofit() should return a value in the vicinity
     // of 1000-3000, so this should add somewhere between 3000 to 15000 stamina.
-    int max_stamina = get_option<int>( player_max_stamina ) +
-                      get_option<int>( player_cardiofit_stamina_scale ) * ccb::domains::character::get_cardiofit( *this );
+    const options_manager *const opts = world() != nullptr ? world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    int max_stamina = options_manager::get_option<int>( opts, player_max_stamina ) +
+                      options_manager::get_option<int>( opts, player_cardiofit_stamina_scale ) *
+                      ccb::domains::character::get_cardiofit( *this );
     max_stamina = enchantment_cache->modify_value( enchant_vals::mod::MAX_STAMINA, max_stamina );
 
     return max_stamina;
@@ -319,7 +336,9 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
         overburden_percentage = ( current_weight - max_weight ) * 100 / max_weight;
     }
 
-    int burn_ratio = get_option<int>( "PLAYER_BASE_STAMINA_BURN_RATE" );
+    int burn_ratio = options_manager::get_option<int>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "PLAYER_BASE_STAMINA_BURN_RATE" );
     for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( char_self ) ) {
         if( ccb::domains::character::has_active_bionic( char_self,  bid ) ) {
             burn_ratio = burn_ratio * 2 - 3;
@@ -358,7 +377,9 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
 void ccb::domains::character::update_stamina( Character &char_self,  int turns )
 {
     static const std::string player_base_stamina_regen_rate( "PLAYER_BASE_STAMINA_REGEN_RATE" );
-    const float base_regen_rate = get_option<float>( player_base_stamina_regen_rate );
+    const float base_regen_rate = options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        player_base_stamina_regen_rate );
     // Your stamina regen rate works as a function of how fit you are compared to your body size.
     // This allows it to scale more quickly than your stamina, so that at higher fitness levels you
     // recover stamina faster.

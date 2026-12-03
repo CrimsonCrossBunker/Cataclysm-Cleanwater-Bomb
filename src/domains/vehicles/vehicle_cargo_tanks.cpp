@@ -377,7 +377,11 @@ void vehicle::place_spawn_items( map &here )
         }
     }
 
-    const float spawn_rate = get_option < float > ( "ITEM_SPAWNRATE" );
+    const float spawn_rate = options_manager::get_option<float>(
+                                 world() != nullptr ? world()->options() :
+                                 ( here.world() != nullptr ? here.world()->options() :
+                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                 "ITEM_SPAWNRATE" );
     for( const vehicle_item_spawn &spawn : type->item_spawns ) {
         int part = part_with_feature( tripoint_rel_ms( spawn.pos, spawn.mount_level ), "CARGO", false );
         if( part < 0 ) {

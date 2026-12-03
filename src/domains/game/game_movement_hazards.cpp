@@ -171,7 +171,9 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
         return true;
     }
     // Currently driving around, ignore the monster, they have no chance against a proper car anyway (-:
-    if( sim_world().u.body_state().controlling_vehicle && !get_option<bool>( "SAFEMODEVEH" ) ) {
+    if( sim_world().u.body_state().controlling_vehicle &&
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "SAFEMODEVEH" ) ) {
         return true;
     }
     // Monsters around and we don't want to run
@@ -397,7 +399,9 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
     const bool veh_dest_inside = veh_dest && veh_dest->is_inside();
 
     for( const std::pair<const field_type_id, field_entry> &e : here.field_at( dest_loc ) ) {
-        if( ( e.first.obj().has_acid && !get_option<bool>( "ACID_DANGER_WARNING" ) ) ||
+        if( ( e.first.obj().has_acid &&
+              !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                      "ACID_DANGER_WARNING" ) ) ||
             !who.is_dangerous_field( e.second ) ) {
             continue;
         }

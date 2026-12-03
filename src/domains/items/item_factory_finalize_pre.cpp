@@ -81,6 +81,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/item_finalize_pipeline.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const ammo_effect_str_id ammo_effect_COOKOFF( "COOKOFF" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_SPECIAL_COOKOFF( "SPECIAL_COOKOFF" );
@@ -291,7 +293,8 @@ void pre_stage_usages_and_defaults( void *raw )
             obj.gunmod->field_of_view = 480 - 30 * ( 6 - obj.gunmod->aim_speed );
         }
     }
-    if( get_option<bool>( "NO_FAULTS" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "NO_FAULTS" ) ) {
         obj.faults.clear();
     }
     if( !obj.category_force.is_valid() || obj.category_force.is_empty() ) {
@@ -548,7 +551,8 @@ void pre_stage_flags_vitamins_and_trailing( void *raw )
     ctx.apply_flags( obj );
     if( obj.comestible && ctx.comestible_nutrition != nullptr ) {
         std::map<vitamin_id, int> vitamins = ctx.comestible_nutrition->vitamins();
-        if( get_option<bool>( "NO_VITAMINS" ) ) {
+        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "NO_VITAMINS" ) ) {
             for( auto &vit : vitamins ) {
                 if( vit.first->type() == vitamin_type::VITAMIN ) {
                     ctx.comestible_nutrition->set_vitamin( vit.first, 0 );

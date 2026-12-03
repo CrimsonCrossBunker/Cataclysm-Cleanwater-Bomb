@@ -364,7 +364,8 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                         ccb::domains::character::abort_automove( player_character );
                         return true;
                     }
-                    const bool attack_ok = !mon || ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+                    const bool attack_ok = !mon ||
+                    ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                         return avatar_action::confirm_non_hostile_melee_attack( player_character, *mon );
                     } );
                     if( attack_ok ) {
@@ -525,7 +526,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
         player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
     const character_action_guard mover( player_character );
     const auto move_context = here.get_context_reference();
-    const bool moved = ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+    const bool moved = ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
         return avatar_action::move( player_character, here, tripoint_rel_ms( dest_delta, 0 ) );
     } );
     if( !mover ) {

@@ -240,7 +240,8 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
 
                     int plant_count = rng( skill_level / 2, skill_level );
                     plant_count *= bay.furn( plot )->plant->harvest_multiplier *
-                                   ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
+                                   options_manager::get_option<float>( ( p.world() != nullptr ? p.world()->options() :
+                                       ( g != nullptr ? g->runtime().options() : nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
                     plant_count = std::max( plant_count, 1 );
                     const int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
 

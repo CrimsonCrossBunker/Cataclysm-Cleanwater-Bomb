@@ -380,7 +380,8 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
                            ( other_npc != nullptr && other_npc->is_friendly( who ) ) ) ) {
                 const std::string msg = _( "Your attack may cause accidental injury, continue?" );
                 const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    ccb::protocol::ChoiceSpec::confirm( "mp::melee_collateral", msg ) );
+                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                        ccb::protocol::ChoiceSpec::confirm( "mp::melee_collateral", msg ) );
                 collateral = ans != nullptr && ans->confirmed && !ans->cancelled;
                 if( !collateral ) {
                     return;

@@ -210,7 +210,9 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
             p->add_msg_if_player( m_info, _( "You don't have water to purify." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::water_purifier", _( "Purify what?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -320,9 +322,11 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "There is nothing to mop nearby." ) );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::mop", _( "Mop where?" ),
-                                                 std::move( mop_hints ) ) );
+            std::move( mop_hints ) ) );
     if( !mop_ans || mop_ans->cancelled || !mop_ans->target_coord ) {
         return std::nullopt;
     }
@@ -550,7 +554,9 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             p->add_msg_if_player( m_info, _( "You have nothing to clean." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_many(
                 "iuse::wash_items",
                 string_format( _( "Items to clean (water: %d, cleanser: %d):" ),

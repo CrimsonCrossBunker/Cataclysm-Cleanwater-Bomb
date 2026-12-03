@@ -1,4 +1,7 @@
 #include "scripting/lua_platform/content_items/impl.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+#include "options.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -67,7 +70,9 @@ void items_content_transaction::impl::apply_item_basic_properties(
     if( definition.display_type ) {
         native.display_type = *definition.display_type;
     } else if( definition.copy_from.empty() && native.phase == phase_id::LIQUID &&
-               native.volume > 0_ml && get_option<bool>( "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
+               native.volume > 0_ml &&
+               options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                       "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
         native.display_type = item_display_type::BY_VOLUME;
     }
     if( definition.fall_damage_reduction ) {

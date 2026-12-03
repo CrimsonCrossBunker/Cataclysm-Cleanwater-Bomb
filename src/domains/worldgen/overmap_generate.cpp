@@ -1,5 +1,8 @@
 #include "domains/worldgen/overmap_internal.h"
 
+#include "options.h"
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const mongroup_id GROUP_SUBWAY_CITY( "GROUP_SUBWAY_CITY" );
 
 static const oter_str_id oter_empty_rock( "empty_rock" );
@@ -29,9 +32,11 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
 {
     dbg( D_INFO ) << "overmap::generate start…";
     const oter_id omt_outside_defined_omap = static_cast<oter_id>
-        ( get_option<std::string>( "OUTSIDE_DEFINED_OMAP_OMT" ) );
+        ( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "OUTSIDE_DEFINED_OMAP_OMT" ) );
     const std::string overmap_pregenerated_path =
-        get_option<std::string>( "OVERMAP_PREGENERATED_PATH" );
+        options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "OVERMAP_PREGENERATED_PATH" );
     if( !overmap_pregenerated_path.empty() ) {
         // HACK: For some reason gz files are automatically unpacked and renamed during Android build process
 #if defined(__ANDROID__)

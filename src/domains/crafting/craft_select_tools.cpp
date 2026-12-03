@@ -234,7 +234,8 @@ ccb::domains::character::select_tool_component( Character &char_self,  const std
         for( size_t i = 0; i < entries.size(); ++i ) {
             options.push_back( { entries[i].id, entries[i].label, true } );
         }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "crafting::select_tool_component", prompt_title, std::move( options ), can_cancel ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )

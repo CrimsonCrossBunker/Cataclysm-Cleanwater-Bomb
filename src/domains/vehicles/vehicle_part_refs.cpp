@@ -109,6 +109,8 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 item_location vehicle::part_base( int p )
@@ -350,7 +352,9 @@ std::vector<std::string> optional_vpart_position::extended_description() const
     }
 
     vehicle &v = value().vehicle();
-    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) && v.type.is_valid() &&
+    if( options_manager::get_option<bool>( v.world() != nullptr ? v.world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "SHOW_OVERMAP_MOD_SOURCE" ) &&
+        v.type.is_valid() &&
         !v.type->src.empty() ) {
         ret.emplace_back( get_origin( v.type->src ) );
         ret.emplace_back( "--" );

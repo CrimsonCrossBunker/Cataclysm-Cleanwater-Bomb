@@ -113,12 +113,13 @@ crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_
         cached.days.clear();
     }
     const auto location = project_to<coords::ms>( cell ) + point( 384, 384 );
-    const std::string eternal = get_option<std::string>( "ETERNAL_WEATHER" );
+    const std::string eternal = options_manager::get_option<std::string>( (
+            g != nullptr ? g->runtime().options() : nullptr ),  "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
     crop_day result{ 100, -100, 0 };
     for( int hour = 3; hour < 24; hour += 6 ) {
-        const w_point sample = generator.get_weather( location, start + hour * 1_hours, g->get_seed(),
+        const w_point sample = generator.sample_weather( location, start + hour * 1_hours, g->get_seed(),
                                false, &cached.normals );
         const double c = units::to_celsius( weather.forced_temperature.value_or( sample.temperature ) );
         result.low = std::min( result.low, c );

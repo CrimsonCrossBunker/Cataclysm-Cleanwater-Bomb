@@ -173,7 +173,8 @@ float spell::spell_fail( const Character &guy ) const
         }
     }
     const std::optional<double> platform_fail_chance = type->magic_type ?
-        ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
+        ccb::sim::scripting::domain_script_port( ( guy.world() != nullptr ? guy.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_number_handler(
             type->magic_type->str(), "failure_chance", id().str(), &guy ) :
         std::nullopt;
     bool has_type_fail_chance = platform_fail_chance.has_value() ||

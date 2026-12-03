@@ -6,6 +6,7 @@
 #include "player_control.h"
 #include "game.h"
 #include "clzones.h"
+#include "options.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -204,7 +205,8 @@ std::optional<std::string> resolve_simple_dialogue_tag(
         if( trader == nullptr ) {
             return _( "the future" );
         }
-        if( get_option<bool>( "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
+        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
             const std::pair<month, int> month_day = month_and_day( trader->restock_time() );
             return string_format( pgettext( "month, day and time", "%1$s %2$d, %3$s" ),
                                   to_string( month_day.first ), month_day.second,

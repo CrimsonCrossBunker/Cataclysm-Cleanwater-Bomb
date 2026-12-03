@@ -371,14 +371,17 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
 {
     const character_action_guard lifetime( *this );
     if( !lifetime || used == nullptr ||
-        !ccb::sim::scripting::domain_script_port().has_platform_item_use_handler( used->typeId().str() ) ) {
+        !ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).has_platform_item_use_handler(
+            used->typeId().str() ) ) {
         return false;
     }
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
     const std::optional < int > result =
-        ccb::sim::scripting::domain_script_port().invoke_platform_item_use_handler(
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_platform_item_use_handler(
             this, *used, &here, ccb::sim::scripting::to_domain_point3( pt ) );
     if( !lifetime ) {
         return false;

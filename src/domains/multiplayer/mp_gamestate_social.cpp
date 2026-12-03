@@ -375,8 +375,9 @@ void mp_handle_pass_item( character_id target )
         opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one(
-            "mp::pass_item", _( "Pass what?" ), std::move( opts ) ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::select_one(
+                "mp::pass_item", _( "Pass what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {

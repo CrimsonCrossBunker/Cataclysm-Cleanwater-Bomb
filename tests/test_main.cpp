@@ -24,6 +24,8 @@
     #include <unistd.h>
 #endif
 
+#include "init.h"
+
 #include "cata_catch.h"
 #include "mod_id_compat.h"
 
@@ -152,8 +154,11 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     init_colors();
     inp_mngr.init();
 
+    DynamicDataLoader::get_instance().bind_options( &get_options() );
     world_generator = std::make_unique<worldfactory>();
-    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get() );
+    world_generator->bind_options( &get_options() );
+    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get(),
+                                &get_zone_manager(), &get_options() );
     g->sim_world().new_game = true;
     g->load_static_data();
 

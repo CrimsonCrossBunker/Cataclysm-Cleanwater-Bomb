@@ -491,7 +491,7 @@ sol::table forecast_weather(
             options.start +
             options.step * index;
         const w_point point =
-            generator.get_weather(
+            generator.sample_weather(
                 options.position,
                 at, seed );
         weather_type_id condition =

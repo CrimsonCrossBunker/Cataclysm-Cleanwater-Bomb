@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "options.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -664,7 +665,8 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
             add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), attacker.get_name(),
                      disp_name(), total_dealt );
         }
-        if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+        if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
             if( !u_see_me && u_see_target ) {
                 add_msg( _( "Something hits the %1$s!" ), disp_name() );
             } else if( !u_see_target ) {
@@ -673,7 +675,8 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
                 add_msg( _( "The %1$s hits %2$s!" ), attacker.name(), disp_name() );
             }
         }
-    } else if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+    } else if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
         add_msg( _( "%1$s hits %2$s but is stopped by its %3$s." ),
                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
                  disp_name(), skin_name() );

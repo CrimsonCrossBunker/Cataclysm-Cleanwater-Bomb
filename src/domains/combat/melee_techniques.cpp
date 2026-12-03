@@ -347,7 +347,8 @@ static bool build_grapple_plan( Character &attacker, Creature &target,
                                 static_cast<int>( attacker.get_size() );
     if( !technique.lua_platform_grapple_handler.empty() ) {
         const std::optional<ccb::sim::scripting::GrapplePlan> scripted =
-            ccb::sim::scripting::domain_script_port().invoke_technique_grapple_handler(
+            ccb::sim::scripting::domain_script_port( ( attacker.world() != nullptr ? attacker.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_grapple_handler(
                 technique.id.str(), technique.lua_platform_mod, technique.lua_platform_grapple_handler,
                 attacker, target, technique.grapple_power, technique.grapple_stamina );
         if( !scripted ) {
@@ -537,7 +538,8 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
         !actor.progression().martial_arts_data->choose_attack_vector( actor, technique ) ) {
         return std::nullopt;
     }
-    const auto plan = ccb::sim::scripting::domain_script_port().invoke_technique_position_handler(
+    const auto plan = ccb::sim::scripting::domain_script_port( ( here.world() != nullptr ? here.world()
+        : ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_position_handler(
                           technique.str(), technique->lua_platform_mod,
                           technique->lua_platform_apply_handler, actor, ccb::sim::scripting::to_domain_point3( position ), phase );
     if( !plan || !plan->allowed || plan->stamina_cost > actor.get_stamina() ||

@@ -42,6 +42,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 
+#include "sim/world/world_runtime.h"
 struct bionic_data;
 
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
@@ -420,7 +421,8 @@ void profession::load( const JsonObject &jo, std::string_view )
 const profession *profession::generic()
 {
     const string_id<profession> generic_profession_id(
-        get_option<std::string>( "GENERIC_PROFESSION_ID" ) );
+        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "GENERIC_PROFESSION_ID" ) );
     return &generic_profession_id.obj();
 }
 
@@ -582,7 +584,8 @@ bool profession::has_initialized()
         return false;
     }
     const string_id<profession> generic_profession_id(
-        get_option<std::string>( "GENERIC_PROFESSION_ID" ) );
+        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "GENERIC_PROFESSION_ID" ) );
     return generic_profession_id.is_valid();
 }
 
@@ -803,7 +806,8 @@ ret_val<void> profession::can_afford( const Character &you, const int points ) c
 
 ret_val<void> profession::can_pick() const
 {
-    const bool meta_progression = get_option<bool>( "META_PROGRESS" );
+    const bool meta_progression = options_manager::get_option<bool>(
+                                      ( g != nullptr ? g->runtime().options() : nullptr ), "META_PROGRESS" );
     // if meta progression is disabled then skip this
     if( get_past_achievements().is_completed( achievement_achievement_arcade_mode ) ||
         ( !meta_progression && !has_hard_requirement() ) ) {

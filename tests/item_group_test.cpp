@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <list>
 #include <set>
 #include <string>

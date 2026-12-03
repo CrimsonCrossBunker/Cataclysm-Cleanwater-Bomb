@@ -7,6 +7,8 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -43,7 +45,8 @@ static bool lays_eggs( const mtype &type )
 
 static float reproduction_speed( const mtype &type )
 {
-    return get_option<float>( lays_eggs( type ) ? "EGG_LAYING_SPEED" : "LIVE_BIRTH_SPEED" );
+    return options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            lays_eggs( type ) ? "EGG_LAYING_SPEED" : "LIVE_BIRTH_SPEED" );
 }
 
 static time_duration reproduction_interval( const mtype &type )
@@ -218,7 +221,9 @@ void monster::poly( const mtype_id &id )
 
 bool monster::can_upgrade() const
 {
-    return upgrades && get_option<float>( "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
+    return upgrades &&
+           options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
+                   ( g != nullptr ? g->runtime().options() : nullptr ) ),  "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
 }
 
 void monster::gravity_check()
@@ -241,7 +246,9 @@ void monster::hasten_upgrade()
         return;
     }
 
-    const int scaled_half_life = type->half_life * get_option<float>( "EVOLUTION_INVERSE_MULTIPLIER" );
+    const int scaled_half_life = type->half_life * options_manager::get_option<float>( (
+            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "EVOLUTION_INVERSE_MULTIPLIER" );
     upgrade_time -= rng( 1, scaled_half_life );
     if( upgrade_time < 0 ) {
         upgrade_time = 0;
@@ -266,7 +273,9 @@ int monster::next_upgrade_time()
     if( type->age_grow > 0 ) {
         return type->age_grow;
     }
-    const int scaled_half_life = type->half_life * get_option<float>( "EVOLUTION_INVERSE_MULTIPLIER" );
+    const int scaled_half_life = type->half_life * options_manager::get_option<float>( (
+            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "EVOLUTION_INVERSE_MULTIPLIER" );
     int day = 1; // 1 day of guaranteed evolve time
     for( int i = 0; i < UPGRADE_MAX_ITERS; i++ ) {
         if( one_in( 2 ) ) {
@@ -550,14 +559,16 @@ void monster::on_load()
             { "creature", static_cast<const Creature *>( this ) },
             { "monster", static_cast<const Creature *>( this ) }
         };
-        if( ccb::sim::scripting::domain_script_port().has_native_hook(
+        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                           ( g != nullptr ? &g->runtime() : nullptr );
+        if( ccb::sim::scripting::domain_script_port( rt ).has_native_hook(
                 "on_creature_loaded" ) ) {
-            ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+            ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
                 "on_creature_loaded", payload );
         }
-        if( ccb::sim::scripting::domain_script_port().has_native_hook(
+        if( ccb::sim::scripting::domain_script_port( rt ).has_native_hook(
                 "on_monster_loaded" ) ) {
-            ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+            ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
                 "on_monster_loaded", payload );
         }
     };

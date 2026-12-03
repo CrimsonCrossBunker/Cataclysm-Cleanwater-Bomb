@@ -197,6 +197,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::pack_cbm", _( "Choose CBM to pack" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -212,6 +213,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
         const std::string prompt_msg =
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
         const ccb::protocol::ChoiceAnswer *const mend_ans = ccb::sim::ChoiceSession::query_active(
+                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::pack_cbm_mend", prompt_msg ) );
         if( mend_ans && !mend_ans->cancelled && mend_ans->confirmed ) {
             ccb::domains::character::mend_item( *(p),  std::move( bionic ) );
@@ -413,8 +415,9 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::select_one(
-                    "iuse::gun_repair", _( "Select the firearm to repair:" ), std::move( opts ) ) );
+                    p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::gun_repair", _( "Select the firearm to repair:" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
                 loc = candidates[*ans->selected_index];
@@ -484,6 +487,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
+                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::gunmod_attach_gun", _( "Select gun to modify" ), std::move( opts ) ) );
         if( pick_ans && !pick_ans->cancelled && pick_ans->selected_index &&
@@ -498,13 +502,14 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::is_gunmod_compatible( *(loc), *it ).success() ) {
+    if( !ccb::domains::items::is_gunmod_compatible( *( loc ), *it ).success() ) {
         return std::nullopt;
     }
 
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::confirm(
-            "iuse::gunmod_attach_confirm", _( "Attach modification?" ) ) );
+            p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+            ccb::protocol::ChoiceSpec::confirm(
+                "iuse::gunmod_attach_confirm", _( "Attach modification?" ) ) );
     if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         return std::nullopt;
     }
@@ -573,6 +578,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -635,7 +641,8 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
         bool proceed = !p->is_armed();
         if( !proceed ) {
             const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
-            const ccb::protocol::ChoiceAnswer *const w_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const w_ans = ccb::sim::ChoiceSession::query_active( (
+                    g ? &g->runtime() : nullptr ),
                 ccb::protocol::ChoiceSpec::confirm( "iuse::wield_before_use", prompt_msg ) );
             proceed = w_ans && !w_ans->cancelled && w_ans->confirmed;
         }
@@ -767,8 +774,9 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const wall_ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::target_coord(
-            "iuse::post_up", _( "Post to which wall?" ), std::move( wall_hints ) ) );
+            p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse::post_up", _( "Post to which wall?" ), std::move( wall_hints ) ) );
     if( !wall_ans || wall_ans->cancelled || !wall_ans->target_coord ) {
         return std::nullopt;
     }

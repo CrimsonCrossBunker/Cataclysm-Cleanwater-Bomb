@@ -163,7 +163,8 @@ void farm_harvest_plot(
     ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
     int plant_count = rng( skillLevel / 2, skillLevel );
     plant_count *= farm_map.furn( pos )->plant->harvest_multiplier *
-                   ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
+                   options_manager::get_option<float>( g != nullptr ? g->runtime().options() : nullptr,
+                       "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
     int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
 

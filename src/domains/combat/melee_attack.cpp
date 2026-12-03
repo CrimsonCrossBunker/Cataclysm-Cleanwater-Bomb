@@ -333,14 +333,13 @@ bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, cons
         { "NO", _( "No" ), true },
         { "IGNORE", _( "Ignore" ), true }
     };
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
-    const std::string action = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
-                               ? ans->selected_id : std::string( "NO" );
-    if( action == "NO" ) {
+    const auto *ans = ccb::sim::ChoiceSession::query_active(
+                          char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr ),
+                          ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
+    if( ans == nullptr || ans->cancelled || ans->selected_id.empty() || ans->selected_id == "NO" ) {
         return false;
     }
-    if( action == "IGNORE" ) {
+    if( ans->selected_id == "IGNORE" ) {
         if( char_self.mind().melee_warning_turn == calendar::turn_zero ||
             char_self.mind().melee_warning_turn <= calendar::turn ) {
             char_self.mind().melee_warning_turn = calendar::turn + 50_turns;
@@ -614,7 +613,8 @@ void finalize_melee_attack_costs_and_events(
         ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port(
+        char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr ) ).dispatch_native_hook(
     "on_creature_melee_attacked", {
         { "attacker", static_cast<const Character *>( &char_self ) },
         { "target", static_cast<const Creature *>( &t ) },

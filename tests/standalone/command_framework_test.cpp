@@ -192,9 +192,9 @@ void test_dispatcher()
 
     // 7. WorldRuntime-owned CommandDispatcher + ChoiceSession non-blocking roundtrip
     rt.commands().register_handler<UseItemCmd>(
-    []( WorldRuntime &, WorldMutationLog &mlog, const WorldCommand &cmd,
+          []( WorldRuntime & handler_rt, WorldMutationLog & mlog, const WorldCommand & cmd,
     const UseItemCmd &use ) -> CommandResult {
-        ccb::sim::ChoiceSession *session = ccb::sim::active_choice_session();
+        ccb::sim::ChoiceSession *session = ccb::sim::active_choice_session( &handler_rt );
         const ChoiceAnswer *ans = session != nullptr ? session->find_answer( "confirm_use" ) : nullptr;
         if( ans == nullptr ) {
             ChoiceSpec spec;

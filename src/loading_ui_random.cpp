@@ -7,6 +7,8 @@
 #include "text_snippets.h"
 #include "translation.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 loading_ui::random_choices::random_choices() :
     random_choices( static_cast<unsigned int>(
                         std::chrono::steady_clock::now().time_since_epoch().count() ) )
@@ -33,6 +35,7 @@ cata_path loading_ui::random_choices::image( const std::vector<cata_path> &image
 std::string loading_ui::random_choices::title( holiday current_holiday )
 {
     const bool alternate = std::uniform_int_distribution<int>( 0, 99 )( engine ) <
-                           get_option<int>( "ALT_TITLE" );
+                           options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    "ALT_TITLE" );
     return PATH_INFO::title( current_holiday, alternate );
 }

@@ -633,7 +633,9 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         for( std::size_t i = 0; i < opts.size(); ++i ) {
             choice_opts.push_back( { std::to_string( i ), opts[i], true } );
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                you != nullptr &&
+                you->world() != nullptr ? you->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one( "iuse_actor::holster", title, std::move( choice_opts ) ) );
         int ret = ( ans && !ans->cancelled && ans->selected_index ) ? *ans->selected_index : -1;
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
@@ -692,7 +694,9 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    you != nullptr &&
+                    you->world() != nullptr ? you->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::holster_insert", prompt, std::move( insert_opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&

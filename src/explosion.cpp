@@ -711,7 +711,9 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
     // white circle — play_vfx routes through the modern overlay on tiles and the
     // legacy shell animation on curses, so a single call covers both and we no
     // longer draw the old animation and the overlay back to back.
-    if( get_option<bool>( "ANIMATIONS" ) ) {
+    if( options_manager::get_option<bool>( ( immune != nullptr &&
+            immune->world() != nullptr ? immune->world()->options() : ( g != nullptr ? g->runtime().options() :
+                    nullptr ) ),  "ANIMATIONS" ) ) {
         vfx_emit e;
         e.shape = vfx_shape::disc;
         e.origin = p;
@@ -900,7 +902,8 @@ static void emp_affect_character( Character &affected )
                 continue;
             }
             item &electronic_item = *it.get_item();
-            if( get_option<bool>( "GAME_EMP" ) ) {
+            if( options_manager::get_option<bool>( ( affected.world() != nullptr ? affected.world()->options()
+                    : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "GAME_EMP" ) ) {
                 ccb::domains::items::set_fault( electronic_item, fault_emp_reboot );
             } else {
                 ccb::domains::items::set_random_fault_of_type( electronic_item, "shorted" );
@@ -957,7 +960,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
             }
             it.deactivate();
             item_location loc = item_location( map_cursor( p ), &it );
-            if( get_option<bool>( "GAME_EMP" ) ) {
+            if( options_manager::get_option<bool>( rt.options(),  "GAME_EMP" ) ) {
                 ccb::domains::items::set_fault( it, fault_emp_reboot, true, nullptr );
             } else {
                 ccb::domains::items::set_random_fault_of_type( it, "shorted", true, nullptr );

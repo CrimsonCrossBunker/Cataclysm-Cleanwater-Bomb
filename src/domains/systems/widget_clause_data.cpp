@@ -330,7 +330,8 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
         if( when->test_string() ) {
             condition = [owner = std::string( source ), widget_name = widget_name.str(), clause = id,
                          handler = when->get_string()]( const const_dialogue & d ) {
-                return ccb::sim::scripting::domain_script_port().invoke_widget_condition_handler(
+                return ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
+                    nullptr ) ).invoke_widget_condition_handler(
                            owner, widget_name, clause, handler, d.reason ).value_or( false );
             };
         } else {

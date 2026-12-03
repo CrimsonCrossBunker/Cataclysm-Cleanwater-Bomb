@@ -468,10 +468,12 @@ void complete_local_craft_turn(
             ( g != nullptr && &crafter == &g->runtime().player() ) ) {
             const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active(
+                ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
                     ccb::protocol::ChoiceSpec::confirm( "activity::keep_practicing", prompt_msg ) );
-            if( !ans && ccb::sim::active_choice_session() != nullptr &&
-                ccb::sim::active_choice_session()->has_pending_choice() ) {
+            if( !ans &&
+                ccb::sim::active_choice_session( ( g != nullptr ? &g->runtime() : nullptr ) ) != nullptr &&
+                ccb::sim::active_choice_session( ( g != nullptr ? &g->runtime() :
+                                                   nullptr ) )->has_pending_choice() ) {
                 return;
             }
             if( ans && ans->confirmed && !ans->cancelled ) {
@@ -606,7 +608,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                    ( g != nullptr && &crafter == &g->runtime().player() ) ) {
             const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active(
+                ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
                     ccb::protocol::ChoiceSpec::confirm( "activity::stop_practicing", prompt_msg ) );
             if( ans && ans->confirmed && !ans->cancelled ) {
                 crafter.cancel_activity();

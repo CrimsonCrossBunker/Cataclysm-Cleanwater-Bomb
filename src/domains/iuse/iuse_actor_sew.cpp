@@ -343,7 +343,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::sew_advanced_target", _( "Enhance which clothing?" ),
                     std::move( item_opts ) ) );
@@ -384,7 +386,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     for( const sew_mod_entry &entry : mod_entries ) {
         options.push_back( { std::to_string( entry.index ), entry.prompt, entry.enab } );
     }
-    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::sew_advanced", _( "How do you want to modify it?" ),
             std::move( options ) ) );
@@ -397,7 +401,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
 
     const flag_id &the_mod = clothing_mods[choice].obj().flag;
     if( mod.has_own_flag( the_mod ) ) {
-        const ccb::protocol::ChoiceAnswer *const destroy_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const destroy_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm(
                 "iuse_actor::sew_advanced_destroy",
                 _( "Are you sure?  You will not gain any materials back." ) ) );

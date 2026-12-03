@@ -1,12 +1,12 @@
 #include "sim/scripting/domain_script_port.h"
 
+#include "sim/world/world_runtime.h"
+
 namespace ccb::sim::scripting
 {
 
 namespace
 {
-IDomainScriptPort *g_mounted_domain_script_port = nullptr;
-
 NullDomainScriptPort &null_domain_script_port() noexcept
 {
     static NullDomainScriptPort instance;
@@ -241,15 +241,15 @@ std::optional<WidgetCustomHandlerResult> NullDomainScriptPort::invoke_widget_cus
     return std::nullopt;
 }
 
-void mount_domain_script_port( IDomainScriptPort *const port ) noexcept
+void mount_domain_script_port( ccb::sim::WorldRuntime &rt, IDomainScriptPort *const port ) noexcept
 {
-    g_mounted_domain_script_port = port;
+    rt.set_domain_script_port( port );
 }
 
-IDomainScriptPort &domain_script_port() noexcept
+IDomainScriptPort &domain_script_port( const ccb::sim::WorldRuntime *const rt ) noexcept
 {
-    return g_mounted_domain_script_port != nullptr ? *g_mounted_domain_script_port
-           : null_domain_script_port();
+    IDomainScriptPort *const port = rt != nullptr ? rt->domain_script_port() : nullptr;
+    return port != nullptr ? *port : null_domain_script_port();
 }
 
 } // namespace ccb::sim::scripting

@@ -1,4 +1,5 @@
 #include <string>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <vector>
 
 #include "avatar.h"

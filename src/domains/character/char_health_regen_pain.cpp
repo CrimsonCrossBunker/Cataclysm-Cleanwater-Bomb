@@ -291,8 +291,11 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
     const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
                             char_self.world()->controls()->controlled( char_self ) :
                             char_self.has_native_player_control();
-    float const base_heal_rate = controlled ? get_option<float>( "PLAYER_HEALING_RATE" )
-                                 : get_option<float>( "NPC_HEALING_RATE" );
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    float const base_heal_rate = controlled ?
+                                 options_manager::get_option<float>( opts, "PLAYER_HEALING_RATE" ) :
+                                 options_manager::get_option<float>( opts, "NPC_HEALING_RATE" );
     float const heal_rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
         base_heal_rate );
     float awake_rate = ( 1.0f - rest ) * heal_rate;
@@ -498,10 +501,12 @@ stat_mod ccb::domains::character::get_pain_penalty( const Character &char_self )
         return ret;
     }
 
-    float penalty_str = pain * get_option<float>( "PAIN_PENALTY_MOD_STR" );
-    float penalty_dex = pain * get_option<float>( "PAIN_PENALTY_MOD_DEX" );
-    float penalty_int = pain * get_option<float>( "PAIN_PENALTY_MOD_INT" );
-    float penalty_per = pain * get_option<float>( "PAIN_PENALTY_MOD_PER" );
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    float penalty_str = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_STR" );
+    float penalty_dex = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_DEX" );
+    float penalty_int = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_INT" );
+    float penalty_per = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_PER" );
 
 
     ret.strength = char_self.enchantment_cache->modify_value( enchant_vals::mod::PAIN_PENALTY_MOD_STR,

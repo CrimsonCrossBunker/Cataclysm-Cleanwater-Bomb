@@ -197,11 +197,12 @@ std::string option_string( const std::string &name )
 {
     if( name.empty() || name.size() > 128 ||
         name.find( '\0' ) != std::string::npos ||
-        !has_option( name ) ) {
+        !options_manager::has_option( ( g != nullptr ? g->runtime().options() : nullptr ),  name ) ) {
         throw std::invalid_argument(
             "services.options.get requires an existing option name within 128 bytes" );
     }
-    return get_option<std::string>( name );
+    return options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
+            nullptr ),  name );
 }
 
 double random_real( const double minimum, const double maximum )

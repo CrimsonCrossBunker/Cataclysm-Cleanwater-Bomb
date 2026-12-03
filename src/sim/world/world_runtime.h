@@ -93,6 +93,8 @@ struct WorldRuntimeServices {
     zone_manager *zones = nullptr;
     mission_store *missions = nullptr;
     player_control_registry *controls = nullptr;
+    scripting::IDomainScriptPort *domain_script_port = nullptr;
+    options_manager *options = nullptr;
     npc_lifetime_registry *npc_lifetimes = nullptr;
     avatar *primary_avatar = nullptr;
     Character *primary_character = nullptr;
@@ -259,6 +261,24 @@ class WorldRuntime
         void set_command_exec_ctx( void *ctx ) noexcept {
             services_.command_exec_ctx = ctx;
         }
+        ChoiceSession *choice_session() const noexcept {
+            return choice_session_;
+        }
+        void set_choice_session( ChoiceSession *session ) noexcept {
+            choice_session_ = session;
+        }
+        scripting::IDomainScriptPort *domain_script_port() const noexcept {
+            return services_.domain_script_port;
+        }
+        void set_domain_script_port( scripting::IDomainScriptPort *port ) noexcept {
+            services_.domain_script_port = port;
+        }
+        options_manager *options() const noexcept {
+            return services_.options;
+        }
+        void set_options( options_manager *opts ) noexcept {
+            services_.options = opts;
+        }
         player_control_registry *controls() const noexcept {
             return services_.controls;
         }
@@ -326,6 +346,7 @@ class WorldRuntime
         TurnClock clock_;
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;
+        ChoiceSession *choice_session_ = nullptr;
         std::uint64_t owner_thread_token_ = 0;
 };
 

@@ -81,8 +81,8 @@ talk_effect_fun_t::func f_npc_rules_menu()
                 true
             } );
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::select_one(
                 "dialogue::follower_rules", _( "Toggle follower rule:" ), std::move( options ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < rule_keys.size() ) {

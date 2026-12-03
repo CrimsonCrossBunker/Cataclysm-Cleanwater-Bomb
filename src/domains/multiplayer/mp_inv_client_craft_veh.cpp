@@ -142,9 +142,10 @@ void client_resume_craft( const item_location &source )
         }
         if( who.is_armed() ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::confirm(
-                    "mp::resume_craft_wield",
-                    string_format( _( "Wield the %s and start working?" ), source->tname() ) ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "mp::resume_craft_wield",
+                        string_format( _( "Wield the %s and start working?" ), source->tname() ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return;
             }
@@ -270,6 +271,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::vehicle_work_theft",
                 string_format(
@@ -299,8 +301,9 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
                 choices.push_back( id );
             }
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::select_one(
-                    "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
             if( !current() ) {
                 return;
             }
@@ -313,9 +316,10 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::integer_input(
-                    "mp::vehicle_part_direction_deg",
-                    _( "Choose direction in degrees (0-359):" ) ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::integer_input(
+                        "mp::vehicle_part_direction_deg",
+                        _( "Choose direction in degrees (0-359):" ) ) );
             if( ans != nullptr && !ans->cancelled && ans->int_value ) {
                 selection.direction = *ans->int_value;
             } else {
@@ -360,6 +364,7 @@ void client_start_smash( const tripoint_bub_ms &position )
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm( "mp::smash_faction_warning", warning ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
@@ -370,6 +375,7 @@ void client_start_smash( const tripoint_bub_ms &position )
     }
     if( !owner.empty() ) {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::smash_vehicle_owner",
                 string_format(

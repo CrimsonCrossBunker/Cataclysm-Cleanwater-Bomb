@@ -177,8 +177,8 @@ std::optional<RGBColor> paint_vehicle_select_color()
     for( std::size_t i = 0; i < colors.size(); ++i ) {
         options.push_back( { std::to_string( i ), colors[i].second, true } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= colors.size() ) {
@@ -228,7 +228,9 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     first_spec.suggested_target = ccb::protocol::world_coord{
         center_abs.x(), center_abs.y(), center_abs.z()
     };
-    const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         std::move( first_spec ) );
     if( !first_ans || first_ans->cancelled || !first_ans->target_coord ) {
         return std::nullopt;
@@ -240,7 +242,9 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     ccb::protocol::ChoiceSpec second_spec = ccb::protocol::ChoiceSpec::target_coord(
         "iuse_actor::paint_vehicle_corner2", _( "Select second corner." ) );
     second_spec.suggested_target = *first_ans->target_coord;
-    const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         std::move( second_spec ) );
     if( !second_ans || second_ans->cancelled || !second_ans->target_coord ) {
         return std::nullopt;
@@ -502,7 +506,9 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         // bomb) already draws emp_blast via that explosion's light_effect above; a
         // pure-EMP item like the EMP grenade has no explosion block (power < 0), so
         // draw the overlay here instead — otherwise its detonation is invisible.
-        if( explosion.power < 0.0f && get_option<bool>( "ANIMATIONS" ) &&
+        if( explosion.power < 0.0f && options_manager::get_option<bool>( ( p != nullptr &&
+                p->world() != nullptr ? p->world()->options() : ( g != nullptr ? g->runtime().options() :
+                        nullptr ) ),  "ANIMATIONS" ) &&
             bubble_map != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
             vfx_emit e;
             e.shape = vfx_shape::disc;

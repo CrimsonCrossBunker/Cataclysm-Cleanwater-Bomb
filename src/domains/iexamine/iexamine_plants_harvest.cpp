@@ -376,32 +376,47 @@ void query_gathering( Character &who, const tripoint_bub_ms &position, bool auto
 
 void iexamine::harvest_furn_nectar( Character &you, const tripoint_bub_ms &examp )
 {
-    bool auto_forage = get_option<bool>( "AUTO_FEATURES" ) &&
-                       get_option<std::string>( "AUTO_FORAGING" ) == "all";
+    bool auto_forage = options_manager::get_option<bool>( ( you.world() != nullptr ?
+        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                       options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                           ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all";
     query_gathering( you, examp, auto_forage );
 }
 
 void iexamine::harvest_furn( Character &you, const tripoint_bub_ms &examp )
 {
-    bool auto_forage = get_option<bool>( "AUTO_FEATURES" ) &&
-                       get_option<std::string>( "AUTO_FORAGING" ) == "all";
+    bool auto_forage = options_manager::get_option<bool>( ( you.world() != nullptr ?
+        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                       options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                           ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all";
     query_gathering( you, examp, auto_forage );
 }
 
 void iexamine::harvest_ter_nectar( Character &you, const tripoint_bub_ms &examp )
 {
-    bool auto_forage = get_option<bool>( "AUTO_FEATURES" ) &&
-                       ( get_option<std::string>( "AUTO_FORAGING" ) == "all" ||
-                         get_option<std::string>( "AUTO_FORAGING" ) == "bushes" ||
-                         get_option<std::string>( "AUTO_FORAGING" ) == "trees" );
+    bool auto_forage = options_manager::get_option<bool>( ( you.world() != nullptr ?
+        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                       ( options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                           ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all" ||
+                         options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                             ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "bushes" ||
+                         options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                             ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "trees" );
     query_gathering( you, examp, auto_forage );
 }
 
 void iexamine::harvest_ter( Character &you, const tripoint_bub_ms &examp )
 {
-    bool auto_forage = get_option<bool>( "AUTO_FEATURES" ) &&
-                       ( get_option<std::string>( "AUTO_FORAGING" ) == "all" ||
-                         get_option<std::string>( "AUTO_FORAGING" ) == "trees" );
+    bool auto_forage = options_manager::get_option<bool>( ( you.world() != nullptr ?
+        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                       ( options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                           ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all" ||
+                         options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                             ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "trees" );
     query_gathering( you, examp, auto_forage );
 }
 

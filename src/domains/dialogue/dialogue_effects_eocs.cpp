@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -121,8 +122,8 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
                 if( candidates.empty() ) {
                     return item_location{};
                 }
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    ccb::protocol::ChoiceSpec::select_one(
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                        g != nullptr ? &g->runtime() : nullptr ),                     ccb::protocol::ChoiceSpec::select_one(
                         "dialogue::run_inv_eoc_single",
                         title.evaluate( d ).translated(), std::move( options ) ) );
                 if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
@@ -144,7 +145,8 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
                 if( candidates.empty() ) {
                     return selected;
                 }
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                        g != nullptr ? &g->runtime() : nullptr ),
                     ccb::protocol::ChoiceSpec::select_many(
                         "dialogue::run_inv_eoc_multi",
                         title.evaluate( d ).translated(), std::move( options ) ) );

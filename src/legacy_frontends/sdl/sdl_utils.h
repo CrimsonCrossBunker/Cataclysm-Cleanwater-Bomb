@@ -3,6 +3,7 @@
 #define CATA_SRC_SDL_UTILS_H
 
 #include <string>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <unordered_map>
 #include <vector>
 

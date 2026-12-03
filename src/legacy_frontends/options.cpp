@@ -527,6 +527,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -553,6 +554,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -577,6 +579,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -615,6 +618,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -655,6 +659,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -694,6 +699,7 @@ void options_manager::add( const std::string &sNameIn, const std::string &sPageI
 
     addOptionToPage( sNameIn, sPageIn );
 
+    thisOpt.owner_ = this;
     options[sNameIn] = thisOpt;
 }
 
@@ -1043,6 +1049,7 @@ void options_manager::Page::removeRepeatedEmptyLines()
 void options_manager::init()
 {
     options.clear();
+    groups_.clear();
     for( Page &p : pages_ ) {
         p.items_.clear();
     }
@@ -1055,9 +1062,29 @@ void options_manager::init()
     add_options_debug();
     add_options_android();
 
+    const auto empty = [this]( const PageItem & it ) -> bool {
+        return it.type == ItemType::BlankLine ||
+        ( it.type == ItemType::Option && this->get_option( it.data ).is_hidden() );
+    };
     for( Page &p : pages_ ) {
-        p.removeRepeatedEmptyLines();
+        while( !p.items_.empty() && empty( p.items_.front() ) ) {
+            p.items_.erase( p.items_.begin() );
+        }
+        while( !p.items_.empty() && empty( p.items_.back() ) ) {
+            p.items_.erase( p.items_.end() - 1 );
+        }
+        if( p.items_.size() < 2 ) {
+            continue;
+        }
+        for( auto iter = std::next( p.items_.begin() ); iter != p.items_.end(); ) {
+            if( empty( *std::prev( iter ) ) && empty( *iter ) ) {
+                iter = p.items_.erase( iter );
+            } else {
+                ++iter;
+            }
+        }
     }
+    rebind_option_owners();
 }
 
 void options_manager::add_options_general()
@@ -2200,7 +2227,7 @@ void options_manager::add_options_graphics()
              true, COPT_CURSES_HIDE
            );
 
-        const std::string lang = SystemLocale::Language().value_or( "" );
+        const std::string lang = SystemLocale::Language( this ).value_or( "" );
         add( "IMGUI_LOAD_CHINESE", page_id, to_translation( "Chinese glyph ranges in ImGui" ),
              to_translation( "If true, ImGui will add glyphs of full Chinese, include zh_CN, zh_TW, ja. Use this option when your need all Chinese glyphs.  Requires restart." ),
              ( lang == "zh_CN" || lang == "zh_TW" || lang == "ja" ), COPT_CURSES_HIDE
@@ -3884,7 +3911,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
 
 #if defined(LOCALIZE)
             if( current_opt.getName() == "USE_LANG" ) {
-                current_opt.setValue( select_language() );
+                current_opt.setValue( select_language( get_options() ) );
                 return;
             }
 #endif

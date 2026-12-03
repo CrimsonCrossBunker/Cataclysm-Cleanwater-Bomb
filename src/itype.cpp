@@ -143,7 +143,8 @@ std::string itype::get_item_type_string() const
 
 std::string itype::item_measure_prefix( unsigned int quantity ) const
 {
-    const std::string option = get_option<std::string>( "MEASURE_PREFIX" );
+    const std::string option = options_manager::get_option<std::string>( (
+            g != nullptr ? g->runtime().options() : nullptr ),  "MEASURE_PREFIX" );
     std::string fmt;
     if( option == "both" ) {
         fmt = "%1$s,%2$d";

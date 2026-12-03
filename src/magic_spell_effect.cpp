@@ -1539,7 +1539,9 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
             continue;
         }
         const float growth_multiplier = furn.plant->growth_multiplier;
-        const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+        const float crop_growth_speed = ::options_manager::get_option<float>( (
+                caster.world() != nullptr ? caster.world()->options() : ( g != nullptr ? g->runtime().options() :
+                    nullptr ) ),  "CROP_GROWTH_SPEED" );
         const time_duration current_effective = iexamine::get_plant_effective_growth_time(
                 *synced_seed, growth_multiplier );
 

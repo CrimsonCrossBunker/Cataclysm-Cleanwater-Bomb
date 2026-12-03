@@ -316,7 +316,8 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
     for( size_t i = 0; i < meal_opts.size(); ++i ) {
         meal_options.push_back( { dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled } );
     }
-    const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active( (
+            here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
     int meal_choice = ( meal_ans && !meal_ans->cancelled && meal_ans->selected_index )
@@ -496,7 +497,9 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     for( const cooker_opt &opt : cooker_opts ) {
         options.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
     }
-    const ccb::protocol::ChoiceAnswer *const mc_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const mc_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::multi_cooker", _( "Welcome to the RobotChef3000.  Choose option:" ),
             std::move( options ) ) );
@@ -511,7 +514,9 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
     if( mc_stop == choice ) {
-        const ccb::protocol::ChoiceAnswer *const stop_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const stop_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::multi_cooker_stop", _( "Really stop cooking?" ) ) );
         if( stop_ans && !stop_ans->cancelled && stop_ans->confirmed ) {
             it->active = false;

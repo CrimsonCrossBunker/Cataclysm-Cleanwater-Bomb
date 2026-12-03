@@ -178,8 +178,11 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
         farming_action::marloss );
     const bool offering = !who.has_trait( trait_THRESH_MYCUS ) &&
                           who.has_trait( trait_THRESH_MARLOSS );
-    const bool automatic = get_option<bool>( "AUTO_FEATURES" ) &&
-                           get_option<std::string>( "AUTO_FORAGING" ) != "off";
+    const bool automatic = options_manager::get_option<bool>( ( who.world() != nullptr ?
+        who.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                           options_manager::get_option<std::string>( ( who.world() != nullptr ? who.world()->options() :
+                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) != "off";
     if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && !offering &&
         !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
@@ -199,9 +202,13 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
 
 void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
 {
-    const bool automatic = get_option<bool>( "AUTO_FEATURES" ) &&
-                           ( get_option<std::string>( "AUTO_FORAGING" ) == "all" ||
-                             get_option<std::string>( "AUTO_FORAGING" ) == "trees" );
+    const bool automatic = options_manager::get_option<bool>( ( you.world() != nullptr ?
+        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "AUTO_FEATURES" ) &&
+                           ( options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all" ||
+                             options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
+                                 ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "trees" );
     map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();

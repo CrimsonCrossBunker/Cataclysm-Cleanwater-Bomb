@@ -407,7 +407,8 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     for( const link_opt_entry &opt : prompt_options ) {
         opts.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::link_up_action", prompt_text, std::move( opts ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
@@ -491,7 +492,8 @@ item_location link_up_actor::query_supply_device( Character &who, link_state sup
                                                          : _( "You need an unfolded solar pack." ) );
         return {};
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             supply == link_state::ups ? "iuse_actor::link_ups" : "iuse_actor::link_solarpack",
             supply == link_state::ups ? _( "Choose UPS:" ) : _( "Choose solar pack:" ),

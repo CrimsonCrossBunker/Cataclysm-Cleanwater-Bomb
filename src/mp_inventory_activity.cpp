@@ -44,13 +44,15 @@ namespace
 static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
 {
     if( option.confirm_hostile ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::dialogue_confirm_hostile", _( "You may be attacked!  Proceed?" ) ) );
         return ans != nullptr && ans->confirmed && !ans->cancelled;
     }
     if( option.confirm_helpless ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::dialogue_confirm_helpless", _( "You'll be helpless!  Proceed?" ) ) );
         return ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -76,7 +78,8 @@ static void query_client_dialogue_prompt(
         } );
     }
     const std::string title = !prompt.speaker_name.empty() ? prompt.speaker_name : prompt.remote_name;
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::select_one(
             "mp::dialogue_choice", title, std::move( ui_options ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
@@ -181,7 +184,8 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                        g != nullptr ? &g->runtime() : nullptr ),
                     ccb::protocol::ChoiceSpec::confirm(
                         "mp::npc_item_offer_replace", offer->replacement_question ) );
                 const bool replace = ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -202,7 +206,8 @@ void client_update_inventory_activity_view()
                 }
                 item_location item;
                 if( !opts.empty() ) {
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                            g != nullptr ? &g->runtime() : nullptr ),
                         ccb::protocol::ChoiceSpec::select_one(
                             "mp::npc_item_offer_item", _( "Offer what?" ), std::move( opts ) ) );
                     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
@@ -234,14 +239,16 @@ void client_update_inventory_activity_view()
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    g != nullptr ? &g->runtime() : nullptr ),
                 ccb::protocol::ChoiceSpec::text_input(
                     "mp::construction_text", view.construction_prompt ) );
             if( ans != nullptr && !ans->cancelled ) {
                 text = ans->text_value;
             }
         } else {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    g != nullptr ? &g->runtime() : nullptr ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "mp::construction_confirm", view.construction_prompt ) );
             answer = ans != nullptr && ans->confirmed && !ans->cancelled;

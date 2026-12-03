@@ -33,6 +33,7 @@
 #include "unicode.h"
 #include "units_utility.h"
 #include "wcwidth.h"
+#include "sim/world/world_runtime.h"
 
 
 
@@ -43,7 +44,8 @@ void calcStartPos( int &iStartPos, const int iCurrentLine, const int iContentHei
 {
     if( iNumEntries <= iContentHeight ) {
         iStartPos = 0;
-    } else if( get_option<bool>( "MENU_SCROLL" ) ) {
+    } else if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            "MENU_SCROLL" ) ) {
         iStartPos = iCurrentLine - ( iContentHeight - 1 ) / 2;
         if( iStartPos < 0 ) {
             iStartPos = 0;
@@ -374,7 +376,8 @@ void scrollingcombattext::add( const point &pos, direction p_oDir,
     if( test_mode ) {
         return;
     }
-    if( get_option<bool>( "ANIMATION_SCT" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "ANIMATION_SCT" ) ) {
 
         int iCurStep = 0;
 

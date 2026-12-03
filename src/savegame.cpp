@@ -377,7 +377,8 @@ void game::load_shortcuts( const cata_path &path )
         JsonValue jsin = json_loader::from_path( path );
         JsonObject data = jsin.get_object();
 
-        if( get_option<bool>( "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
+        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
             quick_shortcuts_map.clear();
             for( const JsonMember &member : data.get_object( "quick_shortcuts" ) ) {
                 std::list<input_event> &qslist = quick_shortcuts_map[member.name()];
@@ -397,7 +398,8 @@ void game::save_shortcuts( std::ostream &fout )
     JsonOut json( fout, true ); // pretty-print
 
     json.start_object();
-    if( get_option<bool>( "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
         json.member( "quick_shortcuts" );
         json.start_object();
         for( auto &e : quick_shortcuts_map ) {

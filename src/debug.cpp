@@ -612,7 +612,8 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
 #endif
     }
 #endif //
-    if( get_option<bool>( "NO_ERROR_POPUP" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "NO_ERROR_POPUP" ) ) {
         return;
     }
     if( dev_bridge::suppress_error_popups() ) {
@@ -2021,7 +2022,8 @@ std::string game_info::game_report()
     }
     std::stringstream report;
 
-    std::string lang = get_option<std::string>( "USE_LANG" );
+    std::string lang = options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options()
+        : nullptr ),  "USE_LANG" );
     std::string lang_translated;
     for( const options_manager::id_and_option &vItem : options_manager::get_lang_options() ) {
         if( vItem.first == lang ) {

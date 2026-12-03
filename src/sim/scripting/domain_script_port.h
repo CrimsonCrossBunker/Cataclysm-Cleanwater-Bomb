@@ -30,6 +30,11 @@ struct dialogue;
 struct oter_t;
 struct talk_topic;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::sim::scripting
 {
 
@@ -429,8 +434,8 @@ class NullDomainScriptPort final : public IDomainScriptPort
             std::string_view handler_id, const avatar &subject ) override;
 };
 
-void mount_domain_script_port( IDomainScriptPort *port ) noexcept;
-IDomainScriptPort &domain_script_port() noexcept;
+void mount_domain_script_port( ccb::sim::WorldRuntime &rt, IDomainScriptPort *port ) noexcept;
+IDomainScriptPort &domain_script_port( const ccb::sim::WorldRuntime *rt ) noexcept;
 
 template<typename Pt>
 inline DomainPoint3 to_domain_point3( const Pt &p ) noexcept

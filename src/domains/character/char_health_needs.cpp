@@ -115,7 +115,9 @@ static const trait_id trait_WATERSLEEP( "WATERSLEEP" );
 
 bool ccb::domains::character::needs_food( const Character &char_self )
 {
-    return !( char_self.respects_npc_needs_option() && get_option<bool>( "NO_NPC_FOOD" ) );
+    return !( char_self.respects_npc_needs_option() &&
+              options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() :
+                      ( g != nullptr ? g->runtime().options() : nullptr ),  "NO_NPC_FOOD" ) );
 }
 
 
@@ -514,10 +516,14 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
                       "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );
-    rates.thirst = get_option< float >( player_thirst_rate );
+    rates.thirst = options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        player_thirst_rate );
 
     static const std::string player_sleepiness_rate( "PLAYER_SLEEPINESS_RATE" );
-    rates.sleepiness = get_option< float >( player_sleepiness_rate );
+    rates.sleepiness = options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        player_sleepiness_rate );
 
     if( asleep ) {
         ccb::domains::character::calc_sleep_recovery_rate( char_self,  rates );

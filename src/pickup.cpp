@@ -115,7 +115,8 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
         } );
         retvals.push_back( SPILL );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            u.world() != nullptr ? u.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "pickup::problematic_pickup", explain, std::move( options ) ) );
     int choice = CANCEL;
@@ -143,7 +144,8 @@ bool Pickup::query_thief( const item &it )
         { "ALWAYS", _( "Always" ), true },
         { "NEVER", _( "Never" ), true }
     };
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
     const std::string answer = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
                                ? ans->selected_id : std::string( "NO" );
@@ -545,7 +547,9 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
                  ? player.world()->current_map()
                  : g->runtime().current_map();
 
-    if( local.i_at( p ).empty() && !get_option<bool>( "AUTO_PICKUP_ADJACENT" ) ) {
+    if( local.i_at( p ).empty() &&
+        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                            "AUTO_PICKUP_ADJACENT" ) ) {
         return;
     }
     // which items are we grabbing?
@@ -556,7 +560,8 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
         here.push_back( it );
     }
     // Recursively pick up adjacent items if that option is on.
-    if( get_option<bool>( "AUTO_PICKUP_ADJACENT" ) && player.pos_bub() == p ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "AUTO_PICKUP_ADJACENT" ) && player.pos_bub() == p ) {
         //Autopickup adjacent
         std::array<direction, 8> adjacentDir = {
             direction::NORTH, direction::NORTHEAST, direction::EAST,

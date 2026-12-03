@@ -27,6 +27,8 @@
 #include "mmap_file.h"
 #include "options.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 namespace
 {
 
@@ -400,7 +402,8 @@ class flexbuffer_disk_cache
                                        *root_relative_source_path.begin() != std::filesystem::u8path( "achievements" ) &&
                                        *root_relative_source_path.begin() != std::filesystem::u8path( "templates" );
                 if( stale_game_data ) {
-                    if( get_option<bool>( "WARN_ON_MODIFIED" ) ) {
+                    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                                           "WARN_ON_MODIFIED" ) ) {
                         debugmsg( "Stale game data detected at %s, did you overwrite old files?  When updating the game you must install to a fresh folder, overwriting old files will cause errors.",
                                   filepath_and_name );
                     } else {

@@ -1337,10 +1337,12 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
 {
     // Determine the highest mutation category
     mutation_category_id cat;
-    weighted_int_list<mutation_category_id> cat_list = ccb::domains::character::get_vitamin_weighted_categories( *this );
+    weighted_int_list<mutation_category_id> cat_list =
+        ccb::domains::character::get_vitamin_weighted_categories( *this );
 
     bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
-                           ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
+                           ( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
@@ -1466,7 +1468,8 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
     }
 
     bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
-                           ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
+                           ( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
@@ -1686,10 +1689,13 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
         return a.obj().points > b.obj().points;
     } );
 
-    int additional_options = char_self.calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
+    int additional_options = char_self.calculate_by_enchantment( 0,
+        enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
     int traits_size = traits.size();
 
-    if( !get_option<bool>( "SHOW_MUTATION_SELECTOR" ) && additional_options >= 1 &&
+    if( !options_manager::get_option<bool>( ( char_self.world() != nullptr ?
+            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                            "SHOW_MUTATION_SELECTOR" ) && additional_options >= 1 &&
         additional_options < traits_size ) {
         traits = select_additional_mutation_window( char_self, cat, traits, additional_options );
     }

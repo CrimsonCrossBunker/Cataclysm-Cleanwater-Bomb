@@ -203,7 +203,8 @@ class messages_impl
                 return;
             }
 
-            unsigned int message_limit = get_option<int>( "MESSAGE_LIMIT" );
+            unsigned int message_limit = options_manager::get_option<int>( ( g != nullptr ?
+                g->runtime().options() : nullptr ),  "MESSAGE_LIMIT" );
             while( messages.size() > message_limit ) {
                 messages.pop_front();
             }

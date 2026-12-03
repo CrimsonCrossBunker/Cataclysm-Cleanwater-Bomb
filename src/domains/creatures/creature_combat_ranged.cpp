@@ -368,13 +368,17 @@ void Creature::print_proj_avoid_msg( Creature *source, viewer &player_view ) con
         add_msg_player_or_npc(
             m_warning,
             _( "You avoid %s projectile!" ),
-            get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids %s projectile." ) : "",
+            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                    ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids %s projectile." ) : "",
             source->disp_name( true ) );
     } else {
         add_msg_player_or_npc(
             m_warning,
             _( "You avoid an incoming projectile!" ),
-            get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids an incoming projectile." ) :
+            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                    ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids an incoming projectile." ) :
             "" );
     }
 }

@@ -609,7 +609,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     mind_.last_target_pos = std::nullopt;
     body_state_.recoil = MAX_RECOIL;
 
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
     "on_throw", {
         { "character", static_cast<const Character *>( this ) },
         { "item", static_cast<const item *>( &to_throw ) },

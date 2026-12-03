@@ -378,7 +378,8 @@ void Character::process_turn()
     update_nomad_overmap_time( *this );
     ccb::domains::character::process_turn_tasks( *this );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port().runtime_process_character_recurring( *this );
+    ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).runtime_process_character_recurring( *this );
 #endif
 }
 

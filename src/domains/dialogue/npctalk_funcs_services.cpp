@@ -2,6 +2,7 @@
 #include "sim/world/choice_session.h"
 #include "domains/character/char_bionics_ops.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );
@@ -220,7 +221,8 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            p.world() != nullptr ? p.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "dialogue::install_bionic", _( "Install which bionic?" ), std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||

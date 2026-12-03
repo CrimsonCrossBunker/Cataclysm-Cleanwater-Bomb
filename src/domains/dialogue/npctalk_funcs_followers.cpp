@@ -500,7 +500,8 @@ void talk_function::copy_npc_rules( npc &p )
 
 void talk_function::set_npc_pickup( npc &p )
 {
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            p.world() != nullptr ? p.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::text_input(
             "dialogue::npc_pickup_rule",
             string_format( _( "Add auto-pickup rule for %s:" ), p.identity().name ) ) );

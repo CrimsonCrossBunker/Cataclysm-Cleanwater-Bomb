@@ -184,7 +184,9 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -252,7 +254,9 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -595,7 +599,9 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::integer_input( "iuse::mininuke_timer", prompt_msg ) );
     if( !timer_ans || timer_ans->cancelled || !timer_ans->int_value || *timer_ans->int_value <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -637,7 +643,9 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
     tripoint_bub_ms pnt = pos;
     if( pos == p->pos_bub() ) {
-        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord( "iuse::tazer_target", _( "Shock where?" ) ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
@@ -669,7 +677,9 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         target->attitude_perceived_by( *p ) != Creature::Attitude::HOSTILE ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
-        const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::tazer_friendly", prompt_msg ) );
         if( !shock_ans || shock_ans->cancelled || !shock_ans->confirmed ) {
             return std::nullopt;

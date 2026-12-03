@@ -9,6 +9,8 @@
 #include "options.h"
 #include "string_formatter.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 int activity_tracker::weariness() const
 {
     if( intake > tracker ) {
@@ -21,7 +23,8 @@ int activity_tracker::weariness() const
 void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
         float sleepiness_regen_mod )
 {
-    const float recovery_mult = get_option<float>( "WEARY_RECOVERY_MULT" );
+    const float recovery_mult = options_manager::get_option<float>( ( g != nullptr ?
+        g->runtime().options() : nullptr ),  "WEARY_RECOVERY_MULT" );
     // As sleepiness_mod approaches zero, low_activity_ticks and reduction approach infinity which in turn make tracker approach - infinity before being capped at 0.
     // Cap at effective 99% sleepiness mod reduction since mod interactions can reduce sleepiness gain to 0
     if( sleepiness_mod <= 0.0f ) {

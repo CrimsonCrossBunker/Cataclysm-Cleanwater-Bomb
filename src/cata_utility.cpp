@@ -40,6 +40,8 @@
 #include "zzip.h"
 #include "zzip_stack.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static double pow10( unsigned int n )
 {
     double ret = 1;
@@ -212,9 +214,11 @@ int bound_mod_to_vals( int val, int mod, int max, int min )
 
 const char *velocity_units( const units_type vel_units )
 {
-    if( get_option<std::string>( "USE_METRIC_SPEEDS" ) == "mph" ) {
+    if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            "USE_METRIC_SPEEDS" ) == "mph" ) {
         return _( "mph" );
-    } else if( get_option<std::string>( "USE_METRIC_SPEEDS" ) == "t/t" ) {
+    } else if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
+            nullptr ),  "USE_METRIC_SPEEDS" ) == "t/t" ) {
         //~ vehicle speed tiles per turn
         return _( "t/t" );
     } else {

@@ -40,7 +40,9 @@
     #define ATTRIBUTE_FORMAT_ARG(a)
 #endif
 
-std::string select_language();
+class options_manager;
+
+std::string select_language( const options_manager &opts );
 
 // For code analysis purposes in our clang-tidy plugin we need to be able to
 // detect when something is the argument to a translation function.  The _

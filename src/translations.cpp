@@ -21,11 +21,13 @@ int detail::get_current_language_version()
 #if defined(LOCALIZE)
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "options.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "system_locale.h"
 
-std::string select_language()
+std::string select_language( const options_manager &opts )
 {
-    auto languages = get_options().get_option( "USE_LANG" ).getItems();
+    auto languages = opts.get_option( "USE_LANG" ).getItems();
 
     languages.erase( std::remove_if( languages.begin(),
     languages.end(), []( const options_manager::id_and_option & lang ) {
@@ -78,9 +80,12 @@ std::string locale_dir()
 void set_language_from_options()
 {
 #if defined(LOCALIZE)
-    const std::string system_lang = SystemLocale::Language().value_or( "en" );
-    std::string lang_opt = get_option<std::string>( "USE_LANG" ).empty() ? system_lang :
-                           get_option<std::string>( "USE_LANG" );
+    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    const std::string system_lang = SystemLocale::Language( opts ).value_or( "en" );
+    const std::string configured_lang = opts != nullptr ?
+                                        opts->get_option( "USE_LANG" ).value_as<std::string>() :
+                                        std::string();
+    const std::string lang_opt = configured_lang.empty() ? system_lang : configured_lang;
     set_language( lang_opt );
 #else
     set_language( "en" );

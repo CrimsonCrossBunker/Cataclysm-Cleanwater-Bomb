@@ -1,4 +1,5 @@
 #include "output.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/output_ui.h"
 
 #include <algorithm>

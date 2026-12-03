@@ -345,7 +345,8 @@ bool ccb::domains::character::disassemble( Character &char_self )
     for( size_t i = 0; i < candidates.size(); ++i ) {
         opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::disassemble_item", _( "Disassemble what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||

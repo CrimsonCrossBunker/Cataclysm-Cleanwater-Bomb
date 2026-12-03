@@ -363,13 +363,17 @@ static void dispatch_new_character_effect_lua_hooks( const Character &ch, const 
         { "body_part", ccb::sim::scripting::DomainCallbackId{ "body_part", body_part } },
         { "intensity", std::int64_t{ it.get_intensity() } }
     };
+    ccb::sim::WorldRuntime *const rt = ch.world() != nullptr ? ch.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
     if( it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
-        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect_added" ) ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect_added", payload );
+        ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_character_effect_added" ) ) {
+        ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook( "on_character_effect_added",
+                payload );
     }
     if( it.has_flag( flag_EFFECT_LUA_ON_TICK ) &&
-        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect" ) ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect", payload );
+        ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_character_effect" ) ) {
+        ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook( "on_character_effect",
+                payload );
     }
 }
 
@@ -459,7 +463,8 @@ void Character::process_effects()
         int intensity;
     };
     const bool has_lua_effect_hook =
-        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect" );
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_character_effect" );
     std::vector < lua_effect_tick > lua_effect_ticks;
     //Human only effects
     for( std::pair < const efftype_id, std::map < bodypart_id, effect>> &elem : *effects ) {
@@ -480,7 +485,8 @@ void Character::process_effects()
         }
     }
     for( const lua_effect_tick &tick : lua_effect_ticks ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook(
         "on_character_effect", {
             {
                 "character",

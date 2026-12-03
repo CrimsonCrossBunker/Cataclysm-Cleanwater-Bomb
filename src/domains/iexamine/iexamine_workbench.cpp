@@ -295,7 +295,8 @@ void iexamine::workbench( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
 
-    if( get_option<bool>( "WORKBENCH_ALL_OPTIONS" ) ) {
+    if( options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "WORKBENCH_ALL_OPTIONS" ) ) {
         workbench_internal( you, examp, std::nullopt );
     } else {
         if( !here.i_at( examp ).empty() ) {

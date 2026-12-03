@@ -323,7 +323,8 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
             if( choices ) {
                 dismount_ok = choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) );
             } else if( local_input ) {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                        you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                     ccb::protocol::ChoiceSpec::confirm(
                         "move::dismount", _( "Dive from moving vehicle?" ) ) );
                 dismount_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -523,7 +524,8 @@ bool confirm_water_affect_items_for( Character &you )
     } else {
         prompt = _( "Entering the water will affect carried items.  Dive into the water anyway?" );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
     if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
         if( ans != nullptr ) {
@@ -587,7 +589,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return true;
     }
     if( local_input && ccb::internal::game_split::has_no_seen_monsters() &&
-        get_option<bool>( "AUTO_FEATURES" ) && get_option<bool>( "AUTO_MINING" ) ) {
+        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FEATURES" ) &&
+        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_MINING" ) ) {
         const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
         if( !method.empty() ) {
             if( cata_mp::client_auto_mine( m.get_abs( dest_loc ) ) ) {

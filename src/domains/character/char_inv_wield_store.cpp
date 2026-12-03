@@ -553,8 +553,10 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
                 choice_opts.push_back( { std::to_string( i ), opts[i], true } );
             }
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::select_one(
-                    "character::wield_contents", _( "Wield what?" ), std::move( choice_opts ) ) );
+                    char_self.world() != nullptr ? char_self.world() :
+                    ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "character::wield_contents", _( "Wield what?" ), std::move( choice_opts ) ) );
             if( ans == nullptr || ans->cancelled || !ans->selected_index ||
                 *ans->selected_index < 0 ||
                 static_cast<size_t>( *ans->selected_index ) >= opts.size() ) {

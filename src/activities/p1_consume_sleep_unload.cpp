@@ -346,13 +346,16 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         { "continue", _( "Continue trying to fall asleep." ), true },
         { "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true }
     };
-    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active( (
+            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "activity::keep_trying_sleep",
             _( "You have trouble sleeping, keep trying?" ), options ) );
     if( !ans ) {
-        if( ccb::sim::active_choice_session() != nullptr &&
-            ccb::sim::active_choice_session()->has_pending_choice() ) {
+        if( ccb::sim::active_choice_session( ( who.world() != nullptr ? who.world() :
+                                               ( g != nullptr ? &g->runtime() : nullptr ) ) ) != nullptr &&
+            ccb::sim::active_choice_session( ( who.world() != nullptr ? who.world() :
+                                               ( g != nullptr ? &g->runtime() : nullptr ) ) )->has_pending_choice() ) {
             return;
         }
         act.set_to_null();

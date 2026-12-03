@@ -140,7 +140,8 @@ void basecamp::define_camp( const tripoint_abs_omt &p, std::string_view camp_typ
             return;
         }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-        ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( *this );
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).retire_camp_handle_identity( *this );
 #endif
     }
     omt_pos = p;

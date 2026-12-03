@@ -903,7 +903,8 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         const vpart_info &info = veh_self.part( index ).info();
         // Retain the native mechanical yield draws, including empty tiles.
         int plant_count = std::max( 1, static_cast<int>( rng( 1, info.bonus ) *
-            ::get_option<float>( "CROP_HARVEST_MULTIPLIER" ) ) );
+            options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                                ( g != nullptr ? g->runtime().options() : nullptr ),  "CROP_HARVEST_MULTIPLIER" ) ) );
         int seed_count = rng( 1, 3 );
         const units::volume max_pickup_volume = info.size / 20;
         item *original = iexamine::get_seed_at( here, position );

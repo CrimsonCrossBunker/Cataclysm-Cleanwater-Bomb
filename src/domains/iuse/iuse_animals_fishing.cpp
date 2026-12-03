@@ -179,7 +179,9 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse::petfood_target", string_format( _( "Tame which animal with %s?" ), it->tname() ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
@@ -343,7 +345,9 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse::fish_trap_target", _( "Put fish trap where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
@@ -551,8 +555,10 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     }
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
-                                       colorize( it->tname(), ccb::domains::items::color_in_inventory( *(it) ) ) );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                                       colorize( it->tname(), ccb::domains::items::color_in_inventory( *( it ) ) ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
     if( ans && !ans->cancelled && ans->confirmed ) {
         return 1; //This eats the seed object.

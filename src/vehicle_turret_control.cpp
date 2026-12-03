@@ -349,8 +349,11 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
                 if( direct && shots > 0 && !choice.sweep_end && lifetime &&
                     g != nullptr && &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
                     !who.mind().activity && !cata_mp::is_client_mode() &&
-                    get_option<bool>( "AIM_AFTER_FIRING" ) && who.pos_abs() == selected.position &&
-                    ccb::domains::vehicles::interaction::turret_query( *(live),  *remaining ).query() == turret_data::status::ready ) {
+                    options_manager::get_option<bool>( who.world() != nullptr ? who.world()->options() :
+                                                       ( g != nullptr ? g->runtime().options() : nullptr ),  "AIM_AFTER_FIRING" ) &&
+                    who.pos_abs() == selected.position &&
+                    ccb::domains::vehicles::interaction::turret_query( *( live ),
+                            *remaining ).query() == turret_data::status::ready ) {
                     who.assign_activity( aim_activity_actor::reaim_turret( vehicle_id, selected.part ) );
                 }
             }

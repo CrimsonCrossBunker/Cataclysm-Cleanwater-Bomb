@@ -137,8 +137,10 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
 }
 Creature *game::is_hostile_nearby()
 {
-    int distance = ( get_option<int>( "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
-                   get_option<int>( "SAFEMODEPROXIMITY" );
+    int distance = ( options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+        "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
+                   options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+                       "SAFEMODEPROXIMITY" );
     return is_hostile_within( distance );
 }
 
@@ -174,8 +176,11 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 field_entry *game::is_in_dangerous_field()
 {
     map &here = runtime().current_map();
-    for( std::pair<const field_type_id, field_entry> &field : here.field_at( sim_world().u.pos_bub() ) ) {
-        if( field.first.obj().has_acid && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
+    for( std::pair<const field_type_id, field_entry> &field : here.field_at(
+             sim_world().u.pos_bub() ) ) {
+        if( field.first.obj().has_acid &&
+            !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                                "ACID_DANGER_WARNING" ) ) {
             continue;
         }
         if( sim_world().u.is_dangerous_field( field.second ) ) {
@@ -444,11 +449,14 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
         if( world.safe_mode == SAFE_MODE_ON ) {
             gm.set_safe_mode( SAFE_MODE_STOP );
         }
-    } else if( calendar::turn > previous_turn && get_option<bool>( "AUTOSAFEMODE" ) &&
+    } else if( calendar::turn > previous_turn &&
+               options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                       "AUTOSAFEMODE" ) &&
                newseen == 0 ) { // Auto safe mode, but only if it's a new turn
         world.turnssincelastmon += calendar::turn - previous_turn;
         time_duration auto_safe_mode =
-            time_duration::from_turns( get_option<int>( "AUTOSAFEMODETURNS" ) );
+            time_duration::from_turns( options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
+                nullptr,  "AUTOSAFEMODETURNS" ) );
         if( world.turnssincelastmon >= auto_safe_mode && world.safe_mode == SAFE_MODE_OFF ) {
             gm.set_safe_mode( SAFE_MODE_ON );
             add_msg( m_info, _( "Safe mode ON!" ) );
@@ -468,7 +476,8 @@ void game::mon_info_update( )
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     int newseen = 0;
-    const int safe_proxy_dist = get_option<int>( "SAFEMODEPROXIMITY" );
+    const int safe_proxy_dist = options_manager::get_option<int>( g != nullptr ? g->runtime().options()
+        : nullptr,  "SAFEMODEPROXIMITY" );
     const int iProxyDist = ( safe_proxy_dist <= 0 ) ? MAX_VIEW_DISTANCE :
                            safe_proxy_dist;
 
@@ -491,7 +500,8 @@ void game::mon_info_update( )
 
     static time_point previous_turn = calendar::turn_zero;
     const time_duration sm_ignored_turns =
-        time_duration::from_turns( get_option<int>( "SAFEMODEIGNORETURNS" ) );
+        time_duration::from_turns( options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
+            nullptr,  "SAFEMODEIGNORETURNS" ) );
 
     for( Creature *c : ccb::domains::character::get_visible_creatures( sim_world().u, MAPSIZE_X ) ) {
         const int index = mon_info_direction_index( view, c->pos_bub( here ) );

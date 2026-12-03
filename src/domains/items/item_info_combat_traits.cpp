@@ -5,6 +5,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const itype_id itype_disassembly( "disassembly" );
@@ -329,7 +331,8 @@ void ccb::domains::items::bionic_info( const item &item_self,  std::vector<itemi
     insert_separation_line( info );
 
     // TODO: Unhide when enforcing limits
-    if( get_option < bool >( "CBM_SLOTS_ENABLED" )
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "CBM_SLOTS_ENABLED" )
         && parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
         info.emplace_back( "DESCRIPTION", list_occupied_bps( item_self.type->bionic->id,
                 _( "This bionic is installed in the following body "

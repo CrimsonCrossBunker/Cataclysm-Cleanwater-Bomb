@@ -392,7 +392,9 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
 
-    ccb::sim::scripting::domain_script_port().invoke_monster_death_handler(
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::scripting::domain_script_port( rt ).invoke_monster_death_handler(
         type->id.str(), type->mdeath_effect.lua_platform_mod,
         type->mdeath_effect.lua_platform_handler, *this, killer, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
 
@@ -424,7 +426,7 @@ void monster::die( map *here, Creature *nkiller )
     populate_monster_corpse_drops( *this, here, corpse );
     notify_nearby_friends_of_monster_death( *this, nkiller );
 
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(
     "on_mon_death", {
         { "monster", static_cast<const Creature *>( this ) },
         { "killer", static_cast<const Creature *>( get_killer() ) }

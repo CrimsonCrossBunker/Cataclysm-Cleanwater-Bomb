@@ -547,7 +547,9 @@ void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypa
 
 bool Character::has_effect_removed_lua_hook() const
 {
-    return ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect_removed" );
+    return ccb::sim::scripting::domain_script_port(
+               ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+           .has_native_hook( "on_character_effect_removed" );
 }
 
 void Character::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
@@ -558,12 +560,16 @@ void Character::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "character", this }
     };
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect_removed", payload );
+    ccb::sim::scripting::domain_script_port(
+        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    .dispatch_native_hook( "on_character_effect_removed", payload );
 }
 
 bool monster::has_effect_removed_lua_hook() const
 {
-    return ccb::sim::scripting::domain_script_port().has_native_hook( "on_mon_effect_removed" );
+    return ccb::sim::scripting::domain_script_port(
+               ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+           .has_native_hook( "on_mon_effect_removed" );
 }
 
 void monster::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
@@ -574,7 +580,9 @@ void monster::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_mon_effect_removed", payload );
+    ccb::sim::scripting::domain_script_port(
+        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    .dispatch_native_hook( "on_mon_effect_removed", payload );
 }
 
 bool Creature::effect_kill_roll( const effect &e, const bool reduced ) const

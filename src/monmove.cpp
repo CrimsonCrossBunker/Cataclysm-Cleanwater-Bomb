@@ -2036,7 +2036,8 @@ static void log_monster_water_transition( const monster &mon, const map &here,
         const tripoint_bub_ms &pos, const tripoint_bub_ms &destination,
         const bool was_water, const bool will_be_water )
 {
-    if( !get_option<bool>( "LOG_MONSTER_MOVEMENT" ) ) {
+    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "LOG_MONSTER_MOVEMENT" ) ) {
         return;
     }
     if( was_water && mon.flies() ) {

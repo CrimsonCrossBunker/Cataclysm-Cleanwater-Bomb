@@ -157,7 +157,9 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
             hints.push_back( { cid, cid, true } );
         }
     }
-    const ccb::protocol::ChoiceAnswer *const link_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const link_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse_actor::link_to_veh", _( "Attach the cable where?" ), std::move( hints ) ) );
     if( !link_ans || link_ans->cancelled || !link_ans->target_coord ) {
@@ -277,7 +279,9 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
             hints.push_back( { cid, cid, true } );
         }
     }
-    const ccb::protocol::ChoiceAnswer *const tow_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const tow_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse_actor::link_tow_cable",
             to_towing ? _( "Attach cable to the vehicle that will do the towing." )
@@ -368,7 +372,8 @@ item_location link_up_actor::query_cable_extension( Character &who,
         who.add_msg_if_player( m_info, _( "You don't have a compatible cable." ) );
         return {};
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::cable_extension",
             spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ),
@@ -447,7 +452,8 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
                                            _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
                                            work->receiver.parent_item()->type_name(), work->receiver->type_name(),
                                            work->extension->type_name() );
-        const ccb::protocol::ChoiceAnswer *const spill_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const spill_ans = ccb::sim::ChoiceSession::query_active( (
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::cable_extension_spill", prompt_msg ) );
         allow_spill = spill_ans && !spill_ans->cancelled && spill_ans->confirmed;
     } else {

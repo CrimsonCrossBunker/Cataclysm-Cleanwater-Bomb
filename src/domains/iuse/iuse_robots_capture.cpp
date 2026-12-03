@@ -224,7 +224,9 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), std::move( options ) ) );
         choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
@@ -234,7 +236,9 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
                 std::move( options ) ) );
@@ -263,7 +267,9 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             for( std::size_t i = 0; i < mons.size(); ++i ) {
                 mon_opts.push_back( { std::to_string( i ), mons[i]->name(), true } );
             }
-            const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse::robotcontrol_pick_robot", _( "Choose an endpoint to hack." ),
                     std::move( mon_opts ) ) );
@@ -404,7 +410,9 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         } else {
             const std::string query = string_format( _( "Place the %s where?" ), contained_name );
-            const ccb::protocol::ChoiceAnswer *const rel_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const rel_ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::target_coord( "iuse::capture_release", query ) );
             if( !rel_ans || rel_ans->cancelled || !rel_ans->target_coord ) {
                 return std::nullopt;
@@ -451,7 +459,9 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
         }
         const std::string query = string_format( _( "Grab which creature to place in the %s?" ),
             it->tname() );
-        const ccb::protocol::ChoiceAnswer *const cap_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const cap_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::capture_monster", query, std::move( cap_hints ) ) );
         if( !cap_ans || cap_ans->cancelled || !cap_ans->target_coord ) {

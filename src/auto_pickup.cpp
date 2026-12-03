@@ -71,8 +71,11 @@ static bool within_autopickup_limits( const item *pickup_item )
 {
     bool valid_item = !pickup_item->has_any_flag( cata::flat_set<flag_id> { flag_ZERO_WEIGHT, flag_NO_DROP } );
 
-    int weight_limit = get_option<int>( "AUTO_PICKUP_WEIGHT_LIMIT" );
-    int volume_limit = get_option<int>( "AUTO_PICKUP_VOLUME_LIMIT" );
+    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    const int weight_limit = opts != nullptr ?
+                             opts->get_option( "AUTO_PICKUP_WEIGHT_LIMIT" ).value_as<int>() : 0;
+    const int volume_limit = opts != nullptr ?
+                             opts->get_option( "AUTO_PICKUP_VOLUME_LIMIT" ).value_as<int>() : 0;
 
     bool valid_volume = pickup_item->volume() <= volume_limit * 50_ml;
     bool valid_weight = pickup_item->weight() <= weight_limit * 50_gram;
@@ -151,7 +154,9 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
 
     std::vector<item_location> result;
     // do not auto pickup owned containers or items
-    if( !get_option<bool>( "AUTO_PICKUP_OWNED" ) &&
+    const options_manager *const opts = here.world() != nullptr ? here.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    if( ( opts == nullptr || !opts->get_option( "AUTO_PICKUP_OWNED" ).value_as<bool>() ) &&
         container_item->is_owned_by( here.world() != nullptr ? here.world()->player() :
                                      g->runtime().player() ) ) {
         return result;
@@ -267,7 +272,8 @@ drop_locations auto_pickup::select_items(
         }
 
         // do not auto pickup owned containers or items
-        if( !get_option<bool>( "AUTO_PICKUP_OWNED" ) &&
+        const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+        if( ( opts == nullptr || !opts->get_option( "AUTO_PICKUP_OWNED" ).value_as<bool>() ) &&
             item_entry->is_owned_by( g->runtime().player() ) ) {
             continue;
         }
@@ -341,17 +347,17 @@ bool player_settings::has_rule( const item *it )
     return false;
 }
 
-void player_settings::add_rule( const item *it, bool include )
+void player_settings::add_rule( options_manager &opts, const item *it, bool include )
 {
     character_rules.push_back( rule( it->tname( 1, false ), true, !include ) );
     create_rule( it );
 
-    if( !get_option<bool>( "AUTO_PICKUP" ) ) {
+    if( !opts.get_option( "AUTO_PICKUP" ).value_as<bool>() ) {
         const std::string enable_msg = _( "Auto pickup is not enabled in the options.  Enable it now?" );
         if( ccb::sim::prompts::confirm_gameplay_yn(
                 "auto_pickup::enable_option", enable_msg ) ) {
-            get_options().get_option( "AUTO_PICKUP" ).setNext();
-            get_options().save();
+            opts.get_option( "AUTO_PICKUP" ).setNext();
+            opts.save();
         }
     }
 }

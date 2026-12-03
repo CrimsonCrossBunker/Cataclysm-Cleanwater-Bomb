@@ -320,7 +320,8 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
         return true;
     }
     if( site->counter == 0 && built.do_turn_special == &construct::do_turn_deconstruct &&
-        get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
+        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DECONSTRUCT" ) ) {
         std::string detail;
         if( here.has_furn( at ) ) {
             const auto &f = here.furn( at ).obj();
@@ -523,7 +524,8 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
             { "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
             { "ignore", _( "Ignore" ), true }
         };
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "construction::partial_con", menu_text, prompt_options ) );
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )

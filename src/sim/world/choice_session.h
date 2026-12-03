@@ -11,6 +11,8 @@
 namespace ccb::sim
 {
 
+class WorldRuntime;
+
 /**
  * Pure L1 non-blocking choice exchange used during CommandDispatcher::dispatch.
  *
@@ -46,14 +48,15 @@ class ChoiceSession
          * Otherwise records `spec` as pending (when a session is active) and returns nullptr.
          * Never blocks and never calls into any frontend.
          */
-        static const protocol::ChoiceAnswer *query_active( protocol::ChoiceSpec spec );
+        static const protocol::ChoiceAnswer *query_active( WorldRuntime *rt, protocol::ChoiceSpec spec );
 
         /**
          * Same as query_active, but returns a copy and removes the answer from a
          * mutable persistent session (such as multi-turn activity choices) so later
          * turns can request fresh decisions.
          */
-        static std::optional<protocol::ChoiceAnswer> consume_active( protocol::ChoiceSpec spec );
+        static std::optional<protocol::ChoiceAnswer> consume_active( WorldRuntime *rt,
+                protocol::ChoiceSpec spec );
 
     private:
         const std::vector<protocol::ChoiceAnswer> *answers_ = nullptr;
@@ -64,17 +67,18 @@ class ChoiceSession
 class ScopedChoiceSession
 {
     public:
-        explicit ScopedChoiceSession( ChoiceSession *session ) noexcept;
+        explicit ScopedChoiceSession( WorldRuntime &rt, ChoiceSession *session ) noexcept;
         ~ScopedChoiceSession() noexcept;
 
         ScopedChoiceSession( const ScopedChoiceSession & ) = delete;
         ScopedChoiceSession &operator=( const ScopedChoiceSession & ) = delete;
 
     private:
+        WorldRuntime *rt_ = nullptr;
         ChoiceSession *prev_ = nullptr;
 };
 
-ChoiceSession *active_choice_session() noexcept;
+ChoiceSession *active_choice_session( const WorldRuntime *rt ) noexcept;
 
 } // namespace ccb::sim
 

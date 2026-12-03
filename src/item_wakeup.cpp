@@ -433,7 +433,7 @@ std::vector<scheduled_wakeup_info> item_wakeup_manager::dump() const
     return out;
 }
 
-item_wakeup_manager::stats item_wakeup_manager::get_stats() const
+item_wakeup_manager::stats item_wakeup_manager::wakeup_stats() const
 {
     stats s = stats_;
     s.total_pending = static_cast<int>( by_key_.size() );

@@ -865,7 +865,11 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
                         record_loaded_content_token( "mod_opt_val", oss.str() );
                     }, opt_val );
                 }
-                get_options().apply_mod_world_options( interaction_src, **overrides );
+                options_manager *const opts = options_ != nullptr ? options_ :
+                                              ( g != nullptr ? g->runtime().options() : nullptr );
+                if( opts != nullptr ) {
+                    opts->apply_mod_world_options( interaction_src, **overrides );
+                }
             } else {
                 const auto &lua = std::get<interaction_lua_entry>( entry );
                 const auto &loader = lua.ordered ? load_ordered_lua : load_lua;
@@ -1262,7 +1266,11 @@ void DynamicDataLoader::finalize_loaded_data()
         e.second();
     }
 
-    if( !get_option<bool>( "SKIP_VERIFICATION" ) ) {
+    options_manager *const opts = options_ != nullptr ? options_ :
+                                  ( g != nullptr ? g->runtime().options() : nullptr );
+    const bool skip_verification = opts != nullptr && opts->has_option( "SKIP_VERIFICATION" ) &&
+                                   opts->get_option( "SKIP_VERIFICATION" ).value_as<bool>();
+    if( !skip_verification ) {
         std::uint64_t sig_h1 = fingerprint_h1;
         std::uint64_t sig_h2 = fingerprint_h2;
         if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
@@ -1276,19 +1284,19 @@ void DynamicDataLoader::finalize_loaded_data()
             std::sort( opt_keys.begin(), opt_keys.end() );
             for( const std::string &opt_name : opt_keys ) {
                 mix_fingerprint_str( sig_h1, sig_h2, "wopt_key", opt_name );
-                if( get_options().has_option( opt_name ) ) {
+                if( opts != nullptr && opts->has_option( opt_name ) ) {
                     mix_fingerprint_str( sig_h1, sig_h2, "wopt_val",
-                                         get_options().get_option( opt_name ).getValue( true ) );
+                                         opts->get_option( opt_name ).getValue( true ) );
                 }
             }
         }
-        if( get_options().has_option( "USE_TILES" ) ) {
+        if( opts != nullptr && opts->has_option( "USE_TILES" ) ) {
             mix_fingerprint_str( sig_h1, sig_h2, "use_tiles",
-                                 get_options().get_option( "USE_TILES" ).getValue( true ) );
+                                 opts->get_option( "USE_TILES" ).getValue( true ) );
         }
-        if( get_options().has_option( "TILES" ) ) {
+        if( opts != nullptr && opts->has_option( "TILES" ) ) {
             mix_fingerprint_str( sig_h1, sig_h2, "tileset",
-                                 get_options().get_option( "TILES" ).getValue( true ) );
+                                 opts->get_option( "TILES" ).getValue( true ) );
         }
         const std::string content_sig = format_fingerprint_hex( sig_h1, sig_h2 );
         const bool can_skip = !test_mode && !force_verification &&

@@ -204,7 +204,9 @@ std::string display::time_approx()
 
 std::string display::date_string()
 {
-    if( calendar::year_length() != 364_days || !get_option<bool>( "SHOW_MONTHS" ) ) {
+    if( calendar::year_length() != 364_days ||
+        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                            "SHOW_MONTHS" ) ) {
         const std::string season = calendar::name_season( season_of_year( calendar::turn ) );
         const int day_num = day_of_season<int>( calendar::turn ) + 1;
         return string_format( _( "%s, day %d" ), season, day_num );
@@ -541,7 +543,9 @@ std::pair<std::string, nc_color> display::safe_mode_text_color( const bool class
     // draw_stat_narrow and draw_stat_wide display "On" or "Off" value
     std::string s_text;
     if( classic_mode ) {
-        if( g->sim_world().safe_mode || get_option<bool>( "AUTOSAFEMODE" ) ) {
+        if( g->sim_world().safe_mode ||
+            options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "AUTOSAFEMODE" ) ) {
             s_text = _( "SAFE" );
         }
     } else {
@@ -551,8 +555,11 @@ std::pair<std::string, nc_color> display::safe_mode_text_color( const bool class
     // By default, color is green if safe, red otherwise
     nc_color s_color = g->sim_world().safe_mode ? c_green : c_red;
     // If auto-safe-mode is enabled, go to light red, yellow, and green as the turn limit approaches
-    if( g->sim_world().safe_mode == SAFE_MODE_OFF && get_option<bool>( "AUTOSAFEMODE" ) ) {
-        time_duration s_return = time_duration::from_turns( get_option<int>( "AUTOSAFEMODETURNS" ) );
+    if( g->sim_world().safe_mode == SAFE_MODE_OFF &&
+        options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "AUTOSAFEMODE" ) ) {
+        time_duration s_return = time_duration::from_turns( options_manager::get_option<int>( (
+                g != nullptr ? g->runtime().options() : nullptr ),  "AUTOSAFEMODETURNS" ) );
         int iPercent = g->sim_world().turnssincelastmon * 100 / s_return;
         if( iPercent >= 100 ) {
             s_color = c_green;
@@ -716,7 +723,8 @@ std::pair<std::string, nc_color> display::weight_text_color( const Character &u 
     const float bmi = u.get_bmi_fat();
     std::string weight_string;
     nc_color weight_color = c_light_gray;
-    if( get_option<bool>( "CRAZY" ) ) {
+    if( options_manager::get_option<bool>( ( u.world() != nullptr ? u.world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "CRAZY" ) ) {
         if( bmi > character_weight_category::morbidly_obese + 10.0f ) {
             weight_string = translate_marker( "AW HELL NAH" );
             weight_color = c_red;

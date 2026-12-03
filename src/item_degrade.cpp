@@ -1063,9 +1063,13 @@ bool ccb::domains::items::mod_damage( item &item_self,  int qty, const Character
         if( item_self.runtime_state().damage_ != dmg_before ) {
         }
 
-        if( qty > 0 && !destroy && ( ccb::domains::items::get_category_shallow( item_self ).get_id() != item_category_veh_parts ||
-                                     get_option<bool>( "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) ) { // apply automatic degradation
-            item_self.set_degradation( item_self.runtime_state().degradation_ + get_degrade_amount( item_self, item_self.runtime_state().damage_, dmg_before ) );
+        if( qty > 0 && !destroy &&
+            ( ccb::domains::items::get_category_shallow( item_self ).get_id() != item_category_veh_parts ||
+              options_manager::get_option<bool>( ( holder != nullptr &&
+                      holder->world() != nullptr ? holder->world()->options() : ( g != nullptr ? g->runtime().options() :
+                              nullptr ) ),  "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) ) { // apply automatic degradation
+            item_self.set_degradation( item_self.runtime_state().degradation_ + get_degrade_amount( item_self,
+                    item_self.runtime_state().damage_, dmg_before ) );
         }
 
         // TODO: think about better way to telling the game what faults should be applied when
@@ -1194,7 +1198,8 @@ std::string ccb::domains::items::damage_indicator( const item &item_self )
 
 std::string ccb::domains::items::durability_indicator( const item &item_self,  bool include_intact )
 {
-    const std::string item_health_option = get_option<std::string>( "ITEM_HEALTH" );
+    const std::string item_health_option = options_manager::get_option<std::string>( (
+            g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_HEALTH" );
     const bool show_bars_only = item_health_option == "bars";
     const bool show_description_only = item_health_option == "descriptions";
     const bool show_both = item_health_option == "both";

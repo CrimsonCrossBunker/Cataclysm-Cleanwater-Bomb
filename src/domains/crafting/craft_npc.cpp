@@ -276,8 +276,8 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
             { "craft_new", _( "Craft new item" ), true },
             { "work_on_craft", _( "Work on craft" ), true }
         };
-        const ccb::protocol::ChoiceAnswer *mode_ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
+        const ccb::protocol::ChoiceAnswer *mode_ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::select_one(
                 "crafting::do_npc_craft_mode", _( "Craft what?" ), options ) );
         const int menu_ret = ( mode_ans != nullptr && !mode_ans->cancelled && mode_ans->selected_index )
                              ? *mode_ans->selected_index : -1;
@@ -292,8 +292,8 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
                     std::to_string( idx ), craft_item_list[idx]->tname(), true
                 } );
             }
-            const ccb::protocol::ChoiceAnswer *items_ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::select_many(
+            const ccb::protocol::ChoiceAnswer *items_ans = ccb::sim::ChoiceSession::query_active( (
+                    g != nullptr ? &g->runtime() : nullptr ),                 ccb::protocol::ChoiceSpec::select_many(
                     "crafting::do_npc_craft_items", _( "Craft what?" ), std::move( item_opts ) ) );
             if( items_ans != nullptr && !items_ans->cancelled ) {
                 for( const int picked : items_ans->selected_indices ) {

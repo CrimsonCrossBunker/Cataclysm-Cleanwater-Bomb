@@ -430,7 +430,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 #ifdef MP_ENABLED
             const int pre_chat_moves = player_character.get_moves();
 #endif
-            ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+            ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                 chat( mouse_target );
             } );
 #ifdef MP_ENABLED
@@ -527,7 +527,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
         case ACTION_CONTROL_VEHICLE:
             if( player_character.is_mounted() ) {
-                ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+                ccb::legacy_frontends::menus::run_with_interactive_choices( g->runtime(), [&]() {
                     ccb::domains::character::dismount( player_character );
                 } );
             } else if( player_character.has_trait( trait_WAYFARER ) ) {

@@ -24,6 +24,8 @@
 #include "string_formatter.h"
 #include "domains/items/item_combat_ops.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const itype_id itype_american_flag( "american_flag" );
 static const itype_id itype_national_flag( "national_flag" );
 
@@ -317,7 +319,8 @@ class jmapgen_spawn_item : public jmapgen_piece
 
             const int c = chance.get();
 
-            const float spawn_rate = get_option<float>( "ITEM_SPAWNRATE" );
+            const float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options()
+                : nullptr ),  "ITEM_SPAWNRATE" );
             int spawn_count = ( c == 100 ) ? 1 : roll_remainder( c * spawn_rate / 100.0f );
             const std::string &civic_variant = north_america::civic_flag_variant();
             const bool can_localize = chosen_id == itype_american_flag && variant.empty() &&
@@ -450,7 +453,8 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
                     const std::string &context ) const override {
             const int c = chance.get();
 
-            const float spawn_rate = get_option<float>( "ITEM_SPAWNRATE" );
+            const float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options()
+                : nullptr ),  "ITEM_SPAWNRATE" );
             if( !x_in_y( ( c == 100 ) ? 1 : c * spawn_rate / 100.0f, 1 ) ) {
                 return;
             }
@@ -561,7 +565,8 @@ void jmapgen_objects::load_objects<jmapgen_loot>(
         }
 
         auto loot = make_shared_fast<jmapgen_loot>( jsi );
-        const float rate = std::max( get_option<float>( "ITEM_SPAWNRATE" ), 1.0f );
+        const float rate = std::max( options_manager::get_option<float>( ( g != nullptr ?
+            g->runtime().options() : nullptr ),  "ITEM_SPAWNRATE" ), 1.0f );
 
         if( where.repeat.valmax != 1 ) {
             where.repeat.val = std::max( static_cast<int>( where.repeat.val * rate ), 1 );

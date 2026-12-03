@@ -23,6 +23,7 @@
 
 class JsonObject;
 class JsonValue;
+class options_manager;
 
 /**
  * This class is used to load (and unload) the dynamic
@@ -201,6 +202,13 @@ class DynamicDataLoader
         void finalize_loaded_data();
         /*@}*/
 
+        void bind_options( options_manager *opts ) noexcept {
+            options_ = opts;
+        }
+        options_manager *options() const noexcept {
+            return options_;
+        }
+
         /**
          * Loads and then removes entries from @param data
          */
@@ -237,6 +245,9 @@ class DynamicDataLoader
             private:
                 bool previous_ = false;
         };
+
+    private:
+        options_manager *options_ = nullptr;
 };
 
 #endif // CATA_SRC_INIT_H

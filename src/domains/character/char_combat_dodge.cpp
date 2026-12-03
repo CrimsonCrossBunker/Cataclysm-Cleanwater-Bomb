@@ -280,7 +280,8 @@ void Character::on_try_dodge()
     if( ccb::domains::character::get_free_dodges_left( *this ) > 0 ) {
         ccb::domains::character::mod_free_dodges_left( *this,  -1 );
     } else {
-        const int base_burn_rate = get_option<int>( player_base_stamina_burn_rate );
+        const int base_burn_rate = options_manager::get_option<int>( world() != nullptr ? world()->options()
+            : ( g != nullptr ? g->runtime().options() : nullptr ),  player_base_stamina_burn_rate );
         const float dodge_skill_modifier = ( 20.0f - get_skill_level( skill_dodge ) ) / 20.0f;
         ccb::domains::character::burn_energy_legs( *this,  - std::floor( static_cast<float>( base_burn_rate ) * 6.0f *
                                         dodge_skill_modifier ) );
@@ -330,7 +331,8 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
             }
         }
     }
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook(
     "on_creature_dodged", {
         { "creature", static_cast<const Character *>( this ) },
         { "source", static_cast<const Creature *>( source ) },

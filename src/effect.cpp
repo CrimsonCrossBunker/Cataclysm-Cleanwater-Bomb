@@ -35,6 +35,8 @@
 #include "translations.h"
 #include "units.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 enum class cata_variant_type : int;
 
 static const efftype_id effect_bandaged( "bandaged" );
@@ -812,7 +814,8 @@ std::string effect::disp_short_desc( bool reduced ) const
 }
 std::string effect::disp_mod_source_info() const
 {
-    if( !get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+    if( !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         return {};
     }
 

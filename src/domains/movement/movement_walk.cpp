@@ -187,8 +187,12 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
                                   const tripoint_bub_ms &dest_loc, const bool via_ramp,
                                   const std::function<bool()> &still_at_origin )
 {
-    const bool has_player = ccb::sim::scripting::domain_script_port().has_native_hook( "on_player_try_move" );
-    const bool has_char = ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_try_move" );
+    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    const bool has_player = ccb::sim::scripting::domain_script_port( rt )
+                            .has_native_hook( "on_player_try_move" );
+    const bool has_char = ccb::sim::scripting::domain_script_port( rt )
+                          .has_native_hook( "on_character_try_move" );
     if( !has_player && !has_char ) {
         return true;
     }
@@ -204,14 +208,16 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
     };
     bool allowed = true;
     if( has_player ) {
-        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_player_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port( rt )
+                  .dispatch_native_hook( "on_player_try_move", payload ) && allowed;
     }
     if( !still_at_origin() || who.body_state().mounted_creature != mount ) {
         return false;
     }
     if( has_char ) {
         payload.front().name = "character";
-        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port( rt )
+                  .dispatch_native_hook( "on_character_try_move", payload ) && allowed;
     }
     return allowed && still_at_origin() && who.body_state().mounted_creature == mount;
 }
@@ -243,7 +249,9 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
         out_handled_without_move = true;
         return true;
     }
-    const std::string policy = get_option<std::string>( "DANGEROUS_TERRAIN_WARNING_PROMPT" );
+    const std::string policy = options_manager::get_option<std::string>( (
+            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "DANGEROUS_TERRAIN_WARNING_PROMPT" );
     if( policy == "ALWAYS" &&
         !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) {
         out_handled_without_move = true;
@@ -315,7 +323,8 @@ void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
 
 void draw_sprint_trail( const tripoint_bub_ms &pos, const tripoint_bub_ms &oldpos )
 {
-    if( !get_option<bool>( "ANIMATIONS" ) ) {
+    if( !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                            "ANIMATIONS" ) ) {
         return;
     }
     const char *anim_id = nullptr;

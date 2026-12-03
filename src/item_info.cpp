@@ -10,15 +10,19 @@
 #include "talker.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const item_category_id item_category_container( "container" );
 static const itype_id itype_disassembly( "disassembly" );
 
-void ccb::domains::items::basic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                       bool /* debug */ )
+void ccb::domains::items::basic_info( const item &item_self,  std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int batch,
+                                      bool /* debug */ )
 {
-    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) &&
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "SHOW_OVERMAP_MOD_SOURCE" ) &&
         parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         info.emplace_back( "BASE", get_origin( item_self.type->src ) );
         insert_separation_line( info );
@@ -409,7 +413,8 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
             ccb::domains::items::final_info( item_self,  info, parts, batch, debug );
 
             if( parts->test( iteminfo_parts::DESCRIPTION_ASCII_ART ) &&
-                get_option<bool>( "ENABLE_ASCII_ART" ) ) {
+                options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                                   "ENABLE_ASCII_ART" ) ) {
                 ccb::domains::items::ascii_art_info( item_self,  info, parts, batch, debug );
             }
         } else {

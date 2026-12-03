@@ -5,6 +5,7 @@
 #include "domains/items/item_thermal_ops.h"
 
 #include "game.h"
+#include "options.h"
 static const itype_id itype_maple_sap( "maple_sap" );
 static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
@@ -19,7 +20,9 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
         return;
     }
 
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = options_manager::get_option<float>( ( map_self.world() != nullptr ?
+        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "CROP_GROWTH_SPEED" );
     const time_duration elapsed = calendar::turn - state->fertilized_at;
     const time_duration effective_elapsed = elapsed * terrain.terrain_growth->growth_multiplier *
                                             crop_growth_speed;
@@ -282,16 +285,24 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
 
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
         seed->type->seed->get_growth_stages();
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
-    const float crop_water_consumption = ::get_option<float>( "CROP_WATER_CONSUMPTION" );
-    const bool crop_overgrown_enabled = ::get_option<bool>( "CROP_OVERGROWN_ENABLED" );
+    const float crop_growth_speed = options_manager::get_option<float>( ( map_self.world() != nullptr ?
+        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "CROP_GROWTH_SPEED" );
+    const float crop_water_consumption = options_manager::get_option<float>( (
+            map_self.world() != nullptr ? map_self.world()->options() : ( g != nullptr ? g->runtime().options()
+                : nullptr ) ),  "CROP_WATER_CONSUMPTION" );
+    const bool crop_overgrown_enabled = options_manager::get_option<bool>( (
+            map_self.world() != nullptr ? map_self.world()->options() : ( g != nullptr ? g->runtime().options()
+                : nullptr ) ),  "CROP_OVERGROWN_ENABLED" );
 
     const time_duration effective_growth_time = compute_plant_effective_growth(
-                map_self, p, *seed, initial_furn, growth_stages,
-                crop_growth_speed, crop_water_consumption );
+            map_self, p, *seed, initial_furn, growth_stages,
+            crop_growth_speed, crop_water_consumption );
 
-    flag_id current_stage = flag_id( io::enum_to_string<ter_furn_flag>( ter_furn_flag::TFLAG_GROWTH_SEED ) );
-    flag_id target_stage = flag_id( io::enum_to_string<ter_furn_flag>( ter_furn_flag::TFLAG_GROWTH_SEED ) );
+    flag_id current_stage = flag_id( io::enum_to_string<ter_furn_flag>
+                                     ( ter_furn_flag::TFLAG_GROWTH_SEED ) );
+    flag_id target_stage = flag_id( io::enum_to_string<ter_furn_flag>
+                                    ( ter_furn_flag::TFLAG_GROWTH_SEED ) );
     time_duration time_to_grow_to_this_stage = 0_seconds;
     for( const auto &pair : growth_stages ) {
         if( map_self.has_flag_furn( pair.first.str(), p ) ) {

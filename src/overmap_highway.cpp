@@ -1085,9 +1085,12 @@ std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> overmap::is_highway_overmap(
 
 void highway_intersection_grid::set_options()
 {
-    row_separation = get_option<int>( "HIGHWAY_GRID_ROW_SEPARATION" );
-    column_separation = get_option<int>( "HIGHWAY_GRID_COLUMN_SEPARATION" );
-    max_offset_variance = get_option<int>( "HIGHWAY_GRID_VARIANCE" );
+    row_separation = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "HIGHWAY_GRID_ROW_SEPARATION" );
+    column_separation = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "HIGHWAY_GRID_COLUMN_SEPARATION" );
+    max_offset_variance = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "HIGHWAY_GRID_VARIANCE" );
 }
 
 void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node )

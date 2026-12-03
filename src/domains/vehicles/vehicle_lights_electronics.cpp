@@ -321,8 +321,8 @@ bool vehicle::is_battery_available( map &here ) const
 
 void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( vehicle &veh_self )
 {
-    const auto get_force_smart_controller_off_when_engine_stop = [] {
-        std::string force_stop_option = get_option < std::string > ( "FORCE_SMART_CONTROLLER_OFF_ON_ENGINE_STOP" );
+    const auto get_force_smart_controller_off_when_engine_stop = [&veh_self] {
+        std::string force_stop_option = options_manager::get_option<std::string>( veh_self.world() != nullptr ? veh_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),  "FORCE_SMART_CONTROLLER_OFF_ON_ENGINE_STOP" );
         if( force_stop_option == "enabled" )
         {
             return true;

@@ -323,7 +323,8 @@ std::string build_item_ammo_label( const item &it )
 {
     if( it.is_ammo() ||
         !( ( it.is_gun() && ccb::domains::items::needs_charges_to_use( it ) ) || it.is_magazine() ) ||
-        !get_option<bool>( "AMMO_IN_NAMES" ) ) {
+        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                            "AMMO_IN_NAMES" ) ) {
         return {};
     }
     if( !it.ammo_current().is_null() ) {

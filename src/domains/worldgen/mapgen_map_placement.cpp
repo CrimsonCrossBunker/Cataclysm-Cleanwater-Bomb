@@ -84,9 +84,11 @@ void map::place_spawns( const mongroup_id &group, const int chance,
 
     float spawn_density = 1.0f;
     if( MonsterGroupManager::is_animal( group ) ) {
-        spawn_density = get_option<float>( "SPAWN_ANIMAL_DENSITY" );
+        spawn_density = options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_ANIMAL_DENSITY" );
     } else {
-        spawn_density = get_option<float>( "SPAWN_DENSITY" );
+        spawn_density = options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_DENSITY" );
     }
 
     float multiplier = density * spawn_density;
@@ -223,7 +225,9 @@ std::vector<item *> map::place_items(
         return res;
     }
 
-    const float spawn_rate = std::max( get_option<float>( "ITEM_SPAWNRATE" ), 1.0f );
+    const float spawn_rate = std::max( options_manager::get_option<float>( (
+            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "ITEM_SPAWNRATE" ), 1.0f );
     const int spawn_count = roll_remainder( chance * spawn_rate / 100.0f );
     for( int i = 0; i < spawn_count; i++ ) {
         int tries = 0;

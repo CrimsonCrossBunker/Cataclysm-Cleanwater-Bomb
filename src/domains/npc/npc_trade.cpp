@@ -7,6 +7,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "options.h"
+#include "game.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -250,7 +252,8 @@ void npc::shop_restock()
         }
 
         // This removes some items according to item spawn scaling factor
-        const float spawn_rate = get_option<float>( "ITEM_SPAWNRATE" );
+        const float spawn_rate = options_manager::get_option<float>( world() != nullptr ? world()->options()
+            : ( g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_SPAWNRATE" );
         if( spawn_rate < 1 ) {
             ret.remove_if( [spawn_rate]( auto & ) {
                 return !( rng_float( 0, 1 ) < spawn_rate );

@@ -107,6 +107,7 @@
 #include "sim/world/world_runtime.h"
 
 
+#include "game.h"
 static const efftype_id effect_shakes( "shakes" );
 static const efftype_id effect_sleep( "sleep" );
 static const furn_str_id furn_f_metal_smoking_rack_active( "f_metal_smoking_rack_active" );
@@ -398,8 +399,11 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
     }
 
     // handle human corpses rising as zombies
-    if( item_self.runtime_state().corpse_ptr()->id == mtype_id::NULL_ID() && !item_self.has_var( "zombie_form" ) &&
-        get_option<bool>( "ZOMBIFY_INTO_ENABLED" ) &&
+    if( item_self.runtime_state().corpse_ptr()->id == mtype_id::NULL_ID() &&
+        !item_self.has_var( "zombie_form" ) &&
+        options_manager::get_option<bool>( ( carrier != nullptr &&
+                carrier->world() != nullptr ? carrier->world()->options() : ( g != nullptr ? g->runtime().options()
+                        : nullptr ) ),  "ZOMBIFY_INTO_ENABLED" ) &&
         !mon_human->zombify_into.is_empty() ) {
         item_self.set_var( "zombie_form", mon_human->zombify_into.c_str() );
     }

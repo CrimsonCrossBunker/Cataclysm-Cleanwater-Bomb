@@ -128,7 +128,20 @@ add_test(NAME behavior_primitives COMMAND behavior_primitives_test)
 
 add_executable(domain_script_port_test
     domain_script_port_test.cpp
-    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp")
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
 target_include_directories(domain_script_port_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME domain_script_port COMMAND domain_script_port_test)
 
@@ -297,3 +310,22 @@ if(CCB_STANDALONE_FULL_SIM_PROBE)
     target_include_directories(sim_full_link_probe PRIVATE "${CCB_ROOT}/src")
     target_include_directories(sim_full_link_probe SYSTEM PRIVATE "${CCB_ROOT}/src/third-party")
 endif()
+
+add_executable(world_runtime_isolation_test
+    world_runtime_isolation_test.cpp
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+target_include_directories(world_runtime_isolation_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME world_runtime_isolation COMMAND world_runtime_isolation_test)

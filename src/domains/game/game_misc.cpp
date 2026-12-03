@@ -133,7 +133,8 @@ void game::calc_driving_offset( vehicle *veh )
 {
     map &here = runtime().current_map();
 
-    if( veh == nullptr || !get_option<bool>( "DRIVING_VIEW_OFFSET" ) ) {
+    if( veh == nullptr ||
+        !options_manager::get_option<bool>( runtime().options(),  "DRIVING_VIEW_OFFSET" ) ) {
         set_driving_view_offset( point_rel_ms::zero );
         return;
     }
@@ -331,7 +332,7 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
 {
     map &here = runtime().current_map();
 
-    if( !get_option<bool>( "VEHICLE_DIR_INDICATOR" ) ) {
+    if( !options_manager::get_option<bool>( runtime().options(),  "VEHICLE_DIR_INDICATOR" ) ) {
         return std::nullopt;
     }
 #ifdef MP_ENABLED

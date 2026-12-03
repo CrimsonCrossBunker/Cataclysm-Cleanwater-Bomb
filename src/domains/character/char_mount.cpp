@@ -559,7 +559,8 @@ void ccb::domains::character::dismount( Character &char_self )
         return;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
+            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
     if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
         const tripoint_abs_ms abs_pt(
             ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );

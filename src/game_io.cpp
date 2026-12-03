@@ -4,7 +4,6 @@
 */
 
 #include <algorithm>
-#include "sim/session/viewport_presentation_port.h"
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -274,7 +273,9 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
         try {
             load_core_data();
             on_out_of_scope restore_options( []() {
-                get_options().restore_mod_world_options();
+                if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+                    opts->restore_mod_world_options();
+                }
             } );
 
             // Match normal world loading: dependencies first, then only the
@@ -329,7 +330,9 @@ void game::load_core_data()
     // core data can be loaded only once and must be first
     // anyway.
     DynamicDataLoader::get_instance().unload_data();
-    get_options().restore_mod_world_options();
+    if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+        opts->restore_mod_world_options();
+    }
 
     const cata_path core_path = PATH_INFO::jsondir();
     std::shared_ptr<cata::lua_platform::ordered_data_session> core_session;
@@ -499,13 +502,17 @@ void finalize_loaded_world_caches( game &gm, map &here, event_bus &ev_bus )
     // populate calendar caches now, after active world is set, but before we do
     // anything else, to ensure they pick up the correct value from the save's
     // worldoptions
-    calendar::set_eternal_season( ::get_option<bool>( "ETERNAL_SEASON" ) );
-    calendar::set_season_length( ::get_option<int>( "SEASON_LENGTH" ) );
+    calendar::set_eternal_season( options_manager::get_option<bool>( gm.runtime().options(),
+            "ETERNAL_SEASON" ) );
+    calendar::set_season_length( options_manager::get_option<int>( gm.runtime().options(),
+            "SEASON_LENGTH" ) );
 
     calendar::set_eternal_night(
-        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
+        options_manager::get_option<std::string>( gm.runtime().options(),
+                "ETERNAL_TIME_OF_DAY" ) == "night" );
     calendar::set_eternal_day(
-        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
+        options_manager::get_option<std::string>( gm.runtime().options(),
+                "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     gm.sim_world().u.reset();
     cata::lua_platform::on_world_ready( false, [&gm]() {
@@ -680,7 +687,9 @@ void game::load_world_modfiles()
     WORLD *cur = runtime().current_world();
     auto &mods = cur->active_mod_order;
     on_out_of_scope restore_options( []() {
-        get_options().restore_mod_world_options();
+        if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+            opts->restore_mod_world_options();
+        }
     } );
 
     canonicalize_mod_list( mods );
@@ -788,7 +797,9 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
                 }, opt_val );
             }
         }
-        get_options().apply_mod_world_options( mod.str(), mod->lua_world_options );
+        if( options_manager *const opts = runtime().options() ) {
+            opts->apply_mod_world_options( mod.str(), mod->lua_world_options );
+        }
     }
     cata_timer::print_stats();
 
@@ -928,7 +939,8 @@ bool game::save_achievements()
 
     achievement_file_path << achievement_dir;
 
-    if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
+    if( options_manager::has_option( runtime().options(), "ENCODING_CONV" ) &&
+        !options_manager::get_option<bool>( runtime().options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
         std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::begin( sim_world().u.identity().name ) + truncated_name_len,
@@ -977,7 +989,7 @@ bool game::save_external_options_record()
 
         jout.start_array();
 
-        const options_manager::options_container &options = get_options().get_raw_options();
+        const options_manager::options_container &options = runtime().options()->get_raw_options();
 
         for( const auto &elem : options ) {
             jout.start_object();
@@ -1158,7 +1170,8 @@ void game::write_memorial_file( std::string sLastWords )
     std::ostringstream memorial_file_path;
     memorial_file_path << memorial_active_world_dir;
 
-    if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
+    if( options_manager::has_option( runtime().options(), "ENCODING_CONV" ) &&
+        !options_manager::get_option<bool>( runtime().options(), "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale {"C"};
         std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::begin( sim_world().u.identity().name ) + truncated_name_len,
@@ -1504,7 +1517,8 @@ void game::discard_dimension_rollback_snapshot()
 void game::autosave()
 {
     //Don't autosave if the min-autosave interval has not passed since the last autosave/quicksave.
-    if( std::time( nullptr ) < sim_world().last_save_timestamp + 60 * get_option<int>( "AUTOSAVE_MINUTES" ) ) {
+    if( std::time( nullptr ) < sim_world().last_save_timestamp + 60 * options_manager::get_option<int>
+        ( runtime().options(), "AUTOSAVE_MINUTES" ) ) {
         return;
     }
     quicksave( true );    //Driving checks are handled by quicksave()

@@ -307,8 +307,8 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         options.push_back( { "wield", wield_label, wield_check } );
         options.push_back( { "drop", drop_label, true } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active(
-                ccb::protocol::ChoiceSpec::select_one(
+            ccb::sim::ChoiceSession::consume_active( ( who.world() != nullptr ? who.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ),                 ccb::protocol::ChoiceSpec::select_one(
                     "activity::reload_overflow", prompt_text, std::move( options ) ) );
         reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
                      ? 1 : 2;

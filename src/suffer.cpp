@@ -1238,7 +1238,9 @@ void suffer::from_radiation( Character &you )
         // 200 rads = 100 / 10000 = 1 / 100
         // 1000 rads = 900 / 10000 = 9 / 100 = 10% !!!
         // 2000 rads = 2000 / 10000 = 1 / 5 = 20% !!!
-        if( get_option<bool>( "RAD_MUTATION" ) && rng( 100, 10000 ) < you.get_rad() ) {
+        if( options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "RAD_MUTATION" ) &&
+            rng( 100, 10000 ) < you.get_rad() ) {
             ( *( you.world() != nullptr ? *you.world() :
                  g->runtime() ).events() ).send<event_type::character_radioactively_mutates>( you.getID() );
         }

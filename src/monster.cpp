@@ -3,6 +3,8 @@
 #include "talker_monster.h"
 #include "domains/items/item_armor_ops.h"
 #include "sim/world/world_runtime.h"
+#include "options.h"
+#include "game.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -208,7 +210,8 @@ struct monster_debug_snapshot {
 void append_monster_status_description( const monster &mon, const map &here, Character &pc,
                                         int cur_hp, std::vector<std::string> &tmp )
 {
-    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+    if( options_manager::get_option<bool>( here.world() != nullptr ? here.world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         tmp.emplace_back( get_origin( mon.type->src ) );
         tmp.emplace_back( "--" );
     }

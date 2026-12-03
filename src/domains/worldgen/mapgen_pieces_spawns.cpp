@@ -224,7 +224,8 @@ class jmapgen_monster : public jmapgen_piece
 
             int raw_odds = chance.get();
 
-            int odds_after_density = raw_odds * get_option<float>( "SPAWN_DENSITY" );
+            int odds_after_density = raw_odds * options_manager::get_option<float>( (
+                    g != nullptr ? g->runtime().options() : nullptr ),  "SPAWN_DENSITY" );
             int max_odds = ( 100 + raw_odds ) / 2;
             float density_multiplier = 1.0f;
             if( odds_after_density > max_odds ) {

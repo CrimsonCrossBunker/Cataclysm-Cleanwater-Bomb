@@ -18,6 +18,8 @@
 #include "rng.h"
 #include "domains/items/item_thermal_ops.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const skill_id skill_archery( "archery" );
 static const skill_id skill_bashing( "bashing" );
 static const skill_id skill_computer( "computer" );
@@ -442,7 +444,8 @@ void SkillLevel::train( int amount, float catchup_modifier, float knowledge_modi
         knowledge_amount = 0;
     }
 
-    const double scaling = get_option<float>( "SKILL_TRAINING_SPEED" );
+    const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "SKILL_TRAINING_SPEED" );
     if( scaling > 0.0 ) {
         catchup_amount *= scaling;
         knowledge_amount *= scaling;
@@ -482,7 +485,8 @@ void SkillLevel::knowledge_train( int amount, int npc_knowledge )
     float level_mult = 2.0f / ( level_gap + 1.0f );
     amount *= level_mult;
 
-    const double scaling = get_option<float>( "SKILL_TRAINING_SPEED" );
+    const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "SKILL_TRAINING_SPEED" );
     if( scaling > 0.0 ) {
         amount = std::ceil( amount * scaling );
     }
@@ -564,7 +568,8 @@ void SkillLevel::readBook( int minimumGain, int maximumGain, int maximumLevel )
 
 bool SkillLevel::can_train() const
 {
-    return get_option<float>( "SKILL_TRAINING_SPEED" ) > 0.0;
+    return options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            "SKILL_TRAINING_SPEED" ) > 0.0;
 }
 
 void SkillLevel::set_exercise( int value, bool raw )

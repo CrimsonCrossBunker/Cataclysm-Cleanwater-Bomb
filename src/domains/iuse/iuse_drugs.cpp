@@ -232,8 +232,10 @@ static std::optional<int> activate_legacy_marloss( Character *person, item *food
         return std::nullopt;
     }
     const int charges = food->type->charges_to_use();
-    ccb::sim::scripting::domain_script_port().invoke_item_consumption_handler( food->typeId().str(), "ccb",
-            handler, *person, *food );
+    ccb::sim::scripting::domain_script_port( ( person != nullptr &&
+            person->world() != nullptr ? person->world() : ( g != nullptr ? &g->runtime() :
+                    nullptr ) ) ).invoke_item_consumption_handler( food->typeId().str(), "ccb",
+                            handler, *person, *food );
     return charges;
 }
 
@@ -262,7 +264,9 @@ std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bu
 std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 {
     const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm( "iuse::sewage", prompt_msg ) );
     if( !ans || ans->cancelled || !ans->confirmed ) {
         return std::nullopt;
@@ -500,14 +504,18 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
     // TODO: Add more effects?
     if( it->made_of( phase_id::LIQUID ) ) {
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::blech_drink", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::blech_eat", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
@@ -549,14 +557,18 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
         }
         if( it->made_of( phase_id::LIQUID ) ) {
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_drink", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_eat", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
@@ -619,7 +631,9 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     for( size_t i = 0; i < valid_names.size(); ++i ) {
         options.push_back( { valid[i].str(), valid_names[i], true } );
     }
-    const ccb::protocol::ChoiceAnswer *const mut_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const mut_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::purify_smart", _( "Choose a mutation to purify: " ), std::move( options ) ) );
     const int mutation_index = ( mut_ans && !mut_ans->cancelled && mut_ans->selected_index )

@@ -484,7 +484,8 @@ void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_char
         return;
     }
     const time_duration repair_time = vehicle_part_repair_service_time( part, p );
-    const ccb::protocol::ChoiceAnswer *const repair_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const repair_ans = ccb::sim::ChoiceSession::query_active( (
+            here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm(
             "npctalk_funcs::repair_vehicle_part",
             string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
@@ -545,7 +546,8 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
                          vehicle_part_install_multiplier( p ) );
     const bool disable_flyable = ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( veh,  part, player_character );
     if( disable_flyable ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::remove_vehicle_part_flyable",
                 _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
@@ -554,7 +556,8 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
         }
     }
     if( veh.part_count_real() <= 1 ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::remove_vehicle_part_final",
                 _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) );
@@ -562,7 +565,8 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
             return;
         }
     }
-    const ccb::protocol::ChoiceAnswer *const remove_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const remove_ans = ccb::sim::ChoiceSession::query_active( (
+            here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm(
             "npctalk_funcs::remove_vehicle_part",
             string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
@@ -643,8 +647,8 @@ static bool confirm_vehicle_part_install_warnings(
     bool &disable_flyable )
 {
     if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::install_vehicle_part_unfoldable",
                 _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
@@ -654,8 +658,8 @@ static bool confirm_vehicle_part_install_warnings(
     disable_flyable = ccb::domains::vehicles::kinematics::would_install_prevent_flyable(
                           veh, part, player_character );
     if( disable_flyable ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::install_vehicle_part_flyable",
                 _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
@@ -671,7 +675,8 @@ static bool confirm_vehicle_part_install_warnings(
         string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
                        candidates.front().location->tname(), veh.name, format_money( total_cost ),
                        to_string_approx( total_time ) );
-    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );
     return install_ans && !install_ans->cancelled && install_ans->confirmed;
 }

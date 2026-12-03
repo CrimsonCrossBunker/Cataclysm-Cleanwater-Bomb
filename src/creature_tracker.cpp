@@ -579,7 +579,8 @@ void creature_tracker::invalidate_reachability_cache()
 
 const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
 {
-    const int workers = get_option<int>( "AI_REACHABILITY_WORKERS" );
+    const int workers = options_manager::get_option<int>( ( world() != nullptr ? world()->options() :
+        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AI_REACHABILITY_WORKERS" );
     if( workers == 0 || cata_mp::is_session_active() || is_pool_worker_thread() ) {
         return nullptr;
     }

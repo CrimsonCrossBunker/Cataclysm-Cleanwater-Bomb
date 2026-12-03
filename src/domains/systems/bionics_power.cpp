@@ -663,7 +663,8 @@ void Character::process_bionic( bionic &initial_bio )
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_processed", {
+    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
+    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_processed", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", processed_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( processed_uid ) },

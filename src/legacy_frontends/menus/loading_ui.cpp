@@ -2,6 +2,7 @@
 
 #include "cached_options.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "loading_ui_random.h"
 #include "options.h"
 #include "output.h"

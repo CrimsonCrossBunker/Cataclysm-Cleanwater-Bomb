@@ -249,7 +249,9 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
     weather_sum data;
 
     const weather_generator &generator = weather.get_cur_weather_gen();
-    const std::string eternal = get_option<std::string>( "ETERNAL_WEATHER" );
+    const std::string eternal = options_manager::get_option<std::string>( (
+            weather.world() != nullptr ? weather.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
     for( time_point t = start; t < end; t += tick_size ) {
@@ -266,7 +268,7 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
         weather_type_id wtype = forced;
         std::optional<double> climate_rate;
         if( wtype == WEATHER_NULL ) {
-            const w_point sample = generator.get_weather( location, t, g->get_seed() );
+            const w_point sample = generator.sample_weather( location, t, g->get_seed() );
             wtype = generator.get_weather_conditions( sample );
             climate_rate = regional_precipitation_rate( wtype, sample );
         }
@@ -680,7 +682,7 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
         weather_type_id forecast = WEATHER_NULL;
         const weather_generator wgen = weather.get_cur_weather_gen();
         for( time_point i = last_hour + d * 12_hours; i < last_hour + ( d + 1 ) * 12_hours; i += 1_hours ) {
-            w_point w = wgen.get_weather( abs_ms_pos, i, g->get_seed() );
+            w_point w = wgen.sample_weather( abs_ms_pos, i, g->get_seed() );
             *weather.weather_precise = w;
             forecast = std::max( forecast, wgen.get_weather_conditions( w ) );
             high = std::max( high, w.temperature );
@@ -721,10 +723,12 @@ std::string print_temperature( units::temperature temperature, int decimals )
         return string_format( "%.*f", decimals, value );
     };
 
-    if( get_option<std::string>( "USE_CELSIUS" ) == "celsius" ) {
+    if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            "USE_CELSIUS" ) == "celsius" ) {
         return string_format( pgettext( "temperature in Celsius", "%sC" ),
                               text( units::to_celsius( temperature ) ) );
-    } else if( get_option<std::string>( "USE_CELSIUS" ) == "kelvin" ) {
+    } else if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
+            nullptr ),  "USE_CELSIUS" ) == "kelvin" ) {
         return string_format( pgettext( "temperature in Kelvin", "%sK" ),
                               text( units::to_kelvin( temperature ) ) );
     } else {
@@ -1128,9 +1132,11 @@ void weather_manager::on_game_start()
     last_weather_turn.reset();
     indoor_reference_time.reset();
     regional_climate::set_calendar_location( std::nullopt );
-    if( get_option<std::string>( "ETERNAL_WEATHER" ) != "normal" ) {
+    if( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) != "normal" ) {
         weather_override = static_cast<weather_type_id>
-                           ( get_option<std::string>( "ETERNAL_WEATHER" ) );
+                           ( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
+                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) );
         set_nextweather( calendar::turn );
     } else {
         weather_override = WEATHER_NULL;
@@ -1144,7 +1150,10 @@ void weather_manager::update_solar_location()
         const auto solar_location = north_america::location( g->runtime().player().pos_abs().xy() );
         calendar::set_location( solar_location.latitude, solar_location.longitude );
     } else if( g && g->sim_world().north_america_world ) {
-        calendar::set_location( get_option<float>( "LATITUDE" ), get_option<float>( "LONGITUDE" ) );
+        calendar::set_location( options_manager::get_option<float>( ( world() != nullptr ?
+                world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LATITUDE" ),
+                                options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LONGITUDE" ) );
     }
 }
 
@@ -1170,11 +1179,13 @@ void weather_manager::update_weather()
         const weather_generator &weather_gen = get_cur_weather_gen();
         regional_climate::set_calendar_location( weather_gen.climate_location(
                     player_character.pos_abs() ) );
-        w = weather_gen.get_weather( player_character.pos_abs(), calendar::turn,
-                                     g->get_seed() );
+        w = weather_gen.sample_weather( player_character.pos_abs(), calendar::turn,
+                                        g->get_seed() );
         weather_type_id old_weather = weather_id;
         climate_precipitation_mm_per_hour.reset();
-        std::string eternal_weather_option = get_option<std::string>( "ETERNAL_WEATHER" );
+        std::string eternal_weather_option = options_manager::get_option<std::string>( (
+                world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+            "ETERNAL_WEATHER" );
         if( eternal_weather_option != "normal" ) {
             weather_id = static_cast<weather_type_id>( eternal_weather_option );
         } else if( weather_override == WEATHER_NULL ) {
@@ -1258,13 +1269,15 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     const auto position = project_to<coords::ms>( cell + point( snow_cell_width / 2,
         snow_cell_width / 2 ) );
     const auto climate = generator.climate_at( position );
-    const std::string eternal = get_option<std::string>( "ETERNAL_WEATHER" );
+    const std::string eternal = options_manager::get_option<std::string>( (
+            weather.world() != nullptr ? weather.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
     time_point start = std::max( pack.last_update, now - snow_history );
     while( start < now ) {
         const time_duration step = std::min( now - start, now - start > 7_days ? 3_hours : 1_hours );
-        const w_point sample = generator.get_weather( position, start + step / 2, g->get_seed(),
+        const w_point sample = generator.sample_weather( position, start + step / 2, g->get_seed(),
             false, &climate );
         const weather_type_id type = forced != WEATHER_NULL ? forced :
                                      generator.get_weather_conditions( sample );

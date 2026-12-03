@@ -503,7 +503,9 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
             return false;
         }
         ccb::domains::character::burn_energy_arms( char_self, -ccb::domains::items::get_min_str( gun ) *
-                static_cast<int>( 0.006f * get_option<int>( "PLAYER_MAX_STAMINA_BASE" ) ) );
+                static_cast<int>( 0.006f * options_manager::get_option<int>( ( char_self.world() != nullptr ?
+                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        "PLAYER_MAX_STAMINA_BASE" ) ) );
     }
     if( !ccb::domains::character::handle_gun_damage( char_self, gun ) ||
         !ccb::domains::character::handle_gun_overheat( char_self, gun ) ) {
@@ -611,7 +613,8 @@ void finalize_fire_gun_burst( Character &char_self, map &here, item &gun,
     char_self.practice( gun_skill, ( practice_units + 1 ) * 5 );
 
     if( curshot > 0 ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
         "on_shoot", {
             { "character", static_cast<const Character *>( &char_self ) },
             { "weapon", static_cast<const item *>( &gun ) },

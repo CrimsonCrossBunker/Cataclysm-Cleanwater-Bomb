@@ -358,7 +358,8 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
                     break; // bulk donate has a variable number to transfer but bulk trade always takes everything
                 }
             }
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    g != nullptr ? &g->runtime() : nullptr ),
                 ccb::protocol::ChoiceSpec::confirm( "npctalk::bulk_trade_confirm", warning ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return;
@@ -614,7 +615,8 @@ talk_effect_fun_t::func f_pickup_items( const JsonObject &jo, std::string_view m
                 candidates.emplace_back( map_cursor( target_pos_abs ), &it );
             }
             if( !candidates.empty() ) {
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                        g != nullptr ? &g->runtime() : nullptr ),
                     ccb::protocol::ChoiceSpec::select_many(
                         "dialogue::pickup_items", _( "Pick up items:" ), std::move( options ) ) );
                 if( ans && !ans->cancelled ) {

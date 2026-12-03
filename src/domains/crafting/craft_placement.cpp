@@ -215,7 +215,8 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
         { "stash", _( "Store it in your inventory." ), enabled( craft_placement::stash ) },
         { "drop", _( "Drop it on the ground." ), enabled( craft_placement::drop ) }
     };
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::place_craft_or_disassembly", prompt_text, options ) );
     if( ans == nullptr || ans->cancelled ) {
@@ -324,7 +325,8 @@ item_location place_craft_or_disassembly(
                 { "stash", _( "Store it in your inventory." ), can_stash },
                 { "drop", _( "Drop it on the ground." ), true }
             };
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    ch.world() != nullptr ? ch.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "crafting::place_craft_or_disassembly", prompt_text, options ) );
             option choice = DROP;

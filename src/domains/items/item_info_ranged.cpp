@@ -6,6 +6,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self )
@@ -19,7 +21,8 @@ std::string ccb::domains::items::print_compatible_mags_or_flags( const item &ite
         std::string mag_names;
 
         // if variants are on…
-        if( get_option<bool>( "SHOW_GUN_VARIANTS" ) ) {
+        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "SHOW_GUN_VARIANTS" ) ) {
             for( const itype_id &i : mag_compatible ) {
                 const std::set<std::string> all_variant_names = i->all_variant_names();
                 // and magazine actually has variants…

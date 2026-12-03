@@ -193,7 +193,9 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         { "scan_ground", _( "Scan the ground" ), true },
         { "continuous", _( "Turn continuous scan on" ), true },
     };
-    const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
     const int ch = ( geiger_ans && !geiger_ans->cancelled && geiger_ans->selected_index )
                    ? *geiger_ans->selected_index : -1;
@@ -213,7 +215,9 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
                 p->add_msg_if_player( m_info, _( "There is no one to scan nearby." ) );
                 return std::nullopt;
             }
-            const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::target_coord(
                     "iuse::geiger_scan", _( "Scan whom?" ), std::move( scan_hints ) ) );
             if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
@@ -595,7 +599,9 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
                               it->tname() );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse::directional_hologram", _( "Choose hologram direction." ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
@@ -625,7 +631,9 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
 {
     map &here = target_map( p );
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::voltmeter", _( "Check voltage where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;

@@ -435,7 +435,7 @@ float melee::melee_hit_range( float accuracy )
     return normal_roll( accuracy * 5, 25.0f );
 }
 
-melee_statistic_data melee::get_stats()
+melee_statistic_data melee::combat_stats()
 {
     return melee_stats;
 }

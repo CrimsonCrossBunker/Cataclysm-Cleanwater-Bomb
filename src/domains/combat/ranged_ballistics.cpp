@@ -279,8 +279,10 @@ bool ready_ranged_ammo( Character &who, item &gun, const item_location &ammo )
         return false;
     }
     who.mod_moves( -moves );
-    ccb::domains::character::burn_energy_arms( who,  -ccb::domains::items::get_min_str( gun ) * static_cast < int >( 0.006f *
-            get_option < int >( "PLAYER_MAX_STAMINA_BASE" ) ) );
+    ccb::domains::character::burn_energy_arms( who,
+            -ccb::domains::items::get_min_str( gun ) * static_cast < int >( 0.006f *
+                    options_manager::get_option<int>( ( who.world() != nullptr ? who.world()->options() :
+                            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "PLAYER_MAX_STAMINA_BASE" ) ) );
     return true;
 }
 
@@ -385,7 +387,8 @@ void make_gun_sound_effect( const Character &p, bool burst, item *weapon )
 // recipe (muzzle_flash) carries its own tiny screen shake.
 void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, item &gun )
 {
-    if( !get_option < bool > ( "ANIMATIONS" ) ) {
+    if( !options_manager::get_option<bool>( ( p.world() != nullptr ? p.world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" ) ) {
         return;
     }
     // No flash from bows, crossbows, atlatls, slings, etc. — only chemical-propellant
@@ -579,14 +582,19 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
     // So use a constant instead.
     if( ccb::domains::items::gun_skill( obj ) == skill_archery ) {
         dispersion.add_range( dispersion_from_skill( avgSkill,
-                450 / get_option < float > ( "GUN_DISPERSION_DIVIDER" ) ) );
+                450 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
+                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        "GUN_DISPERSION_DIVIDER" ) ) );
     } else {
         dispersion.add_range( dispersion_from_skill( avgSkill,
-                300 / get_option < float > ( "GUN_DISPERSION_DIVIDER" ) ) );
+                300 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
+                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        "GUN_DISPERSION_DIVIDER" ) ) );
     }
 
-    float disperation_mod = char_self.enchantment_cache->modify_value( enchant_vals::mod::WEAPON_DISPERSION,
-        1.0f );
+    float disperation_mod = char_self.enchantment_cache->modify_value(
+                                enchant_vals::mod::WEAPON_DISPERSION,
+                                1.0f );
     if( disperation_mod != 1.0f ) {
         dispersion.add_multiplier( disperation_mod );
     }

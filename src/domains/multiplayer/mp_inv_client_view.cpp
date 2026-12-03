@@ -209,8 +209,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                         spell_opts.push_back( { sid.str(), sp.name(), sp.can_cast( who ) } );
                     }
                     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                        ccb::protocol::ChoiceSpec::select_one(
-                            "mp::select_spell", _( "Cast which spell?" ), std::move( spell_opts ) ) );
+                            g != nullptr ? &g->runtime() : nullptr,
+                            ccb::protocol::ChoiceSpec::select_one(
+                                "mp::select_spell", _( "Cast which spell?" ), std::move( spell_opts ) ) );
                     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
                         *ans->selected_index >= 0 &&
                         static_cast<size_t>( *ans->selected_index ) < known.size() ) {
@@ -229,6 +230,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                   zone_action_menu ? _( "Zone actions" ) : _( "Zone manager" ), true }
             };
             ( void )ccb::sim::ChoiceSession::query_active(
+                g != nullptr ? &g->runtime() : nullptr,
                 ccb::protocol::ChoiceSpec::select_one(
                     "mp::zone_editor", _( "Zone editor" ), opts ) );
             return;
@@ -260,7 +262,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
                                         _( "Keep smashing until destroyed?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm( "mp::smash_prompt", prompt_text ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                ccb::protocol::ChoiceSpec::confirm( "mp::smash_prompt", prompt_text ) );
         const bool accepted = ans != nullptr && ans->confirmed && !ans->cancelled;
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
@@ -274,7 +277,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             "mp::tree_direction", _( "Select a direction for the tree to fall in." ) );
         spec.prompt_key = "relative_dir";
         const ccb::protocol::ChoiceAnswer *ans =
-            ccb::sim::ChoiceSession::query_active( std::move( spec ) );
+            ccb::sim::ChoiceSession::query_active(
+                g != nullptr ? &g->runtime() : nullptr, std::move( spec ) );
         if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "tree_direction", tripoint_rel_ms(
@@ -320,7 +324,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const std::string msg = _( "Try to hack this car's security system?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm( "mp::remote_security", msg ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                ccb::protocol::ChoiceSpec::confirm( "mp::remote_security", msg ) );
         const bool consent = ans != nullptr && ans->confirmed && !ans->cancelled;
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
@@ -434,6 +439,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                                     _( "Your proficiency has increased.  Stop practicing?" ) :
                                     _( "Keep practicing until proficiency increases?" );
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    g != nullptr ? &g->runtime() : nullptr,
                 ccb::protocol::ChoiceSpec::confirm( "mp::practice_prompt", msg ) );
             const bool answer = ans != nullptr && ans->confirmed && !ans->cancelled;
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
@@ -493,8 +499,9 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             { "drop", _( "Drop it before reloading" ), true }
         };
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
-                "mp::reload_placement", prompt_text, options ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::reload_placement", prompt_text, options ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_id == "wield" )
                                ? 1
                                : ( ans != nullptr && !ans->cancelled && ans->selected_id == "drop"

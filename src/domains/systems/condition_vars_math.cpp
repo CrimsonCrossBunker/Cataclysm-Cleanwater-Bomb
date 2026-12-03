@@ -75,6 +75,7 @@
 #include "widget.h"
 #include "worldfactory.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 
 namespace
@@ -349,7 +350,9 @@ static std::function<T( const_dialogue const & )> get_get_str_( const JsonObject
     } else if( mutator == "game_option" ) {
         str_or_var option = get_str_or_var( jo.get_member( "option" ), "option" );
         return [option, ret_func]( const_dialogue const & d ) {
-            return ret_func( get_option<std::string>( option.evaluate( d ) ) );
+            return ret_func( options_manager::get_option<std::string>( ( d.world() != nullptr ?
+                    d.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                    option.evaluate( d ) ) );
         };
     } else if( mutator == "valid_technique" ) {
         std::vector<str_or_var> blacklist;

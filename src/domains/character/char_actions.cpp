@@ -180,8 +180,9 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
         }
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one(
-            "character::read_book", title, std::move( options ) ) );
+            actor.world() != nullptr ? actor.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            ccb::protocol::ChoiceSpec::select_one(
+                "character::read_book", title, std::move( options ) ) );
     int choice = -1;
     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
         *ans->selected_index >= 0 &&
@@ -215,8 +216,9 @@ bool prompt_martial_arts_reading_choice( Character &actor, const item &book, boo
         { "train_until_tired", _( "Train until tired or success" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one(
-            "character::read_martial_arts", title, options ) );
+            actor.world() != nullptr ? actor.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            ccb::protocol::ChoiceSpec::select_one(
+                "character::read_martial_arts", title, options ) );
     if( ans == nullptr || ans->cancelled ||
         ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
         if( ans != nullptr ) {

@@ -175,7 +175,9 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         { "turn_on", _( "Turn on" ), true },
         { bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
     };
-    const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
     choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
              ? *rc_ans->selected_index : -1;
@@ -218,7 +220,9 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
                     }
                 }
                 if( !candidates.empty() ) {
-                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
+                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active( (
+                            p != nullptr &&
+                            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                         ccb::protocol::ChoiceSpec::select_one(
                             "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
                     if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
@@ -365,7 +369,8 @@ int iuse::query_radiocontrol( const item &controller )
         { "blue_button", rc_opts[2], true },
         { "green_button", rc_opts[3], true },
     };
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::select_one( "iuse::radiocontrol", title, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index ) {
         return -1;

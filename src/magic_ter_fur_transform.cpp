@@ -66,7 +66,9 @@ void sync_plant_seed_after_furniture_transform( map &m, const tripoint_bub_ms &l
     if( growth_multiplier <= 0.0f ) {
         return;
     }
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = ::options_manager::get_option<float>( (
+            m.world() != nullptr ? m.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "CROP_GROWTH_SPEED" );
     const time_duration threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
                                     new_stage_idx );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,

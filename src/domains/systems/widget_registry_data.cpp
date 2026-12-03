@@ -409,7 +409,8 @@ widget::reading widget::make_reading( const std::string &name,
 void widget::set_platform_custom_handler( const std::string &owner, const std::string &handler )
 {
     const auto read = [owner, name = id.str(), handler]( const avatar & subject ) {
-        return ccb::sim::scripting::domain_script_port().invoke_widget_custom_handler( owner, name, handler, subject );
+        return ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
+            nullptr ) ).invoke_widget_custom_handler( owner, name, handler, subject );
     };
     platform_custom_value = [read]( const avatar & subject ) {
         const auto result = read( subject );

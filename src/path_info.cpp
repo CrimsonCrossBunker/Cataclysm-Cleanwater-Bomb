@@ -11,6 +11,8 @@
 #include "rng.h"
 #include "system_locale.h"
 #include "translations.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(_WIN32)
     #include <windows.h>
@@ -197,8 +199,10 @@ std::string find_translated_file( const std::string &base_path, const std::strin
                                   const std::string &fallback )
 {
 #if defined(LOCALIZE) && !defined(__CYGWIN__)
-    const std::string language_option = get_option<std::string>( "USE_LANG" );
-    const std::string loc_name = language_option.empty() ? SystemLocale::Language().value_or( "" ) :
+    const std::string language_option = options_manager::get_option<std::string>
+                                        ( g != nullptr ? g->runtime().options() : nullptr,  "USE_LANG" );
+    const std::string loc_name = language_option.empty() ? SystemLocale::Language(
+                                     g != nullptr ? g->runtime().options() : nullptr ).value_or( "" ) :
                                  language_option;
     if( !loc_name.empty() ) {
         std::string local_path = base_path + loc_name + extension;
@@ -217,8 +221,10 @@ cata_path find_translated_file( const cata_path &base_path, const std::string &e
                                 const cata_path &fallback )
 {
 #if defined(LOCALIZE) && !defined(__CYGWIN__)
-    const std::string language_option = get_option<std::string>( "USE_LANG" );
-    const std::string loc_name = language_option.empty() ? SystemLocale::Language().value_or( "" ) :
+    const std::string language_option = options_manager::get_option<std::string>
+                                        ( g != nullptr ? g->runtime().options() : nullptr,  "USE_LANG" );
+    const std::string loc_name = language_option.empty() ? SystemLocale::Language(
+                                     g != nullptr ? g->runtime().options() : nullptr ).value_or( "" ) :
                                  language_option;
     if( !loc_name.empty() ) {
         cata_path local_path = base_path / ( loc_name + extension );
@@ -500,8 +506,10 @@ std::string PATH_INFO::motd()
 std::string PATH_INFO::title( const holiday current_holiday )
 {
     // Menu redraws and loading screens must not perturb simulation choices.
-    const bool alternate = get_option<bool>( "ENABLE_ASCII_TITLE" ) &&
-                           rng_visual( 0, 99 ) < get_option<int>( "ALT_TITLE" );
+    const bool alternate = options_manager::get_option<bool>( g != nullptr ? g->runtime().options() :
+        nullptr,  "ENABLE_ASCII_TITLE" ) &&
+                           rng_visual( 0, 99 ) < options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
+                               nullptr,  "ALT_TITLE" );
     return title( current_holiday, alternate );
 }
 
@@ -511,7 +519,8 @@ std::string PATH_INFO::title( const holiday current_holiday, const bool alternat
     std::string theme_extension = ".title";
     std::string theme_fallback = theme_basepath + "en.title";
 
-    if( !get_option<bool>( "ENABLE_ASCII_TITLE" ) ) {
+    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "ENABLE_ASCII_TITLE" ) ) {
         return _( "Cataclysm: Cleanwater Bomb" );
     }
 
@@ -520,7 +529,8 @@ std::string PATH_INFO::title( const holiday current_holiday, const bool alternat
         theme_fallback = datadir_value + "title/" + "en.alt1";
     }
 
-    if( !get_option<bool>( "SEASONAL_TITLE" ) ) {
+    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "SEASONAL_TITLE" ) ) {
         return find_translated_file( theme_basepath, theme_extension, theme_fallback );
     }
 

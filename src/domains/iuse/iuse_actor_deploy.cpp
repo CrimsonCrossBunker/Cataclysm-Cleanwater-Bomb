@@ -174,7 +174,9 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         }
     } else {
         const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
-        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
@@ -257,7 +259,9 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
 {
     tripoint_bub_ms npc_origin = p->pos_bub( *here );
     if( !place_randomly ) {
-        const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::place_npc", _( "Place NPC where?" ) ) );
         if( npc_ans && !npc_ans->cancelled && npc_ans->target_coord ) {
@@ -347,7 +351,9 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
     }
     tripoint_bub_ms pnt( pos );
     if( pos == p->pos_bub( *here ) ) {
-        const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::deploy_furn", _( "Deploy where?" ) ) );
         if( dep_ans && !dep_ans->cancelled && dep_ans->target_coord ) {
@@ -375,7 +381,9 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         const std::string prompt_msg = string_format(
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
-        const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
         if( !height_ans || height_ans->cancelled || !height_ans->confirmed ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );

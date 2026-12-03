@@ -154,7 +154,8 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
         critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
         return true;
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm(
             "melee::non_hostile",
             string_format( _( "Really attack the %s?" ), critter.name() ) ) );
@@ -829,12 +830,13 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
-        if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) {
+        if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *( loc ) ) ) {
             std::vector<ccb::protocol::ChoiceOption> options;
             options.reserve( 2 );
             options.push_back( { "manage", _( "Manage gun modifications" ), true } );
             options.push_back( { "activate", _( "Activate item" ), true } );
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "item::use_gun_choice", loc->tname(), std::move( options ) ) );
             if( ans == nullptr || ans->cancelled ||
@@ -880,16 +882,17 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     loc.overflow( here );
 
     if( loc->wetness && loc->has_flag( flag_WATER_BREAK_ACTIVE ) ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm(
                 "item::use_wet",
                 _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
         if( ans != nullptr && ans->confirmed && !ans->cancelled ) {
             loc->deactivate();
-            ccb::domains::items::set_random_fault_of_type( *(loc.get_item()),  "wet", true );
+            ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ),  "wet", true );
             // An electronic item in water is also shorted.
             if( loc->has_flag( flag_ELECTRONIC ) ) {
-                ccb::domains::items::set_random_fault_of_type( *(loc.get_item()),  "shorted", true );
+                ccb::domains::items::set_random_fault_of_type( *( loc.get_item() ),  "shorted", true );
             }
         } else {
             return;

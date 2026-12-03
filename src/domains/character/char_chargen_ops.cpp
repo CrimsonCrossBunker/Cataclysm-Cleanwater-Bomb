@@ -65,7 +65,9 @@ bool chargen_cities_enabled()
 {
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
     if( cur == nullptr ) {
-        return get_options().get_option( "CITY_SIZE" ).getValue() != "0";
+        options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+        return options_manager::has_option( opts, "CITY_SIZE" ) &&
+               opts->get_option( "CITY_SIZE" ).getValue() != "0";
     }
     options_manager::options_container &wopts = cur->WORLD_OPTIONS;
     return wopts["CITY_SIZE"].getValue() != "0";
@@ -78,7 +80,8 @@ namespace
 
 int stat_point_pool()
 {
-    return 4 * 8 + get_option<int>( "INITIAL_STAT_POINTS" );
+    return 4 * 8 + options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+            "INITIAL_STAT_POINTS" );
 }
 
 int stat_points_used( const Character &u )
@@ -94,7 +97,8 @@ int stat_points_used( const Character &u )
 
 int trait_point_pool()
 {
-    return get_option<int>( "INITIAL_TRAIT_POINTS" );
+    return options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+            "INITIAL_TRAIT_POINTS" );
 }
 
 int trait_points_used( const Character &u )
@@ -118,7 +122,8 @@ int trait_points_used( const Character &u )
 
 int skill_point_pool()
 {
-    return get_option<int>( "INITIAL_SKILL_POINTS" );
+    return options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+            "INITIAL_SKILL_POINTS" );
 }
 
 int skill_points_used( const Character &u )
@@ -284,8 +289,11 @@ void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault 
 {
     const bool is_u = char_self.world() != nullptr ? &char_self == &char_self.world()->u() :
                       ( g != nullptr && &char_self == &g->runtime().u() );
-    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && is_u ) {
-        char_self.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    if( bUseDefault &&
+        !options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" ).empty() && is_u ) {
+        char_self.identity().name = options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" );
     } else {
         char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" :
                                     "<female_full_name>" );
@@ -407,7 +415,10 @@ void spend_random_chargen_points( Character &who, int max_trait_points, int &num
 
 void Character::randomize( const bool random_scenario, bool play_now )
 {
-    const int max_trait_points = get_option<int>( "MAX_TRAIT_POINTS" );
+    const int max_trait_points = options_manager::get_option<int>(
+                                     world() != nullptr ? world()->options() :
+                                     ( g != nullptr ? g->runtime().options() : nullptr ),
+                                     "MAX_TRAIT_POINTS" );
     reset_for_chargen();
 
     const bool gender_selection = one_in( 2 );

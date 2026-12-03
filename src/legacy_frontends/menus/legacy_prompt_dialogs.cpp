@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 
 #include <algorithm>

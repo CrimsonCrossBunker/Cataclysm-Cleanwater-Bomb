@@ -8,6 +8,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -387,11 +388,13 @@ void npc::die( map *here, Creature *nkiller )
         return;
     }
     prevent_death_reminder = false;
-    if( !ccb::sim::scripting::domain_script_port().dispatch_npc_fatal( *this, nkiller ) ) {
+    if( !ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_npc_fatal( *this, nkiller ) ) {
         return;
     }
     const std::optional<bool> continue_death =
-        ccb::sim::scripting::domain_script_port().invoke_npc_death_handler(
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_npc_death_handler(
             idz.str(), identity_.lua_platform_death_mod, identity_.lua_platform_death_handler,
             *this, nkiller, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
     if( continue_death && !*continue_death ) {
@@ -647,10 +650,14 @@ void npc::on_load( map *here )
         { "creature", static_cast<const Creature *>( this ) },
         { "npc", static_cast<const Character *>( this ) }
     };
-    if( ccb::sim::scripting::domain_script_port().has_native_hook( "on_creature_loaded" ) ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_creature_loaded", payload );
+    if( ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_creature_loaded" ) ) {
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_creature_loaded", payload );
     }
-    if( ccb::sim::scripting::domain_script_port().has_native_hook( "on_npc_loaded" ) ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_npc_loaded", payload );
+    if( ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_npc_loaded" ) ) {
+        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_npc_loaded", payload );
     }
 }

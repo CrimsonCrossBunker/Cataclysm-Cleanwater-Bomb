@@ -6,6 +6,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -97,9 +98,12 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &pos,
         const tripoint_bub_ms &p )
 {
-    const bool has_npc_try_move = ccb::sim::scripting::domain_script_port().has_native_hook( "on_npc_try_move" );
+    const bool has_npc_try_move = ccb::sim::scripting::domain_script_port(
+                                      who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() :
+                                          nullptr ) ).has_native_hook( "on_npc_try_move" );
     const bool has_character_try_move =
-        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_try_move" );
+        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_character_try_move" );
     if( !has_npc_try_move && !has_character_try_move ) {
         return true;
     }
@@ -115,11 +119,15 @@ static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &
     };
     bool allowed = true;
     if( has_npc_try_move ) {
-        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_npc_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_npc_try_move", payload ) &&
+                  allowed;
     }
     if( has_character_try_move ) {
         payload.front().name = "character";
-        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_try_move", payload ) &&
+        allowed = ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_character_try_move",
+                payload ) &&
                   allowed;
     }
     return allowed;

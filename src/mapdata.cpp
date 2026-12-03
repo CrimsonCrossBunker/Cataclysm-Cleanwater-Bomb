@@ -985,7 +985,8 @@ std::vector<std::string> ter_t::extended_description() const
 {
     std::vector<std::string> ret;
 
-    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         ret.emplace_back( get_origin( src ) );
         ret.emplace_back( "--" );
     }
@@ -1015,7 +1016,8 @@ std::vector<std::string> furn_t::extended_description() const
 {
     std::vector<std::string> ret;
 
-    if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         ret.emplace_back( get_origin( src ) );
         ret.emplace_back( "--" );
     }

@@ -155,11 +155,13 @@ void handle_world_end_after_death( const avatar &u )
         characters.erase( curchar );
     }
 
+    const options_manager *const opts = u.world() != nullptr ? u.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
     if( characters.empty() ) {
         bool queryDelete = false;
         bool queryReset = false;
 
-        if( get_option<std::string>( "WORLD_END" ) == "query" ) {
+        if( options_manager::get_option<std::string>( opts, "WORLD_END" ) == "query" ) {
             bool decided = false;
             std::string buffer = _( "Warning: NPC interactions and some other global flags "
                                     "will not all reset when starting a new character in an "
@@ -202,17 +204,20 @@ void handle_world_end_after_death( const avatar &u )
             }
         }
 
-        if( queryDelete || get_option<std::string>( "WORLD_END" ) == "delete" ||
-            queryReset || get_option<std::string>( "WORLD_END" ) == "reset" ) {
+        if( queryDelete ||
+            options_manager::get_option<std::string>( opts, "WORLD_END" ) == "delete" ||
+            queryReset ||
+            options_manager::get_option<std::string>( opts, "WORLD_END" ) == "reset" ) {
             ccb::sim::WorldRuntime *rt = u.world() ? u.world() : ( g ? &g->runtime() : nullptr );
             worldfactory *wf = rt ? rt->worlds() : nullptr;
             WORLD *cur = rt ? rt->current_world() : nullptr;
             if( wf != nullptr && cur != nullptr ) {
-                const bool delete_folder = queryDelete || get_option<std::string>( "WORLD_END" ) == "delete";
+                const bool delete_folder = queryDelete ||
+                                           options_manager::get_option<std::string>( opts, "WORLD_END" ) == "delete";
                 wf->delete_world( cur->world_name, delete_folder );
             }
         }
-    } else if( get_option<std::string>( "WORLD_END" ) != "keep" ) {
+    } else if( options_manager::get_option<std::string>( opts, "WORLD_END" ) != "keep" ) {
         std::string tmpmessage;
         for( auto &character : characters ) {
             tmpmessage += "\n  ";
@@ -412,9 +417,13 @@ void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
     static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
-    ccb::sim::ChoiceSession *const choices =
-        g != nullptr ? &g->runtime().activity_choices() : nullptr;
-    const ccb::sim::ScopedChoiceSession bind_choices( choices );
+    ccb::sim::WorldRuntime *const rt = u.world() != nullptr ? u.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::ChoiceSession *const choices = rt != nullptr ? &rt->activity_choices() : nullptr;
+    std::optional<ccb::sim::ScopedChoiceSession> bind_choices;
+    if( rt != nullptr ) {
+        bind_choices.emplace( *rt, choices );
+    }
     while( u.get_moves() > 0 && u.mind().activity ) {
         if( choices != nullptr && choices->has_pending_choice() ) {
             break;
@@ -1061,8 +1070,11 @@ void game::simulate_turn_prefix()
 
     // Use the normal character and map save cycle for eviction. Check cache
     // pressure at most once per game minute.
-    if( !cata_mp::is_client_mode() && get_option<bool>( "AUTOSAVE" ) && !sim_world().u.is_dead_state() ) {
-        if( calendar::once_every( 1_turns * get_option<int>( "AUTOSAVE_TURNS" ) ) ) {
+    if( !cata_mp::is_client_mode() &&
+        options_manager::get_option<bool>( runtime().options(),  "AUTOSAVE" ) &&
+        !sim_world().u.is_dead_state() ) {
+        if( calendar::once_every( 1_turns * options_manager::get_option<int>( runtime().options(),
+                "AUTOSAVE_TURNS" ) ) ) {
             autosave();
         } else if( calendar::once_every( 1_minutes ) ) {
             std::size_t resident_capacity = 0;
@@ -1399,7 +1411,8 @@ void game::present_turn()
 {
     CATA_PROFILE_SCOPE();
 
-    if( sim_world().u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
+    if( sim_world().u.get_moves() < 0 &&
+        options_manager::get_option<bool>( runtime().options(),  "FORCE_REDRAW" ) ) {
         ccb::sim::prompts::redraw_gameplay_ui();
         ccb::sim::session::refresh_display();
     }
@@ -1440,7 +1453,8 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         // callback.  Request that frame here instead of drawing the same view
         // twice.  Routes, resumed menus, screenshots and other input paths keep
         // their immediate frame.
-        const bool input_owns_redraw = get_option<bool>( "ANIMATIONS" ) &&
+        const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
+            "ANIMATIONS" ) &&
                                        !u.has_destination() && !u.has_destination_activity() &&
                                        !uistate.open_menu && !cata_mp::is_hosting() &&
                                        !cata_mp::is_client_mode();

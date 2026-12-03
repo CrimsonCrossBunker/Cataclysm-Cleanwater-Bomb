@@ -2,14 +2,10 @@
 
 #include <utility>
 
+#include "sim/world/world_runtime.h"
+
 namespace ccb::sim
 {
-namespace
-{
-
-ChoiceSession *g_active_choice_session = nullptr;
-
-} // namespace
 
 ChoiceSession::ChoiceSession( const std::vector<protocol::ChoiceAnswer> &answers ) noexcept :
     answers_( &answers )
@@ -78,9 +74,10 @@ std::optional<protocol::ChoiceSpec> ChoiceSession::take_pending_choice() noexcep
     return out;
 }
 
-const protocol::ChoiceAnswer *ChoiceSession::query_active( protocol::ChoiceSpec spec )
+const protocol::ChoiceAnswer *ChoiceSession::query_active( WorldRuntime *const rt,
+        protocol::ChoiceSpec spec )
 {
-    ChoiceSession *const session = g_active_choice_session;
+    ChoiceSession *const session = rt != nullptr ? rt->choice_session() : nullptr;
     if( session == nullptr ) {
         return nullptr;
     }
@@ -91,9 +88,10 @@ const protocol::ChoiceAnswer *ChoiceSession::query_active( protocol::ChoiceSpec 
     return nullptr;
 }
 
-std::optional<protocol::ChoiceAnswer> ChoiceSession::consume_active( protocol::ChoiceSpec spec )
+std::optional<protocol::ChoiceAnswer> ChoiceSession::consume_active( WorldRuntime *const rt,
+        protocol::ChoiceSpec spec )
 {
-    ChoiceSession *const session = g_active_choice_session;
+    ChoiceSession *const session = rt != nullptr ? rt->choice_session() : nullptr;
     if( session == nullptr ) {
         return std::nullopt;
     }
@@ -106,20 +104,24 @@ std::optional<protocol::ChoiceAnswer> ChoiceSession::consume_active( protocol::C
     return std::nullopt;
 }
 
-ScopedChoiceSession::ScopedChoiceSession( ChoiceSession *const session ) noexcept :
-    prev_( g_active_choice_session )
+ScopedChoiceSession::ScopedChoiceSession( WorldRuntime &rt,
+        ChoiceSession *const session ) noexcept :
+    rt_( &rt ),
+    prev_( rt.choice_session() )
 {
-    g_active_choice_session = session;
+    rt_->set_choice_session( session );
 }
 
 ScopedChoiceSession::~ScopedChoiceSession() noexcept
 {
-    g_active_choice_session = prev_;
+    if( rt_ != nullptr ) {
+        rt_->set_choice_session( prev_ );
+    }
 }
 
-ChoiceSession *active_choice_session() noexcept
+ChoiceSession *active_choice_session( const WorldRuntime *const rt ) noexcept
 {
-    return g_active_choice_session;
+    return rt != nullptr ? rt->choice_session() : nullptr;
 }
 
 } // namespace ccb::sim

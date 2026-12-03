@@ -710,7 +710,8 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             recalculate_enchantment_cache();
         }
     }
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_activated", {
+    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
+    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_activated", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", activated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( activation_uid ) },

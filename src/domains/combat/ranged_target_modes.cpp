@@ -128,11 +128,14 @@ target_handler::trajectory query_target_trajectory(
 {
     std::vector<ccb::protocol::ChoiceOption> hints;
     hints.push_back( { "range", std::to_string( std::max( 1, range ) ), true } );
-    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active( (
+            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
-                std::move( hints ) ) );
+            std::move( hints ) ) );
     if( !ans ) {
-        if( out_cancelled != nullptr && ccb::sim::active_choice_session() == nullptr ) {
+        if( out_cancelled != nullptr &&
+            ccb::sim::active_choice_session( ( you.world() != nullptr ? you.world() :
+                                               ( g != nullptr ? &g->runtime() : nullptr ) ) ) == nullptr ) {
             *out_cancelled = true;
         }
         return {};

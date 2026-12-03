@@ -148,7 +148,8 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
                 return false;
             }
         } else if( local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_unwield",
                     string_format(
@@ -181,43 +182,46 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     }
 
     const std::optional<tripoint_bub_ms> pnt = choices
-            ? ( choices->landing && here.inbounds( *choices->landing )
-                ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
-            : ( local_input ? [&]() -> std::optional<tripoint_bub_ms> {
-                std::vector<ccb::protocol::ChoiceOption> opts;
-                opts.reserve( pts.size() );
-                for( const tripoint_bub_ms &pt : pts ) {
-                    const tripoint_abs_ms abs_pt = here.get_abs( pt );
-                    opts.push_back( {
-                        string_format( "%d,%d,%d", abs_pt.x(), abs_pt.y(), abs_pt.z() ),
-                        here.ter( pt )->name(), true
-                    } );
-                }
-                ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
-                    "move::vertical_climb_landing", _( "Climb where?" ), std::move( opts ) );
-                spec.prompt_key = "climb_landing";
-                const tripoint_abs_ms abs_origin = here.get_abs( pos );
-                spec.suggested_target = ccb::protocol::world_coord{
-                    abs_origin.x(), abs_origin.y(), abs_origin.z()
-                };
-                const ccb::protocol::ChoiceAnswer *ans =
-                    ccb::sim::ChoiceSession::query_active( std::move( spec ) );
-                if( ans == nullptr || ans->cancelled || !ans->target_coord ) {
-                    return std::nullopt;
-                }
-                const tripoint_abs_ms picked_abs(
-                    ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
-                return here.inbounds( picked_abs )
-                       ? std::optional<tripoint_bub_ms>( here.get_bub( picked_abs ) )
-                       : std::nullopt;
-            }() : std::nullopt );
+        ? ( choices->landing && here.inbounds( *choices->landing )
+            ? std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt )
+    : ( local_input ? [&]() -> std::optional<tripoint_bub_ms> {
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        opts.reserve( pts.size() );
+        for( const tripoint_bub_ms &pt : pts )
+        {
+            const tripoint_abs_ms abs_pt = here.get_abs( pt );
+            opts.push_back( {
+                string_format( "%d,%d,%d", abs_pt.x(), abs_pt.y(), abs_pt.z() ),
+                here.ter( pt )->name(), true
+            } );
+        }
+        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                             "move::vertical_climb_landing", _( "Climb where?" ), std::move( opts ) );
+        spec.prompt_key = "climb_landing";
+        const tripoint_abs_ms abs_origin = here.get_abs( pos );
+        spec.suggested_target = ccb::protocol::world_coord{
+            abs_origin.x(), abs_origin.y(), abs_origin.z()
+        };
+        const ccb::protocol::ChoiceAnswer *ans =
+            ccb::sim::ChoiceSession::query_active( ( who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),  std::move( spec ) );
+        if( ans == nullptr || ans->cancelled || !ans->target_coord )
+        {
+            return std::nullopt;
+        }
+        const tripoint_abs_ms picked_abs(
+            ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+        return here.inbounds( picked_abs )
+               ? std::optional<tripoint_bub_ms>( here.get_bub( picked_abs ) )
+               : std::nullopt;
+    }() : std::nullopt );
     if( !at_origin() || !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
         return false;
     }
     if( here.dangerous_field_at( *pnt ) ) {
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_danger_climb",
                     _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
@@ -390,14 +394,15 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
             dir = choices->drag_direction;
         } else if( local_input ) {
             ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
-                "move::vertical_push_dir",
-                _( "Select a direction to push grabbed object towards." ) );
+                                                 "move::vertical_push_dir",
+                                                 _( "Select a direction to push grabbed object towards." ) );
             spec.prompt_key = "relative_dir";
             const ccb::protocol::ChoiceAnswer *ans =
-                ccb::sim::ChoiceSession::query_active( std::move( spec ) );
+                ccb::sim::ChoiceSession::query_active( ( who.world() != nullptr ? who.world() :
+                    ( g != nullptr ? &g->runtime() : nullptr ) ),  std::move( spec ) );
             if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
                 dir = tripoint_rel_ms(
-                    ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+                          ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
             }
         }
         if( !dir ) {
@@ -523,7 +528,8 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
     if( !force && !climbing && here.dangerous_field_at( stairs ) ) {
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_danger",
                     _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
@@ -591,11 +597,13 @@ bool preflight_vertical_push_choice( const Character &who, const bool force,
         return true;
     }
     ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
-        "move::vertical_push_dir",
-        _( "Select a direction to push grabbed object towards." ) );
+                                         "move::vertical_push_dir",
+                                         _( "Select a direction to push grabbed object towards." ) );
     spec.prompt_key = "relative_dir";
-    ccb::sim::ChoiceSession::query_active( std::move( spec ) );
-    ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session();
+    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::ChoiceSession::query_active( rt, std::move( spec ) );
+    ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( rt );
     return session == nullptr || !session->has_pending_choice();
 }
 

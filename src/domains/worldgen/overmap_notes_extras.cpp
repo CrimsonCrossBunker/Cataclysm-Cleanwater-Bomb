@@ -2,6 +2,8 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
     if( !who ) {
@@ -25,7 +27,9 @@ void overmap::insert_npc( const shared_ptr_fast<npc> &who )
             camp.platform_retire_tasks_for_worker( *replaced );
         } );
         omb.platform_unregister_npc( replaced );
-        ccb::sim::scripting::domain_script_port().retire_npc_handle_identity( *replaced );
+        ccb::sim::scripting::domain_script_port(
+            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+        .retire_npc_handle_identity( *replaced );
         entry = who;
         omb.platform_register_npc( who );
         g->set_npcs_dirty();
@@ -272,7 +276,10 @@ void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
     // The player has discovered a map extra of this type.
     auto_note_settings.set_discovered( extra );
 
-    if( get_option<bool>( "AUTO_NOTES" ) && get_option<bool>( "AUTO_NOTES_MAP_EXTRAS" ) ) {
+    if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES" ) &&
+        options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES_MAP_EXTRAS" ) ) {
         // Only place note if the user has not disabled it via the auto note manager
         if( !auto_note_settings.has_auto_note_enabled( extra, true ) ) {
             return;
@@ -372,7 +379,9 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     const auto inserted = camps.emplace( p, camp );
     if( inserted.second ) {
         bind_added_camp( inserted.first->second );
-        ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
+        ccb::sim::scripting::domain_script_port(
+            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+        .register_camp_handle_identity( inserted.first->second );
         return;
     }
     if( inserted.first->second.platform_id() == camp.platform_id() ) {
@@ -386,10 +395,14 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     if( !inserted.first->second.platform_retire_tasks_for_camp() ) {
         return;
     }
-    ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( inserted.first->second );
+    ccb::sim::scripting::domain_script_port(
+        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+    .retire_camp_handle_identity( inserted.first->second );
     inserted.first->second = camp;
     bind_added_camp( inserted.first->second );
-    ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
+    ccb::sim::scripting::domain_script_port(
+        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+    .register_camp_handle_identity( inserted.first->second );
 }
 
 std::optional<basecamp *> overmap::find_camp( const point_abs_omt &p )
@@ -412,7 +425,9 @@ void overmap::remove_camp( const point_abs_omt &p )
         if( !it->second.platform_retire_tasks_for_camp() ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( it->second );
+        ccb::sim::scripting::domain_script_port(
+            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+        .retire_camp_handle_identity( it->second );
         camps.erase( it );
     }
 }

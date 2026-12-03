@@ -1,5 +1,8 @@
 #include "domains/worldgen/overmap_internal.h"
 
+#include "options.h"
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const mongroup_id GROUP_NEMESIS( "GROUP_NEMESIS" );
 static const mongroup_id GROUP_OCEAN_DEEP( "GROUP_OCEAN_DEEP" );
 static const mongroup_id GROUP_OCEAN_SHORE( "GROUP_OCEAN_SHORE" );
@@ -52,14 +55,17 @@ namespace
 
 void place_city_horde_mongroups( overmap &om )
 {
-    int city_spawn_threshold = get_option<int>( "SPAWN_CITY_HORDE_THRESHOLD" );
+    const options_manager *const opts = om.world() != nullptr ? om.world()->options() :
+                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    int city_spawn_threshold = options_manager::get_option<int>( opts, "SPAWN_CITY_HORDE_THRESHOLD" );
     if( city_spawn_threshold <= -1 ) {
         return;
     }
-    int city_spawn_chance = get_option<int>( "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
-    float city_spawn_scalar = get_option<float>( "SPAWN_CITY_HORDE_SCALAR" );
-    float city_spawn_spread = get_option<float>( "SPAWN_CITY_HORDE_SPREAD" );
-    float spawn_density = get_option<float>( "SPAWN_DENSITY" );
+    int city_spawn_chance = options_manager::get_option<int>( opts,
+        "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
+    float city_spawn_scalar = options_manager::get_option<float>( opts, "SPAWN_CITY_HORDE_SCALAR" );
+    float city_spawn_spread = options_manager::get_option<float>( opts, "SPAWN_CITY_HORDE_SPREAD" );
+    float spawn_density = options_manager::get_option<float>( opts, "SPAWN_DENSITY" );
 
     for( city &elem : om.cities ) {
         if( elem.size > city_spawn_threshold || one_in( city_spawn_chance ) ) {
@@ -134,7 +140,8 @@ template<typename SpawnFn>
 void place_swamp_and_river_mongroups( const overmap &om, const region_settings &settings,
                                       const SpawnFn &spawn_group )
 {
-    if( get_option<bool>( "DISABLE_ANIMAL_CLASH" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "DISABLE_ANIMAL_CLASH" ) ) {
         // Figure out where swamps are, and place swamp monsters
         for( int x = 3; x < OMAPX - 3; x += 7 ) {
             for( int y = 3; y < OMAPY - 3; y += 7 ) {

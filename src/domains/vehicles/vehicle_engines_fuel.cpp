@@ -637,7 +637,8 @@ void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, 
         int eff_load = load / 10;
         int mod = 4 * st; // strain
         const int base_staminaRegen = static_cast < int >
-                                      ( get_option < float >( "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
+                                      ( options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                          ( g != nullptr ? g->runtime().options() : nullptr ),  "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
         const int actual_staminaRegen = static_cast < int >( base_staminaRegen *
             ccb::domains::character::get_cardiofit( *(driver) ) / ccb::domains::character::get_cardio_acc_base( *(driver) ) );
         int base_burn = actual_staminaRegen - 3;

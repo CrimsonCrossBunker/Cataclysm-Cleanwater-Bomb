@@ -227,11 +227,14 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
         // only to seed a visible cursor: releasing the finger must never immediately
         // execute an action on a possibly obscured or misidentified tile.
         const int previous_zoom = ccb::sim::session::get_zoom();
-        const int configured_min = get_option<int>( "ANDROID_ZOOM_MIN" );
-        const int configured_max = get_option<int>( "ANDROID_ZOOM_MAX" );
+        const int configured_min = options_manager::get_option<int>( runtime().options(),
+            "ANDROID_ZOOM_MIN" );
+        const int configured_max = options_manager::get_option<int>( runtime().options(),
+            "ANDROID_ZOOM_MAX" );
         const int minimum_zoom = std::min( configured_min, configured_max );
         const int maximum_zoom = std::max( configured_min, configured_max );
-        const int selection_zoom = std::clamp( get_option<int>( "ANDROID_CONTEXT_ZOOM" ),
+        const int selection_zoom = std::clamp( options_manager::get_option<int>( runtime().options(),
+            "ANDROID_CONTEXT_ZOOM" ),
                                                minimum_zoom, maximum_zoom );
         const int temporary_zoom = std::max( previous_zoom, selection_zoom );
         if( temporary_zoom != previous_zoom ) {

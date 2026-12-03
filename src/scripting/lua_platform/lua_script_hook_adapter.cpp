@@ -17,6 +17,7 @@
 #include "options.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 #include "spell_impact.h"
 
 namespace cata::lua_platform
@@ -484,14 +485,6 @@ LuaDomainScriptPortAdapter &shared_lua_domain_script_port() noexcept
     return adapter;
 }
 
-struct LuaDomainScriptPortAutoMount {
-    LuaDomainScriptPortAutoMount() noexcept {
-        ccb::sim::scripting::mount_domain_script_port( &shared_lua_domain_script_port() );
-    }
-};
-
-const LuaDomainScriptPortAutoMount g_lua_domain_script_port_auto_mount;
-
 } // namespace
 
 namespace detail
@@ -712,16 +705,21 @@ LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept
     return adapter;
 }
 
-void mount_lua_script_hook_registry() noexcept
+void mount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 {
     ccb::sim::mount_default_script_hook_registry( &shared_lua_script_hook_adapter() );
-    ccb::sim::scripting::mount_domain_script_port( &shared_lua_domain_script_port() );
+    if( rt != nullptr ) {
+        ccb::sim::scripting::mount_domain_script_port( *rt, &shared_lua_domain_script_port() );
+    }
 }
 
-void unmount_lua_script_hook_registry() noexcept
+void unmount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 {
     if( ccb::sim::default_script_hook_registry() == &shared_lua_script_hook_adapter() ) {
         ccb::sim::mount_default_script_hook_registry( nullptr );
+    }
+    if( rt != nullptr && rt->domain_script_port() == &shared_lua_domain_script_port() ) {
+        ccb::sim::scripting::mount_domain_script_port( *rt, nullptr );
     }
 }
 

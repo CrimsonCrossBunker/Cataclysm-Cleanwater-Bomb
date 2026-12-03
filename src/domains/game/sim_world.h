@@ -38,6 +38,7 @@ class mapbuffer;
 class memorial_logger;
 class mission_store;
 class npc_lifetime_registry;
+class options_manager;
 class overmapbuffer;
 class player_control;
 class player_control_registry;
@@ -99,6 +100,7 @@ struct SimWorld {
     std::unique_ptr<overmapbuffer> owned_overmaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<worldfactory> owned_worlds_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<zone_manager> owned_zones_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<options_manager> owned_options_ptr; // NOLINT(cata-serialize)
 
     map &m; // NOLINT(cata-serialize)
     ::current_map &current_map; // NOLINT(cata-serialize)

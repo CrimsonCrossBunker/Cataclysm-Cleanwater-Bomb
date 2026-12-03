@@ -164,7 +164,7 @@ void game::use_computer( const tripoint_bub_ms &p )
     }
     const safe_reference<computer> terminal_reference = used->get_safe_reference();
     if( used->has_platform_access_handler() &&
-        !ccb::sim::scripting::domain_script_port().invoke_computer_access_handler(
+        !ccb::sim::scripting::domain_script_port( &runtime() ).invoke_computer_access_handler(
             *used, sim_world().u ).value_or( false ) ) {
         return;
     }
@@ -493,7 +493,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         monster *mon = dynamic_cast<monster *>( c );
         if( mon != nullptr ) {
             add_msg( _( "There is a %s." ), mon->get_name() );
-            if( ccb::sim::scripting::domain_script_port().allow_native_monster_interaction(
+            if( ccb::sim::scripting::domain_script_port( &runtime() ).allow_native_monster_interaction(
                     sim_world().u, *mon ) ) {
                 if( mon->has_effect( effect_pet ) && !sim_world().u.is_mounted() ) {
                     if( monexamine::pet_menu( *mon ) ) {

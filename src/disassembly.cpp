@@ -189,10 +189,12 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     selected.allow_worn = who.is_worn( *target );
     selected.allow_theft = !target->is_owned_by( who, true );
     const recipe &rec = uncraft_recipe( *target );
-    if( player && interactive && get_option<bool>( "QUERY_DISASSEMBLE" ) &&
+    if( player && interactive &&
+        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DISASSEMBLE" ) &&
         target->typeId() != itype_disassembly ) {
         std::string list;
-        for( const item_comp &component : ccb::domains::items::get_uncraft_components( *(target) ) ) {
+        for( const item_comp &component : ccb::domains::items::get_uncraft_components( *( target ) ) ) {
             list += "- " + component.to_string() + "\n";
         }
         if( !rec.learn_by_disassembly.empty() && !who.knows_recipe( &rec ) &&

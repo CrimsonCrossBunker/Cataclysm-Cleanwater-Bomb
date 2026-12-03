@@ -5,6 +5,7 @@
 #endif
 #define UNICODE 1
 #include "legacy_frontends/curses/cursesport.h" // IWYU pragma: associated
+#include "legacy_frontends/legacy_world_globals.h"
 #ifndef TUI
 #include <cstdlib>
 #include <fstream>

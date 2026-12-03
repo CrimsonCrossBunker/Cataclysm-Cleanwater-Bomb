@@ -2005,7 +2005,7 @@ void advanced_inventory::process_action( const std::string &input_action )
             get_auto_pickup().remove_rule( &*sitem->items.front() );
             sitem->autopickup = false;
         } else {
-            get_auto_pickup().add_rule( &*sitem->items.front(), true );
+            get_auto_pickup().add_rule( get_options(), &*sitem->items.front(), true );
             sitem->autopickup = true;
         }
         recalc = true;

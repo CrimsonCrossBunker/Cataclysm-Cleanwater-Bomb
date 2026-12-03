@@ -304,8 +304,11 @@ void game::vertical_notes( int z_before, int z_after )
 {
     map &here = runtime().current_map();
 
-    if( z_before == z_after || !get_option<bool>( "AUTO_NOTES" ) ||
-        !get_option<bool>( "AUTO_NOTES_STAIRS" ) ) {
+    if( z_before == z_after ||
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "AUTO_NOTES" ) ||
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "AUTO_NOTES_STAIRS" ) ) {
         return;
     }
 
@@ -355,7 +358,8 @@ point_rel_sm game::update_map( Character &p, bool z_level_changed )
 // so `here.get_abs_sub()` is the post-shift top-left grid submap.
 static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_rel_sm &shift )
 {
-    const int distance = get_option<int>( "SUBMAP_PREFETCH_DISTANCE" );
+    const int distance = options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
+        nullptr,  "SUBMAP_PREFETCH_DISTANCE" );
     if( distance <= 0 || shift == point_rel_sm::zero ) {
         return;
     }

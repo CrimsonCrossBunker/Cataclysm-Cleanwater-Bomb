@@ -354,7 +354,8 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
                 break;
         }
 
-        if( get_option<bool>( "AUTO_NOTES_DROPPED_FAVORITES" )
+        if( options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES_DROPPED_FAVORITES" )
             && ( it.is_favorite
         || ccb::domains::items::has_any_with( it,  []( const item & it ) {
         return it.is_favorite;

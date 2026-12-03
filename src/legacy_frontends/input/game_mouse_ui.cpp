@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <algorithm>
 #include <chrono>

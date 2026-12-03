@@ -550,7 +550,8 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
     map &here = runtime().current_map();
     tripoint_bub_ms pos = c->pos_bub( here );
     const bool is_u = c == &sim_world().u;
-    const bool animate = is_u || get_option<bool>( "ANIMATIONS" );
+    const bool animate = is_u ||
+                         options_manager::get_option<bool>( runtime().options(),  "ANIMATIONS" );
     Character *you = dynamic_cast<Character *>( c );
 
     if( !prepare_fling_velocity( c, you, flvel, intentional ) ) {
@@ -669,14 +670,18 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         if( !lifetime ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port().invoke_overmap_terrain_handler(
-            *past_ter, "exit", ccb::sim::scripting::to_domain_point3( old_abs_omt ), ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
+        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_overmap_terrain_handler(
+                    *past_ter, "exit", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
+                    ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
         if( !lifetime ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port().invoke_overmap_terrain_handler(
-            *cur_ter, "entry", ccb::sim::scripting::to_domain_point3( old_abs_omt ), ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
+        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_overmap_terrain_handler(
+                    *cur_ter, "entry", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
+                    ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
     }
 }

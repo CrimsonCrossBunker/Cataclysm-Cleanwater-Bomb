@@ -40,6 +40,7 @@
 #include "gamemode.h"
 #include "game_ui.h"
 #include "global_vars.h"
+#include "init.h"
 #include "item_wakeup.h"
 #include "kill_tracker.h"
 #include "level_cache.h"
@@ -109,7 +110,9 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
     if( achievements_enabled ) {
         add_msg( m_good, _( "You completed the achievement \"%s\"." ),
                  a->name() );
-        std::string popup_option = get_option<std::string>( "ACHIEVEMENT_COMPLETED_POPUP" );
+        const std::string popup_option = ( g != nullptr && g->runtime().options() != nullptr ) ?
+                                         g->runtime().options()->get_option( "ACHIEVEMENT_COMPLETED_POPUP" ).value_as<std::string>() :
+                                         "never";
         bool show_popup;
         if( test_mode || popup_option == "never" ) {
             show_popup = false;
@@ -188,7 +191,7 @@ SimWorld::~SimWorld() = default;
 } // namespace ccb::sim
 
 game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
-            zone_manager *zones ) :
+            zone_manager *zones, options_manager *opts ) :
     last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
     frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
@@ -211,10 +214,15 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
         sw.owned_zones_ptr = std::make_unique<zone_manager>();
         zones = sw.owned_zones_ptr.get();
     }
+    if( opts == nullptr ) {
+        sw.owned_options_ptr = std::make_unique<options_manager>();
+        opts = sw.owned_options_ptr.get();
+    }
 
     ccb::sim::WorldRuntimeServices services;
     services.content = sw.content_db_ptr.get();
     services.config = sw.sim_config_ptr.get();
+    services.options = opts;
     services.primary_map = &sw.m;
     services.active_map = &sw.current_map;
     services.primary_scent = &sw.scent;
@@ -256,6 +264,13 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     overmaps->bind_world( rt );
     zones->bind_world( rt );
     worlds->bind_world( rt );
+    worlds->bind_options( opts );
+    if( worlds->current_world != nullptr ) {
+        worlds->current_world->bind_options( opts );
+    }
+    if( DynamicDataLoader::get_instance().options() == nullptr ) {
+        DynamicDataLoader::get_instance().bind_options( opts );
+    }
     sw.missions_ptr->bind_world( rt );
     sw.event_bus_ptr->bind_world( rt );
     sw.timed_events.bind_world( rt );

@@ -439,7 +439,9 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
 {
     ballistics_shot_context ctx;
     const auto &proj_effects = proj_arg.proj_effects;
-    ctx.do_animation = get_option<bool>( "ANIMATION_PROJECTILES" );
+    ctx.do_animation = options_manager::get_option<bool>( ( here != nullptr &&
+        here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
+            nullptr ) ),  "ANIMATION_PROJECTILES" );
     ctx.stream = proj_effects.count( ammo_effect_STREAM ) > 0 ||
                  proj_effects.count( ammo_effect_STREAM_TINY ) > 0 ||
                  proj_effects.count( ammo_effect_STREAM_BIG ) > 0 ||
@@ -447,8 +449,12 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
     ctx.bullet = ctx.stream ? '#' : '*';
     ctx.no_item_damage = proj_effects.count( ammo_effect_NO_ITEM_DAMAGE ) > 0;
     ctx.do_draw_line = proj_effects.count( ammo_effect_DRAW_AS_LINE ) > 0 ||
-                       get_option<bool>( "BULLETS_AS_LASERS" );
-    ctx.async_anim = ctx.do_animation && get_option<bool>( "ANIMATION_PROJECTILES_ASYNC" );
+                       options_manager::get_option<bool>( ( here != nullptr &&
+                           here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
+                               nullptr ) ),  "BULLETS_AS_LASERS" );
+    ctx.async_anim = ctx.do_animation && options_manager::get_option<bool>( ( here != nullptr &&
+        here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
+            nullptr ) ),  "ANIMATION_PROJECTILES_ASYNC" );
     ctx.null_source = proj_effects.count( ammo_effect_NULL_SOURCE ) > 0;
     ctx.is_bullet = proj_arg.speed >= 200 &&
                     !proj_effects.count( ammo_effect_NO_PENETRATE_OBSTACLES );

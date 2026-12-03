@@ -312,7 +312,8 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     const bionic_uid deactivation_uid = initial_bio.get_uid();
     const bionic_id deactivated_bionic_id = initial_bio.id;
     const units::energy deactivation_cost = initial_bio.info().power_deactivate;
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_deactivated", {
+    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
+    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_deactivated", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", deactivated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( deactivation_uid ) },

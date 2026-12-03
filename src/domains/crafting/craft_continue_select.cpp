@@ -160,25 +160,30 @@ struct ccb::domains::character::craft_resume_access {
         {
             const std::string buffer = _( "Consume the missing components and continue crafting?" ) +
                                        std::string( "\n" ) + continue_reqs.list_all();
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "crafting::continue_consume_components", buffer ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
         }
-        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), no_rotten_filter, batch_size ) ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(),
+                no_rotten_filter, batch_size ) ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "crafting::continue_rotten_components",
-                    _( "Some components required to continue are rotten.\nContinue crafting anyway?" ) ) );
+                                                    _( "Some components required to continue are rotten.\nContinue crafting anyway?" ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
             use_rotten_filter = false;
         }
-        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), no_favorite_filter, batch_size ) ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(),
+                no_favorite_filter, batch_size ) ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                    char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "crafting::continue_favorite_components",
-                    _( "Some components required to continue are favorite.\nContinue crafting anyway?" ) ) );
+                                                    _( "Some components required to continue are favorite.\nContinue crafting anyway?" ) ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
@@ -356,7 +361,8 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
             std::to_string( i ), string_join( component_lines, "\n" ), true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::select_requirements", title, std::move( options ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
@@ -597,7 +603,8 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
     append_entries( buckets.player_has, ingredient_inventory_source::SELF );
     append_entries( buckets.mixed, ingredient_inventory_source::BOTH );
 
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::select_item_component", _( "Use which component?" ),
             std::move( options ), can_cancel ) );

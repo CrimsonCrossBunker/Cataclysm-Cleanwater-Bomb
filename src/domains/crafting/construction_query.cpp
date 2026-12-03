@@ -171,10 +171,12 @@ static std::string has_pre_flags_colorize( const construction &con )
 float construction::time_scale() const
 {
     //incorporate construction time scaling
-    if( get_option < int > ( "CONSTRUCTION_SCALING" ) == 0 ) {
+    if( options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                          "CONSTRUCTION_SCALING" ) == 0 ) {
         return calendar::season_ratio();
     } else {
-        return get_option < int > ( "CONSTRUCTION_SCALING" ) / 100.0;
+        return options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "CONSTRUCTION_SCALING" ) / 100.0;
     }
 }
 

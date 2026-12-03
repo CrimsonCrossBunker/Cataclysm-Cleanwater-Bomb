@@ -479,10 +479,11 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
             t.add_effect( effect_stunned, rng( 1_turns, time_duration::from_turns( technique.stun_dur ) ) );
         }
 
-        ccb::sim::scripting::domain_script_port().invoke_technique_application_handler(
-            technique.id.str(), technique.lua_platform_apply_mod,
-            technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
-            di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
+        ccb::sim::scripting::domain_script_port( ( attacker.world() != nullptr ? attacker.world() :
+                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_application_handler(
+                    technique.id.str(), technique.lua_platform_apply_mod,
+                    technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
+                    di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
     }
 }
 
@@ -652,7 +653,8 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     apply_technique_knockback( *this, here, pos, t_pos, t, target_char, technique );
     apply_technique_disarm_and_aoe( *this, here, t, target_char, technique );
 
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
+            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
     "on_creature_performed_technique", {
         { "creature", static_cast<const Character *>( this ) },
         { "target", static_cast<const Creature *>( &t ) },

@@ -123,9 +123,11 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
 
     float spawn_density = 1.0f;
     if( MonsterGroupManager::is_animal( spawns.group ) ) {
-        spawn_density = get_option<float>( "SPAWN_ANIMAL_DENSITY" );
+        spawn_density = options_manager::get_option<float>( ( m.world() != nullptr ? m.world()->options()
+            : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_ANIMAL_DENSITY" );
     } else {
-        spawn_density = get_option<float>( "SPAWN_DENSITY" );
+        spawn_density = options_manager::get_option<float>( ( m.world() != nullptr ? m.world()->options()
+            : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_DENSITY" );
     }
 
     float odds_after_density = spawns.chance * spawn_density;

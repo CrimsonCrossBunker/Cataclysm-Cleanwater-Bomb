@@ -224,7 +224,9 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
             p->add_msg_if_player( m_info, _( "There is nothing to pry nearby." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::pry", _( "Pry where?" ), std::move( pry_hints ) ) );
         if( pry_ans && !pry_ans->cancelled && pry_ans->target_coord ) {
@@ -318,8 +320,8 @@ static void start_construction_from_groups( const std::vector<construction_group
         const std::string cid = string_format( "%d,%d,%d", abs_p.x(), abs_p.y(), abs_p.z() );
         hints.push_back( { cid, cid, true } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::target_coord(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),         ccb::protocol::ChoiceSpec::target_coord(
             "iuse::place_construction", _( "Construct where?" ), std::move( hints ) ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return;
@@ -456,7 +458,9 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
             p->add_msg_if_player( m_info, _( "There is nothing to siphon from nearby." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::siphon_veh", _( "Siphon from where?" ), std::move( veh_hints ) ) );
         if( !siph_ans || siph_ans->cancelled || !siph_ans->target_coord ) {
@@ -493,7 +497,9 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
     }
     int tank_idx = 0;
     if( tanks.size() > 1 ) {
-        const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::siphon_tank", _( "Select tank to siphon:" ), std::move( tank_opts ) ) );
         if( !tank_ans || tank_ans->cancelled || !tank_ans->selected_index ||
@@ -546,7 +552,9 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     tripoint_bub_ms pnt( target );
     // This should only be true when called through activating the item directly. That is, the player activated it.
     if( target == p->pos_bub() ) {
-        const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::target_coord( "iuse::dig_tool", prompt ) );
         if( !dig_ans || dig_ans->cancelled || !dig_ans->target_coord ) {
             return std::nullopt;

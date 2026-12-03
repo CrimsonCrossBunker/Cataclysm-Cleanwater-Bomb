@@ -560,9 +560,11 @@ bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_
 
     switch( item_self.type->variant_kind ) {
         case itype_variant_kind::gun:
-            return get_option<bool>( "SHOW_GUN_VARIANTS" );
+            return options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                    "SHOW_GUN_VARIANTS" );
         case itype_variant_kind::drug:
-            return get_option<bool>( "SHOW_DRUG_VARIANTS" );
+            return options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                    "SHOW_DRUG_VARIANTS" );
         default:
             return true;
     }

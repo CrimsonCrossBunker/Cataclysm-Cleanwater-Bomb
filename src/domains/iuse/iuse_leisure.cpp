@@ -242,7 +242,9 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     }
 
     if( calendar::once_every( time_duration::from_minutes(
-                                  get_option<int>( "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
+                                  options_manager::get_option<int>( ( p != nullptr &&
+                                          p->world() != nullptr ? p->world()->options() : ( g != nullptr ? g->runtime().options() :
+                                                  nullptr ) ),  "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
         // Every X minutes, describe the music
         const std::string music = get_music_description();
         if( !music.empty() ) {
@@ -370,7 +372,9 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             game_options.push_back( { "play_friends", _( "Play something with friends" ), true } );
             game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
         }
-        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::portable_game", _( "What do you want to play?" ),
                 std::move( game_options ) ) );
@@ -633,7 +637,9 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
             { "FRIENDS", _( "Play with friends" ), true },
             { "ME", _( "Play alone" ), true },
         };
-        const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::entertain_friends", string_format( qstr, it->tname() ),
                 std::move( friend_opts ) ) );
@@ -663,7 +669,9 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     } // else, fall through to playing alone
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
-    const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm( "iuse::entertain_alone", play_prompt ) );
     if( alone_ans && !alone_ans->cancelled && alone_ans->confirmed ) {
         p->add_msg_if_player( _( "You start playing." ) );

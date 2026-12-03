@@ -143,6 +143,15 @@ mission_store &get_missions()
     return legacy_missions;
 }
 
+options_manager &get_options()
+{
+    if( g != nullptr && g->runtime().options() != nullptr ) {
+        return *g->runtime().options();
+    }
+    static options_manager legacy_options;
+    return legacy_options;
+}
+
 std::unique_ptr<talker> get_talker_for( Creature &me )
 {
     return talker::create( me );

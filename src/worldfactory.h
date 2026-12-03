@@ -99,10 +99,17 @@ struct WORLD {
         // re-probes the on-disk dictionaries. Needed after the world files are
         // replaced underneath a loaded WORLD (e.g. snapshot restore).
         void invalidate_compression_cache();
+        void bind_options( options_manager *opts ) noexcept {
+            options_ = opts;
+        }
+        options_manager *options() const noexcept {
+            return options_;
+        }
     private:
         mutable world_id identity_;
         mutable std::optional<bool> is_compressed;
         mod_manager *mman_ = nullptr;
+        options_manager *options_ = nullptr;
 
 };
 
@@ -145,6 +152,12 @@ class worldfactory
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
+        void bind_options( options_manager *opts ) noexcept {
+            options_ = opts;
+        }
+        options_manager *options() const noexcept {
+            return options_;
+        }
 
         std::vector<std::string> all_worldnames() const;
 
@@ -182,6 +195,7 @@ class worldfactory
 
         pimpl<mod_manager> mman;
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
+        options_manager *options_ = nullptr;
 };
 
 void load_world_option( const JsonObject &jo );

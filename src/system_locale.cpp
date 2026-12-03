@@ -19,7 +19,9 @@
 #endif
 
 #include "cata_utility.h"
+#include "game.h"
 #include "options.h"
+#include "sim/world/world_runtime.h"
 #include "system_locale.h"
 
 #ifndef _WIN32
@@ -28,10 +30,15 @@ namespace
 // Try to match language code to a supported game language by prefix
 // For example, "fr_CA.UTF-8" -> "fr"
 // Returns std::nullopt if the language is not supported by the game
-std::optional<std::string> matchGameLanguage( std::string_view lang )
+std::optional<std::string> matchGameLanguage( std::string_view lang, const options_manager *opts )
 {
+    const options_manager *const resolved_opts = opts != nullptr ? opts :
+        ( g != nullptr ? g->runtime().options() : nullptr );
+    if( resolved_opts == nullptr ) {
+        return std::nullopt;
+    }
     const std::vector<options_manager::id_and_option> available_languages =
-        get_options().get_option( "USE_LANG" ).getItems();
+        resolved_opts->get_option( "USE_LANG" ).getItems();
     for( const options_manager::id_and_option &available_language : available_languages ) {
         if( !available_language.first.empty() && string_starts_with( lang, available_language.first ) ) {
             return available_language.first;
@@ -45,9 +52,10 @@ std::optional<std::string> matchGameLanguage( std::string_view lang )
 namespace SystemLocale
 {
 
-std::optional<std::string> Language()
+std::optional<std::string> Language( const options_manager *opts )
 {
 #if defined(_WIN32)
+    static_cast<void>( opts );
     /* "Useful" links:
      *  https://www.science.co.il/language/Locale-codes.php
      *  https://support.microsoft.com/de-de/help/193080/how-to-use-the-getuserdefaultlcid-windows-api-function-to-determine-op
@@ -126,7 +134,7 @@ std::optional<std::string> Language()
         return "zh_TW";
     }
 
-    return matchGameLanguage( lang_code );
+    return matchGameLanguage( lang_code, opts );
 #elif defined(__ANDROID__)
     JNIEnv *env = static_cast<JNIEnv *>( ccb::sim::session::android_get_jni_env() );
     jobject activity = static_cast<jobject>( ccb::sim::session::android_get_activity() );
@@ -148,7 +156,7 @@ std::optional<std::string> Language()
     } else if( string_starts_with( lang, "zh_Hant" ) ) {
         return "zh_TW";
     }
-    return matchGameLanguage( lang );
+    return matchGameLanguage( lang, opts );
 #else
     const char *locale = setlocale( LC_ALL, nullptr );
     if( locale == nullptr ) {
@@ -157,7 +165,7 @@ std::optional<std::string> Language()
     if( std::strcmp( locale, "C" ) == 0 ) {
         return "en";
     }
-    return matchGameLanguage( locale );
+    return matchGameLanguage( locale, opts );
 #endif
 }
 

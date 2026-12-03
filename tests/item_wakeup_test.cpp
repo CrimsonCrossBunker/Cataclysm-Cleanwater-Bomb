@@ -143,7 +143,7 @@ TEST_CASE( "item_wakeup_clear_resets_state", "[item_wakeup][lifecycle]" )
                             item_wakeup_kind::ready_check, hint_unknown() );
     mgr.clear();
     CHECK( mgr.dump().empty() );
-    CHECK( mgr.get_stats().total_pending == 0 );
+    CHECK( mgr.wakeup_stats().total_pending == 0 );
 }
 
 
@@ -499,7 +499,7 @@ TEST_CASE( "item_wakeup_load_dedupe_increments_duplicate_event_counter",
     mgr.deserialize( jo );
 
     CHECK( mgr.dump().size() == 1 );
-    CHECK( mgr.get_stats().duplicate_event == 1 );
+    CHECK( mgr.wakeup_stats().duplicate_event == 1 );
 }
 
 TEST_CASE( "item_wakeup_load_drops_bad_entries", "[item_wakeup][persistence]" )
@@ -522,7 +522,7 @@ TEST_CASE( "item_wakeup_load_drops_bad_entries", "[item_wakeup][persistence]" )
 
     CHECK( mgr.dump().size() == 1 );
     CHECK( mgr.is_scheduled( 5, item_wakeup_kind::ready_check ) );
-    CHECK( mgr.get_stats().dropped_on_load == 2 );
+    CHECK( mgr.wakeup_stats().dropped_on_load == 2 );
 }
 
 TEST_CASE( "item_wakeup_load_unknown_version_drops_queue",
@@ -614,15 +614,15 @@ TEST_CASE( "item_wakeup_peek_matches_dump_front", "[item_wakeup][diag]" )
 TEST_CASE( "item_wakeup_total_pending_tracks_entry_count", "[item_wakeup][diag]" )
 {
     item_wakeup_manager mgr;
-    CHECK( mgr.get_stats().total_pending == 0 );
+    CHECK( mgr.wakeup_stats().total_pending == 0 );
     mgr.schedule_or_update( 1, calendar::turn_zero + 1_minutes,
                             item_wakeup_kind::alarm, hint_unknown() );
-    CHECK( mgr.get_stats().total_pending == 1 );
+    CHECK( mgr.wakeup_stats().total_pending == 1 );
     mgr.schedule_or_update( 2, calendar::turn_zero + 2_minutes,
                             item_wakeup_kind::alarm, hint_unknown() );
-    CHECK( mgr.get_stats().total_pending == 2 );
+    CHECK( mgr.wakeup_stats().total_pending == 2 );
     mgr.cancel( 1, item_wakeup_kind::alarm );
-    CHECK( mgr.get_stats().total_pending == 1 );
+    CHECK( mgr.wakeup_stats().total_pending == 1 );
 }
 
 
@@ -876,7 +876,7 @@ TEST_CASE( "item_wakeup_update_displaces_top", "[item_wakeup][heap]" )
     REQUIRE( top.has_value() );
     CHECK( top->uid == 9 );
     CHECK( top->when == t_early + 1_minutes );
-    CHECK( mgr.get_stats().total_pending == 2 );
+    CHECK( mgr.wakeup_stats().total_pending == 2 );
 }
 
 TEST_CASE( "item_wakeup_cancel_top_lets_next_fire", "[item_wakeup][heap]" )
@@ -914,7 +914,7 @@ TEST_CASE( "item_wakeup_serialize_after_update_drops_tombstones",
     JsonObject jo = jv.get_object();
     dst.deserialize( jo );
 
-    CHECK( dst.get_stats().total_pending == 0 );
+    CHECK( dst.wakeup_stats().total_pending == 0 );
     CHECK_FALSE( dst.is_scheduled( 5, item_wakeup_kind::ready_check ) );
 }
 

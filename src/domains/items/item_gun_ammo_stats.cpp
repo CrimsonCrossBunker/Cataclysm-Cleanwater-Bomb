@@ -502,11 +502,13 @@ int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo,
     for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         dispersion_sum += mod->type->gunmod->dispersion;
     }
-    int dispPerDamage = get_option< int >( "DISPERSION_PER_GUN_DAMAGE" );
+    int dispPerDamage = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "DISPERSION_PER_GUN_DAMAGE" );
     dispersion_sum += item_self.damage_level() * dispPerDamage;
     dispersion_sum = std::max( dispersion_sum, 0 );
     if( with_ammo && ccb::domains::items::has_ammo( item_self ) ) {
-        dispersion_sum += ccb::domains::items::ammo_data( item_self )->ammo->dispersion_considering_length( ccb::domains::items::barrel_length( item_self ) );
+        dispersion_sum += ccb::domains::items::ammo_data( item_self )->ammo->dispersion_considering_length(
+                              ccb::domains::items::barrel_length( item_self ) );
     }
     if( !with_scaling ) {
         return dispersion_sum;
@@ -515,18 +517,21 @@ int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo,
     // Dividing dispersion by 15 temporarily as a gross adjustment,
     // will bake that adjustment into individual gun definitions in the future.
     // Absolute minimum gun dispersion is 1.
-    double divider = get_option< float >( "GUN_DISPERSION_DIVIDER" );
+    double divider = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "GUN_DISPERSION_DIVIDER" );
     dispersion_sum = std::max( static_cast<int>( std::round( dispersion_sum / divider ) ), 1 );
 
     return dispersion_sum;
 }
 
-std::pair<int, int> ccb::domains::items::sight_dispersion( const item &item_self,  const Character &character )
+std::pair<int, int> ccb::domains::items::sight_dispersion( const item &item_self,
+        const Character &character )
 {
     if( !item_self.is_gun() ) {
         return std::make_pair( 0, 0 );
     }
-    int act_disp = item_self.has_flag( flag_DISABLE_SIGHTS ) ? 300 : item_self.type->gun->sight_dispersion;
+    int act_disp = item_self.has_flag( flag_DISABLE_SIGHTS ) ? 300 :
+                   item_self.type->gun->sight_dispersion;
     int eff_disp = ccb::domains::character::effective_dispersion( character,  act_disp );
 
     for( const item *e : ccb::domains::items::gunmods( item_self ) ) {

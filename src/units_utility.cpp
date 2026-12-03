@@ -7,6 +7,8 @@
 #include "options.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 units::angle normalize( units::angle a, units::angle mod )
 {
@@ -91,12 +93,14 @@ int angle_to_dir8( const units::angle direction )
 
 const char *weight_units()
 {
-    return get_option<std::string>( "USE_METRIC_WEIGHTS" ) == "lbs" ? _( "lbs" ) : _( "kg" );
+    return options_manager::get_option<std::string>( g != nullptr ? g->runtime().options() : nullptr,
+            "USE_METRIC_WEIGHTS", false, "kg" ) == "lbs" ? _( "lbs" ) : _( "kg" );
 }
 
 const char *volume_units_abbr()
 {
-    const std::string vol_units = get_option<std::string>( "VOLUME_UNITS" );
+    const std::string vol_units = options_manager::get_option<std::string>
+                                  ( g != nullptr ? g->runtime().options() : nullptr,  "VOLUME_UNITS" );
     if( vol_units == "c" ) {
         return pgettext( "Volume unit", "c" );
     } else if( vol_units == "l" ) {
@@ -108,7 +112,8 @@ const char *volume_units_abbr()
 
 const char *volume_units_long()
 {
-    const std::string vol_units = get_option<std::string>( "VOLUME_UNITS" );
+    const std::string vol_units = options_manager::get_option<std::string>
+                                  ( g != nullptr ? g->runtime().options() : nullptr,  "VOLUME_UNITS" );
     if( vol_units == "c" ) {
         return _( "cup" );
     } else if( vol_units == "l" ) {
@@ -120,7 +125,8 @@ const char *volume_units_long()
 
 double convert_velocity( int velocity, const units_type vel_units )
 {
-    const std::string type = get_option<std::string>( "USE_METRIC_SPEEDS" );
+    const std::string type = options_manager::get_option<std::string>( g != nullptr ?
+        g->runtime().options() : nullptr,  "USE_METRIC_SPEEDS" );
     // internal units to mph conversion
     double ret = static_cast<double>( velocity ) / 100;
 
@@ -151,7 +157,9 @@ static std::pair<double, std::string> convert_weight_pretty( const units::mass &
     const double mg_to_lbs = 453600.0;
 
     std::string ret_string;
-    if( get_option<std::string>( "USE_METRIC_WEIGHTS" ) == "kg" ) {
+    if( options_manager::get_option<std::string>( g != nullptr ? g->runtime().options() : nullptr,
+            "USE_METRIC_WEIGHTS", false,
+            "kg" ) == "kg" ) {
         if( ret / mg_to_kg >= 1.0 ) {
             return {ret / mg_to_kg, _( "kg" )};
         } else if( ret / mg_to_g >= 1.0 ) {
@@ -168,7 +176,9 @@ static std::pair<double, std::string> convert_weight_pretty( const units::mass &
 double convert_weight( const units::mass &weight )
 {
     double ret = to_gram( weight );
-    if( get_option<std::string>( "USE_METRIC_WEIGHTS" ) == "kg" ) {
+    if( options_manager::get_option<std::string>( g != nullptr ? g->runtime().options() : nullptr,
+            "USE_METRIC_WEIGHTS", false,
+            "kg" ) == "kg" ) {
         ret /= 1000;
     } else {
         ret /= 453.6;
@@ -180,7 +190,9 @@ double convert_length_cm_in( const units::length &length )
 {
 
     double ret = to_millimeter( length );
-    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( g != nullptr ? g->runtime().options()
+        : nullptr,
+        "DISTANCE_UNITS", false, "metric" ) == "metric";
     if( metric ) {
         ret /= 10;
     } else {
@@ -194,7 +206,9 @@ double convert_length_cm_in( const units::length &length )
 int convert_length( const units::length &length )
 {
     int ret = to_millimeter( length );
-    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( g != nullptr ? g->runtime().options()
+        : nullptr,
+        "DISTANCE_UNITS", false, "metric" ) == "metric";
     if( metric ) {
         if( ret % 1000000 == 0 ) {
             // kilometers
@@ -224,7 +238,9 @@ int convert_length( const units::length &length )
 std::string length_units( const units::length &length )
 {
     int length_mm = to_millimeter( length );
-    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( g != nullptr ? g->runtime().options()
+        : nullptr,
+        "DISTANCE_UNITS", false, "metric" ) == "metric";
     if( metric ) {
         if( length_mm % 1000000 == 0 ) {
             //~ kilometers
@@ -274,7 +290,9 @@ std::string length_to_string( const units::length &length, const bool compact )
 double convert_length_approx( const units::length &length, bool &display_as_integer )
 {
     double ret = static_cast<double>( to_millimeter( length ) );
-    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( g != nullptr ? g->runtime().options()
+        : nullptr,
+        "DISTANCE_UNITS", false, "metric" ) == "metric";
     if( metric ) {
         if( ret > 500000 ) {
             // kilometers
@@ -302,7 +320,9 @@ double convert_length_approx( const units::length &length, bool &display_as_inte
 std::string length_units_approx( const units::length &length )
 {
     int length_mm = to_millimeter( length );
-    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( g != nullptr ? g->runtime().options()
+        : nullptr,
+        "DISTANCE_UNITS", false, "metric" ) == "metric";
     if( metric ) {
         if( length_mm > 500000 ) {
             //~ kilometers
@@ -374,7 +394,8 @@ static std::pair<double, std::string> convert_volume_pretty( units::volume volum
 
     std::string ret_string;
 
-    if( get_option<std::string>( "VOLUME_UNITS" ) == "l" ) {
+    if( options_manager::get_option<std::string>( g != nullptr ? g->runtime().options() : nullptr,
+            "VOLUME_UNITS", false, "l" ) == "l" ) {
         if( ret / mL_to_Liter >= 1.0 ) {
             return {ret / mL_to_Liter, pgettext( "Volume unit", "L" )};
         } else {
@@ -400,7 +421,8 @@ double convert_volume( int volume, int *out_scale )
 {
     double ret = volume;
     int scale = 0;
-    const std::string vol_units = get_option<std::string>( "VOLUME_UNITS" );
+    const std::string vol_units = options_manager::get_option<std::string>
+                                  ( g != nullptr ? g->runtime().options() : nullptr,  "VOLUME_UNITS" );
     if( vol_units == "c" ) {
         ret *= 0.004;
         scale = 1;

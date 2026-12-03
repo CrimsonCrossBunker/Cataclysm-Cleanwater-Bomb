@@ -430,11 +430,15 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     // More realistically it should be -5 days old
     last_update = calendar::turn_zero;
 
-    if( get_option<bool>( "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
         if( !force_status ) {
-            init_veh_status = static_cast<veh_spawn_status>( get_option<int>( "VEHICLE_STATUS_AT_SPAWN" ) );
+            init_veh_status = static_cast<veh_spawn_status>( options_manager::get_option<int>
+                ( world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                  "VEHICLE_STATUS_AT_SPAWN" ) );
         }
-        init_veh_fuel = get_option<int>( "VEHICLE_FUEL_AT_SPAWN" );
+        init_veh_fuel = options_manager::get_option<int>( world() != nullptr ? world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_FUEL_AT_SPAWN" );
     }
 
     veh_spawn_status veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG;

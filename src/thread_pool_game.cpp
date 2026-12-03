@@ -10,6 +10,8 @@
 #include "crash.h"
 #include "options.h"
 #include "rng.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -40,8 +42,10 @@ unsigned compute_workers()
     }
     // The safe value-only domains have independent enable/admission options.
     // The legacy switch still controls only generic parallel_for callers.
-    if( has_option( "MULTITHREADING_ENABLED" ) && get_option<bool>( "MULTITHREADING_ENABLED" ) ) {
-        const int requested = get_option<int>( "THREAD_POOL_WORKERS" );
+    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    if( options_manager::has_option( opts, "MULTITHREADING_ENABLED" ) &&
+        options_manager::get_option<bool>( opts, "MULTITHREADING_ENABLED" ) ) {
+        const int requested = options_manager::get_option<int>( opts, "THREAD_POOL_WORKERS" );
         if( requested > 0 ) {
             return static_cast<unsigned>( requested );
         }
@@ -62,8 +66,9 @@ std::shared_ptr<cata_thread_pool> get_compute_pool()
 
 cata_thread_pool &get_thread_pool()
 {
-    static const bool enabled = has_option( "MULTITHREADING_ENABLED" ) &&
-                                get_option<bool>( "MULTITHREADING_ENABLED" );
+    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    static const bool enabled = options_manager::has_option( opts, "MULTITHREADING_ENABLED" ) &&
+                                options_manager::get_option<bool>( opts, "MULTITHREADING_ENABLED" );
     if( !enabled ) {
         static cata_thread_pool serial( 0 );
         return serial;

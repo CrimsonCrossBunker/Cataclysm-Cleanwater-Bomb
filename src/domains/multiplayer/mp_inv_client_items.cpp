@@ -106,8 +106,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
                 } );
             }
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::select_one(
-                    "mp::activate_item_method", title, std::move( options ) ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "mp::activate_item_method", title, std::move( options ) ) );
             if( ans == nullptr || ans->cancelled || !ans->selected_index ||
                 *ans->selected_index < 0 ||
                 static_cast<size_t>( *ans->selected_index ) >= methods.size() ) {
@@ -132,6 +133,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
             ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return true;
@@ -192,7 +194,8 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::confirm( "mp::activate_tree_warning", warning ) );
+                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::protocol::ChoiceSpec::confirm( "mp::activate_tree_warning", warning ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return true;
             }
@@ -481,8 +484,11 @@ bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &targe
 
 bool client_auto_mine( const tripoint_abs_ms &target )
 {
-    if( !is_client_mode() || g->sim_world().mostseen != 0 || !get_option<bool>( "AUTO_FEATURES" ) ||
-        !get_option<bool>( "AUTO_MINING" ) ) {
+    if( !is_client_mode() || g->sim_world().mostseen != 0 ||
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "AUTO_FEATURES" ) ||
+        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "AUTO_MINING" ) ) {
         return false;
     }
     avatar &who = g->runtime().u();

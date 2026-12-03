@@ -381,7 +381,7 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
 
 bool game::npc_menu( npc &who )
 {
-    if( !ccb::sim::scripting::domain_script_port().begin_native_npc_interaction(
+    if( !ccb::sim::scripting::domain_script_port( &runtime() ).begin_native_npc_interaction(
             sim_world().u, who ) ) {
         return false;
     }

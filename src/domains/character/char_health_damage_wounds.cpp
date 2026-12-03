@@ -354,9 +354,12 @@ bool ccb::domains::character::is_within_wound_limit_for_bp( const Character &cha
     return amount < wound_id->get_limit();
 }
 
-void ccb::domains::character::apply_random_wound( Character &char_self,  bodypart_id bp, const damage_instance &d )
+void ccb::domains::character::apply_random_wound( Character &char_self,  bodypart_id bp,
+        const damage_instance &d )
 {
-    if( x_in_y( 1.0f - get_option<float>( "WOUND_CHANCE" ), 1.0f ) ) {
+    if( x_in_y( 1.0f - options_manager::get_option<float>( char_self.world() != nullptr ?
+            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+            "WOUND_CHANCE" ), 1.0f ) ) {
         return;
     }
 

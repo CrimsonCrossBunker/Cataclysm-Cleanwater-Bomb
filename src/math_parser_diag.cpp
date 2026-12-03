@@ -145,7 +145,8 @@ void u_val_ass( double val, dialogue &d, char scope, std::vector<diag_value> con
 double option_eval( const_dialogue const &d, char /* scope */,
                     std::vector<diag_value> const &params, diag_kwargs const & /* kwargs */ )
 {
-    return get_option<float>( params[0].str( d ), true );
+    return options_manager::get_option<float>( ( d.world() != nullptr ? d.world()->options() :
+            ( g != nullptr ? g->runtime().options() : nullptr ) ),  params[0].str( d ), true );
 }
 
 double event_statistic_eval( const_dialogue const &d, char /* scope */,

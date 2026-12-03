@@ -64,6 +64,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 
+#include "options.h"
 static const dimension_id dimension_world_default( "default" );
 
 static const efftype_id effect_haslight( "haslight" );
@@ -1410,7 +1411,9 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
 {
     CATA_PROFILE_SCOPE_NAMED( "vision.total" );
     bool prepared = false;
-    const int workers = get_option<int>( "VISION_PREPARATION_WORKERS" );
+    const int workers = options_manager::get_option<int>( ( map_self.world() != nullptr ?
+        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        "VISION_PREPARATION_WORKERS" );
     if( workers > 0 && vision_preparation::should_prepare(
             MAX_VIEW_DISTANCE - penalty, map_self.cache_state().vision_horizontal_cost_ms_,
             static_cast<unsigned>( workers ), !cata_mp::is_session_active() ) ) {

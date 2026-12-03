@@ -223,7 +223,9 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     const time_point sunset = ::sunset( calendar::turn );
     const time_point sunrise = ::sunrise( calendar::turn );
     const season_type season = season_of_year( calendar::turn );
-    std::string opt = get_option<std::string>( "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
+        ? ::g->runtime().options() :
+        nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     // Step through spawn definitions from the monster group until one is found or
@@ -301,7 +303,9 @@ bool MonsterGroup::IsMonsterInGroup( const mtype_id &mtypeid ) const
 
 int MonsterGroup::event_adjusted_freq_total( holiday event ) const
 {
-    std::string opt = get_option<std::string>( "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
+        ? ::g->runtime().options() :
+        nullptr, "EVENT_SPAWNS" );
     if( opt != "monsters" && opt != "both" ) {
         return freq_total;
     } else if( event == holiday::num_holiday ) {
@@ -336,7 +340,9 @@ std::vector<mtype_id> MonsterGroupManager::GetMonstersFromGroup( const mongroup_
 {
     const MonsterGroup &g = group.obj();
     std::vector<mtype_id> monsters;
-    std::string opt = get_option<std::string>( "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
+        ? ::g->runtime().options() :
+        nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     for( const MonsterGroupEntry &elem : g.monsters ) {
@@ -537,7 +543,8 @@ std::map<std::string, int> monster_group_evolution_multipliers;
 
 int monster_group_evolution_multiplier()
 {
-    const float factor = get_option<float>( "EVOLUTION_INVERSE_MULTIPLIER" );
+    const float factor = options_manager::get_option<float>( g != nullptr ? g->runtime().options() :
+        nullptr,  "EVOLUTION_INVERSE_MULTIPLIER" );
     return factor > 0 ? static_cast<int>( factor ) : 1;
 }
 
@@ -816,7 +823,9 @@ void MonsterGroupManager::check_group_definitions()
 const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_id &group )
 {
     int spawn_chance = rng( 1, group->event_adjusted_freq_total() );
-    std::string opt = get_option<std::string>( "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
+        ? ::g->runtime().options() :
+        nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
     for( const MonsterGroupEntry &monster_type : group->monsters ) {
         if( monster_type.event != holiday::none && ( !can_spawn_events ||

@@ -67,6 +67,7 @@
 #include "game_ui.h"
 #include "get_version.h"
 #include "help.h"
+#include "init.h"
 #include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "json.h"
@@ -1071,13 +1072,14 @@ void install_signal_handlers()
 void select_initial_language()
 {
 #if defined(LOCALIZE)
-    if( get_option<std::string>( "USE_LANG" ).empty() && !SystemLocale::Language().has_value() ) {
+    if( get_option<std::string>( "USE_LANG" ).empty() &&
+        !SystemLocale::Language( &get_options() ).has_value() ) {
 #if defined(TILES)
         display_buffer_draw_scope draw_scope;
         if( !display_buffer_scope_is_invalid() ) {
 #endif
             ccb::legacy_frontends::menus::prime_imgui_frame_bridge();
-            const std::string lang = select_language();
+            const std::string lang = select_language( get_options() );
             get_options().get_option( "USE_LANG" ).setValue( lang );
             set_language_from_options();
 #if defined(TILES)
@@ -1353,8 +1355,11 @@ int main( int argc, const char *argv[] )
         }
     }
 
+    DynamicDataLoader::get_instance().bind_options( &get_options() );
     world_generator = std::make_unique<worldfactory>();
-    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get() );
+    world_generator->bind_options( &get_options() );
+    g = std::make_unique<game>( &MAPBUFFER, &overmap_buffer, world_generator.get(),
+                                &get_zone_manager(), &get_options() );
 
     // Multiplayer mode setup
 #ifdef MP_ENABLED

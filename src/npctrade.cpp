@@ -479,7 +479,9 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
     }
 
     int64_t balance = static_cast<int64_t>( account.owed ) - service_cost + *sale - *purchase;
-    if( use_bank && get_option<bool>( "CAPITALISM" ) ) {
+    if( use_bank &&
+        options_manager::get_option<bool>( player.world() != nullptr ? player.world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "CAPITALISM" ) ) {
         const int64_t bank_change = std::min( -balance, static_cast<int64_t>( std::max( 0,
                                               player.identity().cash ) ) );
         if( !fits_trade_account( bank_change ) ||

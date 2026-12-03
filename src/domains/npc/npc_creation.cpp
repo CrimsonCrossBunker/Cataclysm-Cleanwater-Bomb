@@ -7,6 +7,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
+#include "options.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -148,11 +151,14 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 void npc::catchup_skills()
 {
     const int cataclysm_days = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
-    const int level_cap = get_option<int>( "EXTRA_NPC_SKILL_LEVEL_CAP" );
+    const int level_cap = options_manager::get_option<int>( world() != nullptr ? world()->options() :
+        ( g != nullptr ? g->runtime().options() : nullptr ),  "EXTRA_NPC_SKILL_LEVEL_CAP" );
     const SkillLevelMap &skills_map = ccb::domains::character::get_all_skills( *this );
     // Exp actually multiplied by 100 in Character::practice
-    const int min_exp = get_option<int>( "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
-    const int max_exp = get_option<int>( "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
+    const int min_exp = options_manager::get_option<int>( world() != nullptr ? world()->options() :
+        ( g != nullptr ? g->runtime().options() : nullptr ),  "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
+    const int max_exp = options_manager::get_option<int>( world() != nullptr ? world()->options() :
+        ( g != nullptr ? g->runtime().options() : nullptr ),  "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
 
     for( int i = 0; i < cataclysm_days; i++ ) {
         const int npc_exp_gained = rng( min_exp, max_exp );

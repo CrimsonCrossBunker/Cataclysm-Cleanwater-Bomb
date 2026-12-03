@@ -172,7 +172,7 @@ monster *game::place_critter_around( const mtype_id &id, const tripoint_bub_ms &
     monster *const placed =
         place_critter_around( mon, center, radius );
     if( placed != nullptr ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
             *placed, "placement" );
     }
     return placed;
@@ -218,7 +218,7 @@ monster *game::place_critter_within( const mtype_id &id,
     mon->ammo = mon->type->starting_ammo;
     monster *const placed = place_critter_within( mon, range );
     if( placed != nullptr ) {
-        ccb::sim::scripting::domain_script_port().dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
             *placed, "placement" );
     }
     return placed;
@@ -256,7 +256,7 @@ monster *game::place_critter_at_or_within( const shared_ptr_fast<monster> &mon, 
     mon->spawn( here->get_abs( where.value() ) );
     if( sim_world().critter_tracker->add( mon ) ) {
         mon->gravity_check();
-        ccb::sim::scripting::domain_script_port().dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
             *mon, "mapgen" );
         return mon.get();
     }
@@ -356,7 +356,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
         if( !runtime().creatures()->creature_at( p, true ) ) {
             omb.insert_npc( tmp );
             load_npcs();
-            ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn(
+            ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
                 *tmp, "hallucination" );
             return true;
         } else {
@@ -400,7 +400,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
     //Don't attempt to place phantasms inside of other creatures
     if( !runtime().creatures()->creature_at( phantasm->pos_bub(), true ) ) {
         if( sim_world().critter_tracker->add( phantasm ) ) {
-            ccb::sim::scripting::domain_script_port().dispatch_native_monster_spawn(
+            ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
                 *phantasm, "hallucination" );
             return true;
         }

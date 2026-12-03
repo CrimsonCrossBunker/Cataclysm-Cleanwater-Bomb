@@ -289,7 +289,9 @@ bool leap_actor::call( monster &z ) const
     bool seen = player_view.sees( here, z ); // We can see them jump...
     z.setpos( here, chosen );
     seen |= player_view.sees( here, z ); // ... or we can see them land
-    if( seen && get_option<bool>( "LOG_MONSTER_MOVEMENT" ) ) {
+    if( seen &&
+        options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVEMENT" ) ) {
         add_msg( message, z.name() );
     }
 
@@ -886,7 +888,9 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, actor.no_dmg_msg_u,
-                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.no_dmg_msg_npc : translation(),
+                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.no_dmg_msg_npc : translation(),
                                        mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
         if( !actor.effects_require_dmg ) {
             for( const mon_effect_data &eff : actor.effects ) {
@@ -914,7 +918,9 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
                 }
             }
             target->add_msg_player_or_npc( msg_type, actor.throw_msg_u,
-                                           get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.throw_msg_npc : translation(),
+                                           options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                                   "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.throw_msg_npc : translation(),
                                            mon_name );
             target->on_grab_throw_pocket_spill( z );
         }
@@ -987,7 +993,8 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
         }
     }
 
-    const bool animate = get_option<bool>( "ANIMATIONS" );
+    const bool animate = options_manager::get_option<bool>( ( z.world() != nullptr ?
+        z.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" );
     if( execute_grab_pull_phase( here, z, target, foe, grab_data, range, msg_type, mon_name, animate,
                                  monster_pos, target_pos ) < 0 ) {
         return -1;
@@ -1110,7 +1117,9 @@ bool melee_actor::call( monster &z ) const
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
+                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
                                        z.name(), body_part_name_accusative( bodyparts_hit.front() ) );
         return true;
     }
@@ -1118,7 +1127,9 @@ bool melee_actor::call( monster &z ) const
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
+                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
                                        mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
         return true;
     }
@@ -1196,7 +1207,9 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
     const std::string mon_name = player_character.sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     target.add_msg_player_or_npc( msg_type, hit_dmg_u,
-                                  get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? hit_dmg_npc : translation(),
+                                  options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
+                                          ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                          "LOG_MONSTER_ATTACK_MONSTER" ) ? hit_dmg_npc : translation(),
                                   mon_name, body_part_name_accusative( bp ) );
 
     for( const mon_effect_data &eff : effects ) {

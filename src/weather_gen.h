@@ -69,7 +69,7 @@ class weather_generator
          * by the @ref map). You can use @ref map::getabs to get an absolute position from a
          * relative position (relative to the map you called getabs on).
          */
-        w_point get_weather( const tripoint_abs_ms &, const time_point &, unsigned,
+        w_point sample_weather( const tripoint_abs_ms &, const time_point &, unsigned,
                              bool randomize_wind = true,
                              const std::optional<regional_climate::normals> *known_climate = nullptr ) const;
         weather_type_id get_weather_conditions( const tripoint_abs_ms &, const time_point &,

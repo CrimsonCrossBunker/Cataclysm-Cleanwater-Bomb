@@ -412,7 +412,7 @@ TEST_CASE( "active_techniques_preserve_target_conditions_and_attack_costs",
                                       false, true ) );
     melee::clear_stats();
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_tech_condition_stun ) );
-    CHECK( melee::get_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( dude.get_moves() < 1000 );
     CHECK( dude.get_stamina() < stamina_before );
 }
@@ -482,7 +482,7 @@ TEST_CASE( "active_reach_techniques_validate_range_and_obstructions",
     SECTION( "clear_path" ) {
         melee::clear_stats();
         REQUIRE( ccb::domains::character::use_active_technique( dude,  target, jab ) );
-        CHECK( melee::get_stats().attack_count == 1 );
+        CHECK( melee::combat_stats().attack_count == 1 );
         CHECK( dude.get_moves() < 1000 );
     }
     CHECK_FALSE( dude.body_state().reach_attacking );
@@ -601,8 +601,8 @@ TEST_CASE( "active_technique_accuracy_bonus_modifies_the_attack_roll",
     melee::clear_stats();
 
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_active_accurate_strike ) );
-    CHECK( melee::get_stats().attack_count == 1 );
-    CHECK( melee::get_stats().hit_count == 1 );
+    CHECK( melee::combat_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().hit_count == 1 );
 }
 
 TEST_CASE( "active_technique_notifies_allied_npc_once_on_hit_or_miss",
@@ -631,8 +631,8 @@ TEST_CASE( "active_technique_notifies_allied_npc_once_on_hit_or_miss",
     melee::clear_stats();
 
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_active_strike ) );
-    CHECK( melee::get_stats().attack_count == 1 );
-    CHECK( melee::get_stats().hit_count == ( should_hit ? 1 : 0 ) );
+    CHECK( melee::combat_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().hit_count == ( should_hit ? 1 : 0 ) );
     CHECK( target.hit_by_player );
     CHECK( target.op_of_u.trust == 15 );
     CHECK( target.op_of_u.anger == 5 );
@@ -669,8 +669,8 @@ TEST_CASE( "active_technique_cooldown_tracks_execution_and_game_time",
 
     melee::clear_stats();
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
-    CHECK( melee::get_stats().attack_count == 1 );
-    CHECK( melee::get_stats().hit_count == 0 );
+    CHECK( melee::combat_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().hit_count == 0 );
     CHECK( ccb::domains::character::technique_cooldown_remaining( dude,  test_manual_cooldown_strike ) == 10_seconds );
     const int moves_after = dude.get_moves();
     CHECK_FALSE( ccb::domains::character::use_active_technique( dude,  target, test_manual_cooldown_strike ) );
@@ -1104,8 +1104,8 @@ TEST_CASE( "active_technique_cooldowns_commit_on_misses_but_not_rejected_attacks
     melee::clear_stats();
     const int hp_before = target.get_hp();
     REQUIRE( ccb::domains::character::use_active_technique( dude,  target, technique ) );
-    CHECK( melee::get_stats().attack_count == 1 );
-    CHECK( melee::get_stats().hit_count == 0 );
+    CHECK( melee::combat_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().hit_count == 0 );
     CHECK( target.get_hp() == hp_before );
     CHECK( dude.get_moves() < 1000 );
     CHECK( dude.progression().martial_arts_data->technique_cooldown_remaining( technique ) == 8_seconds );

@@ -555,7 +555,9 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
         p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
     if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -667,7 +669,9 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
         { "take_photo", _( "Take a photo" ), true },
         { "view_photos", view_label, has_photos },
     };
-    const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::camera", _( "What to do with camera?" ), std::move( cam_options ) ) );
     int choice = ( cam_ans && !cam_ans->cancelled && cam_ans->selected_index )

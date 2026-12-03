@@ -497,7 +497,9 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
     }
 
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -595,7 +597,9 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
     const std::string scan_title =
         _( "The device found these items have resonant properties.\nChoose one to scan." );
-    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::measure_resonance_select", scan_title, std::move( scan_options ) ) );
     const int choice = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )

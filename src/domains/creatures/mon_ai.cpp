@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "options.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -302,7 +303,8 @@ monster_attitude monster::attitude( const Character *u ) const
     if( u != nullptr && faction == monfaction_nether_player_hate &&
         !( ( u->world() != nullptr && u->world()->controls() != nullptr ) ?
            u->world()->controls()->controlled( *u ) : u->has_native_player_control() ) &&
-        get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
+        options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "PORTAL_STORM_IGNORE_NPC" ) ) {
         return MATT_FPASSIVE;
     }
 
@@ -483,8 +485,9 @@ void monster::make_pet( Character &actor )
         { "character", static_cast<const Character *>( &actor ) },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
-        "on_monster_tame", payload );
+    ccb::sim::scripting::domain_script_port(
+        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    .dispatch_native_hook( "on_monster_tame", payload );
 }
 
 void monster::add_msg_if_npc( const std::string &msg ) const

@@ -64,9 +64,9 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
 
     const int healthy_kcal = attacker.get_healthy_kcal();
     melee::clear_stats();
-    melee_statistic_data melee_stats = melee::get_stats();
+    melee_statistic_data melee_stats = melee::combat_stats();
     for( int i = 0; i < 10 && melee_stats.actual_crit_count < 100;
-         i++, melee_stats = melee::get_stats() ) {
+         i++, melee_stats = melee::combat_stats() ) {
         for( int j = 0; j < trials; j++ ) {
             ccb::domains::character::empty_skills( attacker );
             attacker.set_stamina( attacker.get_stamina_max() );
@@ -126,13 +126,13 @@ static void check_accuracy_dps( avatar &attacker, monster &defender, item &wpn1,
     clear_character( attacker );
     melee::clear_stats();
     double dps_wpn1 = weapon_dps_trials( attacker, defender, wpn1 );
-    const melee_statistic_data wpn1_stats = melee::get_stats();
+    const melee_statistic_data wpn1_stats = melee::combat_stats();
     melee::clear_stats();
     double dps_wpn2 = weapon_dps_trials( attacker, defender, wpn2 );
-    const melee_statistic_data wpn2_stats = melee::get_stats();
+    const melee_statistic_data wpn2_stats = melee::combat_stats();
     melee::clear_stats();
     double dps_wpn3 = weapon_dps_trials( attacker, defender, wpn3 );
-    const melee_statistic_data wpn3_stats = melee::get_stats();
+    const melee_statistic_data wpn3_stats = melee::combat_stats();
     REQUIRE( wpn1_stats.hit_count > 0 );
     REQUIRE( wpn2_stats.hit_count > 0 );
     REQUIRE( wpn3_stats.hit_count > 0 );

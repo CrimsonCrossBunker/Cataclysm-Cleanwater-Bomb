@@ -1,4 +1,5 @@
 #include <map>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <string>
 #include <unordered_map>
 #include <utility>

@@ -25,6 +25,8 @@
 #include "start_location.h"
 #include "translations.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
 
 namespace
@@ -40,7 +42,8 @@ constexpr int default_start_of_game_year = 1;
 
 int default_start_of_game_day()
 {
-    return 1 + get_option<int>( "SEASON_LENGTH" ) / 3 * 2;
+    return 1 + options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            "SEASON_LENGTH" ) / 3 * 2;
 }
 
 int default_start_of_cataclysm_day()
@@ -53,7 +56,8 @@ time_point scenario_start_time( const int hour, const int day, const season_type
                                 const int year )
 {
     return calendar::turn_zero + 1_hours * hour + 1_days * ( day - 1 ) +
-           1_days * get_option<int>( "SEASON_LENGTH" ) * season +
+           1_days * options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                   "SEASON_LENGTH" ) * season +
            calendar::year_length() * ( year - 1 );
 }
 } // namespace
@@ -310,7 +314,8 @@ void scenario::load( const JsonObject &jo, std::string_view )
 const scenario *scenario::generic()
 {
     const string_id<scenario> generic_scenario_id(
-        get_option<std::string>( "GENERIC_SCENARIO_ID" ) );
+        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "GENERIC_SCENARIO_ID" ) );
 
     std::vector<const scenario *> all;
     for( const scenario &scen : scenario::get_all() ) {
@@ -827,7 +832,8 @@ ret_val<void> scenario::can_afford( const scenario &current_scenario, const int 
 
 ret_val<void> scenario::can_pick() const
 {
-    const bool meta_progression = get_option<bool>( "META_PROGRESS" );
+    const bool meta_progression = options_manager::get_option<bool>( ( g != nullptr ?
+        g->runtime().options() : nullptr ),  "META_PROGRESS" );
     // if meta progression is disabled then skip this
     if( get_past_achievements().is_completed( achievement_achievement_arcade_mode ) ||
         ( !meta_progression && !has_hard_requirement() ) ) {

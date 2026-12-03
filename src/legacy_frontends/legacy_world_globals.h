@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "options.h"
+
 class achievements_tracker;
 class avatar;
 class Character;
@@ -64,6 +66,18 @@ const weather_manager &get_weather_const();
 global_variables &get_globals();
 zone_manager &get_zone_manager();
 mission_store &get_missions();
+options_manager &get_options();
+
+inline bool has_option( const std::string &name )
+{
+    return get_options().has_option( name );
+}
+
+template<typename T>
+inline T get_option( const std::string &name, bool convert = false )
+{
+    return get_options().get_option( name ).value_as<T>( convert );
+}
 std::unique_ptr<talker> get_talker_for( Creature &me );
 std::unique_ptr<talker> get_talker_for( Creature *me );
 std::unique_ptr<talker> get_talker_for( avatar &me );

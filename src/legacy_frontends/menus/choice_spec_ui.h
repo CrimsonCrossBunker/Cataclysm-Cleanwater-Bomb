@@ -44,12 +44,12 @@ protocol::CommandResult dispatch_interactive_command(
  * and re-invokes the SIM action.
  */
 template<typename Fn>
-auto run_with_interactive_choices( Fn &&fn ) -> decltype( fn() )
+auto run_with_interactive_choices( sim::WorldRuntime &rt, Fn &&fn ) -> decltype( fn() )
 {
     std::vector<protocol::ChoiceAnswer> answers;
     for( int step = 0; step < 32; ++step ) {
         sim::ChoiceSession session( answers );
-        const sim::ScopedChoiceSession bind( &session );
+        const sim::ScopedChoiceSession bind( rt, &session );
         if constexpr( std::is_void_v<decltype( fn() )> ) {
             fn();
             if( !session.has_pending_choice() ) {
@@ -69,7 +69,7 @@ auto run_with_interactive_choices( Fn &&fn ) -> decltype( fn() )
     }
     if constexpr( !std::is_void_v<decltype( fn() )> ) {
         sim::ChoiceSession session( answers );
-        const sim::ScopedChoiceSession bind( &session );
+        const sim::ScopedChoiceSession bind( rt, &session );
         return fn();
     }
 }

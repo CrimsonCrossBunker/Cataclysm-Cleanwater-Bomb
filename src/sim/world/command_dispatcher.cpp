@@ -38,7 +38,7 @@ protocol::CommandResult CommandDispatcher::dispatch( WorldRuntime &runtime,
             std::string( "No handler registered for command: " ) + cmd.kind_name() );
     }
     ChoiceSession choice_session( cmd.choices );
-    const ScopedChoiceSession bind_choices( &choice_session );
+    const ScopedChoiceSession bind_choices( runtime, &choice_session );
     protocol::CommandResult res = handlers_[idx]( runtime, log, cmd );
     if( std::optional<protocol::ChoiceSpec> pending = choice_session.take_pending_choice() ) {
         return protocol::CommandResult::need_choice( std::move( *pending ) );

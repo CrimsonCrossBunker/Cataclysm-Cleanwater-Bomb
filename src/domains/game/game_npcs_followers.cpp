@@ -310,7 +310,7 @@ void game::create_starting_npcs()
     //One random starting NPC mission
     tmp->add_new_mission( runtime().missions()->reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
-    ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn( *tmp, "starting" );
+    ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn( *tmp, "starting" );
 }
 npc *game::find_npc( character_id id )
 {
@@ -496,7 +496,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
             tmp->set_summon_time( lifespan.value() );
         }
         load_npcs();
-        ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn(
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
             *tmp, "summon" );
         return true;
     } else {
@@ -507,7 +507,8 @@ namespace
 {
 faction *forbidden_local_faction( Character &who, bool public_goods )
 {
-    if( !get_option<bool>( "FACTION_TERRITORY_CHECKS" ) ) {
+    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "FACTION_TERRITORY_CHECKS" ) ) {
         return nullptr;
     }
     overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
@@ -566,7 +567,8 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
 
     overmapbuffer &omb = *runtime().overmaps();
     const double spawn_time = omb.get_settings( sim_world().u.pos_abs_omt() ).npc_spawn_time *
-                              get_option<float>( "NPC_SPAWNTIME" ) / 4.0;
+                              options_manager::get_option<float>( g != nullptr ? g->runtime().options() : nullptr,
+                                  "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
         return;
     }
@@ -641,5 +643,5 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
             tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
     load_npcs();
-    ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn( *tmp, "random" );
+    ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn( *tmp, "random" );
 }

@@ -159,7 +159,8 @@ tripoint_abs_omt find_starting_omt(
 #else
     tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
 #endif
-    const bool select_starting_city = get_option<bool>( "SELECT_STARTING_CITY" );
+    const bool select_starting_city = options_manager::get_option<bool>( g != nullptr ?
+        g->runtime().options() : nullptr,  "SELECT_STARTING_CITY" );
     do {
 #ifdef MP_ENABLED
         if( !omtstart.is_invalid() ) {
@@ -284,7 +285,8 @@ void spawn_starting_monsters( game &gm, map &here, const start_location &start_l
     std::vector<std::pair<mongroup_id, float>> surround_groups =
         gm.runtime().scenario()->surround_groups();
     const bool surrounded_start_scenario = !surround_groups.empty();
-    const bool surrounded_start_options = get_option<bool>( "BLACK_ROAD" );
+    const bool surrounded_start_options = options_manager::get_option<bool>
+                                          ( g != nullptr ? g->runtime().options() : nullptr,  "BLACK_ROAD" );
     if( surrounded_start_options && !surrounded_start_scenario ) {
         surround_groups.emplace_back( GROUP_BLACK_ROAD, 70.0f );
     }
@@ -423,8 +425,8 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
 {
     ccb::sim::SimWorld &world = gm.sim_world();
     gm.bind_local_player_control();
-    if( ccb::sim::scripting::domain_script_port().is_enabled() ) {
-        ccb::sim::scripting::domain_script_port().on_world_ready( true );
+    if( ccb::sim::scripting::domain_script_port( &gm.runtime() ).is_enabled() ) {
+        ccb::sim::scripting::domain_script_port( &gm.runtime() ).on_world_ready( true );
     }
     gm.runtime().events()->send<event_type::game_start>( getVersionString() );
     gm.runtime().events()->send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
@@ -454,7 +456,8 @@ bool game::start_game()
     sim_world().new_game = true;
     start_calendar();
     sim_world().weather.nextweather = calendar::turn;
-    sim_world().safe_mode = get_option<bool>( "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
+    sim_world().safe_mode = options_manager::get_option<bool>( g != nullptr ? g->runtime().options() :
+        nullptr,  "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
     sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
     get_safemode().load_global();
 

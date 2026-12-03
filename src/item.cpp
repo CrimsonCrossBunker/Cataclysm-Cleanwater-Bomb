@@ -117,6 +117,7 @@
 #include "item_reload.h"
 
 
+#include "sim/world/world_runtime.h"
 static const itype_id itype_corpse( "corpse" );
 static const itype_id itype_corpse_generic_human( "corpse_generic_human" );
 static const itype_id itype_craft( "craft" );
@@ -158,7 +159,8 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
     if( has_flag( flag_CORPSE ) ) {
         runtime_state_.ensure_corpse_data().corpse = &type->source_monster.obj();
         if( !type->source_monster.is_null() && !type->source_monster->zombify_into.is_empty() &&
-            get_option<bool>( "ZOMBIFY_INTO_ENABLED" ) ) {
+            options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                               "ZOMBIFY_INTO_ENABLED" ) ) {
             set_var( "zombie_form", type->source_monster->zombify_into.c_str() );
         }
     }
@@ -401,7 +403,9 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
         result.set_var( "upgrade_time", upgrade_time );
     }
 
-    if( !mt->zombify_into.is_empty() && get_option<bool>( "ZOMBIFY_INTO_ENABLED" ) ) {
+    if( !mt->zombify_into.is_empty() &&
+        options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "ZOMBIFY_INTO_ENABLED" ) ) {
         result.set_var( "zombie_form", mt->zombify_into.c_str() );
     }
 

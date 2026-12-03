@@ -26,8 +26,9 @@ std::optional<int> query_indexed_option( const std::string &choice_id, const std
         const bool allow_cancel = true )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ),
-                                               allow_cancel ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ),
+                allow_cancel ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
         return std::nullopt;
     }
@@ -136,8 +137,9 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
         options.push_back( { std::to_string( i ), names[i], is_enabled } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_many(
-            "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::select_many(
+                "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
     if( !ans || ans->cancelled ) {
         return picked;
     }
@@ -241,8 +243,9 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         case NPC_CHAT_SENTENCE: {
             const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::text_input(
-                    "npctalk::yell_sentence", _( "Enter a sentence to yell" ) ) );
+                    g != nullptr ? &g->runtime() : nullptr,
+                    ccb::protocol::ChoiceSpec::text_input(
+                        "npctalk::yell_sentence", _( "Enter a sentence to yell" ) ) );
             if( res && !res->cancelled ) {
                 yell_msg = res->text_value;
             }
@@ -251,9 +254,10 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         }
         case NPC_CHAT_EMOTE: {
             const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::text_input(
-                    "npctalk::emote",
-                    _( "What do you want to emote?  (This will have no in-game effect!)" ) ) );
+                    g != nullptr ? &g->runtime() : nullptr,
+                    ccb::protocol::ChoiceSpec::text_input(
+                        "npctalk::emote",
+                        _( "What do you want to emote?  (This will have no in-game effect!)" ) ) );
             if( res && !res->cancelled ) {
                 emote_msg = res->text_value;
             }
@@ -283,8 +287,9 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
                 return;
             }
             const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::target_coord(
-                    "npctalk::move_to_pos", _( "Choose destination:" ) ) );
+                    g != nullptr ? &g->runtime() : nullptr,
+                    ccb::protocol::ChoiceSpec::target_coord(
+                        "npctalk::move_to_pos", _( "Choose destination:" ) ) );
             if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
                 return;
             }
@@ -387,7 +392,8 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
             abs_center.x(), abs_center.y(), abs_center.z()
         };
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            std::move( spec ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                std::move( spec ) );
         if( ans && !ans->cancelled && ans->target_coord ) {
             return here.get_bub( tripoint_abs_ms(
                 ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
@@ -402,7 +408,8 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
             origin.x(), origin.y(), origin.z()
         };
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            std::move( spec ) );
+                g != nullptr ? &g->runtime() : nullptr,
+                std::move( spec ) );
         if( ans && !ans->cancelled && ans->target_coord ) {
             return here.get_bub( tripoint_abs_ms(
                 ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
@@ -425,7 +432,8 @@ std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::str
         target_pos.x(), target_pos.y(), target_pos.z()
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        std::move( spec ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            std::move( spec ) );
     if( ans && !ans->cancelled && ans->target_coord ) {
         return tripoint_abs_omt( ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
     }
@@ -436,7 +444,8 @@ std::optional<std::string> prompt_set_string_var( const string_var_input_params 
 {
     const std::string prompt = !params.label.empty() ? params.label : params.description;
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
     if( !ans || ans->cancelled ) {
         return std::nullopt;
     }
@@ -501,8 +510,9 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
         options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
     }
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_many(
-            "npctalk::multipick_map_items", title, std::move( options ) ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::select_many(
+                "npctalk::multipick_map_items", title, std::move( options ) ) );
     if( ans && !ans->cancelled ) {
         for( const int idx : ans->selected_indices ) {
             if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {

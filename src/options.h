@@ -59,12 +59,16 @@ class options_manager
 
         std::map<std::string, std::string> post_json_verify; // NOLINT(cata-serialize)
 
-        friend options_manager &get_options();
-        options_manager();
-
         void addOptionToPage( const std::string &name, const std::string &page );
 
     public:
+        options_manager();
+        options_manager( const options_manager &other );
+        options_manager( options_manager &&other ) noexcept;
+        options_manager &operator=( const options_manager &other );
+        options_manager &operator=( options_manager &&other ) noexcept;
+        ~options_manager() = default;
+        void rebind_option_owners() noexcept;
         enum copt_hide_t {
             /** Don't hide this option */
             COPT_NO_HIDE,
@@ -203,6 +207,8 @@ class options_manager
 
                 template<typename T>
                 std::optional<T> _convert() const;
+
+                const options_manager *owner_ = nullptr; // NOLINT(cata-serialize)
         };
 
         using options_container = std::unordered_map<std::string, cOpt>;
@@ -229,7 +235,7 @@ class options_manager
         std::string migrateOptionValue( const std::string &name, const std::string &val ) const;
 
         // updates the caches in options_cache.h
-        static void update_options_cache();
+        void update_options_cache() const;
 
         /**
          * Returns a copy of the options in the "world default" page. The options have their
@@ -244,8 +250,25 @@ class options_manager
 
         /** Check if an option exists? */
         bool has_option( const std::string &name ) const;
+        static bool has_option( const options_manager *opts, const std::string &name ) {
+            return opts != nullptr && opts->has_option( name );
+        }
 
         cOpt &get_option( const std::string &name );
+        const cOpt &get_option( const std::string &name ) const;
+
+        template<typename T>
+        T get_option( const std::string &name, const bool convert = false ) const {
+            return get_option( name ).value_as<T>( convert );
+        }
+        template<typename T>
+        static T get_option( const options_manager *opts, const std::string &name,
+                             const bool convert = false, T fallback = T{} ) {
+            if( opts != nullptr && opts->has_option( name ) ) {
+                return opts->get_option( name ).value_as<T>( convert );
+            }
+            return fallback;
+        }
 
         //add hidden external option with value
         void add_external( const std::string &sNameIn, const std::string &sPageIn,
@@ -384,6 +407,7 @@ class options_manager
 
         /** Find page by id. */
         Page &find_page( const std::string &id );
+        const Page &find_page( const std::string &id ) const;
 
         /** Find group by id. */
         const Group &find_group( const std::string &id ) const;
@@ -514,18 +538,5 @@ extern std::map<std::string, cata_path> SOUNDPACKS;
 #if defined(__ANDROID__)
     bool android_get_default_setting( const char *settings_name, bool default_value );
 #endif
-
-options_manager &get_options();
-
-inline bool has_option( const std::string &name )
-{
-    return get_options().has_option( name );
-}
-
-template<typename T>
-inline T get_option( const std::string &name, bool convert = false )
-{
-    return get_options().get_option( name ).value_as<T>( convert );
-}
 
 #endif // CATA_SRC_OPTIONS_H

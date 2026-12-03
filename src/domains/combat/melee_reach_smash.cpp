@@ -430,7 +430,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                 if( allow_collateral ) {
                     proceed = *allow_collateral;
                 } else {
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                         ccb::protocol::ChoiceSpec::confirm(
                             "melee::reach_collateral",
                             _( "Your attack may cause accidental injury, continue?" ) ) );

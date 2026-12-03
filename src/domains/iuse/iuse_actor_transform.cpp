@@ -244,7 +244,8 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
         return true;
     }
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+            g != nullptr ? &g->runtime() : nullptr ),
         ccb::protocol::ChoiceSpec::integer_input( "iuse_actor::iuse_transform_timer", prompt_msg ) );
     if( !ans || ans->cancelled || !ans->int_value || *ans->int_value <= 0 ) {
         return false;

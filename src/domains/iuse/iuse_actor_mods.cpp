@@ -121,6 +121,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const fault_id fault_bionic_salvaged( "fault_bionic_salvaged" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -156,7 +158,9 @@ std::optional<int> saw_barrel_actor::use( Character *p, item &it, map *,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::saw_barrel", _( "Saw barrel of which weapon?" ),
                     std::move( opts ) ) );
@@ -239,7 +243,9 @@ std::optional<int> saw_stock_actor::use( Character *p, item &it, map *,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::saw_stock", _( "Saw stock of which weapon?" ),
                     std::move( opts ) ) );
@@ -338,7 +344,9 @@ std::optional<int> molle_attach_actor::use( Character *p, item &it,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::molle_attach", _( "Attach an item to the vest" ),
                     std::move( opts ) ) );
@@ -381,7 +389,9 @@ std::optional<int> molle_detach_actor::use( Character *p, item &it,
     for( size_t i = 0; i != items_attached.size(); ++i ) {
         options.push_back( { std::to_string( i ), items_attached[i]->tname(), true } );
     }
-    const ccb::protocol::ChoiceAnswer *const det_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const det_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::molle_detach", _( "Remove which accessory?" ), std::move( options ) ) );
     const int ret = ( det_ans && !det_ans->cancelled && det_ans->selected_index )
@@ -505,7 +515,9 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         for( size_t i = 0; i != mods.size(); ++i ) {
             mod_opts.push_back( { std::to_string( i ), mods[i]->tname(), true } );
         }
-        const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse_actor::detach_gunmod_pick", _( "Remove which modification?" ),
                 std::move( mod_opts ) ) );
@@ -523,12 +535,16 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         if( !confirmed ) {
             const std::string prompt_msg =
                 _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );
-            const ccb::protocol::ChoiceAnswer *const skill_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const skill_ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm( "iuse_actor::detach_gunmod_skill", prompt_msg ) );
             confirmed = skill_ans && !skill_ans->cancelled && skill_ans->confirmed;
         }
         if( confirmed ) {
-            const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active(
+            const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active( (
+                    p != nullptr &&
+                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                 ccb::protocol::ChoiceSpec::confirm(
                     "iuse_actor::detach_gunmod_confirm", _( "Remove modification?" ) ) );
             if( rm_ans && !rm_ans->cancelled && rm_ans->confirmed ) {
@@ -601,7 +617,9 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::modify_gunmods", _( "Modify which part" ), std::move( options ) ) );
     const int ret = ( mod_ans && !mod_ans->cancelled && mod_ans->selected_index )

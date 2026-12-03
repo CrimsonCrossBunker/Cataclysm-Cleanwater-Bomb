@@ -86,12 +86,6 @@ void options_manager::add_value( const std::string &lvar, const std::string &lva
     }
 }
 
-options_manager &get_options()
-{
-    static options_manager single_instance;
-    return single_instance;
-}
-
 options_manager::cOpt::cOpt()
 {
     sType = "VOID";
@@ -512,6 +506,7 @@ options_manager::cOpt &options_manager::get_option( const std::string &name )
         // May be a new option and an old world - import default from global options.
         cOpt &new_world_option = ( **world_options )[name];
         new_world_option = opt->second;
+        new_world_option.owner_ = this;
         return new_world_option;
     }
     return wopt->second;

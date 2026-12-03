@@ -327,22 +327,24 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
     if( ccb::domains::maps::partial_con_at( here,  p )->counter == 0 &&
         ( ( who.world() != nullptr ? &who == &who.world()->player() :
             ( g != nullptr && &who == &g->runtime().player() ) ) || owned_confirm.has_value() ) &&
-        get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
+        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
+                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 
-    auto deconstruct_query = [&]( const std::string & info ) {
-        bool ok = false;
-        if( owned_confirm.has_value() ) {
-            ok = *owned_confirm;
-        } else {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::confirm(
-                    "construction::deconstruct",
-                    string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
-            ok = ans != nullptr && ans->confirmed && !ans->cancelled;
-        }
-        cancel_construction = !ok;
-    };
+        auto deconstruct_query = [&]( const std::string & info ) {
+            bool ok = false;
+            if( owned_confirm.has_value() ) {
+                ok = *owned_confirm;
+            } else {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "construction::deconstruct",
+                        string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+                ok = ans != nullptr && ans->confirmed && !ans->cancelled;
+            }
+            cancel_construction = !ok;
+        };
 
         std::string tname;
         if( here.has_furn( p ) ) {
@@ -390,7 +392,8 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
             if( owned_confirm.has_value() ) {
                 proceed = *owned_confirm;
             } else {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
+                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
                     ccb::protocol::ChoiceSpec::confirm(
                         "construction::exhume",
                         _( "Would you really touch the sacred resting place of the dead?" ) ) );

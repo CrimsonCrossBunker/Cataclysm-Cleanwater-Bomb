@@ -1,4 +1,5 @@
 #include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <cctype>
 #include <climits>

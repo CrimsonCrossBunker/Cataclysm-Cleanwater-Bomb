@@ -253,10 +253,12 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( !allow_underwater && p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
+    if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse_actor::place_trap_pos", string_format( _( "Place %s where?" ), it.tname() ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
@@ -292,7 +294,9 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
-        const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::place_trap_bury", bury_msg ) );
         if( !bury_ans ) {
             return std::nullopt;
@@ -368,7 +372,9 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
         "iuse_actor::deploy_tent_dir",
         string_format( _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
     dir_spec.prompt_key = "relative_dir";
-    const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         std::move( dir_spec ) );
     if( !dir_ans || dir_ans->cancelled || !dir_ans->target_coord ) {
         return std::nullopt;

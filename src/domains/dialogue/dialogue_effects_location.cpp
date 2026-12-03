@@ -437,8 +437,8 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
             spec.suggested_target = ccb::protocol::world_coord{
                 center_abs.x(), center_abs.y(), center_abs.z()
             };
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                std::move( spec ) );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                    g != nullptr ? &g->runtime() : nullptr ),                 std::move( spec ) );
             if( ans && !ans->cancelled && ans->target_coord ) {
                 picked_abs = tripoint_abs_ms(
                     ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );

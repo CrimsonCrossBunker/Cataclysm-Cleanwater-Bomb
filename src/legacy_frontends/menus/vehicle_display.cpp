@@ -1,4 +1,5 @@
 #include "vehicle.h" // IWYU pragma: associated
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <algorithm>
 #include <cmath>

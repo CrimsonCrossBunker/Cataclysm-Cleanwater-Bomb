@@ -10,6 +10,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "game.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
@@ -33,7 +34,8 @@ std::optional<int> query_option_index( const std::string &choice_id, const std::
                                        std::vector<ccb::protocol::ChoiceOption> options )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
         return std::nullopt;
     }
@@ -83,7 +85,8 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
         origin_abs.x(), origin_abs.y(), origin_abs.z()
     };
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-        std::move( spec ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            std::move( spec ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return std::nullopt;
     }
@@ -416,11 +419,12 @@ void talk_function::goto_location( npc &p )
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::confirm(
-            "npctalk_funcs::goto_location_confirm",
-            string_format(
-                _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
-                to_string_approx( ETA ), tiles_to_travel ) ) );
+            g != nullptr ? &g->runtime() : nullptr,
+            ccb::protocol::ChoiceSpec::confirm(
+                "npctalk_funcs::goto_location_confirm",
+                string_format(
+                    _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
+                    to_string_approx( ETA ), tiles_to_travel ) ) );
     if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();

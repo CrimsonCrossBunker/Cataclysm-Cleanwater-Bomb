@@ -149,7 +149,8 @@ namespace
 
 void autopulp_or_butcher( Character &u )
 {
-    const std::string pulp_butcher = get_option<std::string>( "AUTO_PULP_BUTCHER" );
+    const std::string pulp_butcher = options_manager::get_option<std::string>
+                                     ( g != nullptr ? g->runtime().options() : nullptr,  "AUTO_PULP_BUTCHER" );
     if( pulp_butcher == "off" ) {
         return;
     }
@@ -424,7 +425,8 @@ void run_auto_forage( map &here, Character &who )
         direction::NORTH, direction::NORTHEAST, direction::EAST, direction::SOUTHEAST,
         direction::SOUTH, direction::SOUTHWEST, direction::WEST, direction::NORTHWEST
     };
-    const std::string forage_type = get_option<std::string>( "AUTO_FORAGING" );
+    const std::string forage_type = options_manager::get_option<std::string>
+                                    ( g != nullptr ? g->runtime().options() : nullptr,  "AUTO_FORAGING" );
     if( forage_type == "off" ) {
         return;
     }
@@ -457,7 +459,8 @@ void run_auto_forage( map &here, Character &who )
 
 void list_items_at_character( const game &gm, map &here, Character &who )
 {
-    if( !get_option<bool>( "NO_AUTO_PICKUP_ZONES_LIST_ITEMS" ) &&
+    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                            "NO_AUTO_PICKUP_ZONES_LIST_ITEMS" ) &&
         gm.check_zone( zone_type_NO_AUTO_PICKUP, who.pos_bub() ) ) {
         return;
     }
@@ -510,7 +513,8 @@ void list_items_at_character( const game &gm, map &here, Character &who )
             and_the_rest += counts[i];
         }
     }
-    if( get_option<bool>( "LOG_ITEMS_ON_THE_GROUND" ) ) {
+    if( options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                           "LOG_ITEMS_ON_THE_GROUND" ) ) {
         if( names.size() == 1 ) {
             who.add_msg_if_player( _( "You see here %s." ), names[0] );
         } else if( names.size() == 2 ) {
@@ -643,7 +647,9 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( &who == &sim_world().u && !quick && get_option<bool>( "AUTO_FEATURES" ) &&
+    if( &who == &sim_world().u && !quick &&
+        options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                           "AUTO_FEATURES" ) &&
         sim_world().mostseen == 0 && !who.is_mounted() ) {
         run_auto_forage( here, who );
         autopulp_or_butcher( who );
@@ -652,10 +658,15 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     const monster_visible_info *mvi = who.get_mon_visible_ptr();
-    if( &who == &sim_world().u && !quick && !who.is_mounted() && get_option<bool>( "AUTO_PICKUP" ) &&
+    if( &who == &sim_world().u && !quick && !who.is_mounted() &&
+        options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                                           "AUTO_PICKUP" ) &&
         !who.is_hauling() &&
-        ( !get_option<bool>( "AUTO_PICKUP_SAFEMODE" ) || !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
-        ( here.has_items( who.pos_bub() ) || get_option<bool>( "AUTO_PICKUP_ADJACENT" ) ) ) {
+        ( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                "AUTO_PICKUP_SAFEMODE" ) || !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
+        ( here.has_items( who.pos_bub() ) ||
+          options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+                  "AUTO_PICKUP_ADJACENT" ) ) ) {
         Pickup::autopickup( who.pos_bub() );
     }
     if( !lifetime || !apply_post_place_effects( *this, here, who, lifetime, quick, was_in_control_same_pos ) ) {

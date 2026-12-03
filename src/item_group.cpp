@@ -43,6 +43,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const fault_id fault_gun_dirt( "fault_gun_dirt" );
 static const fault_id fault_gun_unlubricated( "fault_gun_unlubricated" );
 
@@ -327,7 +329,8 @@ std::size_t Single_item_creator::create( ItemList &list,
                       modifier_count.first, modifier_count.second );
         }
     }
-    float spawn_rate = get_option<float>( "ITEM_SPAWNRATE" );
+    float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
+        nullptr ),  "ITEM_SPAWNRATE" );
     for( ; cnt > 0; cnt-- ) {
         if( type == S_ITEM ) {
             item itm = create_single_without_container( birthday, rec );
@@ -1043,7 +1046,8 @@ int Item_spawn_data::get_probability( bool skip_event_check ) const
     }
 
     // Item spawn is event-based, but option is disabled
-    std::string opt = get_option<std::string>( "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options()
+        : nullptr ),  "EVENT_SPAWNS" );
     if( opt != "items" && opt != "both" ) {
         return 0;
     }

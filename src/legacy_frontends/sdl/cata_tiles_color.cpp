@@ -1,5 +1,6 @@
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <cstddef>
 #include <cstdint>

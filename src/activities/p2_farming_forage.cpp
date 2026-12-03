@@ -148,7 +148,9 @@ void fertilize_terrain_growth_tile( map &here, Character &who, const ter_t &terr
                                     const character_action_guard &lifetime,
                                     const safe_reference<map> &context )
 {
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = ::options_manager::get_option<float>( (
+            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "CROP_GROWTH_SPEED" );
     const double survival_level = who.get_skill_level( skill_survival );
     const double fertilizer_quality = fertilizer->fertilizer_quality;
     const double reduction_pct = std::min(
@@ -243,8 +245,10 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
         return;
     }
     const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
-                                           mature_stage_idx );
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+        mature_stage_idx );
+    const float crop_growth_speed = ::options_manager::get_option<float>( (
+            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
+                nullptr ) ),  "CROP_GROWTH_SPEED" );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
                                             growth_multiplier );
     const time_duration distance_to_mature = mature_threshold - current_effective;

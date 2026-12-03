@@ -789,7 +789,9 @@ void ccb::domains::character::vitamins_mod( Character &char_self,  const std::ma
 
 int Character::vitamin_get( const vitamin_id &vit ) const
 {
-    if( get_option<bool>( "NO_VITAMINS" ) && vit->type() == vitamin_type::VITAMIN ) {
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+        vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
 
@@ -799,7 +801,9 @@ int Character::vitamin_get( const vitamin_id &vit ) const
 
 int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
 {
-    if( get_option<bool>( "NO_VITAMINS" ) && vit->type() == vitamin_type::VITAMIN ) {
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+        vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
 
@@ -814,7 +818,9 @@ int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
 
 void Character::reset_daily_vitamin( const vitamin_id &vit )
 {
-    if( get_option<bool>( "NO_VITAMINS" ) && vit->type() == vitamin_type::VITAMIN ) {
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
+                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+        vit->type() == vitamin_type::VITAMIN ) {
         return;
     }
 
@@ -833,9 +839,12 @@ void Character::vitamin_set( const vitamin_id &vit, int qty )
 float ccb::domains::character::metabolic_rate_base( const Character &char_self )
 {
     static const std::string hunger_rate_string( "PLAYER_HUNGER_RATE" );
-    float hunger_rate = get_option< float >( hunger_rate_string );
-    const float final_hunger_rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::METABOLISM,
-        hunger_rate );
+    float hunger_rate = options_manager::get_option<float>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        hunger_rate_string );
+    const float final_hunger_rate = char_self.enchantment_cache->modify_value(
+                                        enchant_vals::mod::METABOLISM,
+                                        hunger_rate );
     return std::clamp( final_hunger_rate, 0.0f, std::numeric_limits<float>::max() );
 }
 

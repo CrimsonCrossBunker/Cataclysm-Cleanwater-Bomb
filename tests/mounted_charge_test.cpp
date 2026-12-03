@@ -584,7 +584,7 @@ TEST_CASE( "mounted_charge_stops_at_heavy_monster", "[mounted][charge][activity]
 
     CHECK_FALSE( player.mind().activity );
     CHECK( player.pos_bub() == start + tripoint::east );
-    CHECK( melee::get_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( target.has_effect( effect_hit_by_player ) );
     ccb::domains::character::forced_dismount( player );
 }
@@ -616,8 +616,8 @@ TEST_CASE( "mounted_charge_uses_the_weapon_with_a_force_unarmed_style",
     REQUIRE( player.mind().activity );
     player.mind().activity.do_turn( player );
 
-    CHECK( melee::get_stats().attack_count == 1 );
-    CHECK( melee::get_stats().damage_amount > 20 );
+    CHECK( melee::combat_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().damage_amount > 20 );
     CHECK( target.get_hp() < 480 );
     CHECK_FALSE( player.used_weapon() );
     player.cancel_activity();
@@ -797,7 +797,7 @@ TEST_CASE( "mounted_charge_attacks_friendly_creature", "[mounted][charge][activi
     player.mind().activity.do_turn( player );
 
     CHECK( player.pos_bub() == start + tripoint::east );
-    CHECK( melee::get_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( pet.has_effect( effect_hit_by_player ) );
     CHECK( player.mind().activity );
     player.cancel_activity();
@@ -820,7 +820,7 @@ TEST_CASE( "mounted_charge_attacks_non_hostile_npc", "[mounted][charge][activity
     player.mind().activity.do_turn( player );
 
     CHECK( player.pos_bub() == start );
-    CHECK( melee::get_stats().attack_count == 1 );
+    CHECK( melee::combat_stats().attack_count == 1 );
     CHECK( target.is_enemy() );
     CHECK_FALSE( player.mind().activity );
     ccb::domains::character::forced_dismount( player );

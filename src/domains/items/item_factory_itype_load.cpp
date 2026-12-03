@@ -79,6 +79,8 @@
 #include "weighted_list.h"
 #include "item_core_internal.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 template <typename T> struct enum_traits;
 
 namespace
@@ -510,7 +512,8 @@ void load_itype_actions_materials_and_faults( itype &def, const JsonObject &jo,
     optional( jo, was_loaded, "chat_topics", def.chat_topics );
     optional( jo, was_loaded, "phase", def.phase, phase_id::SOLID );
     item_display_type default_display_type = item_display_type::DEFAULT;
-    if( get_option<bool>( "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
+    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                                           "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
         if( def.phase == phase_id::LIQUID && def.volume > 0_ml ) {
             default_display_type = item_display_type::BY_VOLUME;
         }

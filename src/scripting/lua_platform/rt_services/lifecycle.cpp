@@ -266,9 +266,9 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
         }
     }
     if( active_runtimes.empty() ) {
-        unmount_lua_script_hook_registry();
+        unmount_lua_script_hook_registry( g != nullptr ? &g->runtime() : nullptr );
     } else {
-        mount_lua_script_hook_registry();
+        mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }
 }
 

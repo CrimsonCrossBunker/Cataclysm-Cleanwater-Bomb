@@ -536,7 +536,9 @@ void ccb::domains::character::mod_base_height( Character &char_self,  int mod )
 
 std::string ccb::domains::character::height_string( const Character &char_self )
 {
-    const bool metric = get_option < std::string > ( "DISTANCE_UNITS" ) == "metric";
+    const bool metric = options_manager::get_option<std::string>( char_self.world() != nullptr ?
+        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        "DISTANCE_UNITS" ) == "metric";
 
     if( metric ) {
         std::string metric_string = _( "%d cm" );

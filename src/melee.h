@@ -26,7 +26,7 @@ namespace melee
 
 bool has_revivable_corpse( map &here, const tripoint_bub_ms &target );
 float melee_hit_range( float accuracy );
-melee_statistic_data get_stats();
+melee_statistic_data combat_stats();
 void clear_stats();
 int blocking_ability( const item &shield );
 extern melee_statistic_data melee_stats;

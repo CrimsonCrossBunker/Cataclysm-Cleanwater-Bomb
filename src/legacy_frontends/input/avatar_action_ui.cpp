@@ -137,7 +137,8 @@ std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint
                                       m.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, you.pos_bub( m ) ) &&
                                       m.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, you.pos_bub( m ) );
         choices.allow_swimming = already_swimming ||
-                                 menus::run_with_interactive_choices( [&]() {
+                                 menus::run_with_interactive_choices(
+        g->runtime(), [&]() {
                                      return ccb::domains::movement::confirm_water_affect_items_for( you );
                                  } );
         if( !choices.allow_swimming || !unchanged() ) {
@@ -209,7 +210,7 @@ void active_technique( avatar &you, map &m )
     }
     const matec_id technique = available[menu.ret];
     if( technique == tec_mounted_charge ) {
-        menus::run_with_interactive_choices( [&]() {
+        menus::run_with_interactive_choices( g->runtime(), [&]() {
             avatar_action::mounted_charge( you );
         } );
         return;
@@ -256,7 +257,8 @@ void active_technique( avatar &you, map &m )
     }
     std::optional<tripoint_bub_ms> target_pos;
     if( ccb::domains::character::active_technique_range( you, technique ) > 1 ) {
-        const target_handler::trajectory trajectory = menus::run_with_interactive_choices( [&]() {
+        const target_handler::trajectory trajectory = menus::run_with_interactive_choices(
+        g->runtime(), [&]() {
             return target_handler::mode_select_only(
                        you, ccb::domains::character::active_technique_range( you, technique ) );
         } );
@@ -277,7 +279,7 @@ void active_technique( avatar &you, map &m )
         return;
     }
     if( const monster *const creature = target->as_monster() ) {
-        const bool ok = menus::run_with_interactive_choices( [&]() {
+        const bool ok = menus::run_with_interactive_choices( g->runtime(), [&]() {
             return avatar_action::confirm_non_hostile_melee_attack( you, *creature );
         } );
         if( !ok ) {
@@ -346,7 +348,7 @@ void use_item_interactive( Character &you )
         add_msg( _( "Never mind." ) );
         return;
     }
-    menus::run_with_interactive_choices( [&]() {
+    menus::run_with_interactive_choices( g->runtime(), [&]() {
         avatar_action::use_item( you, loc );
     } );
 }
@@ -359,7 +361,7 @@ void plthrow_interactive( avatar &you )
         add_msg( _( "Never mind." ) );
         return;
     }
-    menus::run_with_interactive_choices( [&]() {
+    menus::run_with_interactive_choices( g->runtime(), [&]() {
         avatar_action::plthrow( you, loc );
     } );
 }

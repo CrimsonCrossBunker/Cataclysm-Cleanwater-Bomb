@@ -401,10 +401,12 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
                 }
             }
-            if( ccb::sim::scripting::domain_script_port().has_native_hook(
+            if( ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
+                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).has_native_hook(
                     "on_craft_result" ) ) {
                 for( item &craft_result : newits ) {
-                    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
+                    ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
+                            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
                     "on_craft_result", {
                         {
                             "character",
@@ -512,8 +514,9 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
     // Positive morale bonuses only happen on completion, to avoid the player repeatedly re-crafting to spam morale
     making.apply_positive_morale_mods( char_self );
 
-    ccb::sim::scripting::domain_script_port().invoke_recipe_completion_handler(
-        making.ident().str(), making.lua_platform_mod,
-        making.lua_platform_result_handler, char_self, batch_size );
+    ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
+            nullptr ) ).invoke_recipe_completion_handler(
+                making.ident().str(), making.lua_platform_mod,
+                making.lua_platform_result_handler, char_self, batch_size );
     return true;
 }

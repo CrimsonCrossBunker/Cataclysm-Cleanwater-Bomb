@@ -3,6 +3,9 @@
 #include <vector>
 
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/content_database.h"
+#include "sim/world/sim_config.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -168,28 +171,32 @@ int main()
 {
     using namespace ccb::sim::scripting;
 
+    ccb::sim::ContentDatabase content_db;
+    ccb::sim::SimConfig sim_cfg;
+    ccb::sim::WorldRuntime rt = ccb::sim::WorldRuntime::create_standalone( content_db, sim_cfg );
+
     // Default null port works with zero Lua linked.
-    assert( !domain_script_port().is_enabled() );
-    assert( !domain_script_port().has_native_hook( "on_character_try_move" ) );
-    assert( domain_script_port().dispatch_native_hook( "on_character_try_move", {
+    assert( !domain_script_port( &rt ).is_enabled() );
+    assert( !domain_script_port( &rt ).has_native_hook( "on_character_try_move" ) );
+    assert( domain_script_port( &rt ).dispatch_native_hook( "on_character_try_move", {
         { "id", DomainCallbackId{ "effect", "test" } },
         { "pt", DomainCallbackPoint{ "bub_ms", 1, 2, 0 } },
         { "n", std::int64_t{ 42 } }
     } ) );
-    assert( domain_script_port().collect_native_mapgen_factory_usages( { "a", "b" } ).empty() );
+    assert( domain_script_port( &rt ).collect_native_mapgen_factory_usages( { "a", "b" } ).empty() );
 
     // Mounting a custom L2 adapter intercepts calls cleanly.
     TestDomainScriptPort custom;
-    mount_domain_script_port( &custom );
-    assert( domain_script_port().is_enabled() );
-    assert( domain_script_port().has_native_hook( "on_character_try_move" ) );
-    assert( !domain_script_port().dispatch_native_hook( "on_character_try_move", {} ) );
+    mount_domain_script_port( rt, &custom );
+    assert( domain_script_port( &rt ).is_enabled() );
+    assert( domain_script_port( &rt ).has_native_hook( "on_character_try_move" ) );
+    assert( !domain_script_port( &rt ).dispatch_native_hook( "on_character_try_move", {} ) );
     assert( custom.dispatched_hooks.size() == 1 );
     assert( custom.dispatched_hooks.front() == "on_character_try_move" );
-    assert( domain_script_port().collect_native_mapgen_factory_usages( { "x" } ).size() == 1 );
+    assert( domain_script_port( &rt ).collect_native_mapgen_factory_usages( { "x" } ).size() == 1 );
 
     // Unmounting reverts to the null port.
-    mount_domain_script_port( nullptr );
-    assert( !domain_script_port().is_enabled() );
+    mount_domain_script_port( rt, nullptr );
+    assert( !domain_script_port( &rt ).is_enabled() );
     return 0;
 }

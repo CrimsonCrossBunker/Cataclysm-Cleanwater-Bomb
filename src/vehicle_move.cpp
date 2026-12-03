@@ -872,7 +872,9 @@ void ccb::domains::vehicles::kinematics::turn( vehicle &veh_self,  units::angle 
     if( deg == 0_degrees ) {
         return;
     }
-    if( veh_self.velocity < 0 && !::get_option<bool>( "REVERSE_STEERING" ) ) {
+    if( veh_self.velocity < 0 &&
+        !options_manager::get_option<bool>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                            ( g != nullptr ? g->runtime().options() : nullptr ),  "REVERSE_STEERING" ) ) {
         deg = -deg;
     }
     veh_self.last_turn = deg;

@@ -22,6 +22,8 @@
 #include "options.h"
 #include "ranged.h"
 #include "type_id.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 class avatar;
 class Creature;
@@ -94,7 +96,8 @@ class user_turn
         }
 
         int moves_elapsed() {
-            const float turn_duration = get_option<float>( "TURN_DURATION" );
+            const float turn_duration = options_manager::get_option<float>(
+                                            ( g != nullptr ? g->runtime().options() : nullptr ), "TURN_DURATION" );
             // Magic number 0.005 chosen due to option menu's 2 digit precision and
             // the option menu UI rounding <= 0.005 down to "0.00" in the display.
             // This conditional will catch values (e.g. 0.003) that the options menu
@@ -113,7 +116,8 @@ class user_turn
             std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             std::chrono::milliseconds elapsed_ms =
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - user_turn_start );
-            return elapsed_ms.count() > get_option<int>( "ANIMATION_DELAY" );
+            return elapsed_ms.count() > options_manager::get_option<int>(
+                       ( g != nullptr ? g->runtime().options() : nullptr ), "ANIMATION_DELAY" );
         }
 
         std::chrono::steady_clock::time_point last_blink_transition = std::chrono::steady_clock::now();
@@ -121,7 +125,8 @@ class user_turn
             std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             std::chrono::milliseconds elapsed_ms =
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - last_blink_transition );
-            if( elapsed_ms.count() > get_option<int>( "BLINK_SPEED" ) ) {
+            if( elapsed_ms.count() > options_manager::get_option<int>(
+                    ( g != nullptr ? g->runtime().options() : nullptr ), "BLINK_SPEED" ) ) {
                 last_blink_transition = now;
                 return true;
             }

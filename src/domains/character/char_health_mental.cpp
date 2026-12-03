@@ -458,8 +458,10 @@ int Character::get_effective_focus() const
     effective_focus = enchantment_cache->modify_value( enchant_vals::mod::LEARNING_FOCUS,
         effective_focus );
     effective_focus *= 1.0 + ( 0.01f * ( get_int() -
-                                         get_option<int>( "INT_BASED_LEARNING_BASE_VALUE" ) ) *
-                               get_option<int>( "INT_BASED_LEARNING_FOCUS_ADJUSTMENT" ) );
+                                         options_manager::get_option<int>( world() != nullptr ? world()->options() :
+                                             ( g != nullptr ? g->runtime().options() : nullptr ),  "INT_BASED_LEARNING_BASE_VALUE" ) ) *
+                               options_manager::get_option<int>( world() != nullptr ? world()->options() :
+                                   ( g != nullptr ? g->runtime().options() : nullptr ),  "INT_BASED_LEARNING_FOCUS_ADJUSTMENT" ) );
     return std::max( effective_focus, 1 );
 }
 

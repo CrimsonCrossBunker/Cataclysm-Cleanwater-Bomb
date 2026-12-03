@@ -396,7 +396,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         tmp->hurtall( dmg_lvl * 10, nullptr );
         tmp->add_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
         load_npcs();
-        ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn(
+        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
             *tmp, "cyborg" );
 
     } else {

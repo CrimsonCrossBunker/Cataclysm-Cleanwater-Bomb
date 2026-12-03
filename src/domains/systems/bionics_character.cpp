@@ -237,7 +237,9 @@ int ccb::domains::character::get_used_bionics_slots( const Character &char_self,
 std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( const Character &char_self,  const bionic_id &bioid )
 {
     std::map<bodypart_id, int> issues;
-    if( !get_option < bool >( "CBM_SLOTS_ENABLED" ) ) {
+    if( !options_manager::get_option<bool>( ( char_self.world() != nullptr ?
+            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                            "CBM_SLOTS_ENABLED" ) ) {
         return issues;
     }
     for( const std::pair<const string_id<body_part_type>, size_t> &elem : bioid->occupied_bodyparts ) {

@@ -62,7 +62,8 @@ void require_option_id( std::string_view id )
 
 sol::table option_snapshot( sol::state_view state, const std::string &id )
 {
-    options_manager::cOpt &entry = get_options().get_option( id );
+    options_manager *opts = g != nullptr ? g->runtime().options() : nullptr;
+    options_manager::cOpt &entry = opts->get_option( id );
     sol::table value = state.create_table();
     value["id"] = id;
     value["type"] = entry.getType();
@@ -220,24 +221,26 @@ void install_gameplay_options( sol::state &lua, sol::table &gameplay,
     "has", [require_read]( const std::string & id ) {
         require_read();
         require_option_id( id );
-        return get_options().has_option( id );
+        return options_manager::has_option( g != nullptr ? g->runtime().options() : nullptr, id );
     } );
     gameplay_options.set_function(
     "get_string", [require_read]( const std::string & id ) {
         require_read();
-        return ::get_option<std::string>( id );
+        return options_manager::get_option<std::string>(
+                   ( g != nullptr ? g->runtime().options() : nullptr ), id );
     } );
     gameplay_options.set_function(
     "get_number", [require_read]( const std::string & id ) {
         require_read();
-        return ::get_option<float>( id, true );
+        return options_manager::get_option<float>(
+                   ( g != nullptr ? g->runtime().options() : nullptr ), id, true );
     } );
     gameplay_options.set_function(
     "get", [require_read]( sol::this_state lua_state, const std::string & id ) {
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
-        if( !get_options().has_option( id ) ) {
+        if( !options_manager::has_option( g != nullptr ? g->runtime().options() : nullptr, id ) ) {
             return sol::make_object( state, sol::lua_nil );
         }
         return sol::make_object(
@@ -248,11 +251,12 @@ void install_gameplay_options( sol::state &lua, sol::table &gameplay,
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
-        if( !get_options().has_option( id ) ) {
+        options_manager *opts = g != nullptr ? g->runtime().options() : nullptr;
+        if( !options_manager::has_option( opts, id ) ) {
             return sol::make_object( state, sol::lua_nil );
         }
         return sol::make_object(
-                   state, get_options().get_option( id ).getValue() );
+                   state, opts->get_option( id ).getValue() );
     } );
     gameplay["options"] = std::move( gameplay_options );
 }

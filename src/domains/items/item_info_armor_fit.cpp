@@ -4,6 +4,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "options.h"
+#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const bodygraph_id bodygraph_full_body_iteminfo( "full_body_iteminfo" );
@@ -308,7 +310,8 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
 
     body_part_set covered_parts = ccb::domains::items::get_covered_body_parts( item_self );
     bool covers_anything = covered_parts.any();
-    const bool show_bodygraph = get_option<bool>( "ITEM_BODYGRAPH" ) &&
+    const bool show_bodygraph = options_manager::get_option<bool>( ( g != nullptr ?
+        g->runtime().options() : nullptr ),  "ITEM_BODYGRAPH" ) &&
                                 parts->test( iteminfo_parts::ARMOR_BODYGRAPH );
 
     // Filter displayed body parts to the viewing character's actual anatomy.

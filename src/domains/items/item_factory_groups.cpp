@@ -79,6 +79,8 @@
 #include "weighted_list.h"
 #include "item_core_internal.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const item_category_id item_category_veh_parts( "veh_parts" );
 
 template<typename T>
@@ -233,7 +235,7 @@ void itype::set_degradation_multiplier( float multiplier )
 {
     // TODO: remove condition once degradation is ready to be applied to all items
     if( count_by_charges() || category_force != item_category_veh_parts ||
-        !get_option<bool>( "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
+        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
         multiplier = 0.0f;
     }
     if( ( multiplier * damage_max_ ) <= 0.5f ) {

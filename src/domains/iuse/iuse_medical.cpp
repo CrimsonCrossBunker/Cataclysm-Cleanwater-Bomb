@@ -449,7 +449,9 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
+                p != nullptr &&
+                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
             ccb::protocol::ChoiceSpec::confirm( "iuse::poison", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
@@ -548,7 +550,9 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     bool vampire = false;
     units::temperature blood_temp = units::from_kelvin( -1.0f ); //kelvins
     const std::string draw_prompt = _( "Draw your own blood?" );
-    const ccb::protocol::ChoiceAnswer *const draw_ans = ccb::sim::ChoiceSession::query_active(
+    const ccb::protocol::ChoiceAnswer *const draw_ans = ccb::sim::ChoiceSession::query_active( (
+            p != nullptr &&
+            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::confirm( "iuse::vacutainer_draw_blood", draw_prompt ) );
     if( draw_ans && !draw_ans->cancelled && draw_ans->confirmed ) {
         p->add_msg_if_player( m_info, _( "You drew your own blood…" ) );

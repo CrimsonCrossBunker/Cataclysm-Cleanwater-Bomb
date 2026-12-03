@@ -27,7 +27,9 @@
 #include "char_validity_check.h"
 #include "debug.h"
 #include "filesystem.h"
+#include "game.h"
 #include "gamemode.h"
+#include "init.h"
 #include "json.h"
 #include "json_loader.h"
 #include "mod_manager.h"
@@ -40,6 +42,24 @@
 #include "string_formatter.h"
 #include "text_snippets.h"
 #include "translations.h"
+
+namespace
+{
+options_manager *resolve_world_options( options_manager *bound,
+                                        const ccb::sim::WorldRuntime *rt = nullptr ) noexcept
+{
+    if( bound != nullptr ) {
+        return bound;
+    }
+    if( rt != nullptr && rt->options() != nullptr ) {
+        return rt->options();
+    }
+    if( DynamicDataLoader::get_instance().options() != nullptr ) {
+        return DynamicDataLoader::get_instance().options();
+    }
+    return g != nullptr ? g->runtime().options() : nullptr;
+}
+} // namespace
 
 namespace
 {
@@ -130,7 +150,9 @@ WORLD::WORLD( mod_manager *mman )
     : mman_( mman )
 {
     world_name = get_next_valid_worldname();
-    WORLD_OPTIONS = get_options().get_world_defaults();
+    if( options_manager *const opts = resolve_world_options( options_ ) ) {
+        WORLD_OPTIONS = opts->get_world_defaults();
+    }
 
     world_saves.clear();
     if( mman_ != nullptr ) {
@@ -142,7 +164,9 @@ WORLD::WORLD( const std::string &name, mod_manager *mman )
     : mman_( mman )
 {
     world_name = name;
-    WORLD_OPTIONS = get_options().get_world_defaults();
+    if( options_manager *const opts = resolve_world_options( options_ ) ) {
+        WORLD_OPTIONS = opts->get_world_defaults();
+    }
 
     world_saves.clear();
     if( mman_ != nullptr ) {
@@ -171,11 +195,14 @@ worldfactory::~worldfactory() = default;
 
 WORLD *worldfactory::add_world( std::unique_ptr<WORLD> retworld )
 {
+    options_manager *const opts = resolve_world_options( options_, world() );
+    retworld->bind_options( opts );
     retworld->bind_mod_manager( &*mman );
     if( !retworld->save( &*mman ) ) {
         return nullptr;
     }
-    if( get_option<bool>( "WORLD_COMPRESSION2" ) ) {
+    if( opts != nullptr && opts->has_option( "WORLD_COMPRESSION2" ) &&
+        opts->get_option( "WORLD_COMPRESSION2" ).value_as<bool>() ) {
         cata_path dictionary_folder = PATH_INFO::compression_folder_path();
         cata_path maps_dict = dictionary_folder / "maps.dict";
         cata_path mmr_dict = dictionary_folder / "mmr.dict";
@@ -293,17 +320,19 @@ WORLD *worldfactory::make_new_world( special_game_type special_type )
 
 void worldfactory::set_active_world( WORLD *world )
 {
-    if( current_world != world ) {
-        get_options().restore_mod_world_options();
+    options_manager *const opts = resolve_world_options( options_, this->world() );
+    if( current_world != world && opts != nullptr ) {
+        opts->restore_mod_world_options();
     }
     current_world = world;
     if( ccb::sim::WorldRuntime *const rt = this->world() ) {
         rt->set_current_world( world );
     }
-    if( world ) {
-        get_options().set_world_options( &world->WORLD_OPTIONS );
-    } else {
-        get_options().set_world_options( nullptr );
+    if( world != nullptr && opts != nullptr ) {
+        world->bind_options( opts );
+        opts->set_world_options( &world->WORLD_OPTIONS );
+    } else if( opts != nullptr ) {
+        opts->set_world_options( nullptr );
     }
 }
 
@@ -397,8 +426,11 @@ void worldfactory::init()
         }
         mman->load_mods_list( all_worlds[worldname].get() );
 
+        all_worlds[worldname]->bind_options( resolve_world_options( options_, world() ) );
         if( !all_worlds[worldname]->load_options() ) {
-            all_worlds[worldname]->WORLD_OPTIONS = get_options().get_world_defaults();
+            if( options_manager *const opts = resolve_world_options( options_, world() ) ) {
+                all_worlds[worldname]->WORLD_OPTIONS = opts->get_world_defaults();
+            }
             all_worlds[worldname]->WORLD_OPTIONS["WORLD_END"].setValue( "delete" );
             save = true;
         }
@@ -432,7 +464,9 @@ void worldfactory::remove_world( const std::string &worldname )
     if( it != all_worlds.end() ) {
         WORLD *wptr = it->second.get();
         if( current_world == wptr ) {
-            get_options().set_world_options( nullptr );
+            if( options_manager *const opts = resolve_world_options( options_, world() ) ) {
+                opts->set_world_options( nullptr );
+            }
             current_world = nullptr;
             if( ccb::sim::WorldRuntime *const rt = world() ) {
                 rt->set_current_world( nullptr );
@@ -569,15 +603,18 @@ bool WORLD::load_timestamp()
 
 void WORLD::load_options( const JsonArray &options_json )
 {
-    options_manager &opts = get_options();
+    options_manager *const opts = resolve_world_options( options_ );
+    if( opts == nullptr ) {
+        return;
+    }
 
     for( JsonObject jo : options_json ) {
         jo.allow_omitted_members();
-        const std::string name = opts.migrateOptionName( jo.get_string( "name" ) );
-        const std::string value = opts.migrateOptionValue( jo.get_string( "name" ),
+        const std::string name = opts->migrateOptionName( jo.get_string( "name" ) );
+        const std::string value = opts->migrateOptionValue( jo.get_string( "name" ),
                                   jo.get_string( "value" ) );
 
-        if( opts.has_option( name ) && opts.get_option( name ).getPage() == "world_default" ) {
+        if( opts->has_option( name ) && opts->get_option( name ).getPage() == "world_default" ) {
             WORLD_OPTIONS[ name ].setValue( value );
         }
     }
@@ -585,7 +622,9 @@ void WORLD::load_options( const JsonArray &options_json )
 
 bool WORLD::load_options()
 {
-    WORLD_OPTIONS = get_options().get_world_defaults();
+    if( options_manager *const opts = resolve_world_options( options_ ) ) {
+        WORLD_OPTIONS = opts->get_world_defaults();
+    }
 
     const cata_path path = folder_path() / PATH_INFO::worldoptions();
     return read_from_file_optional_json( path, [this]( const JsonValue & jsin ) {
@@ -599,8 +638,12 @@ void load_world_option( const JsonObject &jo )
     if( arr.empty() ) {
         jo.throw_error_at( "options", "no options specified" );
     }
+    options_manager *const opts = resolve_world_options( nullptr );
+    if( opts == nullptr ) {
+        return;
+    }
     for( const std::string line : arr ) {
-        get_options().get_option( line ).setValue( "true" );
+        opts->get_option( line ).setValue( "true" );
     }
 }
 
@@ -613,11 +656,14 @@ void load_external_option( const JsonObject &jo )
         jo.allow_omitted_members();
         return;
     }
-    options_manager &opts = get_options();
-    if( !opts.has_option( name ) ) {
-        opts.add_external( name, "external_options", stype );
+    options_manager *const opts = resolve_world_options( nullptr );
+    if( opts == nullptr ) {
+        return;
     }
-    options_manager::cOpt &opt = opts.get_option( name );
+    if( !opts->has_option( name ) ) {
+        opts->add_external( name, "external_options", stype );
+    }
+    options_manager::cOpt &opt = opts->get_option( name );
     if( stype == "float" ) {
         opt.setValue( static_cast<float>( jo.get_float( "value" ) ) );
     } else if( stype == "int" ) {
@@ -629,7 +675,7 @@ void load_external_option( const JsonObject &jo )
     } else {
         jo.throw_error_at( "stype", "Unknown or unsupported stype for external option" );
     }
-    options_manager::update_options_cache();
+    opts->update_options_cache();
 }
 
 std::string worldfactory::get_world_name( const size_t index )

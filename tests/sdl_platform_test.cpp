@@ -1,6 +1,7 @@
 #if defined(TILES)
 
 #include <map>
+#include "legacy_frontends/legacy_world_globals.h"
 #include <sstream>
 #include <string>
 

@@ -128,7 +128,9 @@ std::string overheat_symbol( item const &it, unsigned int /* quantity */,
 std::string pre_asterisk( item const &it, unsigned int /* quantity */,
                           segment_bitset const &/* segments */ )
 {
-    if( it.is_favorite && get_option<std::string>( "ASTERISK_POSITION" ) == "prefix" ) {
+    if( it.is_favorite &&
+        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "ASTERISK_POSITION" ) == "prefix" ) {
         return _( "* " ); // Display asterisk for favorite items, before item's name
     }
     return {};
@@ -137,7 +139,8 @@ std::string pre_asterisk( item const &it, unsigned int /* quantity */,
 std::string durability( item const &it, unsigned int /* quantity */,
                         segment_bitset const &/* segments */ )
 {
-    const std::string item_health_option = get_option<std::string>( "ITEM_HEALTH" );
+    const std::string item_health_option = options_manager::get_option<std::string>( (
+            g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_HEALTH" );
     const bool show_bars = item_health_option == "both" || item_health_option == "bars";
     if( !it.is_null() &&
         ( it.damage() != 0 || ( it.degradation() > 0 && it.degradation() >= it.max_damage() / 5 ) ||
@@ -667,7 +670,9 @@ std::string sealed( item const &it, unsigned int /* quantity */,
 std::string post_asterisk( item const &it, unsigned int /* quantity */,
                            segment_bitset const &/* segments */ )
 {
-    if( it.is_favorite && get_option<std::string>( "ASTERISK_POSITION" ) == "suffix" ) {
+    if( it.is_favorite &&
+        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                "ASTERISK_POSITION" ) == "suffix" ) {
         return _( " *" );
     }
     return {};
