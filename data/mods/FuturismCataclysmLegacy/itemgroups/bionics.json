@@ -89,6 +89,23 @@
   },
   {
     "type": "item_group",
+    "id": "bionics_tech",
+    "subtype": "distribution",
+    "//": "Bionics used by technicians.",
+    "items": [
+      [ "bio_torsionratchet", 20 ],
+      [ "bio_fuel_cell_gasoline", 10 ],
+      [ "bio_memory", 20 ],
+      [ "bio_sunglasses", 20 ],
+      [ "bio_heatsink", 20 ],
+      [ "bio_watch", 20 ],
+      [ "bio_faraday", 20 ],
+      [ "bio_weight", 20 ],
+      [ "bio_soporific", 20 ]
+    ]
+  },
+  {
+    "type": "item_group",
     "id": "bionics_subs",
     "subtype": "distribution",
     "//": "Bionics dropped by substation mini-boss.",
