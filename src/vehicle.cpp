@@ -5569,20 +5569,28 @@ bool vehicle::can_stand_on_part( const int part_idx ) const
         vpi.has_flag( VPFLAG_OBSTACLE ) ) {
         return false;
     }
-    for( const int idx : parts_at_relative( vp.mount_pos3(), true ) ) {
+    for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
         if( idx == part_idx ) {
             continue;
         }
         const vehicle_part &other = parts[idx];
-        if( other.removed || other.is_fake || !other.is_available() ) {
+        if( other.removed || other.is_fake || !other.is_available() ||
+            other.mount_level != vp.mount_level ) {
             continue;
         }
         const vpart_info &opi = other.info();
-        // Keep seats as the passenger anchor, and never stand inside a wall or hood.
-        if( opi.has_flag( VPFLAG_BOARDABLE ) ||
-            ( opi.has_flag( VPFLAG_OBSTACLE ) &&
-              !( opi.has_flag( VPFLAG_OPENABLE ) && other.open &&
-                 !opi.has_flag( "ENGINE_HOOD" ) ) ) ) {
+        if( other.mount == vp.mount && opi.has_flag( VPFLAG_BOARDABLE ) ) {
+            return false;
+        }
+        if( !opi.has_flag( VPFLAG_OBSTACLE ) ||
+            ( opi.has_flag( VPFLAG_OPENABLE ) && other.open &&
+              !opi.has_flag( "ENGINE_HOOD" ) ) ) {
+            continue;
+        }
+        // A neighboring lid can cover this mount even when it has its own frame.
+        const point size = effective_sub_size( other );
+        if( 2 * std::abs( other.mount.x() - vp.mount.x() ) <= size.x &&
+            2 * std::abs( other.mount.y() - vp.mount.y() ) <= size.y ) {
             return false;
         }
     }
@@ -5719,6 +5727,8 @@ static bool is_openable_door_part( const vpart_info &vpi )
            !vpi.has_flag( "ENGINE_HOOD" );
 }
 
+static constexpr double subtile_walk_clearance = 0.125;
+
 int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world_dir,
                                         int &blocking_door_part ) const
 {
@@ -5779,13 +5789,12 @@ int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world
         int door_blocker = cand_closed_door ? idx : -1;
         double closest_t = cand_closed_door ? 1.0 : 1e9;
         for( int obs_idx = 0; obs_idx < static_cast<int>( parts.size() ); ++obs_idx ) {
-            if( obs_idx == from_part || obs_idx == idx ) {
+            if( obs_idx == idx ) {
                 continue;
             }
             const vehicle_part &ovp = parts[obs_idx];
             if( ovp.removed || ovp.is_fake || ovp.is_broken() ||
-                ovp.mount_level != from_vp.mount_level ||
-                ovp.mount == from_vp.mount || ovp.mount == cand.mount ) {
+                ovp.mount_level != from_vp.mount_level ) {
                 continue;
             }
             const vpart_info &ovpi = ovp.info();
@@ -5795,13 +5804,17 @@ int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world
             if( is_openable_door_part( ovpi ) && ovp.open ) {
                 continue;
             }
+            if( ovpi.has_flag( VPFLAG_BOARDABLE ) && !is_openable_door_part( ovpi ) &&
+                ( ovp.mount == from_vp.mount || ovp.mount == cand.mount ) ) {
+                continue;
+            }
             const double ox = static_cast<double>( ovp.mount.x() ) / scale;
             const double oy = static_cast<double>( ovp.mount.y() ) / scale;
             const point osz = effective_sub_size( ovp );
-            const double ohx = is_subtile() ? std::max( 0.04, osz.x / 16.0 ) : 0.45;
-            const double ohy = is_subtile() ? std::max( 0.04, osz.y / 16.0 ) : 0.45;
+            const double ohx = is_subtile() ? osz.x / 16.0 + subtile_walk_clearance : 0.45;
+            const double ohy = is_subtile() ? osz.y / 16.0 + subtile_walk_clearance : 0.45;
             double t_hit = 0.0;
-            if( segment_hits_subtile_box( fx, fy, sx, sy, ox, oy, ohx, ohy, t_hit ) ) {
+            if( segment_hits_subtile_box( fx, fy, sx, sy, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
                 if( is_openable_door_part( ovpi ) ) {
                     if( t_hit < closest_t ) {
                         closest_t = t_hit;
@@ -5859,16 +5872,12 @@ int vehicle::find_exit_door_or_blocker( int from_part, const point_rel_ms &world
     const double tx = fx + ulx * 1.4;
     const double ty = fy + uly * 1.4;
 
-    bool has_open_door_on_ray = false;
     int closest_closed_door = -1;
     double closest_closed_t = 1e9;
     bool hit_solid_wall = false;
     double solid_t = 1e9;
 
     for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
-        if( idx == from_part ) {
-            continue;
-        }
         const vehicle_part &vp = parts[idx];
         if( vp.removed || vp.is_fake || vp.is_broken() ||
             vp.mount_level != from_vp.mount_level ) {
@@ -5880,22 +5889,18 @@ int vehicle::find_exit_door_or_blocker( int from_part, const point_rel_ms &world
         if( !is_door && !is_wall ) {
             continue;
         }
-        // Only check barriers situated ahead along the exit ray from from_vp
-        const double ox = static_cast<double>( vp.mount.x() ) / scale;
-        const double oy = static_cast<double>( vp.mount.y() ) / scale;
-        const double along = ( ox - fx ) * ulx + ( oy - fy ) * uly;
-        if( along <= 0.05 ) {
+        if( is_door && vp.open ) {
             continue;
         }
+        const double ox = static_cast<double>( vp.mount.x() ) / scale;
+        const double oy = static_cast<double>( vp.mount.y() ) / scale;
         const point eff_sz = effective_sub_size( vp );
-        const double ohx = ( is_subtile() ? std::max( 0.06, eff_sz.x / 16.0 ) : 0.45 ) + 0.08;
-        const double ohy = ( is_subtile() ? std::max( 0.06, eff_sz.y / 16.0 ) : 0.45 ) + 0.08;
+        const double ohx = is_subtile() ? eff_sz.x / 16.0 + subtile_walk_clearance : 0.53;
+        const double ohy = is_subtile() ? eff_sz.y / 16.0 + subtile_walk_clearance : 0.53;
         double t_hit = 0.0;
-        if( segment_hits_subtile_box( fx, fy, tx, ty, ox, oy, ohx, ohy, t_hit ) ) {
+        if( segment_hits_subtile_box( fx, fy, tx, ty, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
             if( is_door ) {
-                if( vp.open ) {
-                    has_open_door_on_ray = true;
-                } else if( t_hit < closest_closed_t ) {
+                if( t_hit < closest_closed_t ) {
                     closest_closed_t = t_hit;
                     closest_closed_door = idx;
                 }
@@ -5907,11 +5912,8 @@ int vehicle::find_exit_door_or_blocker( int from_part, const point_rel_ms &world
             }
         }
     }
-    if( closest_closed_door >= 0 ) {
+    if( closest_closed_door >= 0 && closest_closed_t <= solid_t ) {
         return closest_closed_door;
-    }
-    if( has_open_door_on_ray ) {
-        return -1;
     }
     if( hit_solid_wall ) {
         blocked_solid = true;
@@ -5934,17 +5936,6 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
     const int target_level = target_tile.z() - origin_bub.z();
 
     const tripoint_rel_ms target_rel = target_tile - origin_bub;
-    bool target_has_door = false;
-    for( const vehicle_part &tp : parts ) {
-        if( !tp.removed && !tp.is_fake && tp.is_available() &&
-            tp.mount_level == target_level && tp.precalc[0] == target_rel ) {
-            const vpart_info &tvpi = tp.info();
-            if( is_openable_door_part( tvpi ) ) {
-                target_has_door = true;
-                break;
-            }
-        }
-    }
     int best_seat = -1;
     double best_score = -1e9;
     int best_door_blocker = -1;
@@ -5954,7 +5945,7 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
     for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
         const vehicle_part &cand = parts[idx];
         if( cand.removed || cand.is_fake || !cand.is_available() ||
-            cand.mount_level != target_level ) {
+            cand.mount_level != target_level || cand.precalc[0] != target_rel ) {
             continue;
         }
         const vpart_info &vpi = cand.info();
@@ -5970,16 +5961,10 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
         const double sx = static_cast<double>( cand.mount.x() ) / scale;
         const double sy = static_cast<double>( cand.mount.y() ) / scale;
         const double dist_from = std::hypot( sx - from_lx, sy - from_ly );
-        const bool same_world_tile = cand.precalc[0] == target_rel;
-        const double max_entry_dist = target_has_door ? 2.25 : 1.85;
-        if( !same_world_tile && dist_from > max_entry_dist ) {
-            continue;
-        }
 
         // Check perimeter door or wall between player outside and candidate seat
         int closed_door = cand_closed_door ? idx : -1;
         double closed_t = cand_closed_door ? 1.0 : 1e9;
-        bool open_door = false;
         bool solid_wall = false;
         for( int obs_idx = 0; obs_idx < static_cast<int>( parts.size() ); ++obs_idx ) {
             if( obs_idx == idx ) {
@@ -5987,7 +5972,7 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
             }
             const vehicle_part &ovp = parts[obs_idx];
             if( ovp.removed || ovp.is_fake || ovp.is_broken() ||
-                ovp.mount_level != target_level || ovp.mount == cand.mount ) {
+                ovp.mount_level != target_level ) {
                 continue;
             }
             const vpart_info &ovpi = ovp.info();
@@ -5996,17 +5981,18 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
             if( !is_door && !is_wall ) {
                 continue;
             }
+            if( is_door && ovp.open ) {
+                continue;
+            }
             const double ox = static_cast<double>( ovp.mount.x() ) / scale;
             const double oy = static_cast<double>( ovp.mount.y() ) / scale;
             const point oeff_sz = effective_sub_size( ovp );
-            const double ohx = ( is_subtile() ? std::max( 0.06, oeff_sz.x / 16.0 ) : 0.45 ) + 0.08;
-            const double ohy = ( is_subtile() ? std::max( 0.06, oeff_sz.y / 16.0 ) : 0.45 ) + 0.08;
+            const double ohx = is_subtile() ? oeff_sz.x / 16.0 + subtile_walk_clearance : 0.53;
+            const double ohy = is_subtile() ? oeff_sz.y / 16.0 + subtile_walk_clearance : 0.53;
             double t_hit = 0.0;
-            if( segment_hits_subtile_box( from_lx, from_ly, sx, sy, ox, oy, ohx, ohy, t_hit ) ) {
+            if( segment_hits_subtile_box( from_lx, from_ly, sx, sy, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
                 if( is_door ) {
-                    if( ovp.open ) {
-                        open_door = true;
-                    } else if( t_hit < closed_t ) {
+                    if( t_hit < closed_t ) {
                         closed_t = t_hit;
                         closed_door = obs_idx;
                     }
@@ -6015,19 +6001,19 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
                 }
             }
         }
-        if( solid_wall && !open_door ) {
+        if( solid_wall ) {
             best_was_solid = true;
             continue;
         }
         if( closed_door >= 0 ) {
-            const double door_score = ( same_world_tile ? 2.0 : 0.0 ) - dist_from;
+            const double door_score = -dist_from;
             if( best_door_blocker < 0 || door_score > best_door_score ) {
                 best_door_score = door_score;
                 best_door_blocker = closed_door;
             }
             continue;
         }
-        double score = ( same_world_tile ? 2.0 : 0.0 ) - dist_from;
+        double score = -dist_from;
         if( cand.has_flag( vp_flag::passenger_flag ) ) {
             score -= 0.8;
         }

@@ -513,6 +513,16 @@ The workshop's mass display includes occupants and cargo. EU mass in running
 order can include a 75 kg driver allowance, unlike curb/DIN mass.
 Existing saved vehicles retain their saved ballast.
 
+Road prototypes with `atlas_cabin_hvac` no longer also install the legacy
+`integrated_cooler`. The latter emits local cold-air fields and waste heat,
+which duplicated cabin cooling and added a second electronics-menu switch.
+Their existing `curb_mass` targets remain in force: ballast is calculated after
+the complete part list, so omitting the redundant 6 kg device increases the
+available chassis ballast by the same amount when below the target. Inherited
+engine/body variants receive that corrected part list too. Dedicated area
+coolers on vehicles without cabin HVAC, including refrigerated cargo areas,
+remain available. Existing saved vehicles retain their installed hardware.
+
 ## Small tubular frames
 
 `xlframe_narrow` uses a 5-by-1 subtile footprint for bicycles and scooters.
@@ -532,16 +542,27 @@ aligned with their wheels when scaled or turned, including diagonal headings.
 Bare, unobstructed structural frames also provide standing positions on subtile
 vehicles. Seats and aisles remain the preferred passenger anchors; removing a
 seat leaves its frame usable for interior movement and boarding. Walls, windows
-and engine hoods at the same mount prevent using that frame as a standing
+and engine hoods covering a frame prevent using it as a standing
 position. Standing occupants retain their exact mount while the vehicle moves,
 contribute to its mass and unboard when their support is removed. This applies
 to existing saves without changing frame IDs or adding `BOARDABLE` to frames.
 
-Vehicle parts are drawn by location layer, with all background pads in a layer
-before its foreground sprites. This prevents one side's legacy background pad
-from erasing the opposite side's foreground, for cardinal and diagonal headings.
-Live and remembered vehicles share this deferred drawing path; roofs remain above
-occupants.
+Subtile entry anchors belong to the requested map tile. Movement checks the
+whole segment, including both endpoints and one subtile of clearance around
+barriers. Closed doors still block when their mount is the passenger's current
+anchor or their center lies behind the movement direction; open doors do not
+cancel other walls on the same path. Door opening and lock checks remain in the
+normal movement interaction.
+
+Vehicle parts use location layers with semantic sublayers: interiors, hood/front
+trunk covers, obstacle doors, quarterpanels/walls/windows, then lights. Both rear
+quarterpanels therefore cover the luggage compartment and trunk door, headlights
+cover hoods, and side doors cover seats for cardinal and diagonal headings. The
+optional tileset `vehicle_z_order` overrides these defaults for the resolved
+sprite and inherits into `additional_tiles` unless that state supplies its own.
+All background pads in an effective layer draw before its foreground sprites.
+Live and remembered vehicles share this drawing policy; roofs remain above
+occupants. See `doc/TILESET.md` for the numeric layers and artwork lookup rules.
 
 ## Connected exhaust systems
 

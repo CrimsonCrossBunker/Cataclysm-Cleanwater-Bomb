@@ -490,7 +490,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -575,7 +574,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -676,7 +674,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -778,7 +775,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -879,7 +875,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -981,7 +976,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -1070,7 +1064,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -1171,7 +1164,6 @@
           "controls",
           "seatbelt",
           "atlas_cabin_hvac",
-          "integrated_cooler",
           "stereo",
           "dashboard",
           "vehicle_alarm",
@@ -2696,7 +2688,7 @@
       {
         "x": -24,
         "y": 0,
-        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "integrated_cooler", "roof" ]
+        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "roof" ]
       },
       { "x": -24, "y": 5, "parts": [ "hdframe#cross", "seat", "roof" ] },
       { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#vertical_right" ] },
@@ -2864,7 +2856,7 @@
       {
         "x": -18,
         "y": 0,
-        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "integrated_cooler", "roof", "shell_long_body" ]
+        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "roof", "shell_long_body" ]
       },
       { "x": -18, "y": 5, "parts": [ "hdframe#cross", "aisle#horizontal", "roof" ] },
       {
@@ -3049,7 +3041,7 @@
       {
         "x": -36,
         "y": 0,
-        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "integrated_cooler", "roof" ]
+        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "roof" ]
       },
       { "x": -36, "y": 5, "parts": [ "hdframe#cross", "seat", "roof" ] },
       { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#vertical_right" ] },
@@ -3249,7 +3241,7 @@
       {
         "x": -36,
         "y": 0,
-        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "integrated_cooler", "roof", "aisle_lights" ]
+        "parts": [ "hdframe#cross", "aisle#vertical", "mountable_heater", "roof", "aisle_lights" ]
       },
       { "x": -36, "y": 5, "parts": [ "hdframe#cross", "bed", "roof" ] },
       {
@@ -3739,7 +3731,7 @@
       {
         "x": -18,
         "y": 0,
-        "parts": [ "hdframe#cross", "hdroof", "hdboard#vertical_right", "integrated_heater_small", "integrated_cooler", "plating_steel" ]
+        "parts": [ "hdframe#cross", "hdroof", "hdboard#vertical_right", "integrated_heater_small", "plating_steel" ]
       },
       { "x": -18, "y": 5, "parts": [ "hdframe#cross", "metal_bench", "hdroof", "seatbelt", "aisle_lights" ] },
       { "x": -18, "y": 7, "parts": [ "frame_narrow#vertical", "hdboard#vertical_right", "plating_steel" ] },
