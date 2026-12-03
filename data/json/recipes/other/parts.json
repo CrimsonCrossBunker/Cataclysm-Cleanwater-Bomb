@@ -340,7 +340,7 @@
     "copy-from": "sheet_metal_small",
     "extend": { "proficiencies": [ { "proficiency": "prof_tempering" } ] },
     "components": [ [ [ "mc_steel_chunk", 1 ] ] ],
-    "tools": [ [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
+    "tools": [ [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ]
   },
   {
     "result": "xlframe",

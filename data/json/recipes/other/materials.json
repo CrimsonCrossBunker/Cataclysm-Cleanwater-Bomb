@@ -1120,7 +1120,7 @@
     "tools": [
       [ [ "fire", -1 ], [ "hotplate", 2 ] ],
       [ [ "water", 1 ], [ "water_clean", 1 ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "metalworking_tongs", -1 ], [ "metalworking_tongs_bronze", -1 ] ]
     ],
     "components": [ [ [ "mc_steel_chunk", 1 ] ] ],
