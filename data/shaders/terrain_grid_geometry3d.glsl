@@ -6,6 +6,7 @@ struct terrain_grid_vertex_data {
     vec2 uv;
     vec3 normal;
     float kind; // 1 = top material table, 2 = soil cliff
+    float flags;
 };
 
 terrain_grid_vertex_data decode_terrain_grid_vertex( int vertex_index )
@@ -49,6 +50,7 @@ terrain_grid_vertex_data decode_terrain_grid_vertex( int vertex_index )
 
     terrain_grid_vertex_data result;
     result.kind = side ? 2.0 : 1.0;
+    result.flags = 0.0;
     if( !side ) {
         result.world = vec3( world_xy,
                              height_mapping.z + terrain_tile_corner_height( tile, world_xy ) );
@@ -58,6 +60,7 @@ terrain_grid_vertex_data decode_terrain_grid_vertex( int vertex_index )
     }
 
     ivec2 step = directions[direction];
+    result.flags = texelFetch( grid_material_tex, ivec2( tile.x * 4 + 2, tile.y ), 0 ).x;
     ivec2 neighbour_tile = tile + step;
     float top_z = terrain_tile_corner_height( tile, world_xy );
     float neighbour_z = terrain_tile_corner_height( neighbour_tile, world_xy );

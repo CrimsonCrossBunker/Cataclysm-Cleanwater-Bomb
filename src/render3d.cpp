@@ -149,6 +149,7 @@ constexpr size_t TERRAIN_GRID_MATERIAL_BYTES = TERRAIN_HEIGHT_SAMPLE_COUNT *
 constexpr float TERRAIN_CLIFF_HEIGHT_DIFF = 0.75f;
 constexpr float TERRAIN_CLIFF_EPSILON = 0.001f;
 constexpr int WATER_FLAG = 1 << 14;
+constexpr int SHADOW_ONLY_FLAG = 1 << 15;
 
 struct terrain_height_state {
     bool enabled = false;
@@ -872,6 +873,9 @@ std::vector<std::pair<tripoint_bub_ms, bool>> g_game_cursors;
 // Instance emission needs the undeformed level as well as the displaced world Z.
 // Gather sets this around each tile; NaN means the emitted Z is already logical.
 float g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
+// Z-display modes hide upper levels only from color/camera depth. Their actual
+// roofs, walls and objects must remain in the sun-shadow caster set.
+bool g_shadow_only_gather = false;
 
 float sample_terrain_height( const float x, const float y )
 {
@@ -3518,6 +3522,9 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
     float *out = g_terrain_grid.materials.data() +
                  static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
+    const int material_flags = static_cast<int>( out[8] + 0.5f );
+    out[8] = static_cast<float>( g_shadow_only_gather ? material_flags | SHADOW_ONLY_FLAG :
+                                 material_flags & ~SHADOW_ONLY_FLAG );
     const float flat = grade ? terrain_grade_height_offset( *grade ) :
                        terrain_flat_height_at_grid( x, y );
     out[12] = std::isfinite( flat ) ? flat : 0.0f;
@@ -3695,7 +3702,6 @@ struct instance_sink {
 constexpr int CREATURE_HOSTILE_FLAG = 1 << 11;
 constexpr int CREATURE_NEUTRAL_FLAG = 1 << 12;
 constexpr int CREATURE_FRIENDLY_FLAG = 1 << 13;
-constexpr int SHADOW_ONLY_FLAG = 1 << 15;
 constexpr int SUN_TRANSPARENT_FLAG = 1 << 16;
 constexpr int SUN_PORTAL_FLAG = 1 << 17;
 constexpr int TERRAIN_HEIGHT_FLAG = 1 << 18;
@@ -3766,7 +3772,7 @@ void push_instance( instance_sink out, const float dx, const float dy,
                    ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
                    ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
                    static_cast<float>( creature_relation ) + ( water ? WATER_FLAG : 0 ) +
-                   ( shadow_only ? SHADOW_ONLY_FLAG : 0 );
+                   ( shadow_only || g_shadow_only_gather ? SHADOW_ONLY_FLAG : 0 );
     out.data[15] = pad_value >= 0.0f ? pad_value
                    : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
     out.data[16] = emission[0];
@@ -4330,6 +4336,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                       const view_frustum &frustum, const view_frustum *caster_frustum )
 {
     map &here = get_map();
+    g_shadow_only_gather = false;
     g_terrain_grid.clear();
     sprite_lookup_3d cliff_layers;
     lookup_sprite_layers_3d( tiles, "t_soil", TILE_CATEGORY::TERRAIN, center,
@@ -4679,7 +4686,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // render every z-level: per-level rules (seen-only below, roof mode above,
     // open air skipped) keep the cost proportional to what actually exists
     const int zmin = here.min_z();
-    const int zmax = g_same_level_only ? cz : here.max_z();
+    const int zmax = here.max_z();
 
     // dollhouse cutout: a column whose view-level tile is seen, indoors and
     // walkable gets a translucent roof, so interiors show from inside. limited
@@ -5213,6 +5220,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     };
 
     for( int zlev = zmin; zlev <= zmax; ++zlev ) {
+        g_shadow_only_gather = g_same_level_only && zlev > cz;
         const int dz = zlev - cz;
         float wz = dz * LEVEL_HEIGHT;
         const level_cache &cache = here.get_cache_ref( zlev );
@@ -7141,6 +7149,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                           std::to_string( resolved ) + " ids=" + resolved_ids );
         }
     };
+    g_shadow_only_gather = false;
 
     // Creatures live in the tracker, not the map. Visit their actual occupied
     // positions instead of scanning every tile (and every active NPC per empty
@@ -7188,6 +7197,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     } );
     g_profile.creature_positions += creature_positions.size();
     for( const tripoint_bub_ms &p : creature_positions ) {
+        g_shadow_only_gather = g_same_level_only && p.z() > cz;
         if( count >= MAX_DRAW_INSTANCES ) {
             return count;
         }
@@ -7217,6 +7227,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         push_entity( *critter, p, static_cast<float>( p.x() - center.x() ),
                      static_cast<float>( p.y() - center.y() ), wz, tone );
     }
+    g_shadow_only_gather = false;
 
     if( distant_terrain_enabled() ) {
         const bool far_profile = profiling_enabled();
@@ -7228,8 +7239,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         // keeps the original single-level far pass. These are absolute Z levels:
         // distant ground must not move with the loaded map's vertical origin.
         const int far_z_min = upos.z() >= 0 ? 0 : std::min( cz, 0 );
-        const int far_z_max = g_same_level_only ? cz :
-                              ( upos.z() >= 0 ? OVERMAP_HEIGHT : far_z_min );
+        const int far_z_max = upos.z() >= 0 ? OVERMAP_HEIGHT : far_z_min;
         const tripoint_abs_ms center_abs = here.get_abs( center );
         const tripoint_abs_sm center_sm = project_to<coords::sm>( center_abs );
         static uint64_t far_frame = 0;
@@ -7421,6 +7431,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 const distant_terrain_snapshot *ground_snapshot = far_z_min <= 0 ?
                         snapshot_for( tripoint_abs_sm( column_pos.x(), column_pos.y(), 0 ) ) : nullptr;
                 for( int zlev = far_z_min; zlev <= far_z_max; ++zlev ) {
+                    g_shadow_only_gather = g_same_level_only && zlev > cz;
                     if( count >= MAX_DRAW_INSTANCES ) {
                         return count;
                     }
@@ -7624,6 +7635,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 
     // World-space north compass: a waist-height northern arc and a camera-facing
     // N at negative map y. Orbiting the camera never changes their orientation.
+    g_shadow_only_gather = false;
     g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
     if( upos.z() == center.z() && g_ctx.compass_tex && count + 2 <= MAX_DRAW_INSTANCES ) {
         const float pcx = static_cast<float>( upos.x() - center.x() ) + 0.5f;
@@ -8395,12 +8407,12 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     static_assert( sizeof( frag_uniforms ) == 34 * 16, "terrain3d fragment UBO must match std140" );
     frag_uniforms frag_ub{};
     const tripoint_bub_ms upos = get_avatar().pos_bub();
-    const float player_gz = ( upos.z() - center.z() ) * LEVEL_HEIGHT +
-                            terrain_height_offset( here, upos );
+    const float player_logical_z = ( upos.z() - center.z() ) * LEVEL_HEIGHT;
+    const float player_gz = player_logical_z + terrain_height_offset( here, upos );
     frag_ub.eye_pos = { eye.x, eye.y, eye.z, 0.0f };
     frag_ub.player_pos = { ( upos.x() - center.x() ) + 0.5f,
                            ( upos.y() - center.y() ) + 0.5f,
-                           player_gz + 1.0f, 0.0f
+                           player_gz + 1.0f, player_logical_z
                          };
     frag_ub.cam_right = { g_basis_r.x, g_basis_r.y, g_basis_r.z, 0.0f };
     frag_ub.cam_up = { g_basis_u.x, g_basis_u.y, g_basis_u.z, 0.0f };

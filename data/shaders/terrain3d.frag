@@ -20,7 +20,7 @@ layout(set = 2, binding = 6) uniform sampler2D cliff_tex;
 
 layout(set = 3, binding = 0) uniform FragUBO {
     vec4 eye_pos;      // xyz = camera position (scene coords)
-    vec4 player_pos;   // xyz = player position (scene coords)
+    vec4 player_pos;   // xyz = player position (scene coords), w = undeformed logical level Z
     vec4 cam_right;    // xyz = camera right basis (screen-horizontal)
     vec4 cam_up;       // xyz = camera up basis (screen-vertical)
     vec4 mask_params;  // x = inner radius along cam_right, y = inner radius along
@@ -267,7 +267,7 @@ void main()
     if( v_grid > 1.5 ) {
         instance_uv = mix( cliff_uv.xy, cliff_uv.zw, fract( v_uv ) );
         instance_color = cliff_tint;
-        flags = cliff_params.x > 0.5 ? 3 : 2;
+        flags = ( cliff_params.x > 0.5 ? 3 : 2 ) | ( int( v_flags + 0.5 ) & 32768 );
         instance_emission = vec4( 0.0 );
     } else if( v_grid > 0.5 ) {
         ivec2 tile = ivec2( floor( v_world.xy - grid_mapping.xy ) );
@@ -296,7 +296,14 @@ void main()
         discard;
     }
     const bool same_level_wall = ( flags & 1024 ) != 0;
-    const bool mask_candidate = mask_params.w > 0.5 && !same_level_wall &&
+    // Natural terrain at another display altitude is still surrounding road,
+    // not a roof between the camera and the player. Keep upper-level floors,
+    // cliff faces and ordinary objects eligible for both occlusion masks.
+    const bool terrain_surface = ( v_grid > 0.5 && v_grid < 1.5 ) ||
+                                 ( flags & 262144 ) != 0;
+    const bool natural_ground_top = terrain_surface && v_normal.z > 0.5 &&
+                                    abs( v_tile.z - player_pos.w ) < 0.01;
+    const bool mask_candidate = mask_params.w > 0.5 && !same_level_wall && !natural_ground_top &&
                                 v_world.z > mask_params.z + 0.15;
     // Most fragments do not use screen-door transparency. Avoid evaluating a
     // sine hash unless this fragment can actually enter a dithered branch.

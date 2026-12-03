@@ -34,7 +34,7 @@ void main()
     vec3 world = vertex.world;
     v_color = vec4( 1.0 );
     v_uv = vertex.uv;
-    v_flags = 0.0;
+    v_flags = vertex.flags;
     v_normal = vertex.normal;
     v_world = world;
     v_wrap = 0.0;
