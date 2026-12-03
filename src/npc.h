@@ -37,8 +37,10 @@
 #include "npc_autonomy.h"
 #include "npc_opinion.h"
 #include "pimpl.h"
+#include "player_control.h"
 #include "point.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "translation.h"
@@ -1191,10 +1193,15 @@ class npc : public Character
         void use_painkiller();
         void activate_item( item &it );
         bool has_identified( const itype_id &id ) const override {
-            return !ccb::domains::character::is_player_controlled( *this ) || Character::has_identified( id );
+            if( world() != nullptr && world()->controls() != nullptr ?
+                world()->controls()->controlled( *this ) : has_native_player_control() ) {
+                return Character::has_identified( id );
+            }
+            return true;
         }
         void identify( const item &book ) override {
-            if( ccb::domains::character::is_player_controlled( *this ) ) {
+            if( world() != nullptr && world()->controls() != nullptr ?
+                world()->controls()->controlled( *this ) : has_native_player_control() ) {
                 Character::identify( book );
             }
         }

@@ -545,7 +545,7 @@ void process_character_turn_tasks( Character &actor )
 {
     const time_point now = calendar::turn;
     const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
-    if( actor_alive && actor.capabilities().requires_prompts && g ) {
+    if( actor_alive && actor.script_actor_kind() == "avatar" && g ) {
         process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *g ), actor, now );
     }
 }

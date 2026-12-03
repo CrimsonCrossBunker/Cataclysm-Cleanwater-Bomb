@@ -20,6 +20,7 @@
 #include "action.h"
 #include "activity_tracker.h"
 #include "addiction.h"
+#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -172,7 +173,9 @@ void ccb::domains::character::react_to_felt_pain( Character &char_self,  int int
     if( intensity <= 0 ) {
         return;
     }
-    if( uistate.distraction_pain && char_self.capabilities().requires_prompts && intensity >= 2 ) {
+    if( uistate.distraction_pain && g != nullptr &&
+        &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() &&
+        intensity >= 2 ) {
         g->cancel_activity_or_ignore_query( distraction_type::pain, _( "Ouch, something hurts!" ) );
     }
     // Only a large pain burst will actually wake people while sleeping.
@@ -316,7 +319,8 @@ void Character::conduct_blood_analysis()
         colors.emplace_back( elem.first->get_rating() == m_good ? c_green : c_red );
     }
 
-    if( !capabilities().requires_prompts ) {
+    if( g == nullptr ||
+        this != &( world() != nullptr ? world() : &g->runtime() )->u() ) {
         // A controlled body reports to its owner without opening a modal on
         // the host. The player's message log keeps the full result readable.
         add_msg_if_player( m_info, _( "Blood Test Results" ) );

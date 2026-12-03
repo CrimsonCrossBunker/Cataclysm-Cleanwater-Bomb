@@ -3,6 +3,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
+#include "game.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -335,7 +337,7 @@ void item_pocket::casings_handle( const std::function<bool( item & )> &func )
 
 void item_pocket::handle_liquid_or_spill( Character &guy, const item *avoid )
 {
-    if( !guy.capabilities().requires_prompts ) {
+    if( &guy != &( guy.world() != nullptr ? *guy.world() : g->runtime() ).player() ) {
         spill_contents( guy.pos_bub() );
         return;
     }

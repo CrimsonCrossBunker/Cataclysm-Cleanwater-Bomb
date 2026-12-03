@@ -166,7 +166,8 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = target_map( who );
 
-    if( !who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who != &who.world()->u() :
+        ( g == nullptr || &who != &g->runtime().u() ) ) {
         debugmsg( "ACT_AIM not implemented for NPCs" );
         aborted = true;
         act.moves_left = 0;

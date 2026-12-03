@@ -6,6 +6,7 @@
 
 #include "activities/activity_host_context.h"
 #include "activity_actor.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "cached_options.h"
 #include "cata_scope_helpers.h"
@@ -223,7 +224,9 @@ class vehicle_heating_activity_actor : public activity_actor
             if( heated ) {
                 act.moves_left = 1;
                 who.set_moves( 0 );
-                if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+                if( g != nullptr &&
+                    &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                    !cata_mp::is_client_mode() ) {
                     local_liquids( who );
                 }
             } else if( !resolve( who ) ) {
@@ -292,7 +295,9 @@ class vehicle_heating_activity_actor : public activity_actor
             }
             if( pending.empty() ) {
                 act.set_to_null();
-            } else if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+            } else if( g != nullptr &&
+                       &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                       !cata_mp::is_client_mode() ) {
                 local_liquids( who );
             }
         }

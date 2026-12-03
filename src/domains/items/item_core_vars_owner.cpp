@@ -115,6 +115,7 @@
 #include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
+#include "player_control.h"
 
 
 static const material_id material_wool( "wool" );
@@ -600,7 +601,9 @@ void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &
     if( item_self.runtime_state().owner.is_null() ) {
         item_self.set_owner( c );
     } else {
-        if( !item_self.is_owned_by( c ) && c.capabilities().requires_prompts ) {
+        if( !item_self.is_owned_by( c ) && ( c.world() != nullptr &&
+                                             c.world()->controls() != nullptr ? c.world()->controls()->controlled( c ) :
+                                             c.has_native_player_control() ) ) {
             const std::vector<Creature *> candidates = g->get_creatures_if( [&c, &here]( const Creature & cr ) {
                 return &cr != &c && rl_dist( cr.pos_abs(), c.pos_abs() ) < MAX_VIEW_DISTANCE &&
                        cr.sees( here, c );

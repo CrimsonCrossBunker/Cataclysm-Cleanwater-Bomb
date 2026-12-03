@@ -138,6 +138,7 @@
 #include "domains/character/char_health_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -193,7 +194,8 @@ void populate_autodoc_patient_context( map &here, Character &you, const tripoint
     }
     ctx.arm_splint_count = static_cast<int>( arm_splints.size() );
     ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
-    ctx.patient_is_avatar = patient.capabilities().requires_prompts;
+    ctx.patient_is_avatar = &patient == &( patient.world() != nullptr ? *patient.world() :
+                                           g->runtime() ).player();
     ctx.patient_disp_name = patient.disp_name();
     for( const bionic &bio : *patient.body_state().my_bionics ) {
         if( item::type_is_defined( bio.info().itype() ) ) {
@@ -394,7 +396,8 @@ void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_
         }
     }
     if( broken_limbs_count == 0 ) {
-        const std::string notice = patient.capabilities().requires_prompts
+        const std::string notice = &patient == &( patient.world() != nullptr ? *patient.world() :
+            g->runtime() ).player()
                                    ? _( "You have no limbs that require splinting." )
                                    : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
         ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );

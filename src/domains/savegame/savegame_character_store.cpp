@@ -17,6 +17,7 @@
 #include "activity_type.h"
 #include "addiction.h"
 #include "auto_pickup.h"
+#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -38,6 +39,7 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -59,6 +61,7 @@
 #include "pathfinding.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "player_identity.h"
 #include "point.h"
 #include "profession.h"
@@ -68,6 +71,7 @@
 #include "requirements.h"
 #include "rng.h"
 #include "scenario.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
@@ -439,7 +443,10 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "book_chapters", prog.book_chapters );
     ccb::domains::character::store_grab_state( ch, json );
     ccb::domains::character::store_mission_state( ch, json );
-    if( ch.capabilities().requires_prompts || !ident.faction_representatives.empty() ) {
+    if( ( ( ch.world() != nullptr && ch.world()->controls() != nullptr ) ?
+          ch.world()->controls()->controlled( ch ) :
+          ( g != nullptr && &ch == &g->runtime().u() ) ) ||
+        !ident.faction_representatives.empty() ) {
         json.member( "faction_representatives", ident.faction_representatives );
     }
     json.member( "kill_tracker", ident.kill_statistics_ );

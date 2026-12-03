@@ -1,5 +1,8 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "character.h"
+#include "player_control.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -51,7 +54,9 @@ bool nearby_character_attitude_matches(
             if( candidate.attitude_to( observer ) == Creature::Attitude::HOSTILE ) {
                 return true;
             }
-            if( observer.capabilities().requires_prompts ) {
+            if( ( observer.world() != nullptr &&
+                  observer.world()->controls() != nullptr ? observer.world()->controls()->controlled( observer ) :
+                  ( observer.script_actor_kind() == "avatar" || observer.has_native_player_control() ) ) ) {
                 return candidate.is_guaranteed_hostile_npc();
             }
             return false;
@@ -487,7 +492,7 @@ sol::table nearby_characters(
         characters = g->get_characters_if(
         [&]( const Character & candidate ) {
             if( candidate.is_dead_state() ||
-                ( !options.include_avatar && candidate.capabilities().requires_prompts ) ||
+                ( !options.include_avatar && candidate.script_actor_kind() == "avatar" ) ||
                 ( !options.include_hallucinations &&
                   candidate.is_hallucination() ) ||
                 rl_dist( player->pos_bub(), candidate.pos_bub( here ) ) >

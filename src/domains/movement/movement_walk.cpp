@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -232,7 +233,8 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
     if( choices && harmful_stuff.size() == 1 && harmful_stuff.front() == "ledge" ) {
         return false;
     }
-    if( choices || !who.capabilities().requires_prompts ) {
+    if( choices || g == nullptr ||
+        &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
         return choices && choices->allow_danger && choices->confirms( dest_loc_abs ) &&
                !( who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) );
     }
@@ -297,12 +299,14 @@ void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
                       : _( "Moving off of this %s is slow!" );
     if( auto displayed_part = vp.part_displayed() ) {
         who.add_msg_if_player( m_warning, msg, displayed_part->part().name() );
-        if( who.capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
             sfx::do_obstacle( displayed_part->part().info().id.str() );
         }
     } else {
         who.add_msg_if_player( m_warning, msg, here.name( tile ) );
-        if( who.capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
             sfx::do_obstacle( here.has_furn( tile ) ? here.furn( tile ).id().str()
                               : here.ter( tile ).id().str() );
         }
@@ -423,7 +427,9 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
         if( !lifetime ) {
             return;
         }
-        if( who.capabilities().requires_prompts && who.is_running() ) {
+        if( g != nullptr &&
+            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+            who.is_running() ) {
             draw_sprint_trail( pos, oldpos );
         }
         detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
@@ -489,7 +495,9 @@ bool check_walk_destination_passable( Character &who, map &here, const tripoint_
             diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
             diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
             who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
-        } else if( who.capabilities().requires_prompts && vp_there &&
+        } else if( g != nullptr &&
+                   &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                   vp_there &&
                    ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(), vp_there->part_index() ) ) {
             if( doors::can_unlock_door( here, who, dest_loc ) ) {
                 doors::unlock_door( here, who, dest_loc );
@@ -616,7 +624,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return lifetime && who.pos_abs() == original_position;
     };
     const auto permitted_vehicle = [&]( vehicle & target ) {
-        if( choices || !who.capabilities().requires_prompts ) {
+        if( choices || g == nullptr ||
+            &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
             if( target.has_owner() && !target.is_owned_by( who ) &&
                 ( !choices || !choices->permits_theft( target ) ) ) {
                 return false;

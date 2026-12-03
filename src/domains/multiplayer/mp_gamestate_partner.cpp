@@ -38,6 +38,7 @@
 #include "mp_server.h"
 #include "mp_world_session.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
@@ -408,7 +409,9 @@ bool is_partner_npc( character_id id )
         return false;
     }
     const auto *recipient = mp_session().find_remote( id );
-    return recipient && ccb::domains::character::is_player_controlled( *(actor) ) &&
+    const bool controlled = actor->world() != nullptr && actor->world()->controls() != nullptr ?
+                            actor->world()->controls()->controlled( *actor ) : actor->has_native_player_control();
+    return recipient && controlled &&
            recipient->actor.owns_instance( actor, g->npc_lifetimes() );
 }
 
@@ -429,7 +432,8 @@ bool is_client_host_at( const tripoint_abs_ms &abs )
 
 bool client_suppress_self_gravity( const Character &who )
 {
-    if( !is_client_mode() || !who.capabilities().requires_prompts ) {
+    if( !is_client_mode() ||
+        &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         return false;
     }
     // The host already validated this z-transition on the proxy NPC (e.g. proxy

@@ -43,6 +43,7 @@
 #include "fungal_effects.h"
 #include "game.h"
 #include "game_constants.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -287,7 +288,10 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
 {
     float const rest = clamp( at_rest_quality, 0.0f, 1.0f );
     // TODO: Cache
-    float const base_heal_rate = char_self.capabilities().requires_prompts ? get_option<float>( "PLAYER_HEALING_RATE" )
+    const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+                            char_self.world()->controls()->controlled( char_self ) :
+                            char_self.has_native_player_control();
+    float const base_heal_rate = controlled ? get_option<float>( "PLAYER_HEALING_RATE" )
                                  : get_option<float>( "NPC_HEALING_RATE" );
     float const heal_rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::REGEN_HP,
         base_heal_rate );

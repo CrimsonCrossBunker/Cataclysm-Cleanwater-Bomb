@@ -3,6 +3,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "player_control.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -16,7 +18,9 @@ std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
     // try the nested pocket regardless of whether it's soft or rigid.
     const bool ignore_rigidity =
         !settings.accepts_item( it ) ||
-        ( !ignore_settings && carrier && carrier->capabilities().requires_prompts && settings.is_disabled() ) ||
+        ( !ignore_settings && carrier && ( carrier->world() != nullptr &&
+                                           carrier->world()->controls() != nullptr ? carrier->world()->controls()->controlled(
+                                                   *carrier ) : carrier->has_native_player_control() ) && settings.is_disabled() ) ||
         !get_pocket_data()->get_flag_restrictions().empty() ||
         settings.priority() > 0 || is_holster();
     // item_contents::best_pocket only ever picks CONTAINER pockets, or E_FILE_STORAGE pockets

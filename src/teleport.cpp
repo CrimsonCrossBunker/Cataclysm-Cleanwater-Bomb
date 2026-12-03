@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
@@ -133,7 +134,7 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
                 complete = false;
                 continue;
             }
-            if( psg->capabilities().requires_prompts ) {
+            if( psg == &( psg->world() != nullptr ? psg->world()->u() : g->runtime().u() ) ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();
@@ -303,9 +304,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
             }
             return false;
         } else if( !collision ) {
-            const bool poor_soul_is_u = poor_soul->capabilities().requires_prompts;
-            if( poor_soul_is_u && display_message ) {
-                add_msg( m_bad, _( "You're blasted with strange energy!" ) );
+            if( display_message ) {
+                poor_soul->add_msg_if_player( m_bad, _( "You're blasted with strange energy!" ) );
             }
             if( p ) {
                 if( display_message ) {
@@ -345,7 +345,8 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         return false;
     }
     Character *const p = critter.as_character();
-    const bool c_is_u = p != nullptr && p->capabilities().requires_prompts;
+    const bool c_is_u = p != nullptr &&
+                        p == &( critter.world() != nullptr ? critter.world()->u() : g->runtime().u() );
     map &here = ( critter.world() != nullptr &&
                   critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
                 g->runtime().current_map();

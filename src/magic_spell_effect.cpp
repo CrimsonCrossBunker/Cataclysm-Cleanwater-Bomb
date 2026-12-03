@@ -93,6 +93,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "player_control.h"
 
 namespace
 {
@@ -1562,7 +1563,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
             };
             const std::map<std::string, double> num_ctx = {
                 { "reduction_turns", static_cast<double>( to_turns<int>( advance ) ) },
-                { "actor_is_npc", !planter->capabilities().requires_prompts ? 1.0 : 0.0 }
+                { "actor_is_npc", !( planter->world() != nullptr && planter->world()->controls() != nullptr ? planter->world()->controls()->controlled( *planter ) : planter->has_native_player_control() ) ? 1.0 : 0.0 }
             };
             iexamine::run_plant_lifecycle_event(
                 "fertilize", *planter, here, tile, *synced_seed,
@@ -1636,7 +1637,8 @@ void spell_effect::explosion( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    explosion_handler::flashbang( target, caster.capabilities().requires_prompts &&
+    explosion_handler::flashbang( target, ( caster.world() != nullptr &&
+                                            caster.world()->controls() != nullptr && caster.world()->controls()->controlled( caster ) ) &&
                                   !sp.is_valid_target( spell_target::self ) ? &caster : nullptr, sp.aoe( caster ) );
 }
 
@@ -1659,7 +1661,8 @@ void spell_effect::mod_moves( const spell &sp, Creature &caster, const tripoint_
 
 void spell_effect::map( const spell &sp, Creature &caster, const tripoint_bub_ms & )
 {
-    if( !caster.capabilities().requires_prompts ) {
+    if( !( caster.world() != nullptr && caster.world()->controls() != nullptr &&
+           caster.world()->controls()->controlled( caster ) ) ) {
         // revealing the map only makes sense for the avatar
         return;
     }
@@ -1981,7 +1984,8 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
     for( const tripoint_bub_ms &local_point : trajectory_local ) {
         trajectory.push_back( here.get_abs( local_point ) );
     }
-    const bool is_local_player = caster.capabilities().requires_prompts;
+    const bool is_local_player = &caster == &( caster.world() != nullptr ? *caster.world() :
+        g->runtime() ).player();
     tripoint_abs_ms last_reached = source_abs;
     // save the amount of moves the caster has so we can restore them after the dash
     const int cur_moves = caster.get_moves();

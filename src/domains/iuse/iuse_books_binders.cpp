@@ -146,6 +146,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -166,7 +167,8 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    p->progression().martial_arts_data->learn_style( style_to_learn, p->capabilities().requires_prompts );
+    p->progression().martial_arts_data->learn_style( style_to_learn,
+            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() );
 
     return 1;
 }
@@ -203,7 +205,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
 

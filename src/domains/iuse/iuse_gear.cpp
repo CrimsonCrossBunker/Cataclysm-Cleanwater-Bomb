@@ -146,6 +146,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -164,7 +166,7 @@ static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
 
 std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p->capabilities().requires_prompts ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
         ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::EYES );
     }
     return std::nullopt;
@@ -172,7 +174,7 @@ std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_m
 
 std::optional<int> iuse::change_skin( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p->capabilities().requires_prompts ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
         ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::SKIN );
     }
     return std::nullopt;
@@ -626,7 +628,9 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
 
 std::optional<int> iuse::change_outfit( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         debugmsg( "NPC %s tried to swap outfit", p->get_name() );
         return std::nullopt;
     }

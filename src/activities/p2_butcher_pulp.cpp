@@ -23,6 +23,7 @@
 #include "mtype.h"
 #include "output.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "requirements.h"
 #include "rng.h"
 #include "string_formatter.h"
@@ -289,7 +290,8 @@ void pulp_activity_actor::send_final_message( Character &you ) const
         return;
     }
 
-    if( !you.capabilities().requires_prompts ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         you.add_msg_if_npc( n_gettext( "<npcname> finished pulping the corpse.",
                                        "<npcname> finished pulping the corpses.",
                                        unpulped_corpses_qty ) );

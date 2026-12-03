@@ -101,6 +101,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "player_control.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_heat_absorb( "bio_heat_absorb" );
@@ -409,7 +412,9 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
         ccb::domains::character::mod_power_level( char_self,  -bio_shock->power_trigger );
         d.add_damage( damage_electric, rng( 2, 10 ) );
 
-        if( char_self.capabilities().requires_prompts ) {
+        if( ( char_self.world() != nullptr &&
+              char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                  char_self ) : char_self.has_native_player_control() ) ) {
             dump += string_format( _( "You shock %s!" ), target ) + "\n";
         } else {
             char_self.add_msg_if_npc( _( "<npcname> shocks %s!" ), target );
@@ -419,7 +424,9 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     if( ccb::domains::character::has_active_bionic( char_self,  bio_heat_absorb ) && weap.is_null() && t.is_warm() ) {
         ccb::domains::character::mod_power_level( char_self,  bio_heat_absorb->power_trigger );
         d.add_damage( damage_cold, 3 );
-        if( char_self.capabilities().requires_prompts ) {
+        if( ( char_self.world() != nullptr &&
+              char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                  char_self ) : char_self.has_native_player_control() ) ) {
             dump += string_format( _( "You drain %s's body heat." ), target ) + "\n";
         } else {
             char_self.add_msg_if_npc( _( "<npcname> drains %s's body heat!" ), target );
@@ -429,7 +436,9 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     if( weap.has_flag( flag_FLAMING ) ) {
         d.add_damage( damage_heat, rng( 1, 8 ) );
 
-        if( char_self.capabilities().requires_prompts ) {
+        if( ( char_self.world() != nullptr &&
+              char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                  char_self ) : char_self.has_native_player_control() ) ) {
             dump += string_format( _( "You burn %s." ), target ) + "\n";
         } else {
             char_self.add_msg_player_or_npc( _( "<npcname> burns %s." ), target );
@@ -458,7 +467,9 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     if( glass_portion &&
         /** @ARM_STR increases chance of breaking glass weapons (NEGATIVE) */
         rng_float( 0.0f, vol + 8 ) < vol + ccb::domains::character::get_arm_str( char_self ) ) {
-        if( char_self.capabilities().requires_prompts ) {
+        if( ( char_self.world() != nullptr &&
+              char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                  char_self ) : char_self.has_native_player_control() ) ) {
             dump += string_format( _( "Your %s shatters!" ), weap.tname() ) + "\n";
         } else {
             char_self.add_msg_player_or_npc( m_bad, _( "Your %s shatters!" ),
@@ -575,7 +586,9 @@ std::vector<special_attack> ccb::domains::character::mutation_attacks( const Cha
             // Ugly special case: player's strings have only 1 variable, NPC have 2
             // Can't use <npcname> here
             // TODO: Fix
-            if( char_self.capabilities().requires_prompts ) {
+            if( ( char_self.world() != nullptr &&
+                  char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                      char_self ) : char_self.has_native_player_control() ) ) {
                 tmp.text = string_format( mut_atk.attack_text_u.translated(), target );
             } else {
                 tmp.text = string_format( mut_atk.attack_text_npc.translated(), char_self.get_name(), target );

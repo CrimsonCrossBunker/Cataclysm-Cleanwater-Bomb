@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -101,6 +102,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -141,14 +143,16 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
             helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 2.0 ),
                               skill_cap );
             if( batch_size > 1 && one_in( 300 ) ) {
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 }
             }
             if( batch_size == 1 && one_in( 300 ) ) {
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( m_info, _( "%s could assist you with a batch…" ), helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s could assist %2s with a batch…" ),
@@ -159,7 +163,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
             helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 10.0 ),
                               skill_cap );
             if( one_in( 300 ) ) {
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( m_info, _( "%s watches you craft…" ), helper->get_name() );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s watches %2s crafts…" ), helper->get_name(),

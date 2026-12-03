@@ -315,7 +315,7 @@ void ccb::domains::character::stagger( Character &char_self )
             ( creatures.creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
             avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() :
                                     g->runtime().u();
-            if( char_self.capabilities().requires_prompts && player_avatar.get_grab_type() != object_type::NONE ) {
+            if( &char_self == &player_avatar && player_avatar.get_grab_type() != object_type::NONE ) {
                 player_avatar.grab( object_type::NONE );
             }
             char_self.add_msg_player_or_npc( m_warning,
@@ -393,7 +393,8 @@ void ccb::domains::character::abort_automove( Character &char_self )
     }
 
     ccb::domains::character::clear_destination( char_self );
-    if( g->overmap_data.overmap_only_auto_travel && char_self.capabilities().requires_prompts ) {
+    if( g->overmap_data.overmap_only_auto_travel &&
+        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
         ccb::sim::session::omap_force_quit();
     }
 }
@@ -698,11 +699,12 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         }
     }
 
-    if( total_dealt > 0 && capabilities().requires_prompts ) {
+    const bool is_u = this == &( world() != nullptr ? world()->u() : g->runtime().u() );
+    if( total_dealt > 0 && is_u ) {
         // "You slam against the dirt" is fine
         add_msg( m_bad, _( "You are slammed against %1$s for %2$d damage." ),
                  target_name, total_dealt );
-    } else if( capabilities().requires_prompts && shock_absorbers ) {
+    } else if( is_u && shock_absorbers ) {
         add_msg( m_bad, _( "You are slammed against %s!" ),
                  target_name, total_dealt );
         add_msg( m_good, _( "…but your shock absorbers negate the damage!" ) );
@@ -772,7 +774,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
     // If we're still in the function at this point, we're actually moving a tile!
     if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, to ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, to ) ) {
-        if( capabilities().requires_prompts ) {
+        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
             avatar_action::swim( here, world() != nullptr ? world()->u() : g->runtime().u(), to );
         }
         // TODO: NPCs can't swim!

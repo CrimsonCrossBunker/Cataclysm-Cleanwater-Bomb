@@ -30,6 +30,7 @@
 #include "character_action_guard.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "player_control.h"
 
 #include <algorithm>
 #include <array>
@@ -51,6 +52,7 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -192,7 +194,8 @@ void update_character_scent_turn( Character &guy )
 {
     // NPCs currently don't make any use of their scent, pointless to calculate it
     // TODO: make use of NPC scent.
-    if( !guy.capabilities().requires_prompts ) {
+    if( !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
+           guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) ) {
         return;
     }
     if( !guy.has_effect( effect_masked_scent ) ) {
@@ -234,8 +237,10 @@ void update_character_scent_turn( Character &guy )
 
 void update_nomad_overmap_time( Character &guy )
 {
+    const bool controlled = guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                            guy.world()->controls()->controlled( guy ) : guy.has_native_player_control();
     // Update time spent conscious in this overmap tile for the Nomad traits.
-    if( guy.capabilities().requires_prompts &&
+    if( controlled &&
         ( guy.has_trait( trait_NOMAD ) || guy.has_trait( trait_NOMAD2 ) ||
           guy.has_trait( trait_NOMAD3 ) ) &&
         !guy.has_effect( effect_sleep ) && !guy.has_effect( effect_narcosis ) ) {
@@ -249,7 +254,7 @@ void update_nomad_overmap_time( Character &guy )
         }
     }
     // Decay time spent in other overmap tiles.
-    if( guy.capabilities().requires_prompts && calendar::once_every( 1_hours ) ) {
+    if( controlled && calendar::once_every( 1_hours ) ) {
         const tripoint_abs_omt ompos = guy.pos_abs_omt();
         const time_point now = calendar::turn;
         time_duration decay_time = 0_days;
@@ -451,19 +456,24 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         if( new_practical_level > old_practical_level ) {
             get_event_bus().send<event_type::gains_skill_level>( getID(), id, new_practical_level );
         }
-        if( capabilities().requires_prompts && new_practical_level > old_practical_level ) {
-            add_msg( m_good, _( "Your practical skill in %s has increased to %d!" ), skill_name,
-                     new_practical_level );
-            level_up = true;
+        const bool controlled = world() != nullptr && world()->controls() != nullptr ?
+                                world()->controls()->controlled( *this ) : has_native_player_control();
+        if( new_practical_level > old_practical_level ) {
+            add_msg_if_player( m_good, _( "Your practical skill in %s has increased to %d!" ), skill_name,
+                               new_practical_level );
+            if( controlled ) {
+                level_up = true;
+            }
         }
-        if( capabilities().requires_prompts && new_theoretical_level > old_theoretical_level ) {
-            add_msg( m_good, _( "Your theoretical understanding of %s has increased to %d!" ), skill_name,
-                     new_theoretical_level );
+        if( new_theoretical_level > old_theoretical_level ) {
+            add_msg_if_player( m_good, _( "Your theoretical understanding of %s has increased to %d!" ),
+                               skill_name,
+                               new_theoretical_level );
         }
-        if( capabilities().requires_prompts && new_practical_level > cap ) {
+        if( new_practical_level > cap ) {
             //inform player immediately that the current recipe can't be used to train further
-            add_msg( m_info, _( "You feel that %s tasks of this level are becoming trivial." ),
-                     skill_name );
+            add_msg_if_player( m_info, _( "You feel that %s tasks of this level are becoming trivial." ),
+                               skill_name );
         }
 
         // Apex Predators don't think about much other than killing.
@@ -556,23 +566,25 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
         return;
     }
 
+    const bool is_u = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+                                       g->runtime().u() );
     // Mutations make shouting louder, they also define the default message
     if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;
         if( msg.empty() ) {
-            msg = char_self.capabilities().requires_prompts ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
+            msg = is_u ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
             shout = "howl";
         }
     } else if( char_self.has_trait( trait_SHOUT2 ) ) {
         base = 15;
         if( msg.empty() ) {
-            msg = char_self.capabilities().requires_prompts ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
+            msg = is_u ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
             shout = "scream";
         }
     }
 
     if( msg.empty() ) {
-        msg = char_self.capabilities().requires_prompts ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
+        msg = is_u ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
         shout = "default";
     }
     int noise = ccb::domains::character::get_shout_volume( char_self );
@@ -596,7 +608,7 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
     if( noise <= minimum_noise ) {
         char_self.add_msg_if_player( m_warning,
                            _( "The sound of your voice is almost completely muffled!" ) );
-        msg = char_self.capabilities().requires_prompts ? _( "your muffled shout" ) : _( "an indistinct voice" );
+        msg = is_u ? _( "your muffled shout" ) : _( "an indistinct voice" );
     } else if( char_self.get_limb_score( limb_score_breathing ) < 0.5f ) {
         // The shout's volume is 1/2 or lower of what it would be without the penalty
         char_self.add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );
@@ -714,7 +726,9 @@ void ccb::domains::character::pause( Character &char_self )
     char_self.progression().martial_arts_data->ma_onpause_effects( char_self );
     char_self.progression().magic->channel_magic( char_self );
 
-    if( !char_self.capabilities().requires_prompts ) {
+    if( !( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+           char_self.world()->controls()->controlled( char_self ) :
+           char_self.has_native_player_control() ) ) {
         // The stuff below doesn't apply to NPCs
         // search_surroundings should eventually do, though
         return;

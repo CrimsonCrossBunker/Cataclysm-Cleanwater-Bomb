@@ -55,6 +55,7 @@
 #include "memory_fast.h"
 #include "output.h"
 #include "path_info.h"
+#include "player_control.h"
 #include "string_formatter.h"
 #include "study_zone_ui.h"
 #include "talker.h"
@@ -1252,8 +1253,12 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
 zone_query_context zone_query_context::for_character( const Character &who,
         const tripoint_abs_ms &origin, zone_scope scope )
 {
-    return { who.getID(), origin, scope, who.capabilities().controllable_by_player,
-             who.capabilities().requires_prompts };
+    return {
+        who.getID(), origin, scope,
+        ( who.world() != nullptr && who.world()->controls() != nullptr ?
+          who.world()->controls()->controlled( who ) : who.has_native_player_control() ),
+        g != nullptr && &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u()
+    };
 }
 
 bool zone_data::matches_query( const zone_query_context &query ) const

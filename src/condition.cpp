@@ -48,6 +48,7 @@
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "math_parser.h"
@@ -275,7 +276,8 @@ conditional_t::func f_query( const JsonObject &jo, std::string_view member, bool
     bool default_val = jo.get_bool( "default" );
     return [message, default_val, is_npc]( const_dialogue const & d ) {
         const_talker const *actor = d.const_actor( is_npc );
-        if( actor->get_const_character() && actor->get_const_character()->capabilities().requires_prompts ) {
+        const Character *ch = actor->get_const_character();
+        if( ch != nullptr && ch == &( ch->world() != nullptr ? ch->world()->u() : g->runtime().u() ) ) {
             std::string translated_message = message.evaluate( d ).translated();
             return ccb::sim::prompts::confirm_gameplay_yn(
                        "condition::query", translated_message );

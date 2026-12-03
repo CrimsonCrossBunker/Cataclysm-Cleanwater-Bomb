@@ -1093,7 +1093,7 @@ void game::draw_creature_attack( const Creature &attacker, const Creature &targe
     }
     const tripoint_rel_ms d = target.pos_abs() - attacker.pos_abs();
     const point dir( std::clamp( d.x(), -1, 1 ), std::clamp( d.y(), -1, 1 ) );
-    tilecontext->start_creature_attack_anim( attacker.pos_abs(), dir, attacker.capabilities().requires_prompts );
+    tilecontext->start_creature_attack_anim( attacker.pos_abs(), dir, &attacker == &get_avatar() );
 }
 #else
 void game::draw_creature_attack( const Creature &, const Creature & )

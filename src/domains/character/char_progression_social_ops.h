@@ -60,7 +60,6 @@ bool has_gun_for_ammo( const Character &char_self, const ammotype &at );
 bool has_magazine_for_ammo( const Character &char_self, const ammotype &at );
 int  swim_speed( const Character &char_self );
 std::pair<int, int> gunmod_installation_odds( const Character &char_self, const item_location &gun, const item &mod );
-bool is_player_controlled( const Character &char_self );
 void wait_effects( Character &char_self, bool attacking = false );
 bool try_remove_grab( Character &char_self, bool attacking = false );
 void try_remove_downed( Character &char_self );

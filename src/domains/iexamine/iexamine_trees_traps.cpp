@@ -137,6 +137,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -179,7 +180,8 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
                           who.has_trait( trait_THRESH_MARLOSS );
     const bool automatic = get_option<bool>( "AUTO_FEATURES" ) &&
                            get_option<std::string>( "AUTO_FORAGING" ) != "off";
-    if( who.capabilities().requires_prompts && !offering && !automatic ) {
+    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && !offering &&
+        !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::marloss_harvest", prompt_msg ) ) {
@@ -205,7 +207,8 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::gather );
-    if( !automatic && you.capabilities().requires_prompts && you.has_quality( qual_DIG ) ) {
+    if( !automatic && &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+        you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
         if( ccb::sim::prompts::confirm_iexamine_yn(
@@ -247,7 +250,7 @@ item_location maple_tree_sap_container()
 std::optional<farming_command> query_maple_work( Character &who,
         const tripoint_bub_ms &position, bool installing )
 {
-    if( !who.capabilities().requires_prompts ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
     // All previews and menus are display work; the caller executes only after
@@ -418,7 +421,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     const farming_command choice = capture_farming_command( you, here,
         here.get_abs( examp ), farming_action::forage );
     // NPCs already chose to forage via address_needs; the local frontend owns prompts.
-    if( you.capabilities().requires_prompts &&
+    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
           here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );

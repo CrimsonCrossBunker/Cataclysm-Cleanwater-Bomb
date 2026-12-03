@@ -29,6 +29,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "overmapbuffer.h"
+#include "player_control.h"
 #include "point.h"
 #include "session/live_world_adapter.h"
 #include "sim/world/world_runtime.h"
@@ -304,7 +305,11 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
         return true;
     }
 
-    out_snapshot.type_id = rc.character->capabilities().requires_prompts ? "avatar" : "npc";
+    const bool controlled = rc.character->world() != nullptr &&
+                            rc.character->world()->controls() != nullptr ?
+                            rc.character->world()->controls()->controlled( *rc.character ) :
+                            rc.character->has_native_player_control();
+    out_snapshot.type_id = controlled ? "avatar" : "npc";
     out_snapshot.display_name = rc.character->disp_name();
     out_snapshot.fields = {
         { "name", "Name", "identity", rc.character->identity().name, true },

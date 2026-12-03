@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
 #include "bodypart.h"
@@ -31,6 +32,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_location.h"
@@ -182,7 +184,7 @@ bool medical_ui::execute()
         }
 
         if( last_action == "APPLY" ) {
-            if( you->capabilities().requires_prompts ) {
+            if( you == &get_avatar() ) {
                 ccb::legacy_frontends::input::use_item_interactive( *you );
             } else {
                 popup( _( "Applying not implemented for NPCs." ) );

@@ -14,6 +14,7 @@
 #include "monster.h"
 #include "mutation.h"
 #include "npc.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -37,7 +38,9 @@ entity_render_view capture_character_render_view( const Character &ch,
         return mut.override_look.has_value();
     } );
     if( mutations.empty() ) {
-        view.body = !ch.capabilities().requires_prompts ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
+        const bool controlled = ch.world() != nullptr && ch.world()->controls() != nullptr ?
+                                ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
+        view.body = !controlled ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
                     ( ch.identity().male ? "player_male" : "player_female" );
         view.category = "none";
         view.overlays = ch.get_overlay_ids();
@@ -118,7 +121,8 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
     if( !visible_branch || !you.sees( here, *critter ) ) {
         const_dialogue d( get_const_talker_for( you ), get_const_talker_for( *critter ) );
         const enchant_cache::special_vision vision = you.enchantment_cache->get_vision( d );
-        if( vision.is_empty() || ( !visible_branch && you.capabilities().requires_prompts &&
+        if( vision.is_empty() || ( !visible_branch &&
+                                   &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) &&
                                    ( you.cant_see( p ) || vision.ignores_aiming_cone ) ) ) {
             return std::nullopt;
         }
@@ -135,7 +139,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
 
 std::string capture_creature_disposition( const map &here, Character &you, const Creature &actor )
 {
-    if( actor.capabilities().requires_prompts ) {
+    if( &actor == &you ) {
         return {};
     }
     const bool sees = actor.sees( here, you );

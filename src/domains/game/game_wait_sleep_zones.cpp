@@ -58,6 +58,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "sim/prompts/movement_prompt_port.h"
+#include "player_control.h"
 #include "line.h"
 #include "loading_ui.h"
 #include "magic_enchantment.h"
@@ -246,9 +247,6 @@ void game::try_activate_zone_sort_viewport()
     if( sim_world().u.zone_sort_viewport.active ) {
         return;  // already active
     }
-    if( !sim_world().u.capabilities().requires_prompts ) {
-        return;
-    }
 
     std::unordered_set<tripoint_abs_ms> all_tiles;
     bool has_active_viewport = false;
@@ -370,7 +368,10 @@ bool confirm_stairs_blocker( Character &who, const tripoint_bub_ms &stairs_pos, 
     if( !blocking_creature ) {
         return true;
     }
-    if( blocking_creature != &who && blocking_creature->capabilities().controllable_by_player ) {
+    const ccb::sim::WorldRuntime *const rt = blocking_creature->world() != nullptr ?
+        blocking_creature->world() : &g->runtime();
+    if( blocking_creature != &who && rt->controls() != nullptr &&
+        rt->controls()->controlled( *blocking_creature ) ) {
         who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
         return false;
     }
@@ -526,7 +527,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         const vertical_move_choices *choices )
 {
     const bool is_actor = who.pos_bub( mp ) == pos;
-    const bool local_input = who.capabilities().requires_prompts && !choices;
+    const bool local_input = &who == &sim_world().u && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
     const character_action_guard lifetime( who );
     if( !lifetime || !mp.inbounds_z( z_after ) ) {

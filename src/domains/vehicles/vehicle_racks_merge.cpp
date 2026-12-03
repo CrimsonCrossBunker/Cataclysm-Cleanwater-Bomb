@@ -91,6 +91,7 @@
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "proficiency.h"
 #include "recipe.h"
@@ -461,7 +462,10 @@ bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_s
     release_grab( veh_self.world() != nullptr ? veh_self.world()->u() :
                   ( here != nullptr && here->world() != nullptr ? here->world()->u() : g->runtime().u() ) );
     for( npc &who : g->all_npcs() ) {
-        if( ccb::domains::character::is_player_controlled( who ) ) {
+        const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
+            ( here != nullptr ? here->world() : veh_self.world() );
+        if( rt != nullptr && rt->controls() != nullptr ?
+            rt->controls()->controlled( who ) : who.has_native_player_control() ) {
             release_grab( who );
         }
     }

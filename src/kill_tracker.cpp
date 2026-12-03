@@ -163,9 +163,9 @@ void kill_tracker::notify( const cata::event &event )
     // persistent server-assigned proxy marker prevents credit leaking to host,
     // including between admission and connection-state publication.
     const bool player_proxy = killer->is_mp_player_proxy();
-    const bool local_follower = !killer->capabilities().requires_prompts && !player_proxy &&
+    const bool local_follower = killer != &local && !player_proxy &&
                                 g->get_follower_list().count( id ) != 0;
-    const bool receives_practice = killer->capabilities().requires_prompts || player_proxy || local_follower;
+    const bool receives_practice = killer == &local || player_proxy || local_follower;
     kill_statistics &own = ccb::domains::character::get_kill_statistics( *(killer) );
     if( event.type() == event_type::character_kills_monster ) {
         const mtype_id victim = event.get<mtype_id>( "victim_type" );

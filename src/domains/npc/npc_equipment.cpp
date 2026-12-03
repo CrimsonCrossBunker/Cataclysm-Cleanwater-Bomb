@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -618,7 +619,10 @@ bool npc::will_accept_from_player( const item &it, const Character &donor ) cons
         return false;
     }
 
-    const bool trusted = donor.capabilities().requires_prompts ? is_minion() :
+    const bool controlled = donor.world() != nullptr && donor.world()->controls() != nullptr ?
+                            donor.world()->controls()->controlled( donor ) :
+                            donor.has_native_player_control();
+    const bool trusted = controlled ? is_minion() :
                          is_player_ally() && opinion_of( donor.getID() ).trust >= 5;
     if( trusted || donor.has_trait( trait_DEBUG_MIND_CONTROL ) ||
         it.has_flag( flag_NPC_SAFE ) ) {

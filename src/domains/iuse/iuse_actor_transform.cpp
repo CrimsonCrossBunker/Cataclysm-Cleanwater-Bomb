@@ -122,6 +122,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_fire( "fire" );
 
@@ -321,7 +324,8 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
     int timer_time = 0;
     bool got_timer_value = false;
 
-    if( set_timer && ( choices || p->capabilities().requires_prompts ) ) {
+    if( set_timer && ( choices ||
+                       p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         item_activation_choices selected;
         got_timer_value = choices ? valid_activation_choices( *choices ) :
                           query_activation_choices( selected );

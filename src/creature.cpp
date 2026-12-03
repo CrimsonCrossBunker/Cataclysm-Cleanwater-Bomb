@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "avatar.h"
 #include "character.h"
 #include "coordinates.h"
 #include "current_map.h"
@@ -215,9 +216,9 @@ void Creature::on_move( const tripoint_abs_ms &old_pos )
     // when the option is off or in non-tiles builds; non-planar/teleport moves are filtered inside.
     const tripoint_abs_ms cur_pos = pos_abs();
     ccb::sim::session::start_creature_move_anim(
-        { old_pos.x(), old_pos.y(), old_pos.z() },
-        { cur_pos.x(), cur_pos.y(), cur_pos.z() },
-        capabilities().requires_prompts );
+    { old_pos.x(), old_pos.y(), old_pos.z() },
+    { cur_pos.x(), cur_pos.y(), cur_pos.z() },
+    world() != nullptr ? ( this == &world()->u() ) : ( g != nullptr && this == &g->runtime().u() ) );
 }
 
 ccb::sim::ActorCapabilities Creature::capabilities() const

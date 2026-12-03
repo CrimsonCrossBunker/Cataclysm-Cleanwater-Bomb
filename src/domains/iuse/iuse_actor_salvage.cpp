@@ -124,6 +124,7 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -255,7 +256,7 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
 std::optional<int> salvage_actor::use( Character *p, item &cutter, map *here,
                                        const tripoint_bub_ms &position ) const
 {
-    if( !p || !p->capabilities().requires_prompts || !here ) {
+    if( !p || !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) || !here ) {
         return std::nullopt;
     }
     const auto source = cutter.get_safe_reference();

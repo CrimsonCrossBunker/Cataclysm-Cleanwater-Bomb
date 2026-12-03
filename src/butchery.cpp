@@ -47,6 +47,7 @@
 #include "npc_opinion.h"
 #include "output.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "proficiency.h"
 #include "requirements.h"
@@ -268,7 +269,8 @@ static bool butchery_needs_empathy_check( const Character &who, butcher_type act
 static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
         const mtype_id &monster, const std::optional<bool> &consent )
 {
-    if( !ccb::domains::character::is_player_controlled( you ) ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         return true;
     }
     const std::string prompt = butchery_empathy_prompt( you, monster );
@@ -277,7 +279,7 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
                                   you, "butchery::empathy", prompt ) ) ) {
         return false;
     }
-    if( !you.capabilities().requires_prompts ) {
+    if( &you != &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
         // Per-player NPC relationships are migrated with the dialogue domain;
         // never apply another player's deed to the host's op_of_u in the interim.
         return true;
@@ -511,7 +513,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
                  &you, 45, c_light_gray, you.crafting_inventory( you.pos_bub(), pickup_range ) ) ) {
             popup_output += str + '\n';
         }
-        if( you.capabilities().requires_prompts ) {
+        if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
             ccb::sim::prompts::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );

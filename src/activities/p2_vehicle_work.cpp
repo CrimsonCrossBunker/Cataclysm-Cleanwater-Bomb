@@ -269,7 +269,8 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
         return;
     }
     act.set_to_null();
-    if( you.capabilities().requires_prompts ) {
+    if( you.world() != nullptr ? &you == &you.world()->player() :
+        ( g != nullptr && &you == &g->runtime().player() ) ) {
         if( target_ref ) {
             here.invalidate_map_cache( here.get_abs_sub().z() );
             if( you.mind().backlog.empty() || !you.mind().backlog.front().is_multi_type() ) {

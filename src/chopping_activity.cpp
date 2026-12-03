@@ -52,6 +52,7 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 namespace
 {
@@ -295,13 +296,17 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     map &here = target_map( who );
-    if( automatic || !ccb::domains::character::is_player_controlled( who ) ||
-        ( !who.mind().backlog.empty() && who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
+    if( automatic || !( who.world() != nullptr &&
+                        who.world()->controls() != nullptr ? who.world()->controls()->controlled(
+                            who ) : who.has_native_player_control() ) ||
+        ( !who.mind().backlog.empty() &&
+          who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
         direction = automatic_fall_direction( who, here.get_bub( source->target.position ) );
         return;
     }
     waiting_for_direction = true;
-    if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() &&
+        !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
         const auto context = here.get_context_reference();
         const auto generation = act.identity_generation();
@@ -393,7 +398,8 @@ bool available_plank_tool( Character &who, const item_location &tool, bool autom
 bool query_lumber_choices( Character &who, item_activation_choices &choices )
 {
     choices = {};
-    if( !who.capabilities().requires_prompts || who.is_mounted() ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+        who.is_mounted() ) {
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

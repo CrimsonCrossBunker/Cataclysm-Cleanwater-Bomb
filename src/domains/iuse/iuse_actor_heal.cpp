@@ -120,6 +120,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );
@@ -212,7 +214,8 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     }
 
     Character &patient = get_patient( *p, here, pos );
-    if( p->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+        cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == &it ) {
                 select_client_healing( *p, source, &patient );
@@ -379,11 +382,11 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
 
     Character &player_character = ( here.world() != nullptr ? here.world()->player() :
                                     g->runtime().player() );
-    const bool u_see = healer.capabilities().requires_prompts ||
-                       patient.capabilities().requires_prompts ||
+    const bool u_see = &healer == &player_character ||
+                       &patient == &player_character ||
                        player_character.sees( here, healer ) || player_character.sees( here, patient );
-    const bool player_healing_player = healer.capabilities().requires_prompts &&
-                                       patient.capabilities().requires_prompts;
+    const bool player_healing_player = &healer == &player_character &&
+                                       &patient == &player_character;
     const auto heal_msg = [&]( game_message_type msg_type,
     const char *player_player_msg, const char *other_msg ) {
         if( !u_see ) {
@@ -438,7 +441,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
     }
 
     healer.add_msg_if_player( _( "You finish using the %s." ), it.tname() );
-    if( u_see && !healer.capabilities().requires_prompts ) {
+    if( u_see && &healer != &player_character ) {
         add_msg( _( "%1$s finishes using the %2$s." ), healer.disp_name(), it.tname() );
     }
     for( const iuse::effect_data &eff : effects ) {
@@ -558,7 +561,9 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
         return bodypart_str_id::NULL_ID().id(); // canceled
     }
 
-    if( !healer.capabilities().requires_prompts ) {
+    if( !( healer.world() != nullptr &&
+           healer.world()->controls() != nullptr ? healer.world()->controls()->controlled(
+               healer ) : healer.has_native_player_control() ) ) {
         // NPCs heal whatever has sustained the most damage that they can heal but don't
         // rebandage parts unless they are bleeding significantly
         int highest_damage = 0;
@@ -580,9 +585,14 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
                 healed = part_id;
             }
         }
-    } else if( patient.capabilities().requires_prompts ) {
+    } else if( ( patient.world() != nullptr &&
+                 patient.world()->controls() != nullptr ? patient.world()->controls()->controlled(
+                     patient ) : patient.has_native_player_control() ) ) {
         // Player healing self - let player select
         if( healer.mind().activity.id() != ACT_FIRSTAID ) {
+            if( &healer != &( healer.world() != nullptr ? *healer.world() : g->runtime() ).player() ) {
+                return bodypart_str_id::NULL_ID().id();
+            }
             const std::string menu_header = _( "Select a body part for: " ) + it.tname();
             healed = pick_part_to_heal( healer, patient, menu_header, limb_power, head_bonus, torso_bonus,
                                         get_stopbleed_level( healer ), bite, infect, force, get_bandaged_level( healer ),
@@ -596,7 +606,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
             // Completed activity, extract body part from it.
             healed =  bodypart_id( healer.mind().activity.str_values[0] );
         }
-    } else {
+    } else if( &healer == &( healer.world() != nullptr ? *healer.world() : g->runtime() ).player() ) {
         // Player healing NPC
         // TODO: Remove this hack, allow using activities on NPCs
         const std::string menu_header = string_format( pgettext( "healing",

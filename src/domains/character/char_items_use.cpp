@@ -32,6 +32,7 @@
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
@@ -565,14 +566,16 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
 
 void ccb::domains::character::use_wielded( Character &char_self )
 {
-    if( char_self.capabilities().requires_prompts ) {
+    if( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+        char_self.world()->controls()->controlled( char_self ) : char_self.has_native_player_control() ) {
         item_location source = char_self.get_wielded_item();
         if( source && source->is_gun() && !source->is_gunmod() ) {
             avatar_action::use_item( char_self, source );
             return;
         }
     }
-    if( char_self.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode() &&
+        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
         if( source && cata_mp::client_activate_item( source, method ) ) {
@@ -656,7 +659,8 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     item &used = *loc;
     inventory_.last_item = used.typeId();
 
-    if( capabilities().requires_prompts && used.is_gun() && !used.is_gunmod() && method.empty() &&
+    const bool is_u = this == &( world() != nullptr ? world()->u() : g->runtime().u() );
+    if( is_u && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
         uistate.reopen_gunmod_loc = loc;
         uistate.reopen_gunmod_wait = false;
@@ -686,7 +690,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
                 return;
             }
 
-            if( capabilities().requires_prompts ) {
+            if( is_u ) {
                 if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
                     set_moves( pre_obtain_moves );
                     return;
@@ -701,7 +705,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         }
         case item_use_dispatch_kind::book: {
             // TODO: Handle this with dynamic dispatch.
-            if( capabilities().requires_prompts ) {
+            if( is_u ) {
                 if( loc.is_efile() ) {
                     ccb::domains::character::read_book( *this, loc, loc.parent_item() );
                 } else {

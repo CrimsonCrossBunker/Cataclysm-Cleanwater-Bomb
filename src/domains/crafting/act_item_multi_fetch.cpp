@@ -393,7 +393,8 @@ bool fetch_required_activity_actor::fetch_activity(
                     }
                     activity_helpers::mark_activity_item( it, you );
                     activity_helpers::reserve_activity_item( you, you.i_add( it ) );
-                    if( !you.capabilities().requires_prompts ) {
+                    if( !( you.world() != nullptr ? &you == &you.world()->player() :
+                           ( g != nullptr && &you == &g->runtime().player() ) ) ) {
                         if( pickup_count == 1 ) {
                             const std::string item_name = it.tname();
                             add_msg( _( "%1$s picks up a %2$s." ), you.disp_name(), item_name );

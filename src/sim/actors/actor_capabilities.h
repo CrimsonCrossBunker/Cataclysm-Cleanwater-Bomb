@@ -33,9 +33,7 @@ struct ActorCapabilities {
     bool triggers_traps = true;
     bool can_dodge = false;
     bool can_bash = false;
-    bool controllable_by_player = false;
     bool leaves_scent = false;
-    bool requires_prompts = false;
 
     static ActorCapabilities for_humanoid_character() noexcept;
     static ActorCapabilities for_remote_player() noexcept;

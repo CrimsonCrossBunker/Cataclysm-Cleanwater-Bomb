@@ -149,6 +149,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -477,7 +479,9 @@ std::optional<int> iuse::prozac( Character *p, item *, const tripoint_bub_ms & )
 
 std::optional<int> iuse::datura( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         return std::nullopt;
     }
 
@@ -535,7 +539,7 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
 
 std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->capabilities().requires_prompts ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
         if( test_mode ) {
             p->add_msg_if_player( m_info,
                                   _( "Automatically eating the gross food because a test told us to." ) );

@@ -120,6 +120,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "player_control.h"
 
 static const furn_str_id furn_f_fake_bench_hands( "f_fake_bench_hands" );
 static const furn_str_id furn_f_ground_crafting_spot( "f_ground_crafting_spot" );
@@ -135,8 +136,10 @@ static const std::string flag_NO_MANIP( "NO_MANIP" );
 bool crafting_allowed( const Character &p, const recipe &rec )
 {
     if( ccb::domains::character::morale_crafting_speed_multiplier( p,  rec ) <= 0.0f ) {
-        if( p.capabilities().requires_prompts ) {
-            add_msg( m_info, _( "Your morale is too low to craft such a difficult thing…" ) );
+        if( ( p.world() != nullptr &&
+              p.world()->controls() != nullptr ? p.world()->controls()->controlled( p ) :
+              p.has_native_player_control() ) ) {
+            p.add_msg_if_player( m_info, _( "Your morale is too low to craft such a difficult thing…" ) );
         } else {
             add_msg_if_player_sees( p.pos_bub(), m_info,
                                     _( "%s's morale is too low to craft such a difficult thing…" ),
@@ -146,8 +149,10 @@ bool crafting_allowed( const Character &p, const recipe &rec )
     }
 
     if( ccb::domains::character::lighting_craft_speed_multiplier( p,  rec ) <= 0.0f ) {
-        if( p.capabilities().requires_prompts ) {
-            add_msg( m_info, _( "You can't see to craft!" ) );
+        if( ( p.world() != nullptr &&
+              p.world()->controls() != nullptr ? p.world()->controls()->controlled( p ) :
+              p.has_native_player_control() ) ) {
+            p.add_msg_if_player( m_info, _( "You can't see to craft!" ) );
         } else {
             add_msg_if_player_sees( p.pos_bub(), m_info, _( "%s can't see to craft!" ),
                                     p.get_name() );
@@ -465,7 +470,9 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
     const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, filterstring );
     if( rec ) {
         std::string reason;
-        if( !char_self.capabilities().requires_prompts && !rec->npc_can_craft( reason ) ) {
+        if( !( char_self.world() != nullptr &&
+               char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                   char_self ) : char_self.has_native_player_control() ) && !rec->npc_can_craft( reason ) ) {
             add_msg( m_info, reason );
             return;
         }
@@ -503,7 +510,9 @@ bool ccb::domains::character::making_would_work( const Character &char_self,  co
     }
 
     if( !char_self.can_make( &making, batch_size ) ) {
-        if( char_self.capabilities().requires_prompts ) {
+        if( ( char_self.world() != nullptr &&
+              char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                  char_self ) : char_self.has_native_player_control() ) ) {
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();

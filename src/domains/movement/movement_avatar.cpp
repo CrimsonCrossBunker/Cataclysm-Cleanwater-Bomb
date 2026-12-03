@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "action.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
 #include "creature.h"
@@ -21,6 +22,7 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item_location.h"
 #include "sim/world/choice_session.h"
 #include "magic_enchantment.h"
@@ -38,6 +40,7 @@
 #include "options.h"
 #include "output.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "type_id.h"
@@ -561,7 +564,8 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                                     std::abs( d.y() ) > 1 || d == tripoint_rel_ms::zero ) ) ) {
         return false;
     }
-    const bool local_input = you.capabilities().requires_prompts && !choices;
+    const bool local_input = !choices &&
+                             &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
     const tripoint_abs_ms origin = you.pos_abs();
     const uint64_t route_generation = ccb::domains::character::destination_generation( you );
     const auto movement_context = m.get_context_reference();

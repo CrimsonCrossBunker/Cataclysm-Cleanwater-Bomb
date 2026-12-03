@@ -30,6 +30,7 @@
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
@@ -52,6 +53,7 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -234,7 +236,10 @@ ret_val<void> ccb::domains::character::can_try_dodge( const Character &char_self
     if( ccb::domains::character::get_stamina_dodge_modifier( char_self ) <= 0.11 ) {
         add_msg_debug( debugmode::DF_MELEE, "Stamina too low to dodge.  Stamina: %d", char_self.get_stamina() );
         add_msg_debug( debugmode::DF_MELEE, "Stamina dodge modifier: %f", ccb::domains::character::get_stamina_dodge_modifier( char_self ) );
-        return ret_val<void>::make_failure( char_self.capabilities().requires_prompts ? _( "Your stamina is too low to attempt to dodge." )
+        const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+                                char_self.world()->controls()->controlled( char_self ) :
+                                char_self.has_native_player_control();
+        return ret_val<void>::make_failure( controlled ? _( "Your stamina is too low to attempt to dodge." )
                                             :
                                             _( "<npcname>'s stamina is too low to attempt to dodge." ) );
     }
@@ -344,11 +349,6 @@ bool Character::uncanny_dodge()
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
 
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
-    bool is_u = capabilities().requires_prompts;
-    bool seen = player_view.sees( here, *this );
-
     const units::energy trigger_cost = bio_uncanny_dodge->power_trigger;
 
     const bool can_dodge_bio = get_power_level() >= trigger_cost &&
@@ -381,12 +381,8 @@ bool Character::uncanny_dodge()
             ccb::domains::maps::board_vehicle( here,  pos_bub( here ), this );
         }
 
-        if( is_u ) {
-            add_msg( _( "Time seems to slow down, and you instinctively dodge!" ) );
-        } else if( seen ) {
-            add_msg( _( "%s dodges… so fast!" ), this->disp_name() );
-
-        }
+        add_msg_player_or_npc( _( "Time seems to slow down, and you instinctively dodge!" ),
+                               _( "<npcname> dodges… so fast!" ) );
 
         if( can_dodge_both ) {
             ccb::domains::character::mod_power_level( *this,  -trigger_cost / 2 );
@@ -398,11 +394,8 @@ bool Character::uncanny_dodge()
         }
         return true;
     }
-    if( is_u ) {
-        add_msg( _( "You try to dodge, but there's no room!" ) );
-    } else if( seen ) {
-        add_msg( _( "%s tries to dodge, but there's no room!" ), this->disp_name() );
-    }
+    add_msg_player_or_npc( _( "You try to dodge, but there's no room!" ),
+                           _( "<npcname> tries to dodge, but there's no room!" ) );
     return false;
 }
 
@@ -520,25 +513,19 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
 
     // Creature attacking an invisible player will remain aware of their location as long as they keep hitting something
-    if( capabilities().requires_prompts ) {
+    if( world() != nullptr && world()->controls() != nullptr ?
+        world()->controls()->controlled( *this ) : has_native_player_control() ) {
         source->on_missed_invisible_target( *this );
     }
 
     on_attacked( *source );
 
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
-    bool u_see = player_view.sees( *here, *this );
     const units::energy trigger_cost_base = bio_ods->power_trigger;
     if( ccb::domains::character::has_active_bionic( *this,  bio_ods ) && get_power_level() > ( 5 * trigger_cost_base ) ) {
-        if( capabilities().requires_prompts ) {
-            add_msg( m_good, _( "Your offensive defense system shocks %s in mid-attack!" ),
-                     source->disp_name() );
-        } else if( u_see ) {
-            add_msg( _( "%1$s's offensive defense system shocks %2$s in mid-attack!" ),
-                     disp_name(),
-                     source->disp_name() );
-        }
+        add_msg_player_or_npc( m_good,
+                               _( "Your offensive defense system shocks %s in mid-attack!" ),
+                               _( "<npcname>'s offensive defense system shocks %s in mid-attack!" ),
+                               source->disp_name() );
         int shock = rng( 1, 4 );
         ccb::domains::character::mod_power_level( *this,  -shock * trigger_cost_base );
         damage_instance ods_shock_damage;
@@ -550,17 +537,10 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     if( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) &&
         ( has_trait( trait_SPINES ) || has_trait( trait_QUILLS ) ) ) {
         int spine = rng( 1, has_trait( trait_QUILLS ) ? 20 : 8 );
-        if( !capabilities().requires_prompts ) {
-            if( u_see ) {
-                add_msg( _( "%1$s's %2$s puncture %3$s in mid-attack!" ), get_name(),
-                         ( has_trait( trait_QUILLS ) ? _( "quills" ) : _( "spines" ) ),
-                         source->disp_name() );
-            }
-        } else {
-            add_msg( m_good, _( "Your %1$s puncture %2$s in mid-attack!" ),
-                     ( has_trait( trait_QUILLS ) ? _( "quills" ) : _( "spines" ) ),
-                     source->disp_name() );
-        }
+        add_msg_player_or_npc( m_good, _( "Your %1$s puncture %2$s in mid-attack!" ),
+                               _( "<npcname>'s %1$s puncture %2$s in mid-attack!" ),
+                               ( has_trait( trait_QUILLS ) ? _( "quills" ) : _( "spines" ) ),
+                               source->disp_name() );
         damage_instance spine_damage;
         // FIXME: Hardcoded damage type
         spine_damage.add_damage( damage_stab, spine );
@@ -568,14 +548,9 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
     if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_THORNS ) &&
         ( !source->has_weapon() ) ) {
-        if( !capabilities().requires_prompts ) {
-            if( u_see ) {
-                add_msg( _( "%1$s's %2$s scrape %3$s in mid-attack!" ), get_name(),
-                         _( "thorns" ), source->disp_name() );
-            }
-        } else {
-            add_msg( m_good, _( "Your thorns scrape %s in mid-attack!" ), source->disp_name() );
-        }
+        add_msg_player_or_npc( m_good, _( "Your thorns scrape %s in mid-attack!" ),
+                               _( "<npcname>'s thorns scrape %s in mid-attack!" ),
+                               source->disp_name() );
         int thorn = rng( 1, 4 );
         damage_instance thorn_damage;
         // FIXME: Hardcoded damage type
@@ -585,14 +560,9 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         source->deal_damage( this, body_part_torso, thorn_damage );
     }
     if( ( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) ) && has_trait( trait_CF_HAIR ) ) {
-        if( !capabilities().requires_prompts ) {
-            if( u_see ) {
-                add_msg( _( "%1$s gets a load of %2$s's %3$s stuck in!" ), source->disp_name(),
-                         get_name(), _( "hair" ) );
-            }
-        } else {
-            add_msg( m_good, _( "Your hairs detach into %s!" ), source->disp_name() );
-        }
+        add_msg_player_or_npc( m_good, _( "Your hairs detach into %1$s!" ),
+                               _( "%1$s gets a load of <npcname>'s hair stuck in!" ),
+                               source->disp_name() );
         source->add_effect( effect_stunned, 2_turns );
         if( one_in( 3 ) ) { // In the eyes!
             source->add_effect( effect_blind, 2_turns );
@@ -618,13 +588,8 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         }
 
         if( stability_roll() < dice( rolls, 10 ) ) {
-            if( !capabilities().requires_prompts ) {
-                if( u_see ) {
-                    add_msg( _( "%1$s loses their balance while being hit!" ), get_name() );
-                }
-            } else {
-                add_msg( m_bad, _( "You lose your balance while being hit!" ) );
-            }
+            add_msg_player_or_npc( m_bad, _( "You lose your balance while being hit!" ),
+                                   _( "<npcname> loses their balance while being hit!" ) );
             if( in_skater_vehicle ) {
                 g->fling_creature( this, rng_float( 0_degrees, 360_degrees ), 10 );
             }

@@ -464,7 +464,8 @@ void complete_local_craft_turn(
     const std::optional<tripoint_bub_ms> &location, bool &is_long )
 {
     if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 ) {
-        if( crafter.capabilities().requires_prompts ) {
+        if( crafter.world() != nullptr ? &crafter == &crafter.world()->player() :
+            ( g != nullptr && &crafter == &g->runtime().player() ) ) {
             const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
                 ccb::sim::ChoiceSession::consume_active(
@@ -601,7 +602,8 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         if( server_owned ) {
             input_needed = "practice_stop";
             return;
-        } else if( crafter.capabilities().requires_prompts ) {
+        } else if( crafter.world() != nullptr ? &crafter == &crafter.world()->player() :
+                   ( g != nullptr && &crafter == &g->runtime().player() ) ) {
             const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
                 ccb::sim::ChoiceSession::consume_active(

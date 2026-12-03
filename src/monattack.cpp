@@ -2,6 +2,7 @@
 
 #include "sim/behaviors/behavior_primitives.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "player_control.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/map/map_vision_ops.h"
@@ -315,8 +316,11 @@ bool mattack::riotbot( monster *z )
         plan_in.target_restrained_or_armless =
             foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs ||
                             !ccb::domains::character::has_two_arms_lifting( *( foe ) ) );
+        const ccb::sim::WorldRuntime *const rt = foe->world() != nullptr ? foe->world() :
+            ( g != nullptr ? &g->runtime() : nullptr );
         plan_in.target_interactive_unarmed =
-            foe->capabilities().requires_prompts && !foe->is_armed();
+            rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *foe ) &&
+            !foe->is_armed();
     }
     plan_in.anger = z->anger;
     plan_in.agro = z->type->agro;

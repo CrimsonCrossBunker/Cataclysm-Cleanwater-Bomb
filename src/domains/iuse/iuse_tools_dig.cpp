@@ -151,6 +151,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -292,7 +293,8 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
     }
     map &here = target_map( who );
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !who->capabilities().requires_prompts ) {
+    if( !authority &&
+        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -622,7 +624,8 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
     map &here = target_map( p );
     std::optional<tripoint_bub_ms> target = pos;
     if( pos == p->pos_bub() ) {
-        if( !p->capabilities().requires_prompts || p->mind().activity.execution() == activity_execution::authoritative ) {
+        if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ||
+            p->mind().activity.execution() == activity_execution::authoritative ) {
             return std::nullopt;
         }
         target = lockpick_activity_actor::select_location( static_cast<avatar &>( *p ) );

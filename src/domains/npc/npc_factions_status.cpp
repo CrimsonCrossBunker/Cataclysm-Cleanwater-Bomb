@@ -2,6 +2,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const efftype_id effect_infection( "infection" );
@@ -169,7 +170,8 @@ bool npc::is_ally( const Character &p ) const
     if( p.getID() == getID() ) {
         return true;
     }
-    if( p.capabilities().requires_prompts ) {
+    if( p.world() != nullptr && p.world()->controls() != nullptr ?
+        p.world()->controls()->controlled( p ) : p.has_native_player_control() ) {
         if( identity_.my_fac && identity_.my_fac->id == faction_your_followers ) {
             return true;
         }
@@ -207,7 +209,9 @@ bool npc::is_player_ally() const
 
 bool npc::is_friendly( const Character &p ) const
 {
-    return is_ally( p ) || ( p.capabilities().requires_prompts && ( is_walking_with() || is_player_ally() ) );
+    const bool controlled = p.world() != nullptr && p.world()->controls() != nullptr ?
+                            p.world()->controls()->controlled( p ) : p.has_native_player_control();
+    return is_ally( p ) || ( controlled && ( is_walking_with() || is_player_ally() ) );
 }
 
 bool npc::is_minion() const
@@ -253,7 +257,9 @@ int npc::desired_follow_radius() const
 
 bool npc::is_obeying( const Character &p ) const
 {
-    return is_ally( p ) && ( ( p.capabilities().requires_prompts && is_walking_with() ) || is_stationary( true ) );
+    const bool controlled = p.world() != nullptr && p.world()->controls() != nullptr ?
+                            p.world()->controls()->controlled( p ) : p.has_native_player_control();
+    return is_ally( p ) && ( ( controlled && is_walking_with() ) || is_stationary( true ) );
 }
 
 bool npc::is_following() const
@@ -641,7 +647,8 @@ Character *npc::follower_leader() const
     }
     Character *leader = g->critter_by_id<Character>( follower_leader_ );
     if( !leader || leader->is_dead_state() ||
-        !ccb::domains::character::is_player_controlled( *(leader) ) ) {
+        !( leader->world() != nullptr && leader->world()->controls() != nullptr ?
+           leader->world()->controls()->controlled( *leader ) : leader->has_native_player_control() ) ) {
         return nullptr;
     }
     const map &here = ( world() != nullptr &&
@@ -671,7 +678,11 @@ bool npc::is_autonomy_teammate( const Character &other ) const
         return true;
     }
     const npc *peer = other.as_npc();
-    return peer && !ccb::domains::character::is_player_controlled( *(peer) ) && peer->is_player_ally() &&
+    const bool peer_controlled = peer != nullptr &&
+                                 ( peer->world() != nullptr && peer->world()->controls() != nullptr ?
+                                   peer->world()->controls()->controlled( *peer ) :
+                                   peer->has_native_player_control() );
+    return peer && !peer_controlled && peer->is_player_ally() &&
            peer->follower_leader_id() == follower_leader_id();
 }
 

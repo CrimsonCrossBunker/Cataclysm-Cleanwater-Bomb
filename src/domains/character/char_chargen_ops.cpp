@@ -16,6 +16,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "avatar.h"
 #include "game.h"
 #include "game_constants.h"
 #include "item.h"
@@ -280,8 +281,9 @@ void ccb::domains::character::toggle_trait_deps( Character &char_self, const tra
 
 void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault )
 {
-    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() &&
-        char_self.capabilities().requires_prompts ) {
+    const bool is_u = char_self.world() != nullptr ? &char_self == &char_self.world()->u() :
+                      ( g != nullptr && &char_self == &g->runtime().u() );
+    if( bUseDefault && !get_option<std::string>( "DEF_CHAR_NAME" ).empty() && is_u ) {
         char_self.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
     } else {
         char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" :
@@ -439,7 +441,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
         }
     }
 
-    const scenario *scenario_from = capabilities().requires_prompts ? get_scenario() :
+    const scenario *scenario_from = !uses_npc_chargen_tables() ? get_scenario() :
                                     scenario::generic();
     identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
@@ -546,7 +548,7 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
                 success = char_self.try_add( it, nullptr, nullptr, false );
             }
 
-            if( it.is_book() && identify_books && char_self.capabilities().requires_prompts ) {
+            if( it.is_book() && identify_books && !char_self.uses_npc_chargen_tables() ) {
                 char_self.identify( it );
             }
 
@@ -732,7 +734,7 @@ trait_id ccb::domains::character::random_good_trait( Character &char_self )
 {
     return ccb::domains::character::get_random_trait( char_self,
     [&char_self]( const mutation_branch & mb ) {
-        return mb.points > 0 && ( mb.chargen_allow_npc || char_self.capabilities().requires_prompts );
+        return mb.points > 0 && ( mb.chargen_allow_npc || !char_self.uses_npc_chargen_tables() );
     } );
 }
 
@@ -741,8 +743,8 @@ trait_id ccb::domains::character::random_bad_trait( Character &char_self )
     return ccb::domains::character::get_random_trait( char_self,
     [&char_self]( const mutation_branch & mb ) {
         return mb.points < 0 &&
-               ( ( !char_self.capabilities().requires_prompts && mb.chargen_allow_npc ) ||
-                 ( char_self.capabilities().requires_prompts && mb.random_start_allowed ) );
+               ( ( char_self.uses_npc_chargen_tables() && mb.chargen_allow_npc ) ||
+                 ( !char_self.uses_npc_chargen_tables() && mb.random_start_allowed ) );
     } );
 }
 

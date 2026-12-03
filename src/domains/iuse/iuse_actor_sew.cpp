@@ -123,6 +123,9 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -314,7 +317,8 @@ int apply_sew_mod_roll( Character *p, item &mod, const skill_id &used_skill,
 std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    if( !p->capabilities().requires_prompts || ccb::domains::character::cant_do_mounted( *( p ) ) ||
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ||
+        ccb::domains::character::cant_do_mounted( *( p ) ) ||
         p->cant_do_underwater() ) {
         return std::nullopt;
     }

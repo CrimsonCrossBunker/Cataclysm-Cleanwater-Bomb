@@ -28,6 +28,7 @@
 #include "character_action_guard.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "player_control.h"
 
 #include <algorithm>
 #include <array>
@@ -381,7 +382,11 @@ void ccb::domains::character::recalc_sight_limits( Character &char_self )
                     char_self.has_active_mutation( trait_SHELL3 );
 
     // Set sight_max.
-    if( char_self.is_blind() || ( char_self.in_sleep_state() && !char_self.has_flag( json_flag_SEESLEEP ) && char_self.capabilities().requires_prompts ) ||
+    const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+                            char_self.world()->controls()->controlled( char_self ) :
+                            char_self.has_native_player_control();
+    if( char_self.is_blind() || ( char_self.in_sleep_state() &&
+                                  !char_self.has_flag( json_flag_SEESLEEP ) && controlled ) ||
         char_self.has_effect( effect_narcosis ) ) {
         char_self.body_state().sight_max = 0;
     } else if( char_self.has_effect( effect_boomered ) && ( !char_self.has_trait( trait_PER_SLIME_OK ) ) ) {
@@ -514,7 +519,8 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
     tripoint_bub_ms const avatar_p = ( world() != nullptr ? world()->u() :
                                        g->runtime().u() ).pos_bub();
-    if( capabilities().requires_prompts || check_p.z() == avatar_p.z() ) {
+    if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ||
+        check_p.z() == avatar_p.z() ) {
         const map &here = ( world() != nullptr &&
                             world()->active_map_context() != nullptr ) ? world()->current_map() :
                           g->runtime().current_map();
@@ -623,7 +629,8 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                       int range_mod ) const
 {
     const int wanted_range = rl_dist( ccb::domains::maps::observer_position( here,  *this ), t );
-    bool can_see = this->capabilities().requires_prompts ? here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
+    bool can_see = this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ?
+                   here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early
     if( wanted_range < MAX_CLAIRVOYANCE && wanted_range < ccb::domains::character::clairvoyance( *this ) ) {
@@ -645,7 +652,9 @@ bool Character::sees( const map &here, const Creature &critter ) const
         return true;
     }
     // Only players can spot creatures through clairvoyance fields
-    if( capabilities().requires_prompts && field_fd_clairvoyant.is_valid() &&
+    if( ( world() != nullptr && world()->controls() != nullptr ?
+          world()->controls()->controlled( *this ) : has_native_player_control() ) &&
+        field_fd_clairvoyant.is_valid() &&
         here.get_field( critter.pos_bub( here ), field_fd_clairvoyant ) ) {
         return true;
     }

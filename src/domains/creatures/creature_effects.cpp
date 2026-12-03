@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_variant.h"
@@ -24,6 +25,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "pimpl.h"
+#include "player_control.h"
 #include "rng.h"
 #include "safe_reference.h"
 #include "type_id.h"
@@ -105,10 +107,12 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
             if( e.get_int_dur_factor() > 0_turns ) {
                 // Set intensity if value is given
             } else if( intensity > 0 ) {
-                e.set_intensity( intensity, capabilities().requires_prompts );
+                e.set_intensity( intensity, g != nullptr &&
+                                 this == &( world() != nullptr ? world() : &g->runtime() )->u() );
                 // Else intensity uses the type'd step size if it already exists
             } else if( e.get_int_add_val() != 0 ) {
-                e.mod_intensity( e.get_int_add_val(), capabilities().requires_prompts );
+                e.mod_intensity( e.get_int_add_val(), g != nullptr &&
+                                 this == &( world() != nullptr ? world() : &g->runtime() )->u() );
             }
             // Bound new effect intensity by [1, max intensity]
             e.clamp_intensity();
@@ -420,7 +424,8 @@ void Creature::process_effects()
             effect &e = _it.second;
             const int prev_int = e.get_intensity();
             // Run decay effects, marking effects for removal as necessary.
-            e.decay( rem_ids, rem_bps, calendar::turn, capabilities().requires_prompts, *effects );
+            e.decay( rem_ids, rem_bps, calendar::turn, g != nullptr &&
+                     this == &( world() != nullptr ? world() : &g->runtime() )->u(), *effects );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
                 on_effect_int_change( e.get_id(), e.get_intensity(), e.get_bp() );
@@ -429,7 +434,10 @@ void Creature::process_effects()
             const bool reduced = resists_effect( e );
             if( effect_kill_roll( e, reduced ) ) {
                 add_msg_if_player( m_bad, e.get_death_message() );
-                if( const auto event = e.death_event(); capabilities().requires_prompts && event ) {
+                if( const auto event = e.death_event(); event &&
+                    ( ( world() != nullptr && world()->controls() != nullptr ) ?
+                      world()->controls()->controlled( *this ) :
+                      ( g != nullptr && this == &g->runtime().u() ) ) ) {
                     send_effect_death_event( *event );
                 }
                 die( &here, e.get_source().resolve_creature() );
@@ -510,7 +518,8 @@ void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart
 {
     if( is_new ) {
         get_event_bus().send<event_type::character_gains_effect>( getID(), bp.id(), eff_id, intensity );
-        if( capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
             eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity() );
         }
     } else {
@@ -522,7 +531,8 @@ void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart
 void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypart_id &bp,
         const effect_type &type ) const
 {
-    if( capabilities().requires_prompts ) {
+    if( g != nullptr &&
+        this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
         if( !type.get_remove_message().empty() ) {
             add_msg( type.lose_game_message_type( get_effect( eff_id, bp.id() ).get_intensity() ),
                      type.get_remove_message() );

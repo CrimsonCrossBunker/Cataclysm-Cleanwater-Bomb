@@ -347,7 +347,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         last_updated = to;
         return;
     }
-    if( capabilities().controllable_by_player ) {
+    if( simulates_stamina_and_cardio() ) {
         ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
     if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < get_oxygen_max() ) {
@@ -1323,8 +1323,8 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
     int default_selection_idx = 0;
     int default_selection_treatment_rank = 0;
 
-    const bool no_feeling = char_self.capabilities().requires_prompts &&
-                            char_self.has_flag( json_flag_PAIN_IMMUNE );
+    const bool no_feeling = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+        g->runtime().u() ) && char_self.has_flag( json_flag_PAIN_IMMUNE );
 
     for( size_t i = 0; i < parts.size(); i++ ) {
         const healable_bp &e = parts[i];

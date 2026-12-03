@@ -1,6 +1,8 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "player_control.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -464,7 +466,9 @@ std::pair<item_location, item_pocket *> item_contents::best_pocket( const item &
             valid_pockets.emplace_back( &pocket );
         }
         if( !ignore_settings && ( !pocket.settings.accepts_item( it ) ||
-                                  ( carrier && carrier->capabilities().requires_prompts && pocket.settings.is_disabled() ) ) ) {
+                                  ( carrier && ( carrier->world() != nullptr &&
+                                          carrier->world()->controls() != nullptr ? carrier->world()->controls()->controlled(
+                                              *carrier ) : carrier->has_native_player_control() ) && pocket.settings.is_disabled() ) ) ) {
             // Item forbidden by whitelist / blacklist
             continue;
         }

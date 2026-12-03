@@ -404,7 +404,7 @@ sol::table start_crafting_result(
     if( character == nullptr ) {
         return make_game_error_result( lua_state, *error );
     }
-    if( !character->capabilities().requires_prompts ) {
+    if( character->script_actor_kind() != "avatar" ) {
         return make_game_error_result( lua_state, {
             "wrong_target",
             "services.crafting.start requires the avatar; use the native NPC craft "

@@ -27,6 +27,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "avatar.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -224,7 +225,8 @@ bool ccb::domains::character::check_outbounds_activity( Character &char_self,  c
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
-        if( !char_self.capabilities().requires_prompts && !check_only ) {
+        if( !check_only &&
+            &char_self != &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
             // stash activity for when reloaded.
             char_self.mind().stashed_outbounds_activity = act;
             if( !char_self.mind().backlog.empty() ) {
@@ -338,7 +340,8 @@ void Character::assign_activity( const player_activity &act )
     }
 
 #ifdef MP_ENABLED
-    if( capabilities().requires_prompts && cata_mp::is_client_mode() && mind_.activity ) {
+    if( cata_mp::is_client_mode() &&
+        this == &( world() != nullptr ? world()->u() : g->runtime().u() ) && mind_.activity ) {
         cata_mp::set_client_turn_activity( mind_.activity.id().str() );
         cata_mp::client_send_activity_start( mind_.activity.id().str() );
     }
@@ -458,7 +461,7 @@ void Character::fall_asleep()
     }
     if( has_active_mutation( trait_HIBERNATE ) &&
         get_kcal_percent() > 0.8f ) {
-        if( capabilities().requires_prompts ) {
+        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
             get_memorial().add( pgettext( "memorial_male", "Entered hibernation." ),
                                 pgettext( "memorial_female", "Entered hibernation." ) );
         }

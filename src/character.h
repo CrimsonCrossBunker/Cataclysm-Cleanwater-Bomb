@@ -326,6 +326,7 @@ class Character : public Creature, public visitable
         bool takeoff( item_location loc, std::list<item> *res = nullptr );
         bool takeoff( int pos );
         bool has_native_player_control() const;
+        bool is_controlled_in( const player_control_registry &controls ) const override;
         ccb::sim::ActorCapabilities capabilities() const override;
         virtual std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
         virtual void advance_daily_calories() {}

@@ -42,6 +42,8 @@
 
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace cata::lua_platform
 {
@@ -243,7 +245,9 @@ sol::table missions_snapshot( sol::this_state lua, const Character &player,
 {
     const int limit = bounded_limit( requested_limit, default_mission_snapshot_limit,
                                      maximum_snapshot_limit, "services.missions_snapshot" );
-    const bool track_missions = player.capabilities().requires_prompts;
+    const bool track_missions = ( player.world() != nullptr &&
+                                  player.world()->controls() != nullptr ? player.world()->controls()->controlled( player ) :
+                                  ( player.script_actor_kind() == "avatar" || player.has_native_player_control() ) );
     const std::vector<mission *> active = track_missions ?
                                           player.get_active_missions() :
                                           std::vector<mission *>();
@@ -293,7 +297,9 @@ sol::table snapshot_activity( sol::state_view &state, const Character &player,
     snapshot["interruptible"] = activity.is_interruptible();
     snapshot["interruptible_with_keyboard"] = activity.is_interruptible_with_kb();
     snapshot["auto_resume"] = activity.auto_resume;
-    const std::optional<std::string> progress = player.capabilities().requires_prompts ?
+    const std::optional<std::string> progress = ( player.world() != nullptr &&
+        player.world()->controls() != nullptr ? player.world()->controls()->controlled( player ) :
+        ( player.script_actor_kind() == "avatar" || player.has_native_player_control() ) ) ?
         activity.get_progress_message( player ) : std::nullopt;
     snapshot["progress_message"] = progress.value_or( std::string() );
     if( activity.moves_total > 0 && activity.moves_left >= 0 ) {
@@ -369,7 +375,7 @@ sol::table nearby_creatures_snapshot( sol::this_state lua, const Character &play
         sol::table snapshot = state.create_table();
         snapshot["name"] = entry.get_name();
         snapshot["kind"] = entry.monster_type_id().has_value() ? "monster" :
-                           ( entry.has_multi_part_anatomy() && !entry.capabilities().requires_prompts ) ? "npc" : "creature";
+                           ( entry.has_multi_part_anatomy() && entry.script_actor_kind() != "avatar" ) ? "npc" : "creature";
         snapshot["attitude"] = Creature::attitude_raw_string( attitude );
         snapshot["distance"] = rl_dist( player.pos_bub(), entry.pos_bub( here ) );
         snapshot["x"] = position.x();

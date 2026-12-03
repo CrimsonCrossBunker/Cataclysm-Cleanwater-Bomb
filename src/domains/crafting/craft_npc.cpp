@@ -75,6 +75,7 @@
 #include "output.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -125,15 +126,19 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
         return char_self.getID() != guy.getID()
-               && !guy.capabilities().requires_prompts
-               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
+               && !( guy.world() != nullptr ? &guy == &guy.world()->player() :
+                     ( g != nullptr && &guy == &g->runtime().player() ) )
+               && ( is_mp_partner ? cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) :
+                    !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                       guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) )
                && !guy.in_sleep_state()
                && guy.is_obeying( char_self )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
                && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return getID() != guy.getID()
-               && !guy.capabilities().requires_prompts
+               && !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                     guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() )
                && !guy.in_sleep_state()
                && guy.is_obeying( *this )
                && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range

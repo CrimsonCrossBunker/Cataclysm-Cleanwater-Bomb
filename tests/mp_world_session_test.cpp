@@ -38,6 +38,7 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
+#include "player_control.h"
 #include "player_helpers.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -802,7 +803,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).admission.peer_id() == 0 );
     CHECK( g->critter_by_id<npc>( original_id ) == actor );
     CHECK( actor->identity().name == "Rosalee Blanco" );
-    CHECK( ccb::domains::character::is_player_controlled( *(actor) ) );
+    CHECK( g->player_controls().controlled( *( actor ) ) );
     CHECK( cata_mp::is_partner_npc( original_id ) );
     cata_mp::wait_for_client_action(); // Must not wait for the disconnected peer.
     actor->set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 3 ) );
@@ -938,7 +939,7 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
         start_wait();
         CHECK( replacement->identity().name == "replacement" );
         CHECK( activity.empty() );
-        CHECK_FALSE( ccb::domains::character::is_player_controlled( *(replacement) ) );
+        CHECK_FALSE( g->player_controls().controlled( *( replacement ) ) );
         CHECK_FALSE( cata_mp::is_partner_npc( replacement->getID() ) );
     }
 }
@@ -1019,7 +1020,7 @@ TEST_CASE( "mp_world_reset_clears_bindings_before_character_ids_are_reused",
 
     session.client_apply_watchdog.begin( "world reset" );
     REQUIRE( session.client_apply_watchdog.running() );
-    REQUIRE( ccb::domains::character::is_player_controlled( bound_actor ) );
+    REQUIRE( g->player_controls().controlled( bound_actor ) );
     REQUIRE( cata_mp::is_partner_npc( actor_id ) );
     g->reset_game_state();
     CHECK_FALSE( session.client_apply_watchdog.running() );
@@ -1063,7 +1064,7 @@ TEST_CASE( "mp_late_disconnect_cannot_remove_another_peers_actor",
     CHECK( only_test_remote( session ).connected );
     CHECK( only_test_remote( session ).admission.peer_id() == 202 );
     CHECK( only_test_remote( session ).observation.partner_activity.empty() );
-    CHECK( ccb::domains::character::is_player_controlled( *(actor) ) );
+    CHECK( g->player_controls().controlled( *( actor ) ) );
     CHECK( cata_mp::is_partner_npc( actor_id ) );
 
     cata_mp::mp_on_world_exit();

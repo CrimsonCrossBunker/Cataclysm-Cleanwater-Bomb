@@ -4,16 +4,19 @@
 #include <algorithm>
 #include <set>
 
+#include "avatar.h"
 #include "bionics.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "character_martial_arts.h"
+#include "game.h"
 #include "json.h"
 #include "martialarts.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_bionics_ops.h"
 
 void martial_style_choice::serialize( JsonOut &out ) const
@@ -126,7 +129,8 @@ bool character_martial_arts::pick_style( Character &you )
     if( !lifetime || !choice || !valid_martial_style_choice( you, *choice ) ) {
         return false;
     }
-    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode() &&
+        &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
         return cata_mp::client_select_martial_style( *choice );
     }
     return execute_martial_style_choice( you, *choice );

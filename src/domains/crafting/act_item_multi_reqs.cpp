@@ -69,6 +69,7 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -338,7 +339,8 @@ requirement_check_result requirement_fail( Character &you, const do_activity_rea
                                    act_id.c_str() );
         }
     }
-    if( !you.capabilities().requires_prompts ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         if( reason == do_activity_reason::DONT_HAVE_SKILL ) {
             return requirement_check_result::SKIP_LOCATION_NO_SKILL;
         } else if( reason == do_activity_reason::NO_ZONE ) {
@@ -587,7 +589,9 @@ void add_basecamp_storage_to_loot_zone_list(
     std::vector<tripoint_bub_ms> &loot_zone_spots, std::vector<tripoint_bub_ms> &combined_spots )
 {
     const auto query = active_zone_query( you );
-    if( npc *const guy = ccb::domains::character::is_player_controlled( you ) ? nullptr : dynamic_cast<npc *>( &you ) ) {
+    if( npc *const guy = ( you.world() != nullptr && you.world()->controls() != nullptr ?
+                           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ?
+                         nullptr : dynamic_cast<npc *>( &you ) ) {
         const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                           you.world()->current_map() : g->runtime().current_map();
         if( guy->assigned_camp &&

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -277,7 +278,8 @@ bool craft_command::select_components( bool only_cache_comps )
     }
 
     plans.clear();
-    if( rec->has_attention_steps() && crafter->capabilities().requires_prompts ) {
+    if( rec->has_attention_steps() &&
+        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
         std::optional<std::vector<attention_plan>> chosen =
                 show_craft_planning_modal( *rec, *crafter, batch_size, /*from_step=*/0, {} );
         if( !chosen ) {
@@ -387,7 +389,8 @@ bool craft_command::validate_owned_start() const
 
 void craft_command::execute( bool only_cache_comps )
 {
-    if( crafter && crafter->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( crafter && cata_mp::is_client_mode() &&
+        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         if( select_components( only_cache_comps ) && !only_cache_comps && prepare_owned_start() ) {
             cata_mp::client_start_craft( *this );
@@ -417,7 +420,7 @@ void craft_command::record_selection()
     crafter->inventory_state().last_batch = batch_size;
     crafter->inventory_state().lastrecipe = rec->ident();
 
-    if( !crafter->capabilities().requires_prompts ) {
+    if( crafter != &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
         return;
     }
 
@@ -1271,7 +1274,8 @@ item craft_command::create_in_progress_craft()
 
     const auto filter = rec->get_component_filter( flags );
 
-    if( !placement && crafter->capabilities().requires_prompts &&
+    if( !placement &&
+        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) &&
         !continue_prompt_liquids( filter ) ) {
         // player cancelled when prompted to unload liquid
         return item();
@@ -1313,9 +1317,10 @@ item craft_command::create_in_progress_craft()
         return item();
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( placement ? !allow_spoilage : crafter->capabilities().requires_prompts &&
-            !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                *crafter, "craft_command::spoilage_after", warning ) ) {
+        if( placement ? !allow_spoilage :
+            ( crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) &&
+              !ccb::sim::prompts::confirm_actor_yn_or_decline(
+                  *crafter, "craft_command::spoilage_after", warning ) ) ) {
             return item();
         }
     }

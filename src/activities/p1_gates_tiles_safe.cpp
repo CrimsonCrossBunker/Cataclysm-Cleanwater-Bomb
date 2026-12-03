@@ -40,6 +40,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "safecracking.h"
 #include "point.h"
 #include "proficiency.h"
@@ -420,7 +421,8 @@ void safecracking_activity_actor::start( player_activity &act, Character &who )
 {
     time_duration cracking_time = safecracking_time( who );
 
-    if( who.capabilities().requires_prompts || who.has_native_player_control() ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         who.add_msg_if_player( m_info, _( "You start cracking the safe." ) );
     } else {
         add_msg_if_player_sees( who, _( "%1$s starts cracking the safe." ), who.disp_name() );

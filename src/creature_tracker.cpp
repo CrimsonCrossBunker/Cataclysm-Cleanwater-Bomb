@@ -404,7 +404,8 @@ bool creature_tracker::is_present( const Creature *creature ) const
     if( !creature ) {
         return false;
     }
-    if( creature->capabilities().requires_prompts ) {
+    if( ( world() != nullptr && creature == &world()->player() ) ||
+        ( world() == nullptr && g != nullptr && creature == &g->runtime().player() ) ) {
         return true;
     }
     if( creature->monster_type_id().has_value() ) {

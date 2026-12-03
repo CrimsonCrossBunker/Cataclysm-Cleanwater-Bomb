@@ -19,6 +19,7 @@
 
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
+#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -247,7 +248,8 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     const tripoint_rel_ms placement = target - pos_bub();
     std::vector<drop_or_stash_item_info> items;
     for( drop_location item_pair : what ) {
-        if( capabilities().requires_prompts && vp.has_value() && ccb::domains::items::is_bucket_nonempty( *(item_pair.first) ) &&
+        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+            vp.has_value() && ccb::domains::items::is_bucket_nonempty( *( item_pair.first ) ) &&
             !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_inventory::spill_contents",
                 string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
@@ -267,7 +269,8 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
 
 void Character::pick_up( const drop_locations &what )
 {
-    if( capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode() &&
+        this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
         Pickup::selection selection;
         for( const auto &[location, quantity] : what ) {
             selection.targets.push_back( location );

@@ -154,7 +154,7 @@ bool dialogue_session::participants_live() const noexcept
                 if( creature == nullptr || creature->is_dead_state() ) {
                     return false;
                 }
-                if( participant.kind == "avatar" && !creature->capabilities().requires_prompts ) {
+                if( participant.kind == "avatar" && creature->script_actor_kind() != "avatar" ) {
                     return false;
                 }
                 if( participant.kind == "npc" && creature->script_actor_kind() != "npc" ) {

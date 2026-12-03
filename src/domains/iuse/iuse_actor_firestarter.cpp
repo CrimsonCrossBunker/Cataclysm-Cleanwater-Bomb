@@ -121,6 +121,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -217,7 +218,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
                 continue;
             }
             // Skip positions we've never seen
-            if( p.capabilities().requires_prompts && !p.has_memory_at( here->get_abs( query ) ) ) {
+            if( &p == &( p.world() != nullptr ? *p.world() : g->runtime() ).player() &&
+                !p.has_memory_at( here->get_abs( query ) ) ) {
                 continue;
             }
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
@@ -435,7 +437,7 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
 std::optional<int> firestarter_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms &spos ) const
 {
-    if( !p || !p->capabilities().requires_prompts || !here ) {
+    if( !p || !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) || !here ) {
         return std::nullopt;
     }
     const auto source = it.get_safe_reference();

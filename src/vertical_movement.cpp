@@ -7,6 +7,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "creature_tracker.h"
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
@@ -26,9 +27,11 @@
 #include "mtype.h"
 #include "npc.h"
 #include "output.h"
+#include "player_control.h"
 #include "line.h"
 #include "string_formatter.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "weather.h"
 #include "vehicle.h"
@@ -187,7 +190,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
     const auto unchanged = [&]() {
         return lifetime && who.pos_abs() == origin;
     };
-    if( !unchanged() || !who.capabilities().requires_prompts ) {
+    if( !unchanged() || &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         return std::nullopt;
     }
     if( options.empty() ) {
@@ -618,7 +621,9 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
 
 bool Character::is_blocking_other_player_stairs( const Character &who ) const
 {
-    return this != &who && ccb::domains::character::is_player_controlled( *this );
+    return this != &who &&
+           ( world() != nullptr && world()->controls() != nullptr ?
+             world()->controls()->controlled( *this ) : has_native_player_control() );
 }
 
 namespace
@@ -829,7 +834,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
 std::optional<vertical_move_selection> query_vertical_move( Character &who, map &here,
         int direction )
 {
-    if( !who.capabilities().requires_prompts || !g->check_safe_mode_allowed() ) {
+    if( &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ||
+        !g->check_safe_mode_allowed() ) {
         return std::nullopt;
     }
     return make_vertical_move_prompt( who, here, direction ).query( who );

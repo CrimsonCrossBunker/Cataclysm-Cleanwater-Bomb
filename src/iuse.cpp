@@ -167,7 +167,7 @@ static const ter_str_id ter_t_grave_new( "t_grave_new" );
 
 std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( p == nullptr || p != &( p->world() != nullptr ? p->world()->u() : g->runtime().u() ) ) {
         return std::nullopt;
     }
     if( ccb::domains::items::get_container_pockets( *(it) ).empty() ) {

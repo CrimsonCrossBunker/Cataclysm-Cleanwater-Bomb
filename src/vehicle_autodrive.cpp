@@ -25,6 +25,7 @@
 #include "enums.h"
 #include "field.h"
 #include "flood_fill.h"
+#include "game.h"
 #include "hash_utils.h"
 #include "line.h"
 #include "map.h"
@@ -34,6 +35,7 @@
 #include "mapdata.h"
 #include "mdarray.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "tileray.h"
 #include "translations.h"
 #include "type_id.h"
@@ -784,7 +786,7 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     if( pt_omt == data.current_omt ) {
         // driver must see the tile or have seen it before in order to plan a route over it
         if( !driver.sees( here, pt ) ) {
-            if( !driver.capabilities().requires_prompts ) {
+            if( &driver != &( driver.world() != nullptr ? driver.world()->u() : g->runtime().u() ) ) {
                 return false;
             }
             if( !driver.is_map_memory_valid() ) {

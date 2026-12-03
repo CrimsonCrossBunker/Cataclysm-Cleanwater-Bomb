@@ -1338,8 +1338,9 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
     mutation_category_id cat;
     weighted_int_list<mutation_category_id> cat_list = ccb::domains::character::get_vitamin_weighted_categories( *this );
 
-    bool select_mutation = capabilities().requires_prompts && ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
-                                            calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
+    bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
+                           ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
+                             calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
     bool allow_bad = false;
@@ -1463,8 +1464,9 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
         return;
     }
 
-    bool select_mutation = capabilities().requires_prompts && ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
-                                            calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
+    bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
+                           ( get_option<bool>( "SHOW_MUTATION_SELECTOR" ) ||
+                             calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
     bool allow_bad = false;
@@ -2206,7 +2208,8 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
     if( !mdata.dummy ) {
         set_mutation( mut, chosen_var );
     }
-    if( do_interrupt && uistate.distraction_mutation && capabilities().requires_prompts ) {
+    if( do_interrupt && uistate.distraction_mutation &&
+        this == &( world() != nullptr ? *world() : g->runtime() ).player() ) {
         g->cancel_activity_or_ignore_query( distraction_type::mutation, _( "You mutate!" ) );
     }
 
@@ -2487,12 +2490,13 @@ void ccb::domains::character::remove_mutation( Character &char_self,  const trai
         }
         if( !silent ) {
             char_self.add_msg_player_or_npc( rating,
-                                   _( "You lose your %s mutation." ),
-                                   _( "<npcname> loses their %s mutation." ),
-                                   lost_name );
+                                             _( "You lose your %s mutation." ),
+                                             _( "<npcname> loses their %s mutation." ),
+                                             lost_name );
         }
     }
-    if( !silent && uistate.distraction_mutation && char_self.capabilities().requires_prompts ) {
+    if( !silent && uistate.distraction_mutation &&
+        &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() ) {
         g->cancel_activity_or_ignore_query( distraction_type::mutation, _( "You mutate!" ) );
     }
 

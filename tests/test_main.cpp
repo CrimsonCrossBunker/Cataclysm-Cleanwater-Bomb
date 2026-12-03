@@ -181,6 +181,8 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     get_avatar() = avatar();
     get_avatar().create( character_type::NOW );
     ccb::domains::character::setID( get_avatar(),  g->assign_npc_id(), false );
+    get_avatar().ensure_player_id();
+    g->bind_local_player_control();
 
     get_map() = map();
 

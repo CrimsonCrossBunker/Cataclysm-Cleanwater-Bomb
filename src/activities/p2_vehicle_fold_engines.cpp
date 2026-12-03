@@ -356,7 +356,9 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     veh->name = it.get_var( "vehicle_name" );
     veh->set_owner( p );
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
-    if( p.capabilities().requires_prompts && it.get_var( "tracking", 0 ) == 1 ) {
+    if( ( p.world() != nullptr ? &p == &p.world()->player() :
+          ( g != nullptr && &p == &g->runtime().player() ) ) &&
+        it.get_var( "tracking", 0 ) == 1 ) {
         veh->toggle_tracking(); // restore position tracking state
     }
 

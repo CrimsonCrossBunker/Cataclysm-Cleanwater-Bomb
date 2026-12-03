@@ -54,6 +54,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "player_control.h"
 
 namespace ccb::domains::movement
 {
@@ -536,7 +537,9 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
         return false;
     }
     if( const Character *other = creatures.creature_at<Character>( stairs ) ) {
-        if( other != &who && other->capabilities().controllable_by_player ) {
+        if( other != &who && ( other->world() != nullptr &&
+                               other->world()->controls() != nullptr ? other->world()->controls()->controlled(
+                                   *other ) : other->has_native_player_control() ) ) {
             who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
             return false;
         }
@@ -619,7 +622,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     if( !lifetime ) {
         return;
     }
-    const bool local_input = who.capabilities().requires_prompts && !choices;
+    const bool local_input = &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player()
+                             && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
     const auto at_origin = [&]() {
@@ -722,7 +726,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     const tripoint_abs_ms destination = here.get_abs( stairs );
-    const bool z_level_changed = who.capabilities().requires_prompts
+    const bool z_level_changed = &who == &( who.world() != nullptr ? *who.world() :
+                                            g->runtime() ).player()
                                  ? ccb::internal::game_split::vertical_shift( destination.z() )
                                  : destination.z() != origin.z();
     who.setpos( destination, false );
@@ -730,7 +735,7 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
-    if( who.capabilities().requires_prompts && !force ) {
+    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && !force ) {
         ccb::internal::game_split::update_map( who, z_level_changed );
     }
     finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez, local_input,

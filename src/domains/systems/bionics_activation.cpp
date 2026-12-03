@@ -177,7 +177,7 @@ struct bionic_activation_ctx {
 std::optional<bool> handle_bionic_preactivation( Character &ch, const character_action_guard &lifetime,
         bionic &initial_bio, bool eff_only, bool *close_bionics_ui, const bionic_activation_choices *choices )
 {
-    if( !eff_only && ch.capabilities().requires_prompts ) {
+    if( !eff_only && &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) {
         if( const auto client = cata_mp::client_activate_bionic( initial_bio, choices ) ) {
             if( *client && close_bionics_ui ) {
                 *close_bionics_ui = true;
@@ -188,9 +188,10 @@ std::optional<bool> handle_bionic_preactivation( Character &ch, const character_
     if( choices && !valid_bionic_activation_choices( ch, initial_bio, *choices ) ) {
         return false;
     }
+    const bool is_local_u = &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() );
     if( !choices && ( bionic_requires_adjacent_target( initial_bio.id ) || initial_bio.id == bio_water_extractor ||
-                      ( ch.capabilities().requires_prompts && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
-        if( !ch.capabilities().requires_prompts ) {
+                      ( is_local_u && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
+        if( !is_local_u ) {
             return false;
         }
         const bionic_uid uid = initial_bio.get_uid();
@@ -248,7 +249,7 @@ std::optional<bool> activate_gun_or_weapon_bionic( const bionic_activation_ctx &
             // The owned firearm session supplies targeting and retains the fake gun.
             return ctx.finish_activation();
         }
-        if( !ch.capabilities().requires_prompts ) {
+        if( &ch != &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) {
             return false;
         }
         avatar_action::fire_ranged_bionic( ch, bio.get_weapon(), ctx.activation_uid );
@@ -358,7 +359,8 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
     } else if( bio.id == bio_cqb ) {
         ctx.add_msg_activate( bio );
         const bool selected = ctx.choices ? execute_martial_style_choice( ch, *ctx.choices->martial_style ) :
-                              !ch.capabilities().requires_prompts || ch.progression().martial_arts_data->pick_style( ch );
+                              ( &ch != &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) ||
+                              ch.progression().martial_arts_data->pick_style( ch );
         if( !ctx.lifetime ) {
             return false;
         }
@@ -488,8 +490,9 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
         ch.mod_moves( -100 );
     } else if( bio.id == bio_lockpick ) {
         const std::optional<tripoint_bub_ms> target = ctx.choices ?
-                std::make_optional( here.get_bub( *ctx.choices->target ) ) :
-                ch.capabilities().requires_prompts ? lockpick_activity_actor::select_location( player_character ) : std::nullopt;
+            std::make_optional( here.get_bub( *ctx.choices->target ) ) :
+            ( &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) ?
+            lockpick_activity_actor::select_location( player_character ) : std::nullopt;
         if( target.has_value() ) {
             ctx.add_msg_activate( bio );
             ch.assign_activity( lockpick_activity_actor::use_bionic( here.get_abs( *target ), ctx.activation_uid ) );

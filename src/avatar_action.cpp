@@ -265,7 +265,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
             !choices->permits_theft( vp->vehicle() ) ) {
             return;
         }
-        if( !vp->vehicle().handle_potential_theft( you, false, you.capabilities().requires_prompts && !choices ) ||
+        if( !vp->vehicle().handle_potential_theft( you, false,
+                !choices && &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) ||
             !at_origin() ) {
             return;
         }
@@ -278,7 +279,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !lifetime ) {
         return;
     }
-    if( you.capabilities().requires_prompts ) {
+    if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
         g->update_map( you );
     }
     cata_event_dispatch::character_moves( old_abs_pos, you, m );

@@ -1,5 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
+#include "game.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -346,10 +348,14 @@ talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var messa
 {
     return [message = std::move( message ), severity]( const dialogue & d ) {
         Character *actor = d.actor( false )->get_character();
-        if( actor && actor->capabilities().requires_prompts ) {
+        if( actor && ( actor->world() != nullptr &&
+                       actor->world()->controls() != nullptr ? actor->world()->controls()->controlled(
+                           *actor ) : actor->has_native_player_control() ) ) {
             std::string text = message.evaluate( d ).translated();
             expand_dialogue_variable_tags( text, d );
-            popup_dialogue_message( text, PF_NONE );
+            if( actor == &( actor->world() != nullptr ? *actor->world() : g->runtime() ).player() ) {
+                popup_dialogue_message( text, PF_NONE );
+            }
             actor->add_msg_if_player( severity, text );
         }
     };
@@ -360,7 +366,8 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
     return [topic = std::move( topic )]( const dialogue & d ) {
         const std::string actual_topic = topic.evaluate( d );
         Character *speaker = d.actor( false )->get_character();
-        if( !speaker || !speaker->capabilities().requires_prompts ) {
+        if( !speaker ||
+            !( speaker == &( speaker->world() != nullptr ? *speaker->world() : g->runtime() ).player() ) ) {
             return false;
         }
         avatar &player_character = ( speaker->world() != nullptr ? speaker->world()->u() :

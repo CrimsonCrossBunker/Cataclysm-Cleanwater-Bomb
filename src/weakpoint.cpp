@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -342,7 +343,9 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
         target.die( &here, attack.source == nullptr ? nullptr : attack.source );
     }
 
-    if( !get_message().empty() && attack.source != nullptr && attack.source->capabilities().requires_prompts ) {
+    if( !get_message().empty() && g != nullptr && attack.source != nullptr &&
+        attack.source == &( attack.source->world() != nullptr ? attack.source->world() :
+                            &g->runtime() )->u() ) {
         add_msg_if_player_sees( target, m_good, get_message(), target.get_name() );
     }
     add_msg_debug( debugmode::DF_WEAKPOINTS, "applying effect: %s", effect.str() );

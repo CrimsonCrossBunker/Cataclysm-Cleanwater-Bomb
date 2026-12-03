@@ -390,7 +390,8 @@ bool doors::open_immediately( map &here, Character &who, const tripoint_bub_ms &
 
 std::string Creature::blocking_gate_message() const
 {
-    if( capabilities().requires_prompts ) {
+    if( ( world() != nullptr && this == &world()->u() ) ||
+        ( world() == nullptr && g != nullptr && this == &g->runtime().u() ) ) {
         return _( "There's some buffoon in the way!" );
     }
     return string_format( _( "%s is in the way!" ), disp_name() );
@@ -633,20 +634,15 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
             const bool reaches_in = !inside_vehicle && has_broken_window();
             ccb::domains::vehicles::interaction::unlock( *(veh),  unlockable );
             if( reaches_in ) {
-                if( who.capabilities().requires_prompts ) {
-                    add_msg( _( "You reach in through the broken glass and unlock the %1$s's %2$s." ), veh->name,
-                             veh->part( unlockable ).name() );
-                } else {
-                    add_msg( _( "%1$s reaches in through the broken glass and unlocks the %2$s's %3$s." ),
-                             who.disp_name(), veh->name, veh->part( unlockable ).name() );
-                }
+                who.add_msg_player_or_npc(
+                    _( "You reach in through the broken glass and unlock the %1$s's %2$s." ),
+                    _( "<npcname> reaches in through the broken glass and unlocks the %1$s's %2$s." ),
+                    veh->name, veh->part( unlockable ).name() );
             } else {
-                if( who.capabilities().requires_prompts ) {
-                    add_msg( _( "You unlock the %1$s's %2$s." ), veh->name, veh->part( unlockable ).name() );
-                } else {
-                    add_msg( _( "%1$s unlocks the %2$s's %3$s." ), who.disp_name(), veh->name,
-                             veh->part( unlockable ).name() );
-                }
+                who.add_msg_player_or_npc(
+                    _( "You unlock the %1$s's %2$s." ),
+                    _( "<npcname> unlocks the %1$s's %2$s." ),
+                    veh->name, veh->part( unlockable ).name() );
             }
             didit = true;
         } else if( inside_unlockable >= 0 ) {

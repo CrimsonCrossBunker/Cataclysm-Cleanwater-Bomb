@@ -476,6 +476,7 @@ bool game::start_game()
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.
     sim_world().u.assign_new_player_id();
+    bind_local_player_control();
 
     // Make sure the items are added after the calendar is started
     ccb::domains::character::add_profession_items( sim_world().u );

@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -114,7 +115,7 @@ static sol::table snapshot_character(
     result["creature"] = snapshot_creature( lua, character );
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
-    result["avatar"] = character.capabilities().requires_prompts;
+    result["avatar"] = character.script_actor_kind() == "avatar";
     result["npc"] = character.trade_party_kind() == "npc";
     result["male"] = character.identity().male;
     result["cash"] = character.identity().cash;

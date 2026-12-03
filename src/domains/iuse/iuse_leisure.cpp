@@ -150,6 +150,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -328,7 +330,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
 {
     const map &here = target_map( p );
 
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         // Long action
         return std::nullopt;
     }
@@ -508,7 +510,9 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         // Long action
         // Also, that would be creepy as fuck, seriously
         return std::nullopt;
@@ -601,7 +605,7 @@ std::optional<int> iuse::coin_flip( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_ms & )
 {
     const map &here = target_map( p );
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
 

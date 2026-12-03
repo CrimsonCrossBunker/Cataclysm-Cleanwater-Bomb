@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "ammo_effect.h"
+#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -66,8 +67,6 @@
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
-#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -133,7 +132,9 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
         choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
                                here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
     }
-    if( still_there() && ( !you.capabilities().requires_prompts || !cata_mp::client_appliance_conversion( choice ) ) ) {
+    if( still_there() &&
+        ( &you != &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ||
+          !cata_mp::client_appliance_conversion( choice ) ) ) {
         execute( you, here, choice );
     }
 }

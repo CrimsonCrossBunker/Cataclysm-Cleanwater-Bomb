@@ -127,7 +127,6 @@ class game
         void draw_ter( bool draw_sounds = true );
         void draw_ter( const tripoint_bub_ms &center, bool looking = false, bool draw_sounds = true );
         void try_activate_zone_sort_viewport();
-        bool is_primary_player( const Creature &c ) const;
         void add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb );
 
         void init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr, const nc_color &nccol );

@@ -203,8 +203,12 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
             who.add_morale( morale_feeling_good, intensity_modifier, 20, 6_hours, 30_minutes );
         }
         if( calendar::once_every( 2_minutes ) ) {
-            add_msg_debug_if( who.capabilities().requires_prompts, debugmode::DF_ACT_WORKOUT, ccb::domains::character::activity_level_str( who ) );
-            add_msg_debug_if( who.capabilities().requires_prompts, debugmode::DF_ACT_WORKOUT, act.id().c_str() );
+            add_msg_debug_if( who.world() != nullptr ? &who == &who.world()->player() :
+                              ( g != nullptr && &who == &g->runtime().player() ),
+                              debugmode::DF_ACT_WORKOUT, ccb::domains::character::activity_level_str( who ) );
+            add_msg_debug_if( who.world() != nullptr ? &who == &who.world()->player() :
+                              ( g != nullptr && &who == &g->runtime().player() ),
+                              debugmode::DF_ACT_WORKOUT, act.id().c_str() );
         }
     } else if( !rest_mode ) {
         rest_mode = true;
@@ -230,7 +234,9 @@ void workout_activity_actor::canceled( player_activity &/*act*/, Character &/*wh
 
 bool workout_activity_actor::query_keep_training( player_activity &act, Character &who )
 {
-    if( disable_query || !who.capabilities().requires_prompts ) {
+    if( disable_query ||
+        ( who.world() != nullptr ? &who != &who.world()->player() :
+          ( g == nullptr || &who != &g->runtime().player() ) ) ) {
         elapsed += act.moves_total - act.moves_left;
         act.moves_total = to_moves<int>( 60_minutes );
         act.moves_left = act.moves_total;

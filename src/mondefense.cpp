@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "ballistics.h"
 #include "bodypart.h"
 #include "character.h"
@@ -100,7 +101,9 @@ void mdefense::zapback( monster &m, Creature *const source,
     const viewer &player_view = ( m.world() != nullptr &&
                                   m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
     if( player_view.sees( here, source->pos_bub( here ) ) ) {
-        const game_message_type msg_type = source->capabilities().requires_prompts ? m_bad : m_info;
+        const game_message_type msg_type = ( g != nullptr &&
+                                             source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+                                           m_bad : m_info;
         add_msg( msg_type, _( "Striking the %1$s shocks %2$s!" ),
                  m.name(), source->disp_name() );
     }

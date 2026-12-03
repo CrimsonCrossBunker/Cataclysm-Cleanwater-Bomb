@@ -3,6 +3,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
+#include "game.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -15,7 +17,11 @@ namespace ccb::internal::dialogue_split
 bool friendly_teacher( const Character &student, const Character &teacher )
 {
     const npc *teacher_npc = teacher.as_npc();
-    return ( !student.capabilities().requires_prompts && teacher.capabilities().requires_prompts ) ||
+    return ( !( student.world() != nullptr &&
+                student.world()->controls() != nullptr ? student.world()->controls()->controlled(
+                    student ) : student.has_native_player_control() ) && ( teacher.world() != nullptr &&
+                            teacher.world()->controls() != nullptr ? teacher.world()->controls()->controlled(
+                                teacher ) : teacher.has_native_player_control() ) ) ||
            ( teacher_npc != nullptr && teacher_npc->is_player_ally() );
 }
 

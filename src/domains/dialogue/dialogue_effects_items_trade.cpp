@@ -4,6 +4,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace
 {
@@ -345,7 +346,9 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
             return VisitResponse::NEXT;
         } );
 
-        if( seller->get_character()->capabilities().requires_prompts ) {
+        Character *seller_ch = seller->get_character();
+        if( seller_ch != nullptr &&
+            seller_ch == &( seller_ch->world() != nullptr ? *seller_ch->world() : g->runtime() ).player() ) {
             std::string warning = _( "Really continue?  You will hand over the following items:" );
             int num_warnings = 0;
             for( item *checked_item : items_to_transfer ) {

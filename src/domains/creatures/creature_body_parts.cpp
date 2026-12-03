@@ -5,12 +5,16 @@
 #include <utility>
 
 #include "anatomy.h"
+#include "avatar.h"
 #include "bodypart.h"
 #include "character.h"
 #include "debug.h"
 #include "enum_traits.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game.h"
+#include "player_control.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "units.h"
 
@@ -230,7 +234,9 @@ float Creature::get_part_wetness_percentage( const bodypart_id &id ) const
 
 void Creature::set_part_hp_cur( const bodypart_id &id, int set )
 {
-    const bool track_break = capabilities().requires_prompts;
+    const bool track_break = ( world() != nullptr && world()->controls() != nullptr ) ?
+                             world()->controls()->controlled( *this ) :
+                             ( g != nullptr && this == &g->runtime().u() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
     if( !was_broken && track_break && is_limb_broken( id ) ) {
@@ -292,7 +298,9 @@ void Creature::set_part_mut_drench( const bodypart_id &id, std::pair<water_toler
 
 void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
 {
-    const bool track_break = capabilities().requires_prompts;
+    const bool track_break = ( world() != nullptr && world()->controls() != nullptr ) ?
+                             world()->controls()->controlled( *this ) :
+                             ( g != nullptr && this == &g->runtime().u() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
     if( !was_broken && track_break && is_limb_broken( id ) ) {

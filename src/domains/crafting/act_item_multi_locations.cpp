@@ -70,6 +70,7 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -585,7 +586,9 @@ bool out_of_moves( Character &you )
 void revert_npc_post_activity( Character &you, activity_id, bool no_locations )
 {
     // if we got here, we need to revert otherwise NPC will be stuck in AI Limbo and have a head explosion.
-    if( !you.capabilities().requires_prompts && ( you.mind().backlog.empty() || no_locations ) ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
+        ( you.mind().backlog.empty() || no_locations ) ) {
         /**
         * This should really be a debug message, but too many places rely on this broken behavior.
         * debugmsg( "Reverting %s activity for %s, probable infinite loop", activity_to_restore.c_str(),

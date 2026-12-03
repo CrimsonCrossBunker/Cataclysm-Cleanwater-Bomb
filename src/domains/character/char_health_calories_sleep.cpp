@@ -339,7 +339,7 @@ void Character::set_thirst( int nthirst )
 
 void Character::mod_sleepiness( int nsleepiness )
 {
-    if( !capabilities().requires_prompts && !ccb::domains::character::needs_food( *this ) ) {
+    if( respects_npc_needs_option() && !ccb::domains::character::needs_food( *this ) ) {
         return;
     }
     set_sleepiness( metabolism_.sleepiness + nsleepiness );

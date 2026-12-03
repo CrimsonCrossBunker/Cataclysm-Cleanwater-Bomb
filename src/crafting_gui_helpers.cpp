@@ -26,6 +26,7 @@
 #include "display.h"
 #include "flag.h"
 #include "flat_set.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_factory.h"
@@ -33,9 +34,11 @@
 #include "itype.h"
 #include "localized_comparator.h"
 #include "output.h"
+#include "player_control.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
@@ -157,7 +160,9 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     std::string reason;
     craft_flags flag = camp_crafting ? craft_flags::none : craft_flags::start_only;
 
-    if( !crafter.capabilities().requires_prompts && !r->npc_can_craft( reason ) && !camp_crafting ) {
+    if( !( crafter.world() != nullptr && crafter.world()->controls() != nullptr ?
+           crafter.world()->controls()->controlled( crafter ) : crafter.has_native_player_control() ) &&
+        !r->npc_can_craft( reason ) && !camp_crafting ) {
         can_craft = false;
     } else if( r->is_nested() ) {
         can_craft = check_can_craft_nested( _crafter, *r, camp_crafting, inventory_override );
@@ -181,8 +186,10 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     apparently_craftable = can_craft;
     if( !can_craft && !r->is_nested() &&
         ( !r->is_practice() || has_all_skills ) && has_proficiencies &&
-        meets_character_requirements && !( !crafter.capabilities().requires_prompts && !camp_crafting &&
-                                           !r->npc_can_craft( reason ) ) ) {
+        meets_character_requirements &&
+        !( !( crafter.world() != nullptr && crafter.world()->controls() != nullptr ?
+              crafter.world()->controls()->controlled( crafter ) : crafter.has_native_player_control() ) &&
+           !camp_crafting && !r->npc_can_craft( reason ) ) ) {
         apparently_craftable = r->simple_requirements().can_make_with_inventory(
                                    &crafter, inv, all_items_filter, batch_size, flag );
     }
@@ -244,7 +251,10 @@ bool availability::check_can_craft_nested( Character &crafter, const recipe &r,
     for( const recipe_id &nested_r : r.nested_category_data ) {
         const recipe &child = nested_r.obj();
         std::string reason;
-        if( !camp_crafting && !crafter.capabilities().requires_prompts && !child.npc_can_craft( reason ) ) {
+        if( !camp_crafting &&
+            !( crafter.world() != nullptr && crafter.world()->controls() != nullptr ?
+               crafter.world()->controls()->controlled( crafter ) : crafter.has_native_player_control() ) &&
+            !child.npc_can_craft( reason ) ) {
             continue;
         }
         if( child.is_nested() ) {
@@ -383,7 +393,10 @@ void append_recipe_availability_warnings( std::ostringstream &oss, const recipe 
                   "when it is not</color>.\n" );
     }
     std::string reason;
-    const bool npc_cant = !avail.crafter.capabilities().requires_prompts &&
+    const bool npc_cant = !( avail.crafter.world() != nullptr &&
+                             avail.crafter.world()->controls() != nullptr ?
+                             avail.crafter.world()->controls()->controlled( avail.crafter ) :
+                             avail.crafter.has_native_player_control() ) &&
                           !recp.npc_can_craft( reason ) && !avail.inv_override;
     if( !can_craft_this && avail.apparently_craftable && !recp.is_nested() && !npc_cant ) {
         oss << _( "<color_red>Cannot be crafted because the same item is needed "
@@ -443,8 +456,9 @@ void append_recipe_memorization_sources( std::ostringstream &oss, const recipe &
     if( !knowing_helpers.empty() ) {
         const std::string enumerated_helpers = enumerate_as_string( knowing_helpers,
         []( const Character * helper ) {
-            return colorize( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(),
-                             c_cyan );
+            return colorize( ( helper->world() != nullptr ? helper == &helper->world()->player() :
+                               ( g != nullptr && helper == &g->runtime().player() ) ) ? _( "You" ) :
+                             helper->get_name(), c_cyan );
         } );
         oss << string_format( _( "Known by: %s\n" ), enumerated_helpers );
     }

@@ -20,6 +20,7 @@
 #include "activity_tracker.h"
 #include "addiction.h"
 #include "bionics.h"
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -42,6 +43,7 @@
 #include "flag.h"
 #include "fungal_effects.h"
 #include "game.h"
+#include "player_control.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -232,9 +234,7 @@ void ccb::domains::character::cough( Character &char_self,  bool harmful, int lo
         }
     }
 
-    if( char_self.capabilities().requires_prompts ) {
-        add_msg( m_bad, _( "You cough heavily." ) );
-    }
+    char_self.add_msg_if_player( m_bad, _( "You cough heavily." ) );
     sounds::sound( char_self.pos_bub(), loudness, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
                    "cough" );
 
@@ -289,7 +289,9 @@ void Character::wake_up()
         set_movement_mode( move_mode_walk );
     }
 
-    if( was_sleeping && capabilities().requires_prompts ) {
+    if( was_sleeping &&
+        ( world() != nullptr && world()->controls() != nullptr ?
+          world()->controls()->controlled( *this ) : has_native_player_control() ) ) {
         ccb::domains::character::maybe_gain_insensitivity( *this );
     }
 }
@@ -418,16 +420,18 @@ void ccb::domains::character::update_vitamins( Character &char_self,  const vita
     if( lvl >= 0 ) {
         char_self.remove_effect( exc );
     }
+    const bool alert = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+                                        g->runtime().u() );
     if( lvl > 0 ) {
         if( char_self.has_effect( def ) ) {
-            char_self.get_effect( def ).set_intensity( lvl, char_self.capabilities().requires_prompts );
+            char_self.get_effect( def ).set_intensity( lvl, alert );
         } else {
             char_self.add_effect( def, 1_turns, true, lvl );
         }
     }
     if( lvl < 0 ) {
         if( char_self.has_effect( exc ) ) {
-            char_self.get_effect( exc ).set_intensity( -lvl, char_self.capabilities().requires_prompts );
+            char_self.get_effect( exc ).set_intensity( -lvl, alert );
         } else {
             char_self.add_effect( exc, 1_turns, true, -lvl );
         }

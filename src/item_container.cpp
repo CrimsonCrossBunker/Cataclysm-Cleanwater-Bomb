@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"
@@ -33,6 +34,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "flat_set.h"
+#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_category.h"
@@ -46,6 +48,7 @@
 #include "messages.h"
 #include "pocket_type.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -689,7 +692,7 @@ bool ccb::domains::items::spill_contents( item &item_self,  Character &c )
         return true;
     }
 
-    if( !c.capabilities().requires_prompts ) {
+    if( &c != &( c.world() != nullptr ? c.world()->u() : g->runtime().u() ) ) {
         return ccb::domains::items::spill_contents( item_self,  c.pos_bub() );
     }
 

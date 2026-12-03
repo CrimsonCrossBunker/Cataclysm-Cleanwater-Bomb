@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -45,6 +46,7 @@
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "json.h"
@@ -242,7 +244,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
             const std::string learn_msg = string_format(
                                               _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
                                               sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
-            if( !guy.capabilities().requires_prompts ||
+            if( &guy != &( guy.world() != nullptr ? guy.world()->u() : g->runtime().u() ) ||
                 ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
                 ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
@@ -313,7 +315,10 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
             spell &temp_sp = get_spell( sp );
             int old_level = temp_sp.get_level();
             temp_sp.set_exp( new_exp );
-            if( guy->capabilities().requires_prompts && old_level != temp_sp.get_level() ) {
+            const bool controlled = guy->world() != nullptr && guy->world()->controls() != nullptr ?
+                                    guy->world()->controls()->controlled( *guy ) :
+                                    guy->has_native_player_control();
+            if( controlled && old_level != temp_sp.get_level() ) {
                 get_event_bus().send<event_type::player_levels_spell>( guy->getID(), sp->id, temp_sp.get_level(),
                         sp->spell_class );
             }

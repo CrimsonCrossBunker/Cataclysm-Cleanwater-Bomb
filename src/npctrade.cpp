@@ -41,6 +41,7 @@
 #include "npctrade_utils.h"
 #include "options.h"
 #include "output.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "rng.h"
@@ -185,7 +186,8 @@ void exchange_goods( Character &player, npc &trader,
     for( item &entry : incoming.excluded_contents ) {
         trader.i_add_or_drop( entry );
     }
-    const bool allow_wield = player.capabilities().requires_prompts;
+    const bool allow_wield = g != nullptr &&
+                             &player == &( player.world() != nullptr ? player.world() : &g->runtime() )->u();
     for( item &entry : incoming.offered ) {
         if( entry.count_by_charges() ) {
             ccb::domains::character::i_add_or_fill( player,  entry, true, nullptr, nullptr,
@@ -449,7 +451,9 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     if( &player == &trader || !player.getID().is_valid() ||
-        ( !player.capabilities().requires_prompts && !player.has_native_player_control() ) ||
+        !( ( player.world() != nullptr && player.world()->controls() != nullptr ) ?
+           player.world()->controls()->controlled( player ) :
+           ( player.has_native_player_control() || ( g != nullptr && &player == &g->runtime().u() ) ) ) ||
         player.is_dead_state() || trader.is_dead_state() || !merchant( trader ) ||
         !valid_selection( sales, purchases ) ||
         ( !trader.is_shopkeeper() && !npc_can_fit_items( trader, sales ) ) ) {

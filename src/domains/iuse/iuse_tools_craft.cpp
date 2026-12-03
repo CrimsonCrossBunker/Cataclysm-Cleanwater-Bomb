@@ -148,6 +148,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -265,7 +266,9 @@ std::optional<int> iuse::pack_item( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::lumber( Character *who, item *tool, const tripoint_bub_ms & )
 {
-    if( !who || !tool || !who->capabilities().requires_prompts || ccb::domains::character::cant_do_mounted( *(who) ) ) {
+    if( !who || !tool ||
+        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ||
+        ccb::domains::character::cant_do_mounted( *( who ) ) ) {
         return std::nullopt;
     }
     const auto reference = tool->get_safe_reference();
@@ -285,7 +288,8 @@ static std::optional<int> use_chopping_tool( Character *who, item *tool,
     }
     map &here = target_map( who );
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !who->capabilities().requires_prompts ) {
+    if( !authority &&
+        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -320,7 +324,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !p->capabilities().requires_prompts ) {
+    if( !authority && !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -358,7 +362,7 @@ std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !p->capabilities().requires_prompts ) {
+    if( !authority && !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -653,7 +657,8 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
 
 std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+        cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == it ) {
                 cata_mp::client_resume_craft( source );
@@ -696,10 +701,11 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
     }
     const recipe &rec = ccb::domains::items::get_making( *(it) );
     std::optional<std::vector<attention_plan>> chosen;
-    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *(it) ) ) && p->capabilities().requires_prompts ) {
-        chosen = show_craft_planning_modal( rec, *p, ccb::domains::items::get_making_batch_size( *(it) ),
-                                            ccb::domains::items::get_current_step( *(it) ),
-                                            ccb::domains::items::get_step_plans( *(it) ), it );
+    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *( it ) ) ) &&
+        p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+        chosen = show_craft_planning_modal( rec, *p, ccb::domains::items::get_making_batch_size( *( it ) ),
+                                            ccb::domains::items::get_current_step( *( it ) ),
+                                            ccb::domains::items::get_step_plans( *( it ) ), it );
         if( !chosen ) {
             return std::nullopt;
         }

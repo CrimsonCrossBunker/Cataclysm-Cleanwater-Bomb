@@ -3,6 +3,8 @@
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "player_control.h"
+#include "game.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -26,7 +28,9 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
     Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     bool player_ally = player_character.pos_bub() == spos && is_player_ally();
     Character *const sound_source = get_creature_tracker().creature_at < Character > ( spos );
-    bool npc_ally = sound_source && !sound_source->capabilities().requires_prompts && is_ally( *sound_source );
+    bool npc_ally = sound_source && !( sound_source->world() != nullptr &&
+                                       sound_source->world()->controls() != nullptr ? sound_source->world()->controls()->controlled(
+                                           *sound_source ) : sound_source->has_native_player_control() ) && is_ally( *sound_source );
 
     if( ( player_ally || npc_ally ) && spriority == sounds::sound_t::order ) {
         say( chat_snippets().snip_acknowledged.translated() );

@@ -268,7 +268,7 @@ static void assess_npc_allies_and_player( npc &who, danger_assess_state &st )
 {
     for( const weak_ptr_fast<Creature> &guy : st.ai_cache.hostile_guys ) {
         const Character *foe = dynamic_cast<Character *>( guy.lock().get() );
-        if( foe && !foe->capabilities().requires_prompts ) {
+        if( foe && foe != &st.player_character ) {
             who.mem_combat.assess_enemy += assess_npc_hostile_character(
                                                who, st, *foe,
                                                who.evaluate_character( *foe, st.npc_ranged, true ),
@@ -278,7 +278,7 @@ static void assess_npc_allies_and_player( npc &who, danger_assess_state &st )
     for( const weak_ptr_fast<Creature> &guy : st.ai_cache.friends ) {
         const shared_ptr_fast<Creature> locked = guy.lock();
         const Character *ally_char = locked ? locked->as_character() : nullptr;
-        if( !ally_char || ally_char->capabilities().requires_prompts ) {
+        if( !ally_char || ally_char == &st.player_character ) {
             continue;
         }
         const float guy_threat = std::max( who.evaluate_character( *ally_char, st.npc_ranged, false ),

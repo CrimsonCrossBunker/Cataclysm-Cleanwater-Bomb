@@ -76,6 +76,7 @@
 #include "output.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -145,7 +146,9 @@ struct ccb::domains::character::craft_resume_access {
         const int batch_size = 1;
 
         if( !continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), std_filter, batch_size ) ) {
-            if( char_self.capabilities().requires_prompts ) {
+            if( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+                char_self.world()->controls()->controlled( char_self ) :
+                char_self.has_native_player_control() ) {
                 std::string buffer = _( "You don't have the required components to continue crafting!" );
                 buffer += "\n" + continue_reqs.list_missing();
                 char_self.add_msg_if_player( m_info, "%s", buffer );
@@ -198,7 +201,8 @@ struct ccb::domains::character::craft_resume_access {
                 if( !prepared ) {
                     char_self.cancel_activity();
                 }
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( _( "You stop crafting." ) );
                 } else {
                     add_msg_if_player_sees( char_self.pos_bub(), _( "%s stops crafting." ), char_self.get_name() );
@@ -246,7 +250,9 @@ struct ccb::domains::character::craft_resume_access {
         }
         const requirement_data tool_continue_reqs( adjusted_tool_reqs, {}, {} );
         if( !tool_continue_reqs.can_make_with_inventory( &char_self, char_self.crafting_inventory(), return_true<item> ) ) {
-            if( char_self.capabilities().requires_prompts ) {
+            if( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+                char_self.world()->controls()->controlled( char_self ) :
+                char_self.has_native_player_control() ) {
                 std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
                 buffer += "\n" + tool_continue_reqs.list_missing();
                 char_self.add_msg_if_player( m_info, "%s", buffer );
@@ -332,7 +338,9 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
     const std::function < bool( const item & ) > &filter )
 {
     cata_assert( !alternatives.empty() );
-    if( alternatives.size() == 1 || !char_self.capabilities().requires_prompts ) {
+    if( alternatives.size() == 1 ||
+        !( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+           ( g != nullptr && &char_self == &g->runtime().player() ) ) ) {
         return alternatives.front();
     }
 
@@ -537,7 +545,9 @@ comp_selection<item_comp> ccb::domains::character::select_item_component(
 
     comp_selection<item_comp> selected;
     const size_t total = buckets.player_has.size() + buckets.map_has.size() + buckets.mixed.size();
-    if( total == 1 || automatic || ( !npc_query && !char_self.capabilities().requires_prompts ) ) {
+    if( total == 1 || automatic ||
+        ( !npc_query && !( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                           ( g != nullptr && &char_self == &g->runtime().player() ) ) ) ) {
         if( !buckets.player_has.empty() ) {
             selected.use_from = usage_from::player;
             selected.comp = buckets.player_has[0].first;

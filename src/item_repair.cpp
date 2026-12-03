@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -332,7 +333,8 @@ bool start( Character &you, const item_location &target, const tool_option &opti
         return false;
     }
 #ifdef MP_ENABLED
-    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode() &&
+        &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
         return cata_mp::client_start_selected_repair( option.tool, option.method, selected );
     }
 #endif

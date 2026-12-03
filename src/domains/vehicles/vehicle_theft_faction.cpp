@@ -91,6 +91,7 @@
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "proficiency.h"
 #include "recipe.h"
@@ -195,8 +196,11 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
                       world()->current_map() : g->runtime().current_map();
 
     const npc *you_npc = you.as_npc();
+    const ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : world();
     const bool is_owned_by_player =
-        is_owned_by( you ) || ( you_npc != nullptr && !ccb::domains::character::is_player_controlled( you ) &&
+        is_owned_by( you ) || ( you_npc != nullptr &&
+                                !( rt != nullptr && rt->controls() != nullptr ?
+                                   rt->controls()->controlled( you ) : you.has_native_player_control() ) &&
                                 is_owned_by( world() != nullptr ? world()->u() : g->runtime().u() ) &&
                                 you_npc->is_friendly( world() != nullptr ? world()->u() : g->runtime().u() ) );
     // the vehicle is yours, that's fine.

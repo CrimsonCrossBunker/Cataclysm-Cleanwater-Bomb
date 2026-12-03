@@ -147,6 +147,7 @@
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
 
 static const itype_id itype_radio_mod( "radio_mod" );
 static const itype_id itype_radio_on( "radio_on" );
@@ -191,7 +192,7 @@ void remove_radio_mod( item &it, Character &p )
 
 std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         // Now THAT would be kinda cruel
         return std::nullopt;
     }

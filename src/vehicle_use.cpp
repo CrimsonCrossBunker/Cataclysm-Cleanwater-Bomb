@@ -73,6 +73,7 @@
 #include "options.h"
 #include "output.h"
 #include "overmapbuffer.h"
+#include "player_control.h"
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "requirements.h"
@@ -951,7 +952,11 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
             "harvest", *who, here, position, seed_snapshot, stage, stage, {}, {
                 { "plant_count", static_cast<double>( plant_count ) },
                 { "seed_count", static_cast<double>( seed_count ) },
-                { "actor_is_npc", !who->capabilities().requires_prompts ? 1.0 : 0.0 }
+                {
+                    "actor_is_npc", !( ( who->world() != nullptr && who->world()->controls() != nullptr ) ?
+                                       who->world()->controls()->controlled( *who ) :
+                                       who->has_native_player_control() ) ? 1.0 : 0.0
+                }
             }, furniture );
         }
         if( !operation.valid() ) {
@@ -1092,7 +1097,11 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
         }
         iexamine::run_plant_lifecycle_event(
         "plant", *who, here, position, *planted_seed, "GROWTH_SEED", "GROWTH_SEED", {}, {
-            { "actor_is_npc", !who->capabilities().requires_prompts ? 1.0 : 0.0 }
+            {
+                "actor_is_npc", !( ( who->world() != nullptr && who->world()->controls() != nullptr ) ?
+                                   who->world()->controls()->controlled( *who ) :
+                                   who->has_native_player_control() ) ? 1.0 : 0.0
+            }
         } );
     }
 }

@@ -20,12 +20,14 @@
 #include "activity_tracker.h"
 #include "addiction.h"
 #include "bionics.h"
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
 #include "character_attire.h"
 #include "character_action_guard.h"
 #include "color.h"
@@ -440,12 +442,13 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
         apply_asleep_needs_recovery( char_self, sleep, rates, rate_multiplier );
     }
 
-    if( char_self.capabilities().requires_prompts && wasnt_sleepinessd &&
+    if( !char_self.respects_npc_needs_option() && wasnt_sleepinessd &&
         char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED && !lying ) {
         if( !char_self.mind().activity ) {
             char_self.add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
                                          press_x( ACTION_SLEEP ) );
-        } else {
+        } else if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+                                    g->runtime().u() ) ) {
             g->cancel_activity_query( _( "You're feeling tired." ) );
         }
     }
@@ -494,7 +497,9 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
 
     rates.kcal = ccb::domains::character::get_bmr( char_self );
 
-    add_msg_debug_if( char_self.capabilities().requires_prompts, debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
+    add_msg_debug_if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+                                       g->runtime().u() ), debugmode::DF_CHAR_CALORIES,
+                      "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );
     rates.thirst = get_option< float >( player_thirst_rate );

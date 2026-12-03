@@ -39,6 +39,7 @@
 #include "messages.h"
 #include "mongroup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "point.h"
 #include "ret_val.h"
 #include "rng.h"
@@ -408,7 +409,10 @@ static void eff_fun_bleed( Character &u, effect &it )
             u.add_msg_player_or_npc( m_bad,
                                      final_message,
                                      _( "<npcname> loses some blood." ) );
-            if( u.capabilities().requires_prompts && one_in( 10 ) && it.get_duration() > 1_turns ) {
+            if( ( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
+                  u.world()->controls()->controlled( u ) :
+                  ( g != nullptr && &u == &g->runtime().u() ) ) &&
+                one_in( 10 ) && it.get_duration() > 1_turns ) {
                 bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
                 if( bp_id == bp ) {
                     if( u.body_state().controlling_vehicle || u.is_armed() ) {
@@ -456,7 +460,9 @@ static void eff_fun_hallu( Character &u, effect &it )
                 u.vomit();
             }
         }
-        if( !u.capabilities().requires_prompts && one_in( 1200 ) ) {
+        if( !( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
+               u.world()->controls()->controlled( u ) :
+               u.has_native_player_control() ) && one_in( 1200 ) ) {
             static const std::array<std::string, 4> npc_hallu = {{
                     translate_marker( "\"I think it's starting to kick in.\"" ),
                     translate_marker( "\"Oh God, what's happening?\"" ),
@@ -490,7 +496,9 @@ static void eff_fun_hallu( Character &u, effect &it )
         ccb::domains::character::add_miss_reason( u,  _( "Dancing fractals distract you." ), 2 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, "hardcoded_effect:hallu",
                              "Hallucination", -1 );
-        if( u.capabilities().requires_prompts && one_in( 50 ) ) {
+        if( g != nullptr &&
+            &u == &( u.world() != nullptr ? u.world() : &g->runtime() )->u() &&
+            one_in( 50 ) ) {
             g->spawn_hallucination( u.pos_bub() + tripoint( rng( -10, 10 ), rng( -10, 10 ), 0 ) );
         }
     } else if( dur == comedownTime ) {
@@ -652,7 +660,7 @@ static void eff_fun_teleglow( Character &u, effect &it )
     // depending on the source).
     // TODO: Include a chance to teleport to the nether realm.
     // TODO: This with regards to NPCS
-    if( !u.capabilities().requires_prompts ) {
+    if( g == nullptr || &u != &( u.world() != nullptr ? u.world() : &g->runtime() )->u() ) {
         // NO, no teleporting around the player because an NPC has teleglow!
         return;
     }
@@ -661,9 +669,7 @@ static void eff_fun_teleglow( Character &u, effect &it )
     if( dur > 10_hours ) {
         // 20 teleports (no decay; in practice at least 21)
         if( one_in( 6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
-            if( u.capabilities().requires_prompts ) {
-                add_msg( _( "Glowing lights surround you, and you teleport." ) );
-            }
+            u.add_msg_if_player( _( "Glowing lights surround you, and you teleport." ) );
             teleport::teleport_creature( u );
             get_event_bus().send<event_type::teleglow_teleports>( u.getID() );
             if( one_in( 10 ) ) {
@@ -1223,7 +1229,7 @@ static void eff_fun_sleep( Character &u, effect &it )
                 g->runtime().current_map();
 
     u.set_moves( 0 );
-    if( u.capabilities().requires_prompts ) {
+    if( g != nullptr && &u == &( u.world() != nullptr ? u.world() : &g->runtime() )->u() ) {
         ccb::sim::session::pump_input_events();
     }
 
@@ -1285,7 +1291,8 @@ void eff_fun_formication( Character &char_self, effect &it )
     const bodypart_id &bp = it.get_bp();
     if( x_in_y( it.get_intensity(), 600 + 300 * char_self.get_int() ) &&
         !char_self.has_effect( effect_narcosis ) ) {
-        if( char_self.capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
             add_msg( m_warning, _( "You start scratching your %s!" ), body_part_name_accusative( bp ) );
         } else {
             add_msg_if_player_sees( char_self.pos_bub(), _( "%1$s starts scratching their %2$s!" ),
@@ -1632,7 +1639,8 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
     } else if( dur == 2_turns && char_self.has_alarm_clock() ) {
         sounds::sound( pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ), false, "tool",
                        "alarm_clock" );
-        if( char_self.capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
             g->cancel_activity_or_ignore_query( distraction_type::noise, _( "Your alarm is going off." ) );
         }
         char_self.add_msg_if_player( _( "Your alarm went off." ) );

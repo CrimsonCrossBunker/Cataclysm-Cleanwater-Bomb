@@ -4,6 +4,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -548,7 +549,9 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
         return 0;
     }
     if( !ignore_settings && ( !settings.accepts_item( contained ) ||
-                              ( guy.capabilities().requires_prompts && settings.is_disabled() ) ) ) {
+                              ( ( guy.world() != nullptr &&
+                                  guy.world()->controls() != nullptr ? guy.world()->controls()->controlled(
+                                      guy ) : guy.has_native_player_control() ) && settings.is_disabled() ) ) ) {
         return 0;
     }
     if( !allow_unseal && sealed() ) {

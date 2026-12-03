@@ -610,7 +610,8 @@ void ccb::domains::character::start_craft( Character &char_self,  craft_command 
         return;
     }
 
-    if( char_self.capabilities().requires_prompts || command.is_owned_start() ) {
+    if( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+          ( g != nullptr && &char_self == &g->runtime().player() ) ) || command.is_owned_start() ) {
         char_self.assign_activity( craft_activity_actor( craft_in_world, command.is_long(),
                                                command.is_owned_start() ? (&char_self) : nullptr ) );
     } else {

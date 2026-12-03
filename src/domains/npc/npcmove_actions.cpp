@@ -7,6 +7,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
@@ -119,7 +120,8 @@ static void execute_npc_sleep( npc &who, const map &here, const Character &playe
             if( !player_character.in_sleep_state() ) {
                 add_msg_if_player_sees( who, _( "%s lies down to sleep." ), who.get_name() );
             }
-            if( !who.capabilities().requires_prompts &&
+            if( !( who.world() != nullptr && who.world()->controls() != nullptr ?
+                   who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
                 ccb::domains::character::can_sleep( who ) ) {
                 who.fall_asleep();
             } else {

@@ -205,7 +205,8 @@ bool start_automatic_reading( Character &you, item_location book )
         return false;
     }
     item_location ereader = book.is_efile() ? book.parent_item() : item_location();
-    if( you.capabilities().requires_prompts &&
+    if( ( you.world() != nullptr ? &you == &you.world()->player() :
+          ( g != nullptr && &you == &g->runtime().player() ) ) &&
         cata_mp::client_start_read( book, ereader, true, you.getID().get_value() ) ) {
         return true;
     }

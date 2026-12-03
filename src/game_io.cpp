@@ -464,6 +464,7 @@ void finalize_loaded_world_entities( game &gm, map &here )
     []( const JsonValue & jsin ) {
         uistate.deserialize( jsin.get_object() );
     } );
+    gm.bind_local_player_control();
     gm.reload_npcs();
     cata_mp::mp_cleanup_stale_npcs_after_load();
     gm.validate_npc_followers();

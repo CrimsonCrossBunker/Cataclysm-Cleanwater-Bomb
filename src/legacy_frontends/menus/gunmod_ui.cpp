@@ -14,6 +14,7 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "catacharset.h"
 #include "character.h"
@@ -25,6 +26,7 @@
 #include "game_inventory.h"
 #include "gun_mode.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -408,7 +410,7 @@ std::vector<std::string> folded_lines( const std::vector<std::string> &lines, in
 
 void show( Character &who, item_location gun, bool resume )
 {
-    if( !who.capabilities().requires_prompts || !gun || !gun->is_gun() || gun->is_gunmod() ) {
+    if( &who != &get_avatar() || !gun || !gun->is_gun() || gun->is_gunmod() ) {
         return;
     }
     // Local management must not overlap an authoritative client action.

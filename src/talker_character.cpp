@@ -18,6 +18,7 @@
 #include <utility>
 
 #include "addiction.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "character_attire.h"
@@ -1538,7 +1539,8 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     if( !is_valid() ) {
         return false;
     }
-    const bool local_avatar = me_chr->capabilities().requires_prompts;
+    const bool local_avatar = me_chr == &( me_chr->world() != nullptr ? me_chr->world()->u() :
+                                           g->runtime().u() );
     npc *seller_guy = seller.get_npc();
     if( !seller_guy ) {
         if( local_avatar ) {

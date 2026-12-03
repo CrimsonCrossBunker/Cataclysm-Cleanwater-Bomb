@@ -477,7 +477,8 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         return;
     }
 #ifdef MP_ENABLED
-    const bool remote = char_self.capabilities().requires_prompts && cata_mp::is_client_mode();
+    const bool remote = cata_mp::is_client_mode() &&
+                        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() );
 #else
     const bool remote = false;
 #endif

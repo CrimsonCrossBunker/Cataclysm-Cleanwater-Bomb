@@ -491,7 +491,8 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
     const std::optional<vpart_reference> vp = map_self.veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
         true );
     if( !vp ) {
-        if( p != nullptr && p->capabilities().requires_prompts &&
+        if( g != nullptr && p != nullptr &&
+            p == &( p->world() != nullptr ? p->world() : &g->runtime() )->u() &&
             p->body_state().grab_point.x() == 0 && p->body_state().grab_point.y() == 0 ) {
             debugmsg( "map::board_vehicle: vehicle with unbroken and BOARDABLE part not found" );
         }
@@ -514,7 +515,7 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
 
     p->body_state().in_vehicle = true;
     p->setpos( map_self, pos );
-    if( p->capabilities().requires_prompts ) {
+    if( g != nullptr && p == &( p->world() != nullptr ? p->world() : &g->runtime() )->u() ) {
         g->update_map( *p );
     }
 }

@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_gliding( "gliding" );
@@ -300,7 +301,10 @@ static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &tra
         return;
     }
 
-    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) &&
+        !( ( c.world() != nullptr && c.world()->controls() != nullptr ) ?
+           c.world()->controls()->controlled( c ) :
+           ( g != nullptr && &c == &g->runtime().u() ) ) ) {
         return;
     }
 

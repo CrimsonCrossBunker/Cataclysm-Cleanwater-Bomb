@@ -1,5 +1,6 @@
 #include "domains/movement/movement_system.h"
 #include "npc_internal.h"
+#include "player_control.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -141,7 +142,9 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         }
         return true;
     }
-    if( critter.capabilities().requires_prompts ) {
+    const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
+        ( who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( critter ) ) {
         if( who.sees( here, critter ) ) {
             who.say( who.chat_snippets().snip_let_me_pass.translated() );
         } else {

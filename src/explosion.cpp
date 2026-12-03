@@ -61,6 +61,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "options.h"
+#include "player_control.h"
 #include "point.h"
 #include "projectile.h"
 #include "rng.h"
@@ -771,7 +772,9 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
     // TODO: combine the two loops and the case for avatar using all_creatures()
     for( npc &guy : g->all_npcs() ) {
         if( &guy == immune || guy.posz() != p.z() ||
-            ( ccb::domains::character::is_player_controlled( guy ) && guy.has_trait( trait_LEG_TENT_BRACE ) &&
+            ( ( guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) &&
+              guy.has_trait( trait_LEG_TENT_BRACE ) &&
               ccb::domains::character::is_barefoot( guy ) ) ) {
             continue;
         }

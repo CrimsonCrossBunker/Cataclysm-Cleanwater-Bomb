@@ -143,11 +143,17 @@ void game::bind_local_player_control()
         sim_world().local_player_control_ptr->reset();
         return;
     }
+    if( !sim_world().u.getID().is_valid() ) {
+        return;
+    }
+    sim_world().u.ensure_player_id();
     if( sim_world().local_player_control_ptr->get() == &sim_world().u &&
         sim_world().local_player_control_ptr->player() == sim_world().u.get_player_id() ) {
         return;
     }
-    *sim_world().local_player_control_ptr = sim_world().player_controls_ptr->claim( sim_world().u.get_player_id(), sim_world().u );
+    sim_world().local_player_control_ptr->reset();
+    *sim_world().local_player_control_ptr = sim_world().player_controls_ptr->claim(
+            sim_world().u.get_player_id(), sim_world().u );
 }
 
 ccb::sim::WorldRuntime &game::runtime()

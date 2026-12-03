@@ -189,7 +189,9 @@ void zone_sort_activity_actor::canceled( player_activity &, Character &you )
 
 void zone_sort_activity_actor::restore_viewport( Character &you )
 {
-    if( !viewport_was_active || !you.capabilities().requires_prompts ) {
+    if( !viewport_was_active ||
+        ( you.world() != nullptr ? &you != &you.world()->u() :
+          ( g == nullptr || &you != &g->runtime().u() ) ) ) {
         return;
     }
     if( !test_mode ) {

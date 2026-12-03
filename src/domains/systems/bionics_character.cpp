@@ -26,6 +26,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -58,6 +59,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "handle_liquid.h"
 #include "item_location.h"
@@ -81,6 +83,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "talker.h"
@@ -358,7 +361,8 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
     calc_encumbrance();
     ccb::domains::character::recalc_sight_limits( *this );
-    if( capabilities().requires_prompts && has_flag( json_flag_ENHANCED_VISION ) ) {
+    if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+        has_flag( json_flag_ENHANCED_VISION ) ) {
         // enhanced vision counts as optics for overmap sight range.
         g->update_overmap_seen();
     }

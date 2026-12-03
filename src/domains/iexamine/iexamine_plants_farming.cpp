@@ -137,6 +137,8 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -333,7 +335,8 @@ bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &pos
 void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
-    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+        cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::clear ) );
         return;
@@ -365,7 +368,8 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
-    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+        cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::harvest ) );
         return;
@@ -491,7 +495,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     stage, stage, {}, {
         { "plant_count", static_cast<double>( plant_count ) },
         { "seed_count", static_cast<double>( seed_count ) },
-        { "actor_is_npc", !you.capabilities().requires_prompts ? 1.0 : 0.0 }
+        { "actor_is_npc", !( you.world() != nullptr && you.world()->controls() != nullptr ? you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ? 1.0 : 0.0 }
     }, furniture );
     for( const item_location &product : products ) {
         if( !lifetime || !context || you.pos_abs() != origin ||

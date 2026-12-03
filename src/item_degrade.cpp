@@ -533,7 +533,7 @@ bool ccb::domains::items::set_fault( item &item_self,  const fault_id &f_id, boo
         ccb::domains::items::remove_fault( item_self,  f_blocked );
     }
 
-    if( holder != nullptr && holder->capabilities().requires_prompts && holder->has_item( item_self ) ) {
+    if( holder != nullptr && holder->has_item( item_self ) ) {
         const std::string raw = f_id.obj().message();
         if( !raw.empty() ) {
             holder->add_msg_if_player( m_bad, string_format( raw, item_self.tname() ) );

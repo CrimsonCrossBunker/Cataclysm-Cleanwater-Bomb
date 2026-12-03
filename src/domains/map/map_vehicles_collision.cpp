@@ -454,7 +454,8 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
                 complete = false;
                 continue;
             }
-            if( psg->capabilities().requires_prompts ) {
+            if( g != nullptr &&
+                psg == &( psg->world() != nullptr ? psg->world() : &g->runtime() )->u() ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();

@@ -210,7 +210,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     npc &remote = autonomy_test_follower( point_bub_ms( 56, 50 ) );
     const player_id remote_player( "0f0110ae0f0110ae0f0110ae0f0110ae" );
     player_control control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( ccb::domains::character::is_player_controlled( remote ) );
+    REQUIRE( g->player_controls().controlled( remote ) );
     CHECK( follower.follower_leader() == &get_avatar() );
 
     talk_function::follow( follower, remote );
@@ -235,7 +235,7 @@ TEST_CASE( "npc_followers_keep_their_leader_across_reload_and_reconnect",
     CHECK( follower.pos_abs() == rest );
 
     control = g->player_controls().claim( remote_player, remote );
-    REQUIRE( ccb::domains::character::is_player_controlled( remote ) );
+    REQUIRE( g->player_controls().controlled( remote ) );
     CHECK( loaded.follower_leader() == &remote );
 }
 

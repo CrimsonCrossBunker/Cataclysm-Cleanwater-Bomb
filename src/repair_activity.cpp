@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "activities/repair_item_activity.h"
+#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -427,7 +428,8 @@ void repair_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( waiting ) {
         act.moves_left = 1;
-        if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+        if( !cata_mp::is_client_mode() &&
+            &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
             run_local( who );
         } else {
             who.set_moves( 0 );
@@ -549,7 +551,8 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
         preferred_target.reset();
     }
     act.moves_left = waiting ? 1 : tool->action->move_cost;
-    if( waiting && who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+    if( waiting && !cata_mp::is_client_mode() &&
+        &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         run_local( who );
     }
 }
@@ -785,7 +788,7 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
 bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_ms &position,
                            const std::string &method )
 {
-    if( !who.capabilities().requires_prompts ) {
+    if( &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         return false;
     }
     map &here = target_map( who );

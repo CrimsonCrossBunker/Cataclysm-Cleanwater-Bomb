@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
@@ -445,7 +446,10 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
 void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p, bool remove_corpse )
 {
     Creature *tmp_critter = get_creature_tracker().creature_at( map_self.get_abs( p ), true );
-    if( tmp_critter && !tmp_critter->capabilities().requires_prompts ) {
+    if( tmp_critter != nullptr &&
+        ( ( tmp_critter->world() != nullptr && tmp_critter->world()->controls() != nullptr ) ?
+          !tmp_critter->world()->controls()->controlled( *tmp_critter ) :
+          ( g == nullptr || tmp_critter != &g->runtime().u() ) ) ) {
         if( remove_corpse ) {
             tmp_critter->suppress_corpse_and_death_message();
         }

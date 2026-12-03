@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "activity_actor.h"
+#include "avatar.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "finite_water.h"
@@ -19,6 +20,7 @@
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_items_ops.h"
@@ -127,11 +129,13 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
     if( pending.empty() ) {
         return false;
     }
-    if( !ccb::domains::character::is_player_controlled( who ) ) {
+    if( !( who.world() != nullptr && who.world()->controls() != nullptr ?
+           who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ) {
         item_location source = pending.back();
         pending.pop_back();
         liquid_handler::handle_npc_liquid( source, who );
-    } else if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
+    } else if( !cata_mp::is_client_mode() &&
+               &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         const character_action_guard lifetime( who );
         const auto context = target_map( who ).get_context_reference();
         const auto generation = who.mind().activity.identity_generation();

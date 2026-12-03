@@ -13,7 +13,9 @@
 #include <list>
 #include <map>
 #include <optional>
+#include <random>
 #include <string>
+#include <utility>
 
 #include "action.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
@@ -271,8 +273,18 @@ input_context game::get_player_input( std::string &action )
                 const bool had_weather_animation = !wPrint.vdrops.empty();
                 wPrint.vdrops.clear();
 
+                // Cosmetic only: must not consume the simulation RNG stream.
+                static std::mt19937 weather_anim_rng( 0x5eed1234u );
+                const auto cosmetic_rng = []( int lo, int hi ) {
+                    if( lo > hi ) {
+                        std::swap( lo, hi );
+                    }
+                    return std::uniform_int_distribution<int>( lo, hi )( weather_anim_rng );
+                };
+
                 for( int i = 0; i < dropCount; i++ ) {
-                    const point iRand( rng( iStart.x, iEnd.x - 1 ), rng( iStart.y, iEnd.y - 1 ) );
+                    const point iRand( cosmetic_rng( iStart.x, iEnd.x - 1 ),
+                                       cosmetic_rng( iStart.y, iEnd.y - 1 ) );
                     const point map( iRand + offset );
 
                     const tripoint_bub_ms mapp( map.x, map.y, pos.z() );

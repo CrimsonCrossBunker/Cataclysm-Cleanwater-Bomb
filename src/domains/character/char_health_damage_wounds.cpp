@@ -21,6 +21,7 @@
 #include "activities/activity_helpers.h"
 #include "activity_tracker.h"
 #include "addiction.h"
+#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -405,7 +406,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const float frac = max_hp > 0 ? static_cast<float>( dam ) / max_hp : 1.0f;
         ccb::sim::session::draw_hit_player( *this, dam, frac, source );
 
-        if( capabilities().requires_prompts && source ) {
+        if( source && this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
             const tripoint_bub_ms source_pos = source->pos_bub( here );
 
             //monster hits player melee
@@ -425,19 +426,15 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
 
     Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     //Acid blood effects.
-    bool u_see = player_character.sees( here, *this );
     // FIXME: Hardcoded damage type
     int cut_dam = dealt_dams.type_damage( damage_cut );
     if( source && has_flag( json_flag_ACIDBLOOD ) && !bp->has_flag( json_flag_BIONIC_LIMB ) &&
         !one_in( 3 ) &&
         ( dam >= 4 || cut_dam > 0 ) && ( rl_dist( player_character.pos_abs(), source->pos_abs() ) <= 1 ) ) {
-        if( capabilities().requires_prompts ) {
-            add_msg( m_good, _( "Your acidic blood splashes %s in mid-attack!" ),
-                     source->disp_name() );
-        } else if( u_see ) {
-            add_msg( _( "%1$s's acidic blood splashes on %2$s in mid-attack!" ),
-                     disp_name(), source->disp_name() );
-        }
+        add_msg_player_or_npc( m_good,
+                               _( "Your acidic blood splashes %s in mid-attack!" ),
+                               _( "<npcname>'s acidic blood splashes on %s in mid-attack!" ),
+                               source->disp_name() );
         damage_instance acidblood_damage;
         // FIXME: Hardcoded damage type
         acidblood_damage.add_damage( damage_acid, rng( 4, 16 ) );
@@ -572,7 +569,9 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
         if( in_sleep_state() && !has_bionic( bio_sleep_shutdown ) ) {
             wake_up();
         }
-        if( uistate.distraction_attack && capabilities().requires_prompts && !has_effect( effect_narcosis ) ) {
+        if( uistate.distraction_attack &&
+            this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+            !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
                 if( sees( here, *source ) ) {
                     g->cancel_activity_or_ignore_query( distraction_type::attacked,

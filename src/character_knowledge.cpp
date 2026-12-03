@@ -52,6 +52,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "player_control.h"
 
 static const bionic_id bio_memory( "bio_memory" );
 
@@ -181,7 +182,9 @@ bool Character::has_martialart( const matype_id &m ) const
 void ccb::domains::character::handle_skill_warning( Character &char_self,  const skill_id &id, bool force_warning )
 {
     // Reminder frequency must not alter the authoritative gameplay RNG.
-    if( ( char_self.capabilities().requires_prompts || char_self.has_native_player_control() ) &&
+    if( ( char_self.world() != nullptr &&
+          char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+              char_self ) : char_self.has_native_player_control() ) &&
         ( force_warning || rng_visual( 1, 5 ) == 1 ) ) {
         SkillLevel &level = char_self.get_skill_level_object( id );
 
@@ -189,8 +192,8 @@ void ccb::domains::character::handle_skill_warning( Character &char_self,  const
         std::string skill_name = skill.name();
         int curLevel = level.level();
 
-        add_msg( m_info, _( "This task is too simple to train your %s beyond %d." ),
-                 skill_name, curLevel );
+        char_self.add_msg_if_player( m_info, _( "This task is too simple to train your %s beyond %d." ),
+                                     skill_name, curLevel );
     }
 }
 
@@ -582,7 +585,9 @@ const Character *ccb::domains::character::get_book_reader( const Character &char
     const map &here = ( char_self.world() != nullptr &&
                         char_self.world()->active_map_context() != nullptr ) ?
                       char_self.world()->current_map() : g->runtime().current_map();
-    const bool player_reader = char_self.capabilities().controllable_by_player;
+    const bool player_reader = ( char_self.world() != nullptr &&
+                                 char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                                     char_self ) : char_self.has_native_player_control() );
 
     const Character *reader = nullptr;
 

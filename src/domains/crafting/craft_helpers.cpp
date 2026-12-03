@@ -76,6 +76,7 @@
 #include "output.h"
 #include "pimpl.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -688,7 +689,10 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
     const auto generation = who.mind().activity.identity_generation();
     while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {
-        if( ccb::domains::character::is_player_controlled( who ) && ( !who.capabilities().requires_prompts || cata_mp::is_client_mode() ) ) {
+        if( ( who.world() != nullptr && who.world()->controls() != nullptr ?
+              who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
+            ( !( who.world() != nullptr ? &who == &who.world()->player() :
+                 ( g != nullptr && &who == &g->runtime().player() ) ) || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

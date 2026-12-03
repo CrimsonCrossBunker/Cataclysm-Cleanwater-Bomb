@@ -18,6 +18,7 @@
 #include "activities/activity_helpers.h"
 #include "activity_tracker.h"
 #include "addiction.h"
+#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -488,7 +489,8 @@ void suffer::while_grabbed( Character &you )
     // a few warnings before starting to take damage
     if( you.metabolism().oxygen <= 5 ) {
         you.add_msg_if_player( m_bad, _( "You're suffocating!" ) );
-        if( uistate.distraction_oxygen && you.capabilities().requires_prompts ) {
+        if( uistate.distraction_oxygen &&
+            &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
             g->cancel_activity_or_ignore_query( distraction_type::oxygen, _( "You're suffocating!" ) );
         }
         // your characters chest is being crushed and you are dying
@@ -518,7 +520,8 @@ void suffer::from_addictions( Character &you )
         }
         if( cur_addiction.sated <= 0_turns &&
             cur_addiction.intensity >= MIN_ADDICTION_LEVEL ) {
-            if( uistate.distraction_withdrawal && you.capabilities().requires_prompts ) {
+            if( uistate.distraction_withdrawal &&
+                &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
                 g->cancel_activity_or_ignore_query( distraction_type::withdrawal,
                                                     _( "You start having withdrawals!" ) );
             }
@@ -750,7 +753,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
                     you.wake_up();
                 }
             } else {
-                if( uistate.distraction_asthma && you.capabilities().requires_prompts ) {
+                if( uistate.distraction_asthma &&
+                    &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
                     g->cancel_activity_or_ignore_query( distraction_type::asthma,
                                                         _( "You can't focus while choking!" ) );
                 }
@@ -788,7 +792,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
         }
     } else {
         you.add_effect( effect_asthma, rng( 5_minutes, 20_minutes ) );
-        if( uistate.distraction_asthma && you.capabilities().requires_prompts ) {
+        if( uistate.distraction_asthma &&
+            &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
             g->cancel_activity_or_ignore_query( distraction_type::asthma,
                                                 _( "You can't focus while choking!" ) );
         }

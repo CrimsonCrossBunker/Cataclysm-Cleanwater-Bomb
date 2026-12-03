@@ -120,6 +120,9 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "character.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 using namespace ccb::internal::iuse_split;
@@ -468,7 +471,7 @@ std::optional<int> link_up_actor::use( Character *p, item &it, map *here,
 
 item_location link_up_actor::query_supply_device( Character &who, link_state supply ) const
 {
-    if( !who.capabilities().requires_prompts ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ) {
         return {};
     }
     std::vector<item_location> candidates;

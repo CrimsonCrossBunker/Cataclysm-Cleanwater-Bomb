@@ -165,14 +165,17 @@ static bool construction_activity( Character &you, const map &construction_map,
         get_craft_reservations().provider_tile_reserved( site ) ) {
         return false;
     }
-    if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( ( you.world() != nullptr ? &you == &you.world()->player() :
+          ( g != nullptr && &you == &g->runtime().player() ) ) && cata_mp::is_client_mode() ) {
         // Keep blueprint planning local; only the authoritative actor consumes
         // materials and advances the site. assign_activity preserves the planner.
         return cata_mp::client_start_blueprint_construction( built_chosen.id, site );
     }
     const auto selected = construction_selection::prepare( you, built_chosen, site, true );
     return selected && selected->start( you,
-                                        !you.capabilities().requires_prompts && you.mind().activity.execution() == activity_execution::authoritative );
+                                        !( you.world() != nullptr ? &you == &you.world()->player() :
+                                           ( g != nullptr && &you == &g->runtime().player() ) ) &&
+                                        you.mind().activity.execution() == activity_execution::authoritative );
 }
 
 static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_loc,
@@ -448,11 +451,13 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
 
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
         if( const partial_con *site = ccb::domains::maps::partial_con_at( here,  src_loc ) ) {
-            if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+            if( ( you.world() != nullptr ? &you == &you.world()->player() :
+                  ( g != nullptr && &you == &g->runtime().player() ) ) && cata_mp::is_client_mode() ) {
                 return !cata_mp::client_change_construction( src, site->uid, false );
             }
             you.assign_activity( build_construction_activity_actor( src,
-                    !you.capabilities().requires_prompts &&
+                    !( you.world() != nullptr ? &you == &you.world()->player() :
+                       ( g != nullptr && &you == &g->runtime().player() ) ) &&
                     you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
             return false;
         }

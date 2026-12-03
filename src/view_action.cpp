@@ -1,9 +1,12 @@
 #include "view_action.h"
 
+#include "avatar.h"
 #include "character.h"
 #include "creature.h"
 #include "creature_tracker.h"
+#include "game.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "domains/map/map_vision_ops.h"
 
 view_action select_view_action( view_action::kind action, Character &who, map &here,
@@ -45,7 +48,7 @@ bool view_action::visible_to( Character &who, map &here ) const
         const scoped_map_viewpoint view( here, who, observation->position,
                                          observation->standing, observation->z_range );
         ccb::domains::maps::build_map_cache( here,  observation->position.z() );
-        if( who.capabilities().requires_prompts ) {
+        if( &who == &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) {
             here.update_visibility_cache( observation->position.z() );
         }
         return visible();

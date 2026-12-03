@@ -1323,7 +1323,7 @@ struct consumption_fixture : reload_fixture {
     npc &remote() {
         npc &who = reload_fixture::remote();
         control.emplace( controls.claim( cata_mp::player_id( std::string( 32, '6' ) ), who ) );
-        REQUIRE( ccb::domains::character::is_player_controlled( who ) );
+        REQUIRE( controls.controlled( who ) );
         who.metabolism().stomach.empty();
         who.metabolism().guts.empty();
         who.set_hunger( 100 );
@@ -10451,7 +10451,7 @@ namespace
 {
 spell &prepare_owned_test_spell( Character &who, const spell_id &id )
 {
-    if( !who.capabilities().requires_prompts && who.pos_abs() == get_avatar().pos_abs() ) {
+    if( &who != &get_avatar() && who.pos_abs() == get_avatar().pos_abs() ) {
         get_avatar().setpos( get_map(), who.pos_bub() + tripoint( 5, 0, 0 ) );
     }
     who.progression().magic->learn_spell( id, who, true );

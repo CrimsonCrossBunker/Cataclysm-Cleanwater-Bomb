@@ -554,7 +554,7 @@ bool apply_post_place_effects( const game &gm, map &here, Character &who,
     if( !lifetime ) {
         return false;
     }
-    if( who.capabilities().requires_prompts && !quick &&
+    if( &who == &( here.world() != nullptr ? here.world()->u() : gm.runtime().u() ) && !quick &&
         !here.has_flag( ter_furn_flag::TFLAG_SEALED, who.pos_bub() ) ) {
         list_items_at_character( gm, here, who );
     }
@@ -614,12 +614,12 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         }
     }
     bool z_level_changed = false;
-    if( who.capabilities().requires_prompts && dest_loc.z() != here.get_abs_sub().z() ) {
+    if( &who == &sim_world().u && dest_loc.z() != here.get_abs_sub().z() ) {
         z_level_changed = vertical_shift( dest_loc.z() );
     }
     if( who.is_hauling() && ( !here.can_put_items( dest_loc ) ||
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
-        if( who.capabilities().requires_prompts &&
+        if( &who == &sim_world().u &&
             ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
             return point_rel_sm::zero;
         }
@@ -638,12 +638,12 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    const point_rel_sm submap_shift = is_primary_player( who ) ?
+    const point_rel_sm submap_shift = &who == &sim_world().u ?
                                       update_map( who, z_level_changed ) : point_rel_sm::zero;
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( is_primary_player( who ) && !quick && get_option<bool>( "AUTO_FEATURES" ) &&
+    if( &who == &sim_world().u && !quick && get_option<bool>( "AUTO_FEATURES" ) &&
         sim_world().mostseen == 0 && !who.is_mounted() ) {
         run_auto_forage( here, who );
         autopulp_or_butcher( who );
@@ -652,7 +652,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     const monster_visible_info *mvi = who.get_mon_visible_ptr();
-    if( is_primary_player( who ) && !quick && !who.is_mounted() && get_option<bool>( "AUTO_PICKUP" ) &&
+    if( &who == &sim_world().u && !quick && !who.is_mounted() && get_option<bool>( "AUTO_PICKUP" ) &&
         !who.is_hauling() &&
         ( !get_option<bool>( "AUTO_PICKUP_SAFEMODE" ) || !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
         ( here.has_items( who.pos_bub() ) || get_option<bool>( "AUTO_PICKUP_ADJACENT" ) ) ) {

@@ -54,6 +54,8 @@ extern "C" {
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -77,7 +79,10 @@ bool owns_dialogue_service( ::dialogue *conversation, const Character &owner )
     if( conversation && mission_dialogue::resolve_dialogue_character( *conversation ) != &owner ) {
         return false;
     }
-    return owner.capabilities().requires_prompts || ( conversation && owner.has_native_player_control() );
+    return ( owner.world() != nullptr &&
+             owner.world()->controls() != nullptr ? owner.world()->controls()->controlled(
+                 owner ) : owner.script_actor_kind() == "avatar" ) || ( conversation &&
+                         owner.has_native_player_control() );
 }
 
 mission *selected_service_mission( const npc &provider, const ::dialogue *conversation )
@@ -139,7 +144,7 @@ sol::table character_service_state(
     sol::table result = lua.create_table();
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
-    result["avatar"] = character.capabilities().requires_prompts;
+    result["avatar"] = character.script_actor_kind() == "avatar";
     result["hp"] = hp;
     result["maximum_hp"] = maximum_hp;
     result["bionics"] = character.num_bionics();

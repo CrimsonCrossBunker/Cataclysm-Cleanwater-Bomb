@@ -328,7 +328,9 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
 
     const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
     if( tool->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
-        if( !tinder_source && !selected_tinder && who.capabilities().requires_prompts &&
+        if( !tinder_source && !selected_tinder &&
+            ( who.world() != nullptr ? &who == &who.world()->player() :
+              ( g != nullptr && &who == &g->runtime().player() ) ) &&
             act.execution() != activity_execution::authoritative ) {
             // Compatibility for an old single-player save that had not yet
             // displayed its tinder picker. New activities select before start.

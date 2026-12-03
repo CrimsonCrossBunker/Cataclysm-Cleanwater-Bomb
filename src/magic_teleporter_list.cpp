@@ -19,6 +19,7 @@
 #include "game.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -106,7 +107,7 @@ void teleporter_list::translocate( const std::set<tripoint_bub_ms> &targets )
     for( const tripoint_bub_ms &pt : targets ) {
         Character *you = get_creature_tracker().creature_at<Character>( pt );
 
-        if( you && you->capabilities().requires_prompts ) {
+        if( you && you == &( you->world() != nullptr ? you->world()->u() : g->runtime().u() ) ) {
             valid_targets = true;
             if( !place_avatar_overmap( *you, *omt_dest ) ) {
                 add_msg( _( "Failed to teleport.  Teleporter obstructed or destroyed." ) );

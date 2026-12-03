@@ -1,5 +1,6 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -174,7 +175,7 @@ void register_character_social_and_lookup(
         if( !character ) {
             return make_game_error_result( state, *error );
         }
-        const bool opened = character->capabilities().requires_prompts;
+        const bool opened = character->script_actor_kind() == "avatar";
         if( opened ) {
             ( character->world() != nullptr ? character->world()->u() : g->runtime().u() ).talk_to(
                 talker::create( std::vector<std::string> { topic } ),
@@ -455,7 +456,7 @@ void register_character_health_and_memorial(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const bool is_avatar = character->capabilities().requires_prompts;
+        const bool is_avatar = character->script_actor_kind() == "avatar";
         if( is_avatar ) {
             get_memorial().add( male, female );
         }

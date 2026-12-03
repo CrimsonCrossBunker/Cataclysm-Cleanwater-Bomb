@@ -83,7 +83,8 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
     if( range( *source ) > 0 && !is_valid_target( spell_target::none ) &&
         !has_flag( spell_flag::RANDOM_TARGET ) ) {
         if( Character *source_char = source->as_character();
-            source_char != nullptr && source_char->capabilities().requires_prompts ) {
+            g != nullptr && source_char != nullptr &&
+            source_char == &( source_char->world() != nullptr ? source_char->world() : &g->runtime() )->u() ) {
             int retry_tries = 0;
             do {
                 std::vector<tripoint_bub_ms> trajectory = target_handler::mode_spell( *source_char, *this, true,

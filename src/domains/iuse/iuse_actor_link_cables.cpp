@@ -122,6 +122,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -351,7 +352,7 @@ bool link_up_actor::compatible_extension( const item &cable, const item &selecte
 item_location link_up_actor::query_cable_extension( Character &who,
         const item_location &cable ) const
 {
-    if( !who.capabilities().requires_prompts || !cable ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) || !cable ) {
         return {};
     }
     const bool spool = cable->has_flag( flag_CABLE_SPOOL );

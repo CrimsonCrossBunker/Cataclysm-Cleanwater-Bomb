@@ -147,6 +147,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -268,8 +270,12 @@ void read_efile_from_device( Character *p, const item_location &used_edevice,
                              const bool edevice_selection )
 {
     item_location edevice = used_edevice;
-    if( !p->capabilities().requires_prompts ) {
-        debugmsg( "NPC attempted to read e-file; not yet supported" );
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+        if( !( p->world() != nullptr &&
+               p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+                   *p ) : p->has_native_player_control() ) ) {
+            debugmsg( "NPC attempted to read e-file; not yet supported" );
+        }
         return;
     }
     if( edevice_selection ) {
@@ -349,7 +355,8 @@ int query_efile_operation( const item_location &used_edevice )
 
 std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts || ccb::domains::character::cant_do_mounted( *( p ) ) ||
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ||
+        ccb::domains::character::cant_do_mounted( *( p ) ) ||
         p->cant_do_underwater() ) {
         return std::nullopt;
     }
@@ -397,7 +404,9 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
             read_efile_from_device( p, used_edevice, true );
             return std::nullopt;
         case efd_read_all_map_caches:
-            if( p->capabilities().requires_prompts ) {
+            if( ( p->world() != nullptr &&
+                  p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+                      *p ) : p->has_native_player_control() ) ) {
                 for( item *efile : ccb::domains::items::efiles( *( used_edevice ) ) ) {
                     if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
                         p->use( item_location( used_edevice, efile ) );

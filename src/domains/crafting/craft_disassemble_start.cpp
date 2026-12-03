@@ -241,7 +241,8 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
         placement = preparation->placement;
     } else if( target == char_self.get_wielded_item() ) {
         placement = craft_placement::wield;
-    } else if( char_self.capabilities().requires_prompts ) {
+    } else if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+               ( g != nullptr && &char_self == &g->runtime().player() ) ) {
         placement = query_craft_placement( char_self, work, std::nullopt, false );
     } else {
         placement = can_place_selected_craft( char_self, work, std::nullopt, false,
@@ -361,7 +362,9 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
     if( !selected ) {
         return false;
     }
-    if( char_self.capabilities().requires_prompts && cata_mp::client_start_disassembly( { *selected }, false ) ) {
+    if( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+          ( g != nullptr && &char_self == &g->runtime().player() ) ) &&
+        cata_mp::client_start_disassembly( { *selected }, false ) ) {
         return true;
     }
     return start_owned_disassembly( char_self, { *selected } );
@@ -384,8 +387,10 @@ void ccb::domains::character::disassemble_all( Character &char_self,  bool one_p
             selected.push_back( *choice );
         }
     }
-    if( !selected.empty() && !( char_self.capabilities().requires_prompts &&
-                                cata_mp::client_start_disassembly( selected, !one_pass ) ) ) {
+    if( !selected.empty() &&
+        !( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+             ( g != nullptr && &char_self == &g->runtime().player() ) ) &&
+           cata_mp::client_start_disassembly( selected, !one_pass ) ) ) {
         start_owned_disassembly( char_self, selected, !one_pass );
     }
 }

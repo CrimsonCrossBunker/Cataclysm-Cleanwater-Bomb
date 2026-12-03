@@ -35,6 +35,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "options.h"
+#include "player_control.h"
 #include "point.h"
 #include "projectile.h"
 #include "ranged.h"
@@ -750,8 +751,11 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
             }
             return true;
         }
+        const ccb::sim::WorldRuntime *const rt = critter->world() != nullptr ? critter->world() :
+            ( here != nullptr && here->world() != nullptr ? here->world() :
+              ( g != nullptr ? &g->runtime() : nullptr ) );
         if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
-            critter->capabilities().requires_prompts ) {
+            rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *critter ) ) {
             return true;
         }
         if( critter->attitude_to( *origin ) == Creature::Attitude::FRIENDLY &&

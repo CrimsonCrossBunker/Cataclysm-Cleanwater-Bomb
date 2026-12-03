@@ -1,5 +1,6 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/items/items_internal.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -38,7 +39,7 @@ game_handle make_character_holder_handle(
 {
     const tripoint_abs_ms position = character.pos_abs();
     game_handle_locator locator;
-    locator.scope = std::string( character.capabilities().requires_prompts ? "avatar" :
+    locator.scope = std::string( character.script_actor_kind() == "avatar" ? "avatar" :
                                  character.trade_party_kind() );
     locator.stable_id = character.getID().get_value();
     locator.x = position.x();

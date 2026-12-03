@@ -7,6 +7,7 @@
 #include "profession.h"
 #include "scenario.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace cata::lua_platform
 {
@@ -360,7 +361,7 @@ void invoke_character_start_handler(
     payload["kind"] = std::string( kind );
     payload["definition_id"] = std::string( definition_id );
     payload["character"] = platform_creature_handle( *owner, character );
-    payload["is_avatar"] = character.capabilities().requires_prompts;
+    payload["is_avatar"] = character.script_actor_kind() == "avatar";
     if( const profession *selected = character.get_profession() ) {
         payload["profession_id"] = selected->ident().str();
     } else {

@@ -9,6 +9,9 @@
 #include "move_mode.h"
 #include "sim/world/world_runtime.h"
 #include "weakpoint.h"
+#include "character.h"
+#include "player_control.h"
+#include "game.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -276,7 +279,10 @@ std::optional<bool> invoke_technique_condition_handler(
     payload["activity_active"] = !character.mind().activity.is_null();
     payload["activity_id"] = character.mind().activity.is_null() ? std::string() :
                              character.mind().activity.id().str();
-    payload["grabbed"] = character.capabilities().requires_prompts &&
+    payload["grabbed"] = ( character.world() != nullptr &&
+                           character.world()->controls() != nullptr ? character.world()->controls()->controlled(
+                               character ) : ( character.script_actor_kind() == "avatar" ||
+                                   character.has_native_player_control() ) ) &&
                          character.get_grab_type() != object_type::NONE;
     payload["auto_moving"] = character.is_auto_moving();
     payload["hauling"] = character.is_hauling();
@@ -292,7 +298,8 @@ std::optional<bool> invoke_technique_condition_handler(
     if( target ) {
         sol::table selected = owner->lua->create_table();
         selected["creature"] = platform_creature_handle( *owner, *target );
-        selected["kind"] = ( target->has_multi_part_anatomy() && !target->capabilities().requires_prompts ) ? "npc" :
+        selected["kind"] = ( target->has_multi_part_anatomy() &&
+                             target->script_actor_kind() != "avatar" ) ? "npc" :
                            target->monster_type_id().has_value() ? "monster" : "avatar";
         selected["hostile"] = target->attitude_to( character ) == Creature::Attitude::HOSTILE;
         selected["alive"] = !target->is_dead_state();

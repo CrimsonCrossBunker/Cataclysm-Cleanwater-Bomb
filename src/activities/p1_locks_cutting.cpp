@@ -44,6 +44,7 @@
 #include "omdata.h"
 #include "overmap.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "safecracking.h"
 #include "point.h"
 #include "proficiency.h"
@@ -89,7 +90,8 @@ static const ter_str_id ter_t_door_locked_alarm( "t_door_locked_alarm" );
 
 static void tool_out_of_charges( Character &who, const std::string &tool_name )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         who.add_msg_if_player( m_bad, _( "Your %1$s ran out of charges." ), tool_name );
     } else { // who.is_npc()
         add_msg_if_player_sees( who.pos_bub(), _( "%1$s %2$s ran out of charges." ), who.disp_name( false,
@@ -573,7 +575,8 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
     resolve_lockpick_outcome( here, who, target, furn_type, veh, info, *it, perfect, pick_roll,
                               lock_roll, xp_gain, destroy );
 
-    if( who.capabilities().controllable_by_player ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         // Gives another boost to XP, reduced by your skill level.
         // Higher skill levels require more difficult locks to gain a meaningful amount of xp.
         // Again, we're using randomized lock_roll until a defined lock difficulty is implemented.

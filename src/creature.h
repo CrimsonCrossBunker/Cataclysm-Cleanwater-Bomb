@@ -60,6 +60,7 @@ class monster;
 class nc_color;
 class npc;
 class overmapbuffer;
+class player_control_registry;
 class spell;
 class talker;
 class vehicle;
@@ -288,6 +289,9 @@ class Creature : public viewer
         virtual std::vector<std::string> get_grammatical_genders() const;
 
         virtual ccb::sim::ActorCapabilities capabilities() const;
+        virtual bool is_controlled_in( const player_control_registry & ) const {
+            return false;
+        }
         virtual std::unique_ptr<talker> make_talker();
         virtual std::unique_ptr<const_talker> make_const_talker() const;
         virtual void translocate( const std::set<tripoint_bub_ms> &targets );

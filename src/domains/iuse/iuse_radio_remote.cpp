@@ -146,6 +146,7 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -207,7 +208,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         if( bomb_it == nullptr ) { //arming car with bomb
 
             item_location loc;
-            if( p->capabilities().requires_prompts ) {
+            if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
                 std::vector<item_location> candidates;
                 std::vector<ccb::protocol::ChoiceOption> bomb_opts;
                 for( const item_location &cand : p->all_items_loc() ) {

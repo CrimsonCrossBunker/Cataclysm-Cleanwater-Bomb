@@ -15,6 +15,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -29,6 +30,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "init.h"
 #include "item.h"
 #include "item_factory.h"
@@ -41,6 +43,7 @@
 #include "output.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "subbodypart.h"
@@ -288,7 +291,9 @@ bool recipe_matches_book_search( const recipe *r, std::string_view txt, const Ch
 
     return std::any_of( knowing_helpers.begin(), knowing_helpers.end(),
     [&txt]( const Character * helper ) {
-        return lcmatch( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), txt );
+        const bool is_u = helper->world() != nullptr ? helper == &helper->world()->u() :
+                          ( g != nullptr && helper == &g->runtime().u() );
+        return lcmatch( is_u ? _( "You" ) : helper->get_name(), txt );
     } );
 }
 

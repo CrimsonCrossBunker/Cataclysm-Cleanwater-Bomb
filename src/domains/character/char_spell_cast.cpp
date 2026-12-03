@@ -7,6 +7,7 @@
 #include "coordinates.h"
 #include "effect.h"
 #include "enums.h"
+#include "avatar.h"
 #include "flag.h"
 #include "game.h"
 #include "item.h"
@@ -16,6 +17,7 @@
 #include "messages.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "type_id.h"
@@ -35,7 +37,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
                           g->runtime().current_map();
         abs_target = here.get_abs( *target );
     }
-    if( capabilities().requires_prompts && !fake_spell ) {
+    if( !fake_spell && this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
         const auto handled = cata_mp::client_cast_spell( sp.id(), abs_target );
         if( handled ) {
             return *handled;
@@ -103,7 +105,10 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 
 bool bionic::activate_spell( Character &caster ) const
 {
-    if( ( !caster.capabilities().requires_prompts &&
+    const bool controlled = caster.world() != nullptr && caster.world()->controls() != nullptr ?
+                            caster.world()->controls()->controlled( caster ) :
+                            caster.has_native_player_control();
+    if( ( !controlled &&
           caster.mind().activity.execution() != activity_execution::authoritative ) ||
         !id->spell_on_activate ) {
         // the return value tells us if the spell fails. if it has no spell it can't fail

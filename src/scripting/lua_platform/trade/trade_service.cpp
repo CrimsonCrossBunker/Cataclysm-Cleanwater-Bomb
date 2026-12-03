@@ -403,8 +403,8 @@ sol::table commit_trade(
         return validation_failure( *error );
     }
     if( ( seller_npc == nullptr ) == ( buyer_npc == nullptr ) ||
-        ( seller_npc == nullptr && !seller->capabilities().requires_prompts ) ||
-        ( buyer_npc == nullptr && !buyer->capabilities().requires_prompts ) ) {
+        ( seller_npc == nullptr && seller->script_actor_kind() != "avatar" ) ||
+        ( buyer_npc == nullptr && buyer->script_actor_kind() != "avatar" ) ) {
         return make_game_error_result( state, {
             "unsupported_participants",
             "npc_debt requires exactly one explicit avatar and one explicit NPC"
@@ -545,7 +545,7 @@ sol::table quote_trade(
         snapshot->available_settlement_modes.emplace_back( "npc_allowance" );
     }
     if( ( seller_npc == nullptr ) != ( buyer_npc == nullptr ) &&
-        ( seller->capabilities().requires_prompts || buyer->capabilities().requires_prompts ) ) {
+        ( seller->script_actor_kind() == "avatar" || buyer->script_actor_kind() == "avatar" ) ) {
         snapshot->available_settlement_modes.emplace_back( "npc_debt" );
     }
 

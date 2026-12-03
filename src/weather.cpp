@@ -48,6 +48,7 @@
 #include "overmap_ui.h"
 #include "north_america.h"
 #include "overmapbuffer.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "plant_climate.h"
 #include "point.h"
@@ -540,7 +541,10 @@ static void apply_weather_to_player( map &terrain, const weather_type_id &w, Cha
 
 void Character::apply_weather_turn( map &here, const weather_type_id &w )
 {
-    if( capabilities().requires_prompts || g->player_controls().is_claimed( *this ) ) {
+    const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+        ( here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( rt != nullptr && rt->controls() != nullptr ?
+        rt->controls()->controlled( *this ) : has_native_player_control() ) {
         apply_weather_to_player( here, w, *this );
     }
 }

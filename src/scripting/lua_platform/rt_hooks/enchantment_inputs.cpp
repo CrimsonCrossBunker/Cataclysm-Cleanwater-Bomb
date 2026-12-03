@@ -18,6 +18,7 @@
 #include "proficiency.h"
 #include "sim/world/world_runtime.h"
 #include "weather.h"
+#include "game.h"
 
 namespace cata::lua_platform::detail
 {
@@ -601,7 +602,7 @@ void populate_enchantment_speaker_scalars( runtime &owner, sol::table &inputs,
     if( requested.identity ) {
         const Character *character = speaker.get_const_character();
         inputs["identity"] = lua.create_table_with(
-                                 "avatar", character && character->capabilities().requires_prompts,
+                                 "avatar", character && character->script_actor_kind() == "avatar",
                                  "npc", speaker.get_const_npc() != nullptr,
                                  "character", character != nullptr,
                                  "monster", speaker.get_const_monster() != nullptr );

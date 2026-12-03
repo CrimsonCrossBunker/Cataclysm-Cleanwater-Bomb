@@ -369,7 +369,7 @@ TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
     peer.actor.bind_player( actor, owner, g->npc_lifetimes(), g->player_controls().claim( owner,
             actor ) );
     peer.connected = true;
-    REQUIRE( ccb::domains::character::is_player_controlled( actor ) );
+    REQUIRE( g->player_controls().controlled( actor ) );
     REQUIRE( cata_mp::is_partner_npc( actor.getID() ) );
     const efftype_id blind( "blind" );
     actor.add_effect( blind, 500_turns );

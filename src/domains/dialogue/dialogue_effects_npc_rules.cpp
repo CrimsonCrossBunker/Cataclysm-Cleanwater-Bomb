@@ -2,6 +2,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
+#include "game.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -262,7 +264,9 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         } else {
             target = d.actor( is_npc )->get_character();
         }
-        if( !target || !target->capabilities().requires_prompts ) {
+        if( !target || !( target->world() != nullptr &&
+                          target->world()->controls() != nullptr ? target->world()->controls()->controlled(
+                              *target ) : target->has_native_player_control() ) ) {
             return;
         }
         game_message_type type = m_neutral;
@@ -338,10 +342,12 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
                 return;
             }
         }
-        if( popup_msg ) {
+        if( popup_msg &&
+            target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
             popup_dialogue_message( translated_message, popup_flag );
         }
-        if( popup_w_interrupt_query_msg ) {
+        if( popup_w_interrupt_query_msg &&
+            target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
             if( interrupt_type.evaluate( d ) == "portal_storm_popup" ) {
                 g->portal_storm_query( distraction_type::portal_storm_popup,
                                        translated_message );
@@ -424,7 +430,10 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [true_eocs, false_eocs]( dialogue const & d ) {
-        if( !d.actor( false )->get_character()->capabilities().requires_prompts ) { //only take control if the avatar is alpha
+        Character *alpha = d.actor( false )->get_character();
+        if( alpha == nullptr ||
+            alpha != &( alpha->world() != nullptr ? *alpha->world() :
+                        g->runtime() ).player() ) { //only take control if the avatar is alpha
             run_eoc_vector( false_eocs, d );
             return;
         } else if( d.actor( true )->get_npc() != nullptr ) {

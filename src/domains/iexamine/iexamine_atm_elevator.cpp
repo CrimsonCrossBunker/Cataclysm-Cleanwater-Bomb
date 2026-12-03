@@ -137,6 +137,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 
@@ -559,7 +560,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         ccb::domains::vehicles::topology::precalc_mounts( *(v),  0, v->turn_dir, v->pivot_anchor[0] );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
-    if( you.capabilities().requires_prompts ) {
+    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) {
         g->vertical_shift( movez );
         g->update_map( you, true );
         cata_event_dispatch::avatar_moves( old_abs_pos, you, here );

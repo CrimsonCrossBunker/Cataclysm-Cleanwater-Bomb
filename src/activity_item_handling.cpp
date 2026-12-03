@@ -75,6 +75,7 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -110,7 +111,8 @@ namespace multi_activity_actor
 {
 void check_npc_revert( Character &you )
 {
-    if( !ccb::domains::character::is_player_controlled( you ) ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         you.revert_after_activity();
     }
 }
@@ -594,7 +596,9 @@ void activity_helpers::reserve_activity_item( Character &you, item_location loc 
 void activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now(
     Character &you )
 {
-    if( ccb::domains::character::is_player_controlled( you ) && !you.mind().activity && !ccb::domains::character::get_destination_activity( you ) &&
+    if( ( you.world() != nullptr && you.world()->controls() != nullptr ?
+          you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
+        !you.mind().activity && !ccb::domains::character::get_destination_activity( you ) &&
         ( you.mind().backlog.empty() || !you.mind().backlog.front().auto_resume ) ) {
         clean_may_activity_occupancy_items_var( you );
     }

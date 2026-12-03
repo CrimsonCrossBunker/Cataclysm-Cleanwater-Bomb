@@ -1,5 +1,6 @@
 #include "spell_casting_choice.h"
 
+#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -89,7 +90,9 @@ bool valid_spell_casting_choice( Character &who, const spell &selected,
 
 std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who ) const
 {
-    if( !who.capabilities().requires_prompts || !preview.id().is_valid() ) {
+    if( g == nullptr ||
+        &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ||
+        !preview.id().is_valid() ) {
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

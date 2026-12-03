@@ -138,6 +138,7 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -302,7 +303,8 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     const std::string name = here.furnname( position );
     choice.drink = !flower.has_examine( iexamine::flower_cactus ) &&
                    iexamine_helper::can_drink_nectar( who );
-    if( choice.drink && !dahlia && who.capabilities().requires_prompts ) {
+    if( choice.drink && !dahlia &&
+        &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) {
         const std::string drink_prompt = string_format(
                                              marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
                                              _( "You feel woozy as you explore the %s. Drink?" ), name );
@@ -316,7 +318,7 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     }
     if( dahlia && choice.drink ) {
         choice.pick = false;
-    } else if( who.capabilities().requires_prompts ) {
+    } else if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) {
         const bool missing_roots = dahlia && !who.has_quality( qual_DIG ) &&
                                    !who.has_trait( trait_BURROW ) && !who.has_trait( trait_BURROWLARGE );
         const std::string pick_prompt = string_format(

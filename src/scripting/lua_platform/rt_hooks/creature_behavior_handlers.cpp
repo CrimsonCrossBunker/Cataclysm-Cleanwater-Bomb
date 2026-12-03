@@ -7,6 +7,7 @@
 #include "itype.h"
 #include "magic.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace cata::lua_platform
 {
@@ -47,7 +48,7 @@ std::optional<bool> invoke_behavior_condition_handler(
         payload["subject_kind"] = "none";
         payload["subject"] = sol::lua_nil;
     } else {
-        payload["subject_kind"] = subject->capabilities().requires_prompts ? "avatar" :
+        payload["subject_kind"] = subject->script_actor_kind() == "avatar" ? "avatar" :
                                   subject->script_actor_kind() == "npc" ? "npc" :
                                   subject->monster_type_id().has_value() ? "monster" : "creature";
         payload["subject"] = platform_creature_handle( *owner, *subject );
@@ -144,7 +145,7 @@ std::optional<double> invoke_behavior_score_handler(
         payload["subject_kind"] = "none";
         payload["subject"] = sol::lua_nil;
     } else {
-        payload["subject_kind"] = subject->capabilities().requires_prompts ? "avatar" :
+        payload["subject_kind"] = subject->script_actor_kind() == "avatar" ? "avatar" :
                                   subject->script_actor_kind() == "npc" ? "npc" :
                                   subject->monster_type_id().has_value() ? "monster" : "creature";
         payload["subject"] = platform_creature_handle( *owner, *subject );

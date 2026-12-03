@@ -81,14 +81,16 @@ void test_speed_cap_and_capabilities()
     assert( std::abs( speed.evaluate( StatId::speed ) - 25.0 ) < 1e-9 );
 
     const ActorCapabilities human = ActorCapabilities::for_humanoid_character();
-    assert( human.opens_doors && human.uses_items && human.drives_vehicles && human.controllable_by_player );
+    assert( human.opens_doors && human.uses_items && human.drives_vehicles );
+    assert( human == ActorCapabilities::for_remote_player() );
+    assert( ActorCapabilities::for_remote_player() == ActorCapabilities::for_autonomous_npc() );
 
     const ActorCapabilities flying_mon = ActorCapabilities::for_monster( false, false, false, true, true );
     assert( !flying_mon.opens_doors );
     assert( flying_mon.flies && flying_mon.climbs_stairs && !flying_mon.triggers_traps && flying_mon.can_bash );
 
     const ActorCapabilities observer = ActorCapabilities::for_observer();
-    assert( !observer.triggers_traps && !observer.uses_items && observer.controllable_by_player );
+    assert( !observer.triggers_traps && !observer.uses_items );
 }
 
 } // namespace

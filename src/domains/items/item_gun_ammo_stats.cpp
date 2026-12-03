@@ -86,6 +86,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "player_control.h"
+#include "sim/world/world_runtime.h"
 
 static const ammotype ammo_battery( "battery" );
 static const ammotype ammo_bolt( "bolt" );
@@ -124,8 +127,11 @@ std::pair<int, int> ccb::domains::items::reach_range( const item &item_self,  co
 
     // for guns consider any attached gunmods
     if( item_self.is_gun() && !item_self.is_gunmod() ) {
-        for( const std::pair<const gun_mode_id, gun_mode> &m : ccb::domains::items::gun_all_modes( item_self ) ) {
-            if( !guy.capabilities().requires_prompts && m.second.flags.count( "NPC_AVOID" ) ) {
+        for( const std::pair<const gun_mode_id, gun_mode> &m : ccb::domains::items::gun_all_modes(
+                 item_self ) ) {
+            if( !( guy.world() != nullptr &&
+                   guy.world()->controls() != nullptr ? guy.world()->controls()->controlled(
+                       guy ) : guy.has_native_player_control() ) && m.second.flags.count( "NPC_AVOID" ) ) {
                 continue;
             }
             if( m.second.melee() ) {
@@ -160,7 +166,9 @@ std::pair<int, int> ccb::domains::items::current_reach_range( const item &item_s
 
     if( item_self.is_gun() && !item_self.is_gunmod() ) {
         gun_mode gun = ccb::domains::items::gun_current_mode( item_self );
-        if( !( !guy.capabilities().requires_prompts && gun.flags.count( "NPC_AVOID" ) ) && gun.melee() ) {
+        if( !( !( guy.world() != nullptr &&
+                  guy.world()->controls() != nullptr ? guy.world()->controls()->controlled(
+                      guy ) : guy.has_native_player_control() ) && gun.flags.count( "NPC_AVOID" ) ) && gun.melee() ) {
             res = std::max( res, gun.qty );
         }
     }

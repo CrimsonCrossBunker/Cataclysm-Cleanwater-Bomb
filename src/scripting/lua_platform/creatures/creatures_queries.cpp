@@ -1,5 +1,6 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -88,7 +89,7 @@ static bool query_kind_matches(
         return kind_str == "avatar" || kind_str == "npc" || kind_str == "character";
     }
     if( kind == "avatar" ) {
-        return candidate.capabilities().requires_prompts;
+        return candidate.script_actor_kind() == "avatar";
     }
     if( kind == "npc" ) {
         return creature_kind( candidate ) == "npc";
@@ -441,7 +442,7 @@ sol::table nearby_creatures(
         creatures = g->get_creatures_if(
         [&]( const Creature & candidate ) {
             if( candidate.is_dead_state() ||
-                ( !options.include_avatar && candidate.capabilities().requires_prompts ) ||
+                ( !options.include_avatar && candidate.script_actor_kind() == "avatar" ) ||
                 ( !options.include_hallucinations &&
                   candidate.is_hallucination() ) ||
                 !query_kind_matches( candidate, options.kind ) ) {

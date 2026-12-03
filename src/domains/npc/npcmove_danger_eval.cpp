@@ -2,6 +2,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -280,7 +281,10 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
                        "<color_red>%s is bleeeeeeding…</color>, intensity %i", candidate.disp_name(), bleed_intensity );
     }
     if( !enemy ) {
-        if( candidate_gun || ( is_player_ally() && candidate.capabilities().requires_prompts ) ) {
+        const bool controlled = candidate.world() != nullptr && candidate.world()->controls() != nullptr ?
+                                candidate.world()->controls()->controlled( candidate ) :
+                                candidate.has_native_player_control();
+        if( candidate_gun || ( is_player_ally() && controlled ) ) {
             // later we should evaluate if the NPC trusts the player enough to stick to them so reliably
             int dist = rl_dist( pos_bub(), candidate.pos_bub() );
             if( dist > mem_combat.formation_distance ) {

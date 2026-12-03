@@ -6,6 +6,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -16,7 +17,9 @@ static const trait_id trait_NO_BASH( "NO_BASH" );
 
 void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 {
-    if( ccb::domains::character::is_player_controlled( *this ) || cata_mp::is_player_proxy( *this ) ) {
+    if( ( world() != nullptr && world()->controls() != nullptr ?
+          world()->controls()->controlled( *this ) : has_native_player_control() ) ||
+        cata_mp::is_player_proxy( *this ) ) {
         return;
     }
 
@@ -199,7 +202,9 @@ float npc::speed_rating() const
 
 void npc::process_turn()
 {
-    const bool player_controlled = ccb::domains::character::is_player_controlled( *this );
+    const bool player_controlled = world() != nullptr && world()->controls() != nullptr ?
+                                   world()->controls()->controlled( *this ) :
+                                   has_native_player_control();
     Character::process_turn();
 
     if( player_controlled || cata_mp::is_player_proxy( *this ) ) {

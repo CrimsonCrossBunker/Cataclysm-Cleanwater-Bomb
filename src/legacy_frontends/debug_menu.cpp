@@ -1873,7 +1873,7 @@ static void character_edit_desc_menu( Character &you )
     std::string current_bloodt = io::enum_to_string( you.body_state().my_blood_type ) + ( you.body_state().blood_rh_factor ? "+" :
         "-" );
     smenu.text = _( "Select a value and press enter to change it." );
-    if( you.capabilities().requires_prompts ) {
+    if( &you == &get_avatar() ) {
         smenu.addentry( 0, true, 's', "%s: %s", _( "Current save file name" ), get_avatar().get_save_id() );
     }
     smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.identity().name );
@@ -2301,7 +2301,7 @@ static void character_edit_menu()
         case D_TELE: {
             if( const std::optional<tripoint_bub_ms> newpos = g->look_around() ) {
                 you.setpos( here, *newpos );
-                if( you.capabilities().requires_prompts ) {
+                if( &you == &get_avatar() ) {
                     if( you.is_mounted() ) {
                         you.body_state().mounted_creature->setpos( here, *newpos );
                     }
@@ -2616,7 +2616,7 @@ static void add_header( uilist &mmenu, const std::string &str )
 
 void mission_debug::edit( Character &who )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( &who == &get_avatar() ) {
         edit_player();
     } else if( who.is_npc() ) {
         edit_npc( dynamic_cast<npc &>( who ) );
@@ -3417,7 +3417,7 @@ static void kill_area()
 
     std::vector<Creature *> creatures = g->get_creatures_if(
     [&points]( const Creature & critter ) -> bool {
-        return !critter.capabilities().requires_prompts && points.is_point_inside( critter.pos_bub() );
+        return &critter != &get_avatar() && points.is_point_inside( critter.pos_bub() );
     } );
 
     for( Creature *critter : creatures ) {

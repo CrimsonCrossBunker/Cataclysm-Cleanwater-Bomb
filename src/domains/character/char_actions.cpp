@@ -328,7 +328,8 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
-    const bool is_local_avatar = actor.capabilities().requires_prompts;
+    const bool is_local_avatar = &actor == &( actor.world() != nullptr ? actor.world()->u() :
+        g->runtime().u() );
 
     // If the player hasn't read this book before, skim it to get an idea of what's in it.
     if( !actor.has_identified( book->typeId() ) ) {
@@ -400,7 +401,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
 
 void longpull_interactive( Character &actor, const std::string &name )
 {
-    if( !actor.capabilities().requires_prompts ) {
+    if( &actor != &( actor.world() != nullptr ? actor.world()->u() : g->runtime().u() ) ) {
         const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
             const map &here = ( actor.world() != nullptr &&

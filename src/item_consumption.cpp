@@ -1,10 +1,12 @@
 #include "item_consumption.h"
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
+#include "game.h"
 #include "item.h"
 #include "item_healing.h"
 #include "item_pocket.h"
@@ -21,6 +23,7 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -258,7 +261,8 @@ bool owned_consumption_allowed( Character &who, item_location source,
 
 void start_item_consumption( Character &who, const item_location &source, bool reprompt )
 {
-    if( who.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode() &&
+        &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         if( !source || cata_mp::is_client_waiting_for_ack() || who.get_moves() <= 0 ) {
             return;
         }

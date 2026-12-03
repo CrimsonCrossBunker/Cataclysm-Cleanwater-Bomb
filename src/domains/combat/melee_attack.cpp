@@ -103,6 +103,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 namespace
 {
@@ -318,7 +319,8 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
 
 bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, const int move_cost )
 {
-    if( !char_self.capabilities().requires_prompts || move_cost <= 300 ||
+    if( &( char_self ) != &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player()
+        || move_cost <= 300 ||
         calendar::turn <= char_self.mind().melee_warning_turn ) {
         return true;
     }
@@ -359,7 +361,7 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
     Character &player_character = ( char_self.world() != nullptr ? char_self.world()->player() :
                                     g->runtime().player() );
 
-    if( char_self.capabilities().requires_prompts ) {
+    if( &char_self == &player_character ) {
         if( one_in( 2 ) ) {
             const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
             if( !reason_for_miss.empty() ) {
@@ -510,7 +512,9 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
         if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
             char_self.progression().martial_arts_data->learn_current_style_CQB(
-                char_self.capabilities().requires_prompts );
+                         ( char_self.world() != nullptr &&
+                           char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                               char_self ) : char_self.has_native_player_control() ) );
         }
     }
 
@@ -630,9 +634,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     map &here = target_map( char_self );
     if( t.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, t.pos_bub( here ) ) ) {
-        if( char_self.capabilities().requires_prompts ) {
-            char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
-        }
+        char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
         return false;
     }
     if( !ccb::domains::character::enough_working_legs( char_self ) &&
@@ -653,7 +655,8 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
     }
     const int hit_spread = t.deal_melee_attack( &char_self, attack_roll );
     ccb::sim::session::draw_creature_attack( char_self, t );
-    if( !t.capabilities().requires_prompts ) {
+    if( !( t.world() != nullptr && t.world()->controls() != nullptr &&
+           t.world()->controls()->controlled( t ) ) ) {
         t.add_effect( effect_hit_by_player, 10_minutes );
     }
 

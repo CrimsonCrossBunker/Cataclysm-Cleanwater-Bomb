@@ -145,6 +145,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -284,7 +286,9 @@ static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
 
 std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         // Long actions - NPCs don't like those yet.
         return std::nullopt;
     }
@@ -468,7 +472,9 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 {
     const map &here = target_map( p );
 
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -539,7 +545,7 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return 1; //This eats the seed object.
     }
     const std::string prompt_msg = string_format(

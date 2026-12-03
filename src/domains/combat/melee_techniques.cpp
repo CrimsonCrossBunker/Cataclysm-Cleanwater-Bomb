@@ -101,6 +101,7 @@
 #include "domains/map/map_world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 namespace
 {
@@ -302,7 +303,10 @@ int ccb::domains::character::active_technique_range( const Character &char_self,
 static bool validate_grapple_target_and_state( Character &attacker, Creature &target,
         const ma_technique &technique, const monster *creature, const Character *person )
 {
-    if( attacker.capabilities().requires_prompts && attacker.get_grab_type() != object_type::NONE ) {
+    if( ( attacker.world() != nullptr &&
+          attacker.world()->controls() != nullptr ? attacker.world()->controls()->controlled(
+              attacker ) : attacker.has_native_player_control() ) &&
+        attacker.get_grab_type() != object_type::NONE ) {
         attacker.add_msg_if_player( m_info, _( "Release the object you are dragging before grappling." ) );
         return false;
     }
@@ -469,11 +473,14 @@ static void execute_grapple_action( Character &attacker, Creature &target,
         attacker.add_msg_player_or_npc( _( "You throw %s to the ground!" ),
                                         _( "<npcname> throws %s to the ground!" ), target.disp_name() );
     }
-    if( attacker.capabilities().requires_prompts ) {
+    if( ( attacker.world() != nullptr &&
+          attacker.world()->controls() != nullptr ? attacker.world()->controls()->controlled(
+              attacker ) : attacker.has_native_player_control() ) ) {
         target.add_effect( effect_hit_by_player, 1_minutes );
     }
     attacker.practice( skill_unarmed, 3 );
-    if( technique.grapple_action == "drag" && attacker.capabilities().requires_prompts ) {
+    if( technique.grapple_action == "drag" &&
+        &attacker == &( attacker.world() != nullptr ? *attacker.world() : g->runtime() ).player() ) {
         g->update_map( attacker );
         cata_event_dispatch::avatar_moves( previous_absolute, attacker, here );
     }

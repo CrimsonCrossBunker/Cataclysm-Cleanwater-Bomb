@@ -6,6 +6,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -308,7 +309,10 @@ void npc::on_attacked( const Creature &attacker, const bool intentional )
 
     hallucination_die( &here, nullptr );
 
-    if( attacker.capabilities().requires_prompts && !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
+    const ccb::sim::WorldRuntime *const rt = attacker.world() != nullptr ? attacker.world() :
+        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( attacker ) &&
+        !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
         if( is_player_ally() ) {
             // Allies give the player some leeway for stray fire, but deliberate
             // attacks or repeated mistakes wear down their loyalty.
@@ -575,6 +579,8 @@ int npc::get_thirst() const
 {
     // The NPC planning estimate includes undigested water. A player-controlled
     // body uses the same physiological thirst value as a local avatar.
-    return Character::get_thirst() - ( ccb::domains::character::is_player_controlled( *this ) ? 0 :
+    const bool controlled = world() != nullptr && world()->controls() != nullptr ?
+                            world()->controls()->controlled( *this ) : has_native_player_control();
+    return Character::get_thirst() - ( controlled ? 0 :
                                        units::to_milliliter<int>( metabolism_.stomach.get_water() ) / 5 );
 }

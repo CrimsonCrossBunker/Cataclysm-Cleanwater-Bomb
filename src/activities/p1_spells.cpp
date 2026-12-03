@@ -45,6 +45,7 @@
 #include "overmapbuffer.h"
 #include "pickup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "point.h"
 #include "proficiency.h"
 #include "requirements.h"
@@ -415,7 +416,10 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     if( !target ) {
         return;
     }
-    if( owned || who.capabilities().requires_prompts || spell_being_cast.is_valid_target( who, *target ) ) {
+    if( owned ||
+        ( who.world() != nullptr && who.world()->controls() != nullptr ?
+          who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ||
+        spell_being_cast.is_valid_target( who, *target ) ) {
         const bool success = always_succeeds ||
                              rng_float( 0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
         const int exp_gained = spell_being_cast.casting_exp( who );

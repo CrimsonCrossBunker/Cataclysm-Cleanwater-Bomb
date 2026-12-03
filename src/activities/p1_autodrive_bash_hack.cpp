@@ -203,7 +203,9 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = target_map( who );
     const bool owned = owned_target.has_value();
-    if( ( owned && !can_smash_at( who, here ) ) || ( !owned && !who.capabilities().requires_prompts ) ) {
+    if( ( owned && !can_smash_at( who, here ) ) ||
+        ( !owned && ( who.world() != nullptr ? &who != &who.world()->player() :
+                      ( g == nullptr || &who != &g->runtime().player() ) ) ) ) {
         who.cancel_activity();
         return;
     }

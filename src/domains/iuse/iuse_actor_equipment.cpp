@@ -374,7 +374,8 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         return std::nullopt;
     }
 
-    if( p->capabilities().requires_prompts && music::is_active_music_id( music::music_id::instrument ) ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+        music::is_active_music_id( music::music_id::instrument ) ) {
         music::deactivate_music_id( music::music_id::instrument );
         // Because musical instrument creates musical sound too
         if( music::is_active_music_id( music::music_id::sound ) ) {
@@ -431,7 +432,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     }
 
     // We can play the music now
-    if( p->capabilities().requires_prompts ) {
+    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
         music::activate_music_id( music::music_id::instrument );
     }
 
@@ -444,16 +445,18 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     /** @EFFECT_PER increases morale bonus when playing an instrument */
     const int morale_effect = fun + fun_bonus * p->get_per();
     if( morale_effect >= 0 && calendar::once_every( description_frequency ) ) {
-        if( !player_descriptions.empty() && p->capabilities().requires_prompts ) {
+        if( !player_descriptions.empty() &&
+            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
             desc = random_entry( player_descriptions ).translated();
-        } else if( !npc_descriptions.empty() && !p->capabilities().requires_prompts ) {
+        } else if( !npc_descriptions.empty() &&
+                   !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
             //~ %1$s: npc name, %2$s: npc action description
             desc = string_format( pgettext( "play music", "%1$s %2$s" ), p->disp_name( false ),
                                   random_entry( npc_descriptions ) );
         }
     } else if( morale_effect < 0 && calendar::once_every( 1_minutes ) ) {
         // No musical skills = possible morale penalty
-        if( p->capabilities().requires_prompts ) {
+        if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
             desc = _( "You produce an annoying sound." );
         } else {
             desc = string_format( _( "%s produces an annoying sound." ), p->disp_name( false ) );
@@ -674,7 +677,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
 
     } else {
-        if( !you->capabilities().requires_prompts ) {
+        if( !( you == &( you->world() != nullptr ? *you->world() : g->runtime() ).player() ) ) {
             return std::nullopt;
         }
 

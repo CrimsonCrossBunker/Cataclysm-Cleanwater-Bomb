@@ -138,6 +138,7 @@
 #include "domains/map/map_world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -165,21 +166,24 @@ namespace ccb::internal::iexamine_split
 void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice )
 {
-    if( !who.capabilities().requires_prompts || !cata_mp::client_terrain_examine( choice ) ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+        !cata_mp::client_terrain_examine( choice ) ) {
         execute_terrain_examine( who, here, choice );
     }
 }
 
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice )
 {
-    if( !who.capabilities().requires_prompts || !cata_mp::client_safe_interaction( choice ) ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+        !cata_mp::client_safe_interaction( choice ) ) {
         execute_safe_interaction( who, here, choice, activity_execution::local );
     }
 }
 
 void submit_farming_choice( Character &who, const farming_command &command )
 {
-    if( who.capabilities().requires_prompts && cata_mp::client_farming_command( command ) ) {
+    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() &&
+        cata_mp::client_farming_command( command ) ) {
         return;
     }
     execute_farming_command( who, command );
@@ -187,7 +191,7 @@ void submit_farming_choice( Character &who, const farming_command &command )
 
 bool query_pick( Character &who, const tripoint_bub_ms &target )
 {
-    if( !who.capabilities().requires_prompts ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ) {
         // NPCs already decided to harvest via address_needs.
         return true;
     }
@@ -208,7 +212,7 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
         query_string = string_format( _( "Pick %1$s?" ), here.tername( target ) );
     }
 
-    if( who.capabilities().requires_prompts ) {
+    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) {
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::query_pick", query_string ) ) {
             iexamine::none( who, target );
@@ -234,7 +238,8 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
 void submit_smoking_rack_choice( Character &who, map &here,
                                  const smoking_rack::command &command )
 {
-    if( !who.capabilities().requires_prompts || !cata_mp::client_smoking_rack_command( command ) ) {
+    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+        !cata_mp::client_smoking_rack_command( command ) ) {
         smoking_rack::execute( who, here, command );
     }
 }
@@ -307,7 +312,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
             const ret_val<void> can_use = actor->can_use( you, *it, &here, examp );
             if( can_use.success() ) {
                 std::string method = "firestarter";
-                if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
+                if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+                    cata_mp::is_client_mode() ) {
                     cata_mp::client_activate_item( locate_cutting_tool( you, *it ), method, observed.position );
                     return;
                 }
@@ -320,7 +326,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
             charcoal_kiln::operation::fire_bionic );
-        if( !you.capabilities().requires_prompts || !cata_mp::client_kiln_command( command ) ) {
+        if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+            !cata_mp::client_kiln_command( command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
     } else {

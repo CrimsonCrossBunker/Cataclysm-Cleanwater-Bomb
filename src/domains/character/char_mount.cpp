@@ -196,7 +196,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     char_self.body_state().mounted_creature = mons;
     mons->mounted_player = (&char_self);
     avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u();
-    if( char_self.capabilities().requires_prompts && player_avatar.get_grab_type() != object_type::NONE ) {
+    if( &char_self == &player_avatar && player_avatar.get_grab_type() != object_type::NONE ) {
         add_msg( m_warning, _( "You let go of the grabbed object." ) );
         player_avatar.grab( object_type::NONE );
     }
@@ -208,7 +208,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
         }
         char_self.add_msg_if_player( m_good, _( "You hear your %s whir to life." ), z.get_name() );
     }
-    if( char_self.capabilities().requires_prompts ) {
+    if( &char_self == &player_avatar ) {
         if( player_avatar.is_hauling() ) {
             ccb::domains::character::stop_hauling( player_avatar );
         }
@@ -219,7 +219,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     z.facing = char_self.facing;
     // some rideable mechs have night-vision
     ccb::domains::character::recalc_sight_limits( char_self );
-    if( char_self.capabilities().requires_prompts && z.has_flag( mon_flag_MECH_RECON_VISION ) ) {
+    if( &char_self == &player_avatar && z.has_flag( mon_flag_MECH_RECON_VISION ) ) {
         char_self.add_effect( effect_mech_recon_vision, 1_turns, true );
         // mech night-vision counts as optics for overmap sight range.
         g->update_overmap_seen();
@@ -516,7 +516,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             char_self.add_msg_if_player( m_bad, _( "You hurt yourself!" ) );
             // FIXME: Hardcoded damage type
             char_self.deal_damage( nullptr, hit, damage_instance( damage_bash, damage ) );
-            if( char_self.capabilities().requires_prompts ) {
+            if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
                 get_memorial().add(
                     pgettext( "memorial_male", "Fell off a mount." ),
                     pgettext( "memorial_female", "Fell off a mount." ) );
@@ -528,7 +528,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         add_msg_debug( debugmode::DF_CHARACTER,
                        "Forced_dismount could not find a square to deposit player" );
     }
-    if( char_self.capabilities().requires_prompts ) {
+    if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
         avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
                                    g->runtime().u();
         if( player_character.get_grab_type() != object_type::NONE ) {
@@ -582,7 +582,7 @@ void ccb::domains::character::dismount( Character &char_self )
         }
         avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
                                    g->runtime().u();
-        if( char_self.capabilities().requires_prompts && player_character.get_grab_type() != object_type::NONE ) {
+        if( &char_self == &player_character && player_character.get_grab_type() != object_type::NONE ) {
             add_msg( m_warning, _( "You let go of the grabbed object." ) );
             player_character.grab( object_type::NONE );
         }

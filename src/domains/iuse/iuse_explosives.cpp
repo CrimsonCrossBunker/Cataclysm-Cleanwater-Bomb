@@ -149,6 +149,8 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 namespace
 {
@@ -295,7 +297,9 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 
 std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) ) {
         // That would be evil
         return std::nullopt;
     }

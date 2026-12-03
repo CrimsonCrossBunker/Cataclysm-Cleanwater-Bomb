@@ -450,13 +450,15 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                                        making.lua_platform_scripted_output ) ) {
             // TODO: reconsider recipe memorization
             if( char_self.knows_recipe( &making ) ) {
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( _( "You craft %s from memory." ), making.result_name() );
                 } else {
                     add_msg( _( "%1s crafts %2s from memory." ), char_self.get_name(), making.result_name() );
                 }
             } else {
-                if( char_self.capabilities().requires_prompts ) {
+                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     add_msg( _( "You craft %s using a reference." ), making.result_name() );
                 } else {
                     add_msg( _( "%1s crafts %2s using a reference." ), char_self.get_name(), making.result_name() );
@@ -477,7 +479,8 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                 const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( char_self ), {} };
                 if( x_in_y( making.time_to_craft_moves( char_self, ctx ), time_to_learn ) ) {
                     char_self.learn_recipe( &making );
-                    if( char_self.capabilities().requires_prompts ) {
+                    if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                        ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                         add_msg( m_good, _( "You memorized the recipe for %s!" ),
                                  making.result_name() );
                     } else {

@@ -582,7 +582,8 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
 {
     if( technique.take_weapon && !attacker.has_weapon() && target_char != nullptr &&
         target_char->is_armed() && !target_char->is_hallucination() ) {
-        if( target_char->capabilities().requires_prompts ) {
+        if( target_char == &( target_char->world() != nullptr ? *target_char->world() :
+                              g->runtime() ).player() ) {
             attacker.add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
         } else {
             attacker.add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
@@ -596,7 +597,8 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
         !target_char->is_hallucination() ) {
         item weap = target_char->remove_weapon();
         here.add_item_or_charges( target_char->pos_bub(), weap );
-        if( target_char->capabilities().requires_prompts ) {
+        if( target_char == &( target_char->world() != nullptr ? *target_char->world() :
+                              g->runtime() ).player() ) {
             attacker.add_msg_if_npc( _( "<npcname> disarms you!" ) );
         } else {
             attacker.add_msg_player_or_npc( _( "You disarm %s!" ),

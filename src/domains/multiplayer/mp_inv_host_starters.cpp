@@ -37,10 +37,12 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
 #include "activities/activity_helpers.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "construction.h"
 #include "craft_command.h"
@@ -49,6 +51,7 @@
 #include "creature.h"
 #include "event_bus.h"
 #include "event.h"
+#include "game.h"
 #include "help.h"
 #include "item_consumption.h"
 #include "item_disposition.h"
@@ -94,7 +97,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     request.read( "position", position, true );
     if( kind == "construction_auto" ) {
         const construction_str_id id( request.get_string( "construction" ) );
-        if( !id.is_valid() || who.capabilities().requires_prompts ) {
+        if( !id.is_valid() || &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
             return false;
         }
         // The client chooses a blueprint, never its costs or resulting terrain.
@@ -279,7 +282,8 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
                   get_creature_tracker().creature_at<Character>( here.get_bub( position ) ) : nullptr;
         const std::string player = request.get_string( "target_player", "" );
         if( !patient || ( !player.empty() ? partner_identity( patient->getID() ).str() != player :
-                          partner_identity( patient->getID() ).valid() || patient->capabilities().requires_prompts ||
+                          partner_identity( patient->getID() ).valid() ||
+                          patient == &( patient->world() != nullptr ? patient->world()->u() : g->runtime().u() ) ||
                           patient->getID().get_value() != request.get_int( "target_npc", -1 ) ) ) {
             return false;
         }

@@ -139,6 +139,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -175,7 +176,8 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     };
 
     map &here = target_map( you );
-    if( !you.capabilities().requires_prompts || cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
+    if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+        cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
         return;
     }
     const character_action_guard lifetime( you );
@@ -364,7 +366,7 @@ void workbench_work_on_craft( Character &you, std::vector<item_location> &crafts
     const recipe &rec = ccb::domains::items::get_making( *( selected_craft ) );
     std::optional<std::vector<attention_plan>> chosen;
     if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *( selected_craft ) ) )
-        && you.capabilities().requires_prompts ) {
+        && &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) {
         chosen = show_craft_planning_modal( rec, you,
                                             ccb::domains::items::get_making_batch_size( *( selected_craft ) ),
                                             ccb::domains::items::get_current_step( *( selected_craft ) ),

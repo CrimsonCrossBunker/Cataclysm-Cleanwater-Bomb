@@ -139,6 +139,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -334,7 +335,8 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
         //~ %1$s: terrain/furniture name, %2$s: prying tool name
         you.add_msg_if_player( _( "You attempt to pry open the %1$s using your %2$s…" ),
                                target_name, best_prying.tname() );
-        if( you.capabilities().requires_prompts && cata_mp::client_examine_pry(
+        if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+            cata_mp::client_examine_pry(
                 item_location( you, &best_prying ), here.get_abs( examp ) ) ) {
             return;
         }
@@ -422,7 +424,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         const ret_val<void> can_use = iuse_fn->can_call( you, *it, examp );
         if( can_use.success() ) {
             std::string method = "PICK_LOCK";
-            if( you.capabilities().requires_prompts && cata_mp::client_activate_item(
+            if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+                cata_mp::client_activate_item(
                     item_location( you, it ), method, here.get_abs( examp ) ) ) {
                 return;
             }
@@ -448,7 +451,7 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
     if( bcp ) {
         basecamp *temp_camp = *bcp;
         if( !temp_camp->allowed_access_by( you ) ) {
-            if( !you.capabilities().requires_prompts ) {
+            if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ) {
                 return; // One day, NPCs may be able to use bulletin boards
             }
             // Checks the reality bubble for NPCs

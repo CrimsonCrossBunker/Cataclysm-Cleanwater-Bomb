@@ -16,6 +16,7 @@
 #include "action.h"
 #include "activities/fill_liquid_activity.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -211,7 +212,7 @@ void handle_npc_liquid( item_location liquid, Character &who )
 
 void handle_all_or_npc_liquid( Character &p, item &newit, int radius, const item *avoid )
 {
-    if( p.capabilities().requires_prompts ) {
+    if( &p == &( p.world() != nullptr ? p.world()->u() : g->runtime().u() ) ) {
         liquid_handler::handle_all_liquid( newit, radius, avoid );
     } else {
         liquid_handler::handle_npc_liquid( newit, p );

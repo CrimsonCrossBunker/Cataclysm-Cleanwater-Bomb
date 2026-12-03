@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -1081,7 +1082,10 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     if( curr_trap.can_see( p, player_character ) ) {
         tercol = curr_trap.color;
         if( curr_trap.sym == '%' ) {
-            switch( rng( 1, 5 ) ) {
+            // Cosmetic glyph cycling must not consume the simulation RNG stream.
+            static std::mt19937 tile_info_cosmetic_rng( 0x5eed1235u );
+            static std::uniform_int_distribution<int> cosmetic_sym_dist( 1, 5 );
+            switch( cosmetic_sym_dist( tile_info_cosmetic_rng ) ) {
                 case 1:
                     memory_sym = sym = '*';
                     break;
@@ -1113,7 +1117,10 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
         if( field_symbol == "&" || fe == nullptr ) {
             // invisible field
         } else if( field_symbol == "*" ) {
-            switch( rng( 1, 5 ) ) {
+            // Cosmetic glyph cycling must not consume the simulation RNG stream.
+            static std::mt19937 field_cosmetic_rng( 0x5eed1235u );
+            static std::uniform_int_distribution<int> field_sym_dist( 1, 5 );
+            switch( field_sym_dist( field_cosmetic_rng ) ) {
                 case 1:
                     memory_sym = sym = '*';
                     break;

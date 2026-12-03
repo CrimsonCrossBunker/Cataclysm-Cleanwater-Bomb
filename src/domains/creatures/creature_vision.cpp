@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
@@ -31,6 +32,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "output.h"
+#include "player_control.h"
 #include "point.h"
 #include "translation.h"
 #include "translations.h"
@@ -256,7 +258,10 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         return false;
     }
     if( critter.has_flag( mon_flag_ALWAYS_VISIBLE ) || ( ( has_flag( mon_flag_ALWAYS_SEES_YOU ) ||
-            has_effect( effect_monster_locked_on ) ) && critter.capabilities().requires_prompts ) ) {
+            has_effect( effect_monster_locked_on ) ) &&
+            ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
+              critter.world()->controls()->controlled( critter ) :
+              ( g != nullptr && &critter == &g->runtime().u() ) ) ) ) {
         return true;
     }
     if( has_flag( mon_flag_ALL_SEEING ) ) {
@@ -278,7 +283,10 @@ bool Creature::sees( const map &here, const Creature &critter ) const
             return target_range <= 5 + mindsight_bonus_range;
         }
     }
-    if( critter.is_hallucination() && !capabilities().requires_prompts ) {
+    if( critter.is_hallucination() &&
+        ( ( world() != nullptr && world()->controls() != nullptr ) ?
+          !world()->controls()->controlled( *this ) :
+          ( g == nullptr || this != &g->runtime().u() ) ) ) {
         return false;
     }
     if( ( has_flag( json_flag_TRUE_SEEING ) || has_flag( mon_flag_TRUESIGHT ) ) &&
@@ -289,7 +297,9 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
     if( has_effect( effect_stumbled_into_invisible ) &&
         ccb::domains::maps::has_field_at( here, critter_pos, field_fd_last_known ) &&
-        critter.capabilities().requires_prompts ) {
+        ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
+          critter.world()->controls()->controlled( critter ) :
+          ( g != nullptr && &critter == &g->runtime().u() ) ) ) {
         return true;
     }
     if( ( critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
@@ -315,7 +325,10 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     if( target_range <= 1 ) {
         return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) && visible( ch );
     }
-    if( !sees( here, critter_pos, critter.capabilities().requires_prompts ) ) {
+    if( !sees( here, critter_pos,
+               g != nullptr &&
+               &critter == &( critter.world() != nullptr ? critter.world() :
+                              ( here.world() != nullptr ? here.world() : &g->runtime() ) )->u() ) ) {
         return false;
     }
     if( has_effect( effect_telepathic_ignorance ) &&

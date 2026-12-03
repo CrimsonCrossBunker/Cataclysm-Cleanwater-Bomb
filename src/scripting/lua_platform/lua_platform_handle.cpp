@@ -201,7 +201,7 @@ std::optional<game_handle_error> game_handle::validation_error(
                 return dead_error( kind_ );
             }
             if( avatar_stable_id_ ) {
-                if( !creature_->capabilities().requires_prompts ||
+                if( creature_->script_actor_kind() != "avatar" ||
                     creature_->character_stable_id().value_or( -1 ) != *avatar_stable_id_ ) {
                     return game_handle_error{
                         "stale_avatar_identity",
@@ -518,7 +518,7 @@ avatar *resolve_exact_avatar(
         return nullptr;
     }
     Character *character = resolved.value->as_character();
-    avatar *value = ( character != nullptr && character->capabilities().requires_prompts ) ?
+    avatar *value = ( character != nullptr && character->script_actor_kind() == "avatar" ) ?
                     static_cast<avatar *>( character ) : nullptr;
     if( value == nullptr ) {
         error = game_handle_error{

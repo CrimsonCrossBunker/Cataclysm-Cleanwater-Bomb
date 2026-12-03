@@ -74,6 +74,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "player_control.h"
 
 static const damage_type_id damage_heat( "heat" );
 
@@ -151,13 +152,15 @@ namespace
 
 ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &it )
 {
+    const bool player = ch.world() != nullptr && ch.world()->controls() != nullptr ?
+                        ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
     if( !it.has_flag( flag_OVERSIZE ) && !it.has_flag( flag_INTEGRATED ) &&
         !it.has_flag( flag_SEMITANGIBLE ) && !it.has_flag( flag_MORPHIC ) &&
         !it.has_flag( flag_UNRESTRICTED ) ) {
         for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( ch ) ) {
             const mutation_branch &branch = mut.obj();
             if( branch.conflicts_with_item( it ) ) {
-                return ret_val<void>::make_failure( ch.capabilities().requires_prompts ?
+                return ret_val<void>::make_failure( player ?
                                                     _( "Your %s mutation prevents you from wearing your %s." ) :
                                                     _( "My %s mutation prevents me from wearing this %s." ),
                                                     ch.mutation_name( mut ), it.type_name() );
@@ -186,7 +189,7 @@ ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &i
             }
         }
         if( !need_splint ) {
-            return ret_val<void>::make_failure( ch.capabilities().requires_prompts ?
+            return ret_val<void>::make_failure( player ?
                                                 _( "You don't have any broken limbs this could help." )
                                                 : _( "%s doesn't have any broken limbs this could help." ), ch.get_name() );
         }
@@ -207,7 +210,7 @@ ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &i
         }
         if( !need_tourniquet ) {
             std::string msg;
-            if( ch.capabilities().requires_prompts ) {
+            if( player ) {
                 msg = _( "You don't need a tourniquet to stop the bleeding." );
             } else {
                 msg = string_format( _( "%s doesn't need a tourniquet to stop the bleeding." ), ch.get_name() );
@@ -221,6 +224,8 @@ ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &i
 
 ret_val<void> check_wear_equipment_conflicts( const Character &ch, const item &it )
 {
+    const bool player = ch.world() != nullptr && ch.world()->controls() != nullptr ?
+                        ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
     const auto &inv = ch.inventory_state();
     {
         ret_val<void> power_armor_conflicts = inv.worn.power_armor_conflicts( it );
@@ -231,7 +236,7 @@ ret_val<void> check_wear_equipment_conflicts( const Character &ch, const item &i
 
     if( it.has_flag( flag_RESTRICT_HANDS ) && ( ch.worn_with_flag( flag_RESTRICT_HANDS ) ||
             ccb::domains::items::is_two_handed( inv.weapon, ch ) ) ) {
-        return ret_val<void>::make_failure( ( ch.capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( ( player ?
                                               _( "You don't have a hand free to wear that." ) :
                                               string_format( _( "%s doesn't have a hand free to wear that." ), ch.get_name() ) ) );
     }
@@ -258,7 +263,7 @@ ret_val<void> check_wear_equipment_conflicts( const Character &ch, const item &i
 
     if( it.has_flag( flag_ROBOFAC_LENS_ACCESSORY ) &&
         ( !ch.worn_with_flag( flag_ROBOFAC_LENS_HELMET ) ) ) {
-        return ret_val<void>::make_failure( ( ch.capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( ( player ?
                                               _( "You can't wear that without a LENS helmet." ) :
                                               string_format( _( "%s can't wear that without a LENS helmet." ), ch.get_name() ) ) );
     }
@@ -324,8 +329,11 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
         return anatomy_check;
     }
 
-    if( it.has_flag( flag_RESTRICT_HANDS ) && !ccb::domains::character::has_min_manipulators( *this ) ) {
-        return ret_val<void>::make_failure( ( capabilities().requires_prompts ?
+    if( it.has_flag( flag_RESTRICT_HANDS ) &&
+        !ccb::domains::character::has_min_manipulators( *this ) ) {
+        return ret_val<void>::make_failure( ( ( world() != nullptr &&
+                                                world()->controls() != nullptr ? world()->controls()->controlled( *this ) :
+                                                has_native_player_control() ) ?
                                               _( "You don't have enough arms to wear that." ) :
                                               string_format( _( "%s doesn't have enough arms to wear that." ), get_name() ) ) );
     }
@@ -521,7 +529,9 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
                                        to_wear.tname() );
             }
         }
-    } else if( !quiet && !guy.capabilities().requires_prompts ) {
+    } else if( !quiet && !( guy.world() != nullptr &&
+                            guy.world()->controls() != nullptr ? guy.world()->controls()->controlled(
+                                guy ) : guy.has_native_player_control() ) ) {
         viewer &player_view = ( guy.world() != nullptr && guy.world()->player_view() != nullptr ) ?
                               *guy.world()->player_view() : *g->runtime().player_view();
         if( player_view.sees( here, guy ) ) {
@@ -666,28 +676,30 @@ int ccb::domains::character::item_wear_cost( const Character &char_self,  const 
 
 ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res )
 {
+    const bool player = world() != nullptr && world()->controls() != nullptr ?
+                        world()->controls()->controlled( *this ) : has_native_player_control();
     if( !inventory_.worn.is_worn( it ) ) {
-        return ret_val<void>::make_failure( capabilities().requires_prompts ? _( "You are not wearing that item." ) :
+        return ret_val<void>::make_failure( player ? _( "You are not wearing that item." ) :
                                             _( "<npcname> isn't wearing that item." ) );
     }
 
     if( it.has_flag( flag_INTEGRATED ) ) {
-        return ret_val<void>::make_failure( capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( player ?
                                             _( "You can't remove a part of your body." ) :
                                             _( "<npcname> can't remove a part of their body." ) );
     }
     if( res == nullptr && !ccb::domains::character::get_dependent_worn_items( *this,  it ).empty() ) {
-        return ret_val<void>::make_failure( capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( player ?
                                             _( "You can't take off power armor while wearing other power armor components." ) :
                                             _( "<npcname> can't take off power armor while wearing other power armor components." ) );
     }
     if( it.has_flag( flag_NO_TAKEOFF ) ) {
-        return ret_val<void>::make_failure( capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( player ?
                                             _( "You can't take that item off." ) :
                                             _( "<npcname> can't take that item off." ) );
     }
     if( it.has_flag( json_flag_SHAPESHIFTED_ARMOR ) ) {
-        return ret_val<void>::make_failure( capabilities().requires_prompts ?
+        return ret_val<void>::make_failure( player ?
                                             _( "That item is currently shapeshifted into your form." ) :
                                             _( "That item is currently shapeshifted into <npcname>'s form." ) );
     }

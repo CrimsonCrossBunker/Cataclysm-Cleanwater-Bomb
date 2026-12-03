@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "character.h"
 #include "clzones.h"
 #include "color.h"
@@ -268,7 +269,8 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         }
         item food_item = make_fake_food( food );
         // Handle allergies and other stuff
-        bool query_player = worker.capabilities().requires_prompts;
+        bool query_player = g != nullptr &&
+                            &worker == &( worker.world() != nullptr ? worker.world() : &g->runtime() )->u();
         const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item, query_player );
         switch( rating.value() ) {
             case EDIBLE:

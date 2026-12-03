@@ -28,6 +28,7 @@
 #include "item_location.h"
 #include "map.h"
 #include "memory_fast.h"
+#include "player_control.h"
 #include "point.h"
 #include "requirements.h"
 #include "sim/world/world_runtime.h"
@@ -123,7 +124,8 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
                                   ? vp.install_requirements()
                                   : vp.repair_requirements() * ccb::domains::items::repairable_levels( pt.get_base() );
 
-    const bool require_reach = who.capabilities().controllable_by_player;
+    const bool require_reach = ( who.world() != nullptr && who.world()->controls() != nullptr ) ?
+                               who.world()->controls()->controlled( who ) : who.has_native_player_control();
     const temp_crafting_inventory &inv = who.crafting_inventory( who.pos_bub(), pickup_range,
                                          require_reach );
     temp_crafting_inventory map_inv;

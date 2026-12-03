@@ -3,6 +3,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "player_control.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
@@ -297,7 +298,9 @@ static std::optional<monster_attitude> apply_character_attitude_modifiers(
 monster_attitude monster::attitude( const Character *u ) const
 {
     if( u != nullptr && faction == monfaction_nether_player_hate &&
-        !u->capabilities().requires_prompts && get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
+        !( ( u->world() != nullptr && u->world()->controls() != nullptr ) ?
+           u->world()->controls()->controlled( *u ) : u->has_native_player_control() ) &&
+        get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
         return MATT_FPASSIVE;
     }
 
@@ -306,7 +309,8 @@ monster_attitude monster::attitude( const Character *u ) const
             return MATT_FPASSIVE;
         }
         if( u != nullptr ) {
-            if( u->capabilities().requires_prompts ) {
+            if( ( u->world() != nullptr && u->world()->controls() != nullptr ) ?
+                u->world()->controls()->controlled( *u ) : u->has_native_player_control() ) {
                 return MATT_FRIEND;
             }
             if( u->get_attitude() != NPCATT_KILL && !type->in_species( species_ZOMBIE ) ) {

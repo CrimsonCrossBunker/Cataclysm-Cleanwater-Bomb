@@ -6,6 +6,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
@@ -483,7 +484,10 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
         creature_tracker &creatures, const tripoint_bub_ms &below )
 {
     const Character *ch = c.as_character();
-    if( ch == nullptr || !ccb::domains::character::is_player_controlled( *ch ) ) {
+    const ccb::sim::WorldRuntime *const rt = ch != nullptr ?
+        ( ch->world() != nullptr ? ch->world() : map_self.world() ) : nullptr;
+    if( ch == nullptr || !( rt != nullptr && rt->controls() != nullptr ?
+                            rt->controls()->controlled( *ch ) : ch->has_native_player_control() ) ) {
         return false;
     }
     // Only player-controlled characters can land on and displace a zombie.
@@ -643,7 +647,9 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
         return false;
     }
 
-    if( ccb::domains::character::is_player_controlled( *you ) ) {
+    const ccb::sim::WorldRuntime *const rt = you->world() != nullptr ? you->world() : map_self.world();
+    if( rt != nullptr && rt->controls() != nullptr ?
+        rt->controls()->controlled( *you ) : you->has_native_player_control() ) {
         you->add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
                                 height ),
                                 height );

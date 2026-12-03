@@ -37,6 +37,7 @@
 #include "item_location.h"
 #include "json.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "translations.h"
 #include "map.h"
 #include "line.h"
@@ -153,8 +154,12 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
             return true;
         }
         const npc *member = g->critter_by_id<npc>( choice.crew );
+        const ccb::sim::WorldRuntime *const rt = member != nullptr ?
+            ( member->world() != nullptr ? member->world() : here.world() ) : nullptr;
         return member && member != &who && !member->is_dead_state() && !member->is_hallucination() &&
-               !ccb::domains::character::is_player_controlled( *(member) ) && member->is_ally( who ) &&
+               !( rt != nullptr && rt->controls() != nullptr ?
+                  rt->controls()->controlled( *member ) : member->has_native_player_control() ) &&
+               member->is_ally( who ) &&
                ( member->is_walking_with() || member->is_player_ally() );
     }
     if( !target.is_appliance() || rl_dist( who.pos_abs(), position ) > 1 ) {

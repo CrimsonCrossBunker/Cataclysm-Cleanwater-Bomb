@@ -5,6 +5,7 @@
 #include <string>
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "debug.h"
@@ -246,7 +247,8 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
         return false;
     }
     if( choice.save_before_sleep ) {
-        if( who.capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
             g->quicksave( true );
         } else if( !g->save() ) {
             if( lifetime ) {

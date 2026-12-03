@@ -28,6 +28,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"
+#include "player_control.h"
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
@@ -69,7 +70,9 @@ namespace
 {
 bool fungal_player( const Creature &who )
 {
-    return who.capabilities().controllable_by_player;
+    const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
+        ( g != nullptr ? &g->runtime() : nullptr );
+    return rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( who );
 }
 } // namespace
 

@@ -9,10 +9,12 @@
 #include <vector>
 
 #include "action.h"
+#include "avatar.h"
 #include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "crafting_gui.h"
+#include "game.h"
 #include "item_location.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
@@ -20,6 +22,7 @@
 #include "legacy_frontends/output_ui.h"
 #include "output.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 namespace ccb::legacy_frontends::menus
@@ -199,11 +202,17 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
         }
         bool confirm_actor_item_yn(
             const Character &actor, const char *source, const std::string &msg ) override {
-            return !actor.capabilities().requires_prompts || menus::confirm_yn( source, msg );
+            const ccb::sim::WorldRuntime *rt = actor.world() != nullptr ? actor.world() :
+                                               ( g != nullptr ? &g->runtime() : nullptr );
+            const bool is_local_actor = rt != nullptr && rt->services().primary_avatar == &actor;
+            return !is_local_actor || menus::confirm_yn( source, msg );
         }
         bool confirm_actor_yn_or_decline(
             const Character &actor, const char *source, const std::string &msg ) override {
-            return actor.capabilities().requires_prompts && menus::confirm_yn( source, msg );
+            const ccb::sim::WorldRuntime *rt = actor.world() != nullptr ? actor.world() :
+                                               ( g != nullptr ? &g->runtime() : nullptr );
+            const bool is_local_actor = rt != nullptr && rt->services().primary_avatar == &actor;
+            return is_local_actor && menus::confirm_yn( source, msg );
         }
         bool notify_item_popup(
             const char *source, const std::string &msg, const bool get_key ) override {

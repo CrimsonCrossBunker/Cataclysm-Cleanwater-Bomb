@@ -26,6 +26,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -208,7 +209,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
 
     bool u_see = char_self.sees( here, patient );
 
-    if( u_see || patient.capabilities().requires_prompts ) {
+    if( u_see ||
+        &patient == &( patient.world() != nullptr ? patient.world()->u() : g->runtime().u() ) ) {
         if( fail_type <= 0 ) {
             add_msg( m_neutral, _( "The removal fails without incident." ) );
             return;
@@ -614,9 +616,6 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
                   char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
                 g->runtime().current_map();
 
-    viewer &player_view = ( char_self.world() != nullptr &&
-                            char_self.world()->player_view() != nullptr ) ?
-                          *char_self.world()->player_view() : *g->runtime().player_view();
     if( installer.ammo[itype_anesthetic] <= 0 ) {
         add_msg_if_player_sees( installer, _( "The %s's anesthesia kit looks empty." ), installer.name() );
         return false;
@@ -634,10 +633,9 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         installer.add_effect( effect_operating, duration + 5_turns );
     }
 
-    if( patient.capabilities().requires_prompts ) {
-        add_msg( m_bad,
-                 _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
-    } else {
+    patient.add_msg_if_player( m_bad,
+                               _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
+    if( &patient != &( patient.world() != nullptr ? patient.world()->u() : g->runtime().u() ) ) {
         add_msg_if_player_sees( installer, m_bad,
                                 _( "The %1$s gently inserts a syringe into %2$s's arm and starts injecting something while holding them down." ),
                                 installer.name(), patient.disp_name() );
@@ -648,23 +646,22 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
     patient.add_effect( effect_narcosis, duration );
     patient.add_effect( effect_sleep, duration );
 
-    if( patient.capabilities().requires_prompts ) {
-        add_msg( _( "You fall asleep and %1$s starts operating." ), installer.disp_name() );
-    } else {
-        add_msg_if_player_sees( patient, _( "%1$s falls asleep and %2$s starts operating." ),
-                                patient.disp_name(), installer.disp_name() );
-    }
+    patient.add_msg_player_or_npc(
+        _( "You fall asleep and %1$s starts operating." ),
+        _( "<npcname> falls asleep and %1$s starts operating." ),
+        installer.disp_name() );
 
     if( success > 0 ) {
 
-        if( patient.capabilities().requires_prompts ) {
-            add_msg( m_neutral, _( "Your parts are jiggled back into their familiar places." ) );
-            add_msg( m_mixed, _( "Successfully removed %s." ), bio.info().name );
-        } else if( !patient.capabilities().requires_prompts && player_view.sees( here, patient ) ) {
-            add_msg( m_neutral, _( "%s's parts are jiggled back into their familiar places." ),
-                     patient.disp_name() );
-            add_msg( m_mixed, _( "Successfully removed %s." ), bio.info().name );
-        }
+        patient.add_msg_player_or_npc(
+            m_neutral,
+            _( "Your parts are jiggled back into their familiar places." ),
+            _( "<npcname>'s parts are jiggled back into their familiar places." ) );
+        patient.add_msg_player_or_npc(
+            m_mixed,
+            _( "Successfully removed %s." ),
+            _( "Successfully removed %s." ),
+            bio.info().name );
 
         const std::optional<item> bio_source_item = bio.source_item;
         const itype_id bio_itype = bio.info().itype();

@@ -706,7 +706,7 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
     }
 
     Creature *c = get_creature_tracker().creature_at( p );
-    if( c != nullptr && !c->capabilities().requires_prompts ) {
+    if( c != nullptr && c != &( here.world() != nullptr ? here.world() : &g->runtime() )->u() ) {
         return true;
     }
 
@@ -759,7 +759,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
             return ccb::domains::maps::is_bashable( here,  p );
         case ACTION_CHAT: {
             Creature *c = get_creature_tracker().creature_at( p );
-            return c != nullptr && !c->capabilities().requires_prompts && u.sees( here, p );
+            return c != nullptr && c != &u && u.sees( here, p );
         }
         default:
             return false;

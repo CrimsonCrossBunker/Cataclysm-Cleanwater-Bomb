@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "bonuses.h"
 #include "calendar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -1464,7 +1465,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 if( !helpers.empty() ) {
                     const std::string helper_list = enumerate_as_string( helpers,
                     []( const Character * h ) {
-                        return colorize( h->capabilities().requires_prompts ? _( "You" ) : h->get_name(), c_cyan );
+                        return colorize( h == &get_avatar() ? _( "You" ) : h->get_name(), c_cyan );
                     } );
                     cataimgui::TextColoredParagraph( c_white,
                                                      string_format( _( "Known by: %s" ), helper_list ) );

@@ -21,6 +21,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "rng.h"
 #include "translations.h"
 #include "trap.h"
@@ -80,7 +81,9 @@ std::unique_ptr<activity_actor> play_with_pet_activity_actor::deserialize( JsonV
 
 void find_mount_activity_actor::start( player_activity &, Character &who )
 {
-    if( target_monster_uid > 0 || who.capabilities().requires_prompts ) {
+    if( target_monster_uid > 0 ||
+        ( who.world() != nullptr && who.world()->controls() != nullptr ?
+          who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ) {
         return;
     }
     npc &guy = dynamic_cast<npc &>( who );
@@ -92,7 +95,8 @@ void find_mount_activity_actor::start( player_activity &, Character &who )
 void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
 {
     //npc only activity
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         act.set_to_null();
         return;
     }
@@ -195,7 +199,9 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         charge_item_type.is_null() ) {
         return false;
     }
-    if( !who.capabilities().requires_prompts || !who.is_mounted() || !who.body_state().mounted_creature ||
+    if( ( who.world() != nullptr ? &who != &who.world()->u() :
+          ( g == nullptr || &who != &g->runtime().u() ) ) ||
+        !who.is_mounted() || !who.body_state().mounted_creature ||
         who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
     }
@@ -285,7 +291,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         return;
     }
 
-    if( !who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who != &who.world()->u() :
+        ( g == nullptr || &who != &g->runtime().u() ) ) {
         stop( act );
         return;
     }

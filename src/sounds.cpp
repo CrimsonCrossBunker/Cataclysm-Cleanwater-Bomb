@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "activity_type.h"
+#include "avatar.h"
 #include "cached_options.h" // IWYU pragma: keep
 #include "calendar.h"
 #include "character.h"
@@ -779,7 +780,9 @@ void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms 
 
 void sounds::process_sound_markers( Character *you )
 {
-    const bool client_view = you->capabilities().requires_prompts && cata_mp::is_client_mode();
+    const bool client_view = g != nullptr &&
+                             you == &( you->world() != nullptr ? you->world() : &g->runtime() )->u() &&
+                             cata_mp::is_client_mode();
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
         // the replica or expire its alarm before the next authoritative state.
@@ -864,7 +867,8 @@ void sounds::process_sound_markers( Character *you )
                                       client_view, slept_through );
         place_sound_marker( you, here, pos, sound, heard_volume, distance_to_sound );
     }
-    if( you->capabilities().requires_prompts ) {
+    if( g != nullptr &&
+        you == &( you->world() != nullptr ? you->world() : &g->runtime() )->u() ) {
         sounds_since_last_turn.clear();
     }
 }
@@ -1931,7 +1935,9 @@ void sfx::do_footstep( const Character &ch )
             return;
         }
 
-        units::angle heard_angle = !ch.capabilities().requires_prompts ? sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
+        units::angle heard_angle = ( g == nullptr ||
+                                     &ch != &( ch.world() != nullptr ? ch.world() : &g->runtime() )->u() ) ?
+                                   sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
         const auto terrain = here.ter( ch.pos_bub() ).id();
 
         const auto play_plmove_sound_variant = [&]( std::string_view variant,

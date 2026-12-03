@@ -15,6 +15,7 @@
 #include "map_scale_constants.h"
 #include "messages.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "rng.h"
 #include "translations.h"
 #include "vpart_range.h"
@@ -209,7 +210,8 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
     // If we got here without restarting the activity, it means we're done
     add_msg( m_info, _( "%s sorted out every item possible." ), you.disp_name( false, true ) );
-    if( !ccb::domains::character::is_player_controlled( you ) ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         you.revert_after_activity();
     }
     act.set_to_null();

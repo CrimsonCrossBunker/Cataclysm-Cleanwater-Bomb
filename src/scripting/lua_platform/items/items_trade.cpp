@@ -344,7 +344,7 @@ std::optional<game_handle_error> prepare_single_trade_entry(
         };
     }
     const auto matches_subtype = []( const Character & ch, bool want_avatar, bool want_npc ) {
-        return ( !want_avatar || ch.capabilities().requires_prompts ) &&
+        return ( !want_avatar || ch.script_actor_kind() == "avatar" ) &&
                ( !want_npc || ch.can_provide_npc_trade_services() );
     };
     if( !matches_subtype( *source.character, source_is_avatar, source_is_npc ) ||

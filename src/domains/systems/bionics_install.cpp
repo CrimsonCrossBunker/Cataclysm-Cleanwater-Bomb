@@ -45,6 +45,7 @@
 #include "coordinates.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -336,7 +337,10 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
     const int difficult = type.bionic->difficulty;
 
     // if we're doing self install
-    if( !autodoc && installer.capabilities().requires_prompts ) {
+    const bool controlled = installer.world() != nullptr && installer.world()->controls() != nullptr ?
+                            installer.world()->controls()->controlled( installer ) :
+                            installer.has_native_player_control();
+    if( !autodoc && controlled ) {
         return ccb::domains::character::has_enough_anesth( installer,  type ) &&
                ccb::domains::character::has_installation_requirement( installer,  bioid );
     }

@@ -86,6 +86,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "player_control.h"
 
 static const std::string comesttype_DRINK( "DRINK" );
 static const std::string comesttype_FOOD( "FOOD" );
@@ -1109,7 +1110,11 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     // Break this out into its own function?
     for( const vitamin &v : vitamin::all() ) {
         if( v.type() == vitamin_type::TOXIN ) {
-            if( ccb::domains::items::has_vitamin( food,  v.id ) && ( !char_self.capabilities().requires_prompts || uistate.distraction_toxin_food ) ) {
+            if( ccb::domains::items::has_vitamin( food,  v.id ) && ( !( char_self.world() != nullptr &&
+                    char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                        char_self ) : char_self.has_native_player_control() ) ||
+                    ( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() &&
+                      uistate.distraction_toxin_food ) ) ) {
                 // NOTE: Purely visual information. Nausea is not actually a symptom of consuming mutant toxin.
                 add_consequence( _( "This is disgusting!" ), NAUSEA );
             }
@@ -1210,26 +1215,30 @@ void emit_eat_consumption_message( Character &you, const item &food, bool amorph
         you.add_msg_player_or_npc( _( "You assimilate your %s." ), _( "<npcname> assimilates a %s." ),
                                    food.tname() );
     } else if( drinkable ) {
-        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you, 50 ) &&
+        if( ( you.world() != nullptr && you.world()->controls() != nullptr ?
+              you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
+            ccb::domains::character::schizo_symptoms( you, 50 ) &&
             !spoiled && ccb::domains::items::goes_bad( food ) && !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
                                                       ( tname::segments::FOOD_STATUS ) ) ) );
 
-            add_msg( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
-            add_msg( _( "You drink your %s (rotten)." ), tname );
+            you.add_msg_if_player( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
+            you.add_msg_if_player( _( "You drink your %s (rotten)." ), tname );
         } else {
             you.add_msg_player_or_npc( _( "You drink your %s." ), _( "<npcname> drinks a %s." ),
                                        food.tname() );
         }
     } else if( chew ) {
-        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you, 50 ) &&
+        if( ( you.world() != nullptr && you.world()->controls() != nullptr ?
+              you.world()->controls()->controlled( you ) : you.has_native_player_control() ) &&
+            ccb::domains::character::schizo_symptoms( you, 50 ) &&
             !spoiled && ccb::domains::items::goes_bad( food ) && !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
                                                       ( tname::segments::FOOD_STATUS ) ) ) );
-            add_msg( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
-            add_msg( _( "You eat your %s (rotten)." ), tname );
+            you.add_msg_if_player( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
+            you.add_msg_if_player( _( "You eat your %s (rotten)." ), tname );
         } else {
             you.add_msg_player_or_npc( _( "You eat your %s." ), _( "<npcname> eats a %s." ),
                                        food.tname() );
@@ -1318,7 +1327,11 @@ static bool eat( item &food, Character &you, bool force )
         return false;
     }
 
-    const auto ret = force ? ccb::domains::character::can_eat( you,  food ) : ccb::domains::character::will_eat( you,  food, you.capabilities().requires_prompts );
+    const auto ret = force ? ccb::domains::character::can_eat( you,
+        food ) : ccb::domains::character::will_eat( you,
+            food, ( you.world() != nullptr &&
+                    you.world()->controls() != nullptr ? you.world()->controls()->controlled(
+                        you ) : you.has_native_player_control() ) );
     if( !ret.success() ) {
         return false;
     }
@@ -1812,7 +1825,7 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
     }
     // Moved here and changed a bit - it was too complex
     // Incredibly minor stuff like this shouldn't require complexity
-    if( char_self.capabilities().controllable_by_player && char_self.has_trait( trait_SLIMESPAWNER ) &&
+    if( char_self.has_trait( trait_SLIMESPAWNER ) &&
         ( char_self.get_healthy_kcal() < char_self.get_stored_kcal() + 4000 &&
           char_self.get_thirst() - char_self.metabolism().stomach.get_water() / 5_ml < -20 ) &&
         char_self.get_thirst() < 40 ) {
@@ -1926,7 +1939,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     }
 
     // update speculative values
-    if( char_self.capabilities().requires_prompts ) {
+    if( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() ) {
         ( char_self.world() != nullptr ? char_self.world()->u() :
           g->runtime().u() ).add_ingested_kcal( ingested.nutr.calories / 1000 );
     }
@@ -2149,18 +2162,25 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
 
     if( target.is_craft() ) {
         char_self.add_msg_if_player( m_info, _( "You can't eat your %s." ), target.tname() );
-        if( !char_self.capabilities().requires_prompts ) {
+        if( !( char_self.world() != nullptr &&
+               char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                   char_self ) : char_self.has_native_player_control() ) ) {
             debugmsg( "%s tried to eat a %s", char_self.get_name(), target.tname() );
         }
         return trinary::NONE;
     }
-    if( char_self.capabilities().requires_prompts && !ownership_confirmed && !query_consumption_ownership( target, char_self ) ) {
+    if( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() &&
+        !ownership_confirmed &&
+        !query_consumption_ownership( target, char_self ) ) {
         return trinary::NONE;
     }
     if( !lifetime || !target_lifetime ) {
         return trinary::NONE;
     }
-    if( ( char_self.capabilities().requires_prompts || ownership_confirmed ) && !target.is_owned_by( char_self, true ) ) {
+    if( ( ( char_self.world() != nullptr &&
+            char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+                char_self ) : char_self.has_native_player_control() ) || ownership_confirmed ) &&
+        !target.is_owned_by( char_self, true ) ) {
         g->on_witness_theft( target, char_self );
     }
     if( !lifetime || !target_lifetime ) {

@@ -39,6 +39,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -522,9 +523,14 @@ time_duration efile_activity_actor::charge_time( efile_action action_type )
 
 void efile_activity_actor::canceled( player_activity &act, Character &who )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ) ) {
         add_msg( m_info, _( "You stop processing the remaining devices." ) );
     } else {
+        if( who.world() != nullptr && who.world()->controls() != nullptr ?
+            who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
+            who.add_msg_if_player( m_info, _( "You stop processing the remaining devices." ) );
+        }
         add_msg_if_player_sees( who, _( "%s stops processing devices." ),
                                 who.disp_name( false, true ) );
     }

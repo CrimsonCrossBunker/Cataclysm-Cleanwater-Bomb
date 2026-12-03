@@ -58,6 +58,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "player_control.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_CHOP_LOGS( "ACT_CHOP_LOGS" );
@@ -84,7 +85,8 @@ static const efftype_id effect_nausea( "nausea" );
 static bool client_firearm_view( const Character &who, const activity_id &type )
 {
     return cata_mp::inventory_activity_view( who.mind().activity ) ||
-           ( who.capabilities().requires_prompts && type == ACT_AIM && cata_mp::is_client_mode() &&
+           ( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && type == ACT_AIM &&
+             cata_mp::is_client_mode() &&
              cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive );
 }
 
@@ -270,7 +272,9 @@ void handle_activity_auto_consume( player_activity &act, Character &you )
     }
     // Only do once every two minutes to loosely simulate consume times,
     // the exact amount of time is added correctly below, here we just want to prevent eating something every second
-    if( calendar::once_every( 2_minutes ) && act && you.capabilities().requires_prompts ) {
+    if( calendar::once_every( 2_minutes ) && act && ( you.world() != nullptr &&
+            you.world()->controls() != nullptr ? you.world()->controls()->controlled(
+                you ) : you.has_native_player_control() ) ) {
         if( act.id()->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
             if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 &&
                 you.get_kcal_percent() < 0.95f && !act.no_food_nearby_for_auto_consume ) {
@@ -356,7 +360,7 @@ bool handle_low_stamina_interruption( player_activity &act, Character &you,
     }
 
     act.auto_resume = true;
-    if( you.capabilities().requires_prompts && !ignoreQuery ) {
+    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() && !ignoreQuery ) {
         ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "You struggle to continue.  Keep trying?" );
         cfg.text = _( "You struggle to continue.  Keep trying?" );
@@ -488,7 +492,9 @@ void player_activity::do_turn( Character &you )
     handle_activity_auto_consume( *this, you );
     advance_activity_moves( *this, you );
     int previous_stamina = you.get_stamina();
-    if( !you.capabilities().requires_prompts &&
+    if( !( ( you.world() != nullptr &&
+             you.world()->controls() != nullptr ? you.world()->controls()->controlled(
+                 you ) : you.has_native_player_control() ) ) &&
         ccb::domains::character::check_outbounds_activity( you, *this ) ) {
         // npc might be operating at the edge of the reality bubble.
         // or just now reloaded back into it, and their activity target might

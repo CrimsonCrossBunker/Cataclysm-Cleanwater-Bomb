@@ -642,7 +642,8 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     if( who.is_mounted() ) {
         mount_type = who.body_state().mounted_creature->type->id;
     }
-    if( who.capabilities().requires_prompts ) {
+    const bool is_u = &who == &( m.world() != nullptr ? m.world()->u() : g->runtime().u() );
+    if( is_u ) {
         get_event_bus().send<event_type::avatar_moves>( mount_type, m.ter( new_pos ).id(),
                 who.current_movement_mode(), who.is_underwater(), new_pos.z() );
     }
@@ -659,7 +660,7 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
                              *g->runtime().overmaps();
         const oter_id &cur_ter = omb.ter( new_abs_omt );
         const oter_id &past_ter = omb.ter( old_abs_omt );
-        if( who.capabilities().requires_prompts ) {
+        if( is_u ) {
             get_event_bus().send<event_type::avatar_enters_omt>( new_abs_omt.raw(), cur_ter );
             omb.add_extra_note( new_abs_omt );
         }

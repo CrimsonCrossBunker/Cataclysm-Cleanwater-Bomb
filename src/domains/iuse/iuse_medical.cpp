@@ -148,6 +148,8 @@
 #include "domains/items/item_thermal_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
+#include "player_control.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );
@@ -267,7 +269,9 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
     in.blocked_underwater = false;
     in.target_has_primary_condition = has_fungus || has_spores;
     in.require_condition_when_non_interactive = true;
-    in.is_interactive_actor = p->capabilities().requires_prompts;
+    in.is_interactive_actor = ( p->world() != nullptr &&
+                                p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+                                    *p ) : p->has_native_player_control() );
     if( !ccb::sim::behaviors::evaluate_consumable_plan( in ).allowed ) {
         return std::nullopt;
     }
@@ -440,7 +444,7 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
     // NPCs have a magical sense of what is inedible
     // Players can abuse the crafting menu instead...
     if( !it->has_flag( flag_HIDDEN_POISON ) ) {
-        if( !p->capabilities().requires_prompts ) {
+        if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
@@ -526,7 +530,7 @@ std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts ) {
+    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
         return std::nullopt;    // No NPCs for now!
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
@@ -596,7 +600,9 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::adrenaline_injector( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->capabilities().requires_prompts && p->get_effect_dur( effect_adrenaline ) >= 30_minutes ) {
+    if( !( p->world() != nullptr &&
+           p->world()->controls() != nullptr ? p->world()->controls()->controlled(
+               *p ) : p->has_native_player_control() ) && p->get_effect_dur( effect_adrenaline ) >= 30_minutes ) {
         return std::nullopt;
     }
 

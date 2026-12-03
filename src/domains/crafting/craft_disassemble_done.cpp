@@ -240,7 +240,8 @@ void report_disassembly_outcome(
     Character &char_self, const item &dis_item,
     const disassembly_roll_output &rolled )
 {
-    if( char_self.capabilities().requires_prompts ) {
+    if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+        ( g != nullptr && &char_self == &g->runtime().player() ) ) {
         add_msg( _( "You disassemble the %s into its components." ), dis_item.tname() );
     } else {
         add_msg_if_player_sees( char_self, _( "%1s disassembles the %2s into its components." ),
@@ -248,7 +249,8 @@ void report_disassembly_outcome(
     }
     for( const std::pair<const itype_id, int> &destroyed : rolled.destroy_tally ) {
         const std::string it_name = item( destroyed.first ).type_name( destroyed.second );
-        if( char_self.capabilities().requires_prompts ) {
+        if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+            ( g != nullptr && &char_self == &g->runtime().player() ) ) {
             add_msg( m_bad, _( "You fail to recover %1$d %2$s." ), destroyed.second, it_name );
         } else {
             add_msg_if_player_sees( char_self, m_bad, _( "%1$s fails to recover %2$d %3$s." ),
@@ -257,7 +259,8 @@ void report_disassembly_outcome(
     }
     for( const std::pair<const itype_id, int> &recovered : rolled.recover_tally ) {
         const std::string it_name = item( recovered.first ).type_name( recovered.second );
-        if( char_self.capabilities().requires_prompts ) {
+        if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+            ( g != nullptr && &char_self == &g->runtime().player() ) ) {
             add_msg( m_good, _( "You recover %1$d %2$s." ), recovered.second, it_name );
         } else {
             add_msg_if_player_sees( char_self, m_good, _( "%1$s recovers %2$d %3$s." ),
@@ -309,7 +312,8 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
         for( const auto &group : dis_requirements.get_tools() ) {
             const auto choice = ccb::domains::character::select_tool_component(
                                     char_self, group, 1, nearby, true, true,
-                                    char_self.capabilities().requires_prompts );
+                                    ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
+                                      ( g != nullptr && &char_self == &g->runtime().player() ) ) );
             if( choice.use_from == usage_from::cancel ) {
                 return {};
             }

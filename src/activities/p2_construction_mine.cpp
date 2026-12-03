@@ -22,6 +22,7 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "rng.h"
 #include "safe_reference.h"
 #include "sounds.h"
@@ -213,7 +214,8 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  construction_bub );
     // Maybe the player and the NPC are working on the same construction at the same time
     if( !pc ) {
-        if( !you.capabilities().requires_prompts ) {
+        if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+               you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
             // if player completes the work while NPC still in activity loop
             you.mind().activity = player_activity();
             you.set_moves( 0 );
@@ -234,7 +236,8 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     if( !you.has_trait( trait_DEBUG_HS ) && !you.meets_skill_requirements( built ) ) {
         add_msg( m_info, _( "%s can't work on this construction anymore." ), you.disp_name() );
         you.cancel_activity();
-        if( !you.capabilities().requires_prompts ) {
+        if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+               you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
             you.mind().activity = player_activity();
             you.set_moves( 0 );
         }
@@ -411,7 +414,8 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
 
 void pickaxe_activity_actor::mining_strain( Character &who )
 {
-    if( who.capabilities().controllable_by_player ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         map &here = target_map( who );
         const tripoint_bub_ms mined_location_bub = here.get_bub( mined_location );
         const int helpersize = ccb::domains::character::get_num_crafting_helpers( who,  3 );

@@ -136,6 +136,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -418,7 +419,7 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 
         switch( ret ) {
             case TELEPORT: {
-                if( !you.capabilities().requires_prompts ) {
+                if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ) {
                     return;
                 }
                 you.translocate( { you.pos_bub() } );

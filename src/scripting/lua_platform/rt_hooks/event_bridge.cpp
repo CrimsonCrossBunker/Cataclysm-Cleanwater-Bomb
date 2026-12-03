@@ -7,6 +7,7 @@
 #include "monster_uid.h"
 #include "vehicle_uid.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace cata::lua_platform::detail
 {
@@ -335,7 +336,7 @@ cata::lua_platform::game_handle platform_creature_handle( const runtime &owner,
     Creature &mutable_creature = const_cast<Creature &>( creature );
     const tripoint_abs_ms position = creature.pos_abs();
     cata::lua_platform::game_handle_locator locator;
-    locator.scope = creature.capabilities().requires_prompts ? "avatar" :
+    locator.scope = creature.script_actor_kind() == "avatar" ? "avatar" :
                     creature.script_actor_kind() == "npc" ? "npc" :
                     creature.has_multi_part_anatomy() ? "character" : "monster";
     locator.x = position.x();
@@ -387,7 +388,7 @@ cata::lua_platform::game_handle platform_item_handle(
     switch( location.where_recursive() ) {
         case item_location::type::character: {
             Character *carrier = location.carrier();
-            locator.scope = carrier != nullptr && carrier->capabilities().requires_prompts ?
+            locator.scope = carrier != nullptr && carrier->script_actor_kind() == "avatar" ?
                             "avatar_item" : "character_item";
             break;
         }

@@ -258,7 +258,7 @@ game_handle game_handle::from_creature(
         }
         result.npc_stable_id_ = npc_value->getID().get_value();
         result.locator_.stable_id = *result.npc_stable_id_;
-    } else if( value.capabilities().requires_prompts ) {
+    } else if( value.script_actor_kind() == "avatar" ) {
         result.avatar_stable_id_ = value.character_stable_id().value_or( -1 );
         result.locator_.stable_id = *result.avatar_stable_id_;
     } else if( const std::optional<uint64_t> mon_uid = value.ensure_monster_uid() ) {

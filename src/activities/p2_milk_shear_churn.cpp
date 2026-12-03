@@ -229,7 +229,8 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
 
     const int shearing_quality = who.max_quality( qual_SHEAR );
     if( !( shearing_quality > 0 ) ) {
-        if( who.capabilities().requires_prompts ) {
+        if( who.world() != nullptr ? &who == &who.world()->player() :
+            ( g != nullptr && &who == &g->runtime().player() ) ) {
             add_msg( m_info, _( "%1$s don't have a shearing tool." ), who.disp_name( false, true ) );
         } else { // who.is_npc
             // npcs can't shear monsters yet, this is for when they are able to
@@ -247,7 +248,8 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
     add_msg_debug( debugmode::DF_ACT_SHEARING, "shearing_time time = %s",
                    to_string_writable( shearing_time ) );
 
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ) ) {
         add_msg( m_info,
                  _( "%1$s start shearing %2$s." ), who.disp_name( false, true ), mon->disp_name() );
     } else { // who.is_npc
@@ -263,7 +265,8 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
 void shearing_activity_actor::do_turn( player_activity &, Character &who )
 {
     if( !who.has_quality( qual_SHEAR ) ) {
-        if( who.capabilities().requires_prompts ) {
+        if( who.world() != nullptr ? &who == &who.world()->player() :
+            ( g != nullptr && &who == &g->runtime().player() ) ) {
             add_msg(
                 m_bad,
                 _( "%1$s don't have a shearing tool anymore." ),

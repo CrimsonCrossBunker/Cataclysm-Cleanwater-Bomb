@@ -1705,7 +1705,7 @@ class ebookread_inventory_preset : public read_inventory_preset
 
 item_location game_menus::inv::read( Character &you )
 {
-    const std::string msg = you.capabilities().requires_prompts ?
+    const std::string msg = &you == &get_avatar() ?
                             string_format( _( "%1$s have nothing to read." ), you.disp_name( false, true ) ) :
                             string_format( _( "%1$s has nothing to read." ), you.disp_name( false, true ) );
     return inv_internal( you, read_inventory_preset( you ), _( "Read" ), 1, msg, "", item_location(),
@@ -1715,7 +1715,7 @@ item_location game_menus::inv::read( Character &you )
 item_location game_menus::inv::ebookread( Character &you, item_location &ereader )
 {
     const std::string none_message =
-        you.capabilities().requires_prompts ?
+        &you == &get_avatar() ?
         string_format( _( "%1$s have nothing to read." ), you.disp_name( false, true ) ) :
         string_format( _( "%1$s has nothing to read." ), you.disp_name( false, true ) );
 
@@ -5861,7 +5861,7 @@ int creature_ui::print_info( const Creature &c, const catacurses::window &w, int
                              int vLines, int column )
 {
     if( const Character *ch = c.as_character() ) {
-        if( ch->capabilities().requires_prompts ) {
+        if( ch == &get_avatar() ) {
             return print_avatar_info( *ch, w, vStart, vLines, column );
         }
     }

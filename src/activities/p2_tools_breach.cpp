@@ -16,6 +16,7 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "rng.h"
 #include "sounds.h"
 #include "translations.h"
@@ -48,7 +49,8 @@ static const skill_id skill_mechanics( "mechanics" );
 
 static void tool_out_of_charges( Character &who, const std::string &tool_name )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr && who.world()->controls() != nullptr ?
+        who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         who.add_msg_if_player( m_bad, _( "Your %1$s ran out of charges." ), tool_name );
     } else { // who.is_npc()
         add_msg_if_player_sees( who.pos_bub(), _( "%1$s %2$s ran out of charges." ), who.disp_name( false,

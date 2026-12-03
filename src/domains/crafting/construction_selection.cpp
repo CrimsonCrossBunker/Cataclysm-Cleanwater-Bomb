@@ -411,7 +411,8 @@ void build_construction_activity_actor::complete_construction( player_activity &
     award_xp( you );
     // Other friendly Characters gain exp from assisting or watching...
     // TODO: Characters watching other Characters do stuff and learning from it
-    if( you.capabilities().requires_prompts || owned ) {
+    if( ( you.world() != nullptr ? &you == &you.world()->player() :
+          ( g != nullptr && &you == &g->runtime().player() ) ) || owned ) {
         for( Character *elem : ccb::domains::character::get_crafting_helpers( you ) ) {
             if( elem->meets_skill_requirements( built ) ) {
                 add_msg( m_info, _( "%s assists you with the work…" ), elem->get_name() );
@@ -528,7 +529,9 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : ignore;
 
-        if( cata_mp::is_client_mode() && you.capabilities().requires_prompts &&
+        if( cata_mp::is_client_mode() &&
+            ( you.world() != nullptr ? &you == &you.world()->player() :
+              ( g != nullptr && &you == &g->runtime().player() ) ) &&
             ( select_ret == resume || select_ret == cancel ) ) {
             cata_mp::client_change_construction( here.get_abs( examp ), pc->uid,
                                                  select_ret == cancel );

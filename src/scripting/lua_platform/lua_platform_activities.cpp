@@ -512,7 +512,7 @@ sol::table handle_socialize(
     if( partner == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( !character->capabilities().requires_prompts ) {
+    if( character->script_actor_kind() != "avatar" ) {
         return make_game_error_result( state, {
             "wrong_target",
             "Native socializing currently requires the avatar as the acting character"

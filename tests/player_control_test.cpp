@@ -11,12 +11,15 @@
 
 #include "avatar.h"
 #include "bodypart.h"
+#include "creature.h"
+#include "monster.h"
 #include "npc.h"
 #include "options_helpers.h"
 #include "player_control.h"
 #include "protocol/commands.h"
 #include "protocol/handles.h"
 #include "rng.h"
+#include "sim/actors/actor_capabilities.h"
 #include "sim/world/sim_world_iface.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -44,10 +47,21 @@ TEST_CASE( "player_controls_share_one_world_and_exclude_duplicate_owners", "[pla
     player_control_registry world;
     player_control_registry unrelated;
     const auto before = rng_get_engine();
+    monster mon;
+    const Creature &local_creature = local;
+    const Creature &copied_creature = copied_id;
+    const Creature &second_creature = second;
+    CHECK_FALSE( world.controlled( local_creature ) );
+    CHECK_FALSE( world.controlled( second_creature ) );
+    CHECK_FALSE( world.controlled( static_cast<const Creature &>( mon ) ) );
     auto first = world.claim( first_player, local );
-    CHECK( ccb::domains::character::is_player_controlled( local ) );
+    CHECK( world.controlled( local ) );
+    CHECK( world.controlled( local_creature ) );
     CHECK( local.has_native_player_control() );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( copied_id ) );
+    CHECK_FALSE( world.controlled( copied_id ) );
+    CHECK_FALSE( world.controlled( copied_creature ) );
+    CHECK_FALSE( world.controlled( second_creature ) );
+    CHECK_FALSE( world.controlled( static_cast<const Creature &>( mon ) ) );
     CHECK_THROWS( unrelated.claim( second_player, local ) );
     const auto first_reference = world.find( first_player );
     CHECK_THROWS( world.claim( first_player, second ) );
@@ -55,6 +69,8 @@ TEST_CASE( "player_controls_share_one_world_and_exclude_duplicate_owners", "[pla
     CHECK_THROWS( world.claim( second_player, copied_id ) );
     CHECK( first_reference.resolve( world ) == &local );
     auto other = world.claim( second_player, second );
+    CHECK( world.controlled( second ) );
+    CHECK( world.controlled( second_creature ) );
     const auto second_reference = world.find( second_player );
     CHECK( second_reference.resolve( world ) == &second );
     CHECK_FALSE( first_reference.resolve( unrelated ) );
@@ -66,15 +82,16 @@ TEST_CASE( "player_controls_share_one_world_and_exclude_duplicate_owners", "[pla
     CHECK( moved.get() == &local );
     CHECK( first_reference.resolve( world ) == &local );
     moved.reset();
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( local ) );
+    CHECK_FALSE( world.controlled( local ) );
+    CHECK_FALSE( world.controlled( local_creature ) );
     CHECK_FALSE( first_reference.resolve( world ) );
     CHECK( second_reference.resolve( world ) == &second );
     first = world.claim( first_player, local );
     CHECK_FALSE( first_reference.resolve( world ) );
     CHECK( world.find( first_player ).resolve( world ) == &local );
     world.reset();
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( local ) );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( second ) );
+    CHECK_FALSE( world.controlled( local ) );
+    CHECK_FALSE( world.controlled( second ) );
     CHECK_FALSE( first.get() );
     CHECK_FALSE( other.get() );
     CHECK_FALSE( second_reference.resolve( world ) );
@@ -99,7 +116,7 @@ TEST_CASE( "player_control_does_not_survive_actor_replacement_or_world_destructi
         npc replacement;
         prepare( replacement, 12102 );
         *actor = std::move( replacement );
-        CHECK_FALSE( ccb::domains::character::is_player_controlled( *(actor) ) );
+        CHECK_FALSE( world.controlled( *actor ) );
         CHECK_FALSE( lease.get() );
         CHECK_FALSE( reference.resolve( world ) );
         lease = world.claim( first_player, *actor );
@@ -114,8 +131,10 @@ TEST_CASE( "player_control_does_not_survive_actor_replacement_or_world_destructi
         reference = world.find( first_player );
     }
     CHECK_FALSE( lease.get() );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( *(actor) ) );
     player_control_registry another_world;
+    CHECK_FALSE( another_world.controlled( *actor ) );
+    CHECK_FALSE( another_world.controlled( static_cast<const Creature &>( *actor ) ) );
+    CHECK_FALSE( actor->has_native_player_control() );
     CHECK_FALSE( reference.resolve( another_world ) );
 }
 
@@ -185,7 +204,7 @@ TEST_CASE( "legacy_proxy_control_does_not_adopt_native_physiology_or_clock",
     prepare( actor, 12106 );
     player_control_registry world;
     auto control = world.claim( first_player, actor, player_control_kind::legacy_proxy );
-    REQUIRE( ccb::domains::character::is_player_controlled( actor ) );
+    REQUIRE( world.controlled( actor ) );
     CHECK_FALSE( actor.has_native_player_control() );
     const auto rng_before = rng_get_engine();
     actor.set_stamina( 123 );
@@ -196,7 +215,7 @@ TEST_CASE( "legacy_proxy_control_does_not_adopt_native_physiology_or_clock",
     CHECK_THROWS( control.process_turn() );
     CHECK( rng_get_engine() == rng_before );
     control.reset();
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( actor ) );
+    CHECK_FALSE( world.controlled( actor ) );
 }
 
 TEST_CASE( "moving_character_state_does_not_transfer_player_authority",
@@ -207,8 +226,8 @@ TEST_CASE( "moving_character_state_does_not_transfer_player_authority",
     player_control_registry world;
     auto control = world.claim( first_player, actor );
     npc moved( std::move( actor ) );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( actor ) );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( moved ) );
+    CHECK_FALSE( world.controlled( actor ) );
+    CHECK_FALSE( world.controlled( moved ) );
     CHECK_FALSE( moved.has_native_player_control() );
     CHECK_FALSE( world.process_turn( moved ) );
     CHECK_FALSE( world.update_body( moved ) );
@@ -250,7 +269,7 @@ TEST_CASE( "control_release_during_native_dispatch_revokes_authority_immediately
     const int release = GENERATE( 0, 1, 2 );
     CAPTURE( release );
     actor.callback = [&]() {
-        REQUIRE( ccb::domains::character::is_player_controlled( actor ) );
+        REQUIRE( world.controlled( actor ) );
         if( release == 0 ) {
             control->reset();
         } else if( release == 1 ) {
@@ -258,7 +277,7 @@ TEST_CASE( "control_release_during_native_dispatch_revokes_authority_immediately
         } else {
             control.reset();
         }
-        CHECK_FALSE( ccb::domains::character::is_player_controlled( actor ) );
+        CHECK_FALSE( world.controlled( actor ) );
         CHECK_FALSE( reference.resolve( world ) );
         CHECK_FALSE( world.is_reserved( first_player ) );
     };
@@ -312,8 +331,8 @@ TEST_CASE( "player_control_registry_unifies_actor_claims_and_modes",
     player_control_registry world;
     auto local_lease = world.claim( first_player, local );
     auto companion_lease = world.claim( second_player, companion );
-    REQUIRE( ccb::domains::character::is_player_controlled( local ) );
-    REQUIRE( ccb::domains::character::is_player_controlled( companion ) );
+    REQUIRE( world.controlled( local ) );
+    REQUIRE( world.controlled( companion ) );
 
     world.bind_primary_actor( local_handle );
     CHECK( world.primary_actor() == local_handle );
@@ -369,8 +388,8 @@ TEST_CASE( "player_control_registry_unifies_actor_claims_and_modes",
 
     // Resetting the unified registry revokes actor claims AND resets mode/prompt state.
     world.reset();
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( local ) );
-    CHECK_FALSE( ccb::domains::character::is_player_controlled( companion ) );
+    CHECK_FALSE( world.controlled( local ) );
+    CHECK_FALSE( world.controlled( companion ) );
     CHECK_FALSE( local_lease.get() );
     CHECK_FALSE( companion_lease.get() );
     CHECK_FALSE( world.primary_actor().is_valid() );
@@ -378,4 +397,39 @@ TEST_CASE( "player_control_registry_unifies_actor_claims_and_modes",
     CHECK( world.mode() == ccb::protocol::controller_mode::attached_actor );
     CHECK( world.last_sequence() == 0 );
     CHECK( world.prompts().empty() );
+}
+
+TEST_CASE( "player_control_claim_release_reclaim_keeps_actor_capabilities_equal",
+           "[player_control][capabilities]" )
+{
+    avatar player_actor;
+    npc companion_actor;
+    prepare( player_actor, 12130 );
+    prepare( companion_actor, 12131 );
+
+    const ccb::sim::ActorCapabilities initial_player_caps = player_actor.capabilities();
+    const ccb::sim::ActorCapabilities initial_companion_caps = companion_actor.capabilities();
+    CHECK( initial_player_caps == initial_companion_caps );
+
+    player_control_registry world;
+    const Creature &companion_creature = companion_actor;
+    CHECK_FALSE( world.controlled( companion_actor ) );
+    CHECK_FALSE( world.controlled( companion_creature ) );
+    CHECK( companion_actor.capabilities() == initial_companion_caps );
+
+    auto lease = world.claim( first_player, companion_actor );
+    CHECK( world.controlled( companion_actor ) );
+    CHECK( world.controlled( companion_creature ) );
+    CHECK( companion_actor.capabilities() == initial_companion_caps );
+
+    lease.reset();
+    CHECK_FALSE( world.controlled( companion_actor ) );
+    CHECK_FALSE( world.controlled( companion_creature ) );
+    CHECK( companion_actor.capabilities() == initial_companion_caps );
+
+    lease = world.claim( second_player, companion_actor );
+    CHECK( world.controlled( companion_actor ) );
+    CHECK( world.controlled( companion_creature ) );
+    CHECK( companion_actor.capabilities() == initial_companion_caps );
+    CHECK( player_actor.capabilities() == initial_player_caps );
 }

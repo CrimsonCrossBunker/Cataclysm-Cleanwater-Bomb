@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_compiler_support.h"
@@ -46,6 +47,7 @@
 #include "math_parser_type.h"
 #include "mod_manager.h"
 #include "mongroup.h"
+#include "player_control.h"
 #include "monster.h"
 #include "mtype.h"
 #include "npc.h"
@@ -939,7 +941,9 @@ bool _friend_match_filter_character( Character const & beta, Character const & g
             if( guy.attitude_to( beta ) == Creature::Attitude::HOSTILE ) {
                 return true;
             }
-            if( beta.capabilities().requires_prompts ) {
+            if( ( ( beta.world() != nullptr && beta.world()->controls() != nullptr ) ?
+                  beta.world()->controls()->controlled( beta ) :
+                  ( g != nullptr && &beta == &g->runtime().u() ) ) ) {
                 return guy.is_guaranteed_hostile_npc();
             }
             return false;

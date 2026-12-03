@@ -7,6 +7,7 @@
 #include <tuple>
 #include <utility>
 
+#include "avatar.h"
 #include "character.h"
 #include "construction.h"
 #include "construction_group.h"
@@ -619,7 +620,9 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         batch.expected_order.size() > maximum_zone_edits ) {
         return false;
     }
-    const bool local_debug = who.capabilities().requires_prompts && debug_mode;
+    const bool local_debug = g != nullptr &&
+                             &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                             debug_mode;
     const faction_id faction = batch.faction;
     if( faction != who.get_faction_id() && !local_debug ) {
         return false;

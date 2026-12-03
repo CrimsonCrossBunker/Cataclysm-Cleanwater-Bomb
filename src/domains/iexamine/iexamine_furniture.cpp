@@ -135,6 +135,7 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "character.h"
 
 namespace
 {
@@ -236,7 +237,9 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
         return lifetime && context && you.pos_abs() == choice.origin && choice.target.matches( here );
     };
     const auto submit = [&]() {
-        if( still_there() && ( !you.capabilities().requires_prompts || !cata_mp::client_furniture_reload( choice ) ) ) {
+        if( still_there() &&
+            ( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+              !cata_mp::client_furniture_reload( choice ) ) ) {
             furniture_reload::execute( you, here, choice );
         }
     };

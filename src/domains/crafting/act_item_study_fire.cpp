@@ -69,6 +69,7 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "proficiency.h"
@@ -263,7 +264,8 @@ static bool comestible_sort_compare( Character &you, const item_location &lhs,
 int get_auto_consume_moves( Character &you, const bool food )
 {
     const auto query = active_zone_query( you );
-    if( !you.capabilities().requires_prompts ) {
+    if( !( you.world() != nullptr && you.world()->controls() != nullptr ?
+           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         return 0;
     }
 

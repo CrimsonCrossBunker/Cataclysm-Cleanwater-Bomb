@@ -705,7 +705,8 @@ int execute_grab_pull_phase( map &here, monster &z, Creature *target, Character 
         ccb::domains::maps::board_vehicle( here, pt, foe );
     }
     target->gravity_check();
-    if( target->capabilities().requires_prompts ) {
+    if( g != nullptr &&
+        target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) {
         g->update_map( *foe );
     }
     monster_pos = z.pos_bub( here );
@@ -751,9 +752,11 @@ int execute_grab_drag_phase( map &here, monster &z, Creature *target, Character 
         if( !g->is_empty( zpt ) ) {
             return 0;
         }
-        if( target->capabilities().requires_prompts && ( zpt.x() < HALF_MAPSIZE_X ||
-                zpt.y() < HALF_MAPSIZE_Y ||
-                zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
+        if( g != nullptr &&
+            target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() &&
+            ( zpt.x() < HALF_MAPSIZE_X ||
+              zpt.y() < HALF_MAPSIZE_Y ||
+              zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
             g->update_map( zpt.x(), zpt.y() );
             monster_pos = z.pos_bub();
             target_pos = target->pos_bub( here );
@@ -936,7 +939,9 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     tripoint_bub_ms monster_pos = z.pos_bub( here );
     tripoint_bub_ms target_pos = target->pos_bub( here );
 
-    const game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
+    const game_message_type msg_type = ( g != nullptr &&
+                                         target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                       m_warning : m_info;
     const std::string mon_name = ( here.world() != nullptr ? here.world()->player() :
                                    g->runtime().player() ).sees( here, monster_pos ) ?
                                  z.disp_name( false, true ) : _( "Something" );
@@ -1090,7 +1095,9 @@ bool melee_actor::call( monster &z ) const
         return false;
     }
 
-    const game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
+    const game_message_type msg_type = ( g != nullptr &&
+                                         target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                       m_warning : m_info;
     add_msg_debug( debugmode::DF_MATTACK, "Accuracy %d, hitspread %d, dodgeable %s", acc, hitspread,
                    dodgeable ? "true" : "false" );
     if( z.has_flag( mon_flag_HIT_AND_RUN ) ) {
@@ -1172,7 +1179,8 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
 {
     const map &here = target_map( z );
 
-    if( target.capabilities().requires_prompts ) {
+    if( g != nullptr &&
+        &target == &( target.world() != nullptr ? target.world() : &g->runtime() )->u() ) {
         sfx::play_variant_sound( "mon_bite", "bite_hit", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target.play_hurt_sfx( false );

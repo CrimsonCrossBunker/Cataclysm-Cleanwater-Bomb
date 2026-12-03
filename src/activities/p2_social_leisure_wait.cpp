@@ -193,7 +193,8 @@ void socialize_activity_actor::start( player_activity &act, Character & )
 
 void socialize_activity_actor::finish( player_activity &act, Character &who )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ) ) {
         npc *valid_socialize_partner = g->critter_by_id<npc>( socialize_partner );
         if( valid_socialize_partner ) {
             if( one_in( 3 ) ) {
@@ -351,7 +352,10 @@ void training_activity_actor::train_proficiency( Character &who,
 void training_activity_actor::train_martial_art( Character &who, matype_id trained_martial_art )
 {
     get_event_bus().send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
-    who.progression().martial_arts_data->learn_style( trained_martial_art, who.capabilities().requires_prompts );
+    who.progression().martial_arts_data->learn_style(
+           trained_martial_art,
+           who.world() != nullptr ? &who == &who.world()->player() :
+           ( g != nullptr && &who == &g->runtime().player() ) );
 }
 
 void training_activity_actor::train_spell( Character &who, spell_id trained_spell )
@@ -436,7 +440,8 @@ void training_activity_actor::finish( player_activity &act, Character &who )
         }
     } else {
         const std::string subject_name = subject.to_string();
-        if( who.capabilities().requires_prompts ) {
+        if( who.world() != nullptr ? &who == &who.world()->player() :
+            ( g != nullptr && &who == &g->runtime().player() ) ) {
             add_msg( m_good, _( "You finish teaching %s." ), subject_name );
         } else {
             add_msg( m_good, _( "%s finishes teaching %s." ), who.disp_name(), subject_name );

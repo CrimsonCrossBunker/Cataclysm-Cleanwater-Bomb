@@ -121,7 +121,9 @@ bool mattack::acid_barf( monster *z )
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_warning : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %s barfs acid at you, but you dodge!" ),
                                        _( "The %s barfs acid at <npcname>, but they dodge!" ),
@@ -138,7 +140,9 @@ bool mattack::acid_barf( monster *z )
     target->add_env_effect( effect_corroding, hit, 5, time_duration::from_turns( dam / 2 + 5 ), hit );
 
     if( dam > 0 ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_bad : m_info;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_bad : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        //~ 1$s is monster name, 2$s bodypart in accusative
                                        _( "The %1$s barfs acid on your %2$s for %3$d damage!" ),
@@ -204,7 +208,9 @@ bool mattack::shockstorm( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
 
     if( seen ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_bad : m_neutral;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_bad : m_neutral;
         add_msg( msg_type, _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
     }
     if( !player_character.is_deaf() ) {
@@ -296,7 +302,9 @@ bool mattack::pull_metal_weapon( monster *z )
                             limb_score_grip ) ) - ( 6 * wp_skill ),
                                         0.0f );
                 }
-                game_message_type m_type = foe->capabilities().requires_prompts ? m_bad : m_neutral;
+                game_message_type m_type = ( g != nullptr &&
+                                             foe == &( foe->world() != nullptr ? foe->world() : &g->runtime() )->u() ) ?
+                                           m_bad : m_neutral;
                 if( rng( 1, 100 ) <= success ) {
                     item pulled_weapon = foe->remove_weapon();
                     projectile proj;
@@ -576,7 +584,9 @@ bool mattack::lunge( monster *z )
 
     int dam = target->deal_damage( z, hit, dam_inst ).total_damage();
     if( dam > 0 ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_bad : m_warning;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s lunges at your %2$s, battering it for %3$d damage!" ),
                                        _( "The %1$s lunges at <npcname>'s %2$s, battering it for %3$d damage!" ),
@@ -617,7 +627,9 @@ bool mattack::evolve_kill_strike( monster *z )
                                  z->type->melee_dice_ap + rng( 5, 15 ), 1.0, 0.5 ) );
 
     if( target->dodge_check( z, bodypart_id( "torso" ), damage ) ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_warning : m_info;
         target->add_msg_player_or_npc( msg_type, _( "The %s lunges at you, but you dodge!" ),
                                        _( "The %s lunges at <npcname>, but they dodge!" ),
                                        z->name() );
@@ -633,7 +645,9 @@ bool mattack::evolve_kill_strike( monster *z )
 
     int damage_dealt = target->deal_damage( z, bodypart_id( "torso" ), damage ).total_damage();
     if( damage_dealt > 0 ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_bad : m_warning;
+        game_message_type msg_type = ( g != nullptr &&
+                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+                                     m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s impales your chest for %2$d damage!" ),
                                        _( "The %1$s impales <npcname>'s chest for %2$d damage!" ),

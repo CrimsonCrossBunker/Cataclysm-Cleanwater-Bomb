@@ -8,6 +8,7 @@
 
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
+#include "avatar.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "contents_change_handler.h"
@@ -244,7 +245,8 @@ void item_move_selection::deserialize( const JsonObject &data )
 bool submit_client_item_move( Character &who, const drop_locations &items,
                               const tripoint_bub_ms &target, item_move_destination mode, bool dropping )
 {
-    if( !who.capabilities().requires_prompts || !cata_mp::is_client_mode() ) {
+    if( !cata_mp::is_client_mode() ||
+        &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         return false;
     }
     map &here = target_map( who );

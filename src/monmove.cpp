@@ -52,6 +52,7 @@
 #include "monster_movement_plan.h"
 #include "monster_oracle.h"
 #include "monster_planning_reaction.h"
+#include "avatar.h"
 #include "monster_step_selection.h"
 #include "monster_target_selection.h"
 #include "mtype.h"
@@ -59,6 +60,7 @@
 #include "options.h"
 #include "pathfinding.h"
 #include "pimpl.h"
+#include "player_control.h"
 #include "point.h"
 #include "profiling.h"
 #include "rng.h"
@@ -510,7 +512,9 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
     const monster_planning_reaction reaction = react_to_hostile_sighting( { anger, morale },
             mon_plan.angers_hostile_seen, mon_plan.fleeing );
     if( reaction.draw_aggro && x_in_y( reaction.values.anger, reaction.denominator ) ) {
-        if( mon_plan.target->capabilities().requires_prompts ) {
+        if( g != nullptr &&
+            mon_plan.target == &( mon_plan.target->world() != nullptr ? mon_plan.target->world() :
+                                  &g->runtime() )->u() ) {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", name() );
         } else {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", name(),
@@ -1121,7 +1125,9 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
         const Creature *target = creatures.creature_at( candidate, mon.is_hallucination() );
         if( target != nullptr ) {
             if( mon.is_hallucination() != target->is_hallucination() &&
-                !target->capabilities().requires_prompts ) {
+                !( ( target->world() != nullptr && target->world()->controls() != nullptr ) ?
+                   target->world()->controls()->controlled( *target ) :
+                   ( g != nullptr && target == &g->runtime().u() ) ) ) {
                 continue;
             }
             const Creature::Attitude att = mon.attitude_to( *target );

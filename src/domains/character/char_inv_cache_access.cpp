@@ -20,6 +20,7 @@
 #include "activity_actor_definitions.h"
 #include "bionics.h"
 #include "body_part_set.h"
+#include "avatar.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -68,6 +69,7 @@
 #include "mtype.h"
 #include "mutation.h"
 #include "overmapbuffer.h"
+#include "player_control.h"
 #include "pickup.h"
 #include "pimpl.h"
 #include "pocket_type.h"
@@ -156,7 +158,8 @@ item *ccb::domains::character::invlet_to_item( const Character &char_self,  cons
         return nullptr;
     }
     const char invlet = static_cast<char>( linvlet );
-    if( !char_self.capabilities().requires_prompts ) {
+    if( !( char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
+           char_self.world()->controls()->controlled( char_self ) : char_self.has_native_player_control() ) ) {
         DebugLog( D_WARNING, D_GAME ) << "Why do you need to call Character::invlet_to_position on npc " <<
                                       char_self.get_name();
     }
@@ -590,7 +593,8 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
 
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )
 {
-    bool check_for_zoom = char_self.capabilities().requires_prompts;
+    bool check_for_zoom = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
+                                           g->runtime().u() );
     bool update_overmap_seen = false;
 
     it.visit_items( [&char_self, &check_for_zoom, &update_overmap_seen]( item * cont_it, item * ) {

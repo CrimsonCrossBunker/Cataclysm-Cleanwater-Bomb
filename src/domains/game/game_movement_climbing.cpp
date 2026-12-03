@@ -602,7 +602,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
                              climbing_aid_id aid_id, bool /*deploy_affordance*/, bool confirmed )
 {
     const character_action_guard lifetime( you );
-    if( !lifetime || ( !you.capabilities().requires_prompts && !confirmed ) ||
+    if( !lifetime || ( &you != &sim_world().u && !confirmed ) ||
         !can_climb_down_using( you, examp, aid_id ) ) {
         return;
     }
@@ -643,7 +643,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     if( !confirmed ) {
         const auto prompt = climb_down_prompt( you, examp, aid_id );
         if( !prompt || ( !prompt->empty() &&
-                         ( !you.capabilities().requires_prompts ||
+                         ( &you != &sim_world().u ||
                            !ccb::sim::prompts::confirm_movement_yn( "game::climb_down",
                                    *prompt ) ) ) ) {
             return;

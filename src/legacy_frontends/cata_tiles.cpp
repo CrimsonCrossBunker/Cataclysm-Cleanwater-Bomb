@@ -32,6 +32,7 @@
 #include <functional>
 #include <iterator>
 #include <optional>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -3779,9 +3780,12 @@ unsigned int cata_tiles::resolve_sprite_seed( const map &here, const std::string
         case TILE_CATEGORY::HIT_ENTITY:
             // TODO: come up with ways to make random sprites consistent for these types
             break;
-        case TILE_CATEGORY::WEATHER:
-            seed = rng_bits(); // Doesn't need to be deterministic
+        case TILE_CATEGORY::WEATHER: {
+            // Cosmetic only: must not consume the simulation RNG stream.
+            static std::mt19937 weather_tile_rng( 0x5eed1236u );
+            seed = static_cast<unsigned int>( weather_tile_rng() );
             break;
+        }
         case TILE_CATEGORY::MONSTER:
             // FIXME: add persistent id to Creature type, instead of using monster pointer address
             if( monster_override.find( tripoint_bub_ms( pos ) ) == monster_override.end() ) {
@@ -5589,7 +5593,7 @@ void cata_tiles::init_draw_hit( const Creature &critter, float damage_fraction,
     // another creature (e.g. the player) steps onto the tile within its lifetime.
     if( !dead ) {
         start_creature_hit_anim( critter.pos_abs(), damage_fraction, dir_tiles,
-                                 critter.capabilities().requires_prompts );
+                                 &critter == &get_avatar() );
     }
 }
 

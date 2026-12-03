@@ -325,7 +325,8 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         std::nullopt;
     // Only run once at the start of construction
     if( ccb::domains::maps::partial_con_at( here,  p )->counter == 0 &&
-        ( who.capabilities().requires_prompts || owned_confirm.has_value() ) &&
+        ( ( who.world() != nullptr ? &who == &who.world()->player() :
+            ( g != nullptr && &who == &g->runtime().player() ) ) || owned_confirm.has_value() ) &&
         get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 

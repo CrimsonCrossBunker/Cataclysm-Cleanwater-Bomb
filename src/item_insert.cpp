@@ -1,14 +1,17 @@
 #include "item_insert.h"
 
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "character.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "json.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -81,7 +84,8 @@ bool valid_insert_item( Character &who, item_location destination, item_location
 void start_item_insert( Character &who, const item_location &destination,
                         const drop_locations &items, bool reopen_menu, bool allow_nested, bool server_owned )
 {
-    if( who.capabilities().requires_prompts && cata_mp::is_client_mode() && !server_owned ) {
+    if( cata_mp::is_client_mode() && !server_owned &&
+        &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
         cata_mp::client_start_insert( capture_insert_selection( who, destination, items, allow_nested ) );
         return;
     }

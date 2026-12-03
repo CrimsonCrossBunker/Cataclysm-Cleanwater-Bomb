@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
@@ -10,7 +11,9 @@ json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS( "TEMPORARY_SHAPESHIFT_NO_HANDS" );
 
 bool Character::check_open_door_schizo_hallucination() const
 {
-    return capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( *this, 50 );
+    return ( ( world() != nullptr && world()->controls() != nullptr ) ?
+             world()->controls()->controlled( *this ) : has_native_player_control() ) &&
+           ccb::domains::character::schizo_symptoms( *this, 50 );
 }
 
 bool Character::allow_vehicle_door_open_theft( vehicle &veh ) const

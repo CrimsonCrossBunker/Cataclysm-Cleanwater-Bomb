@@ -247,6 +247,9 @@ void clear_avatar()
     ccb::domains::character::reset_all_missions( avatar );
     // Records outlive the items they claim.
     clear_reservations();
+    if( g != nullptr && avatar.getID().is_valid() ) {
+        g->bind_local_player_control();
+    }
 }
 
 void equip_shooter( npc &shooter, const std::vector<itype_id> &apparel )

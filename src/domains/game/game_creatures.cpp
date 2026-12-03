@@ -225,7 +225,7 @@ bool game::swap_critters( Creature &a, Creature &b )
         }
         // Go ahead and move rhs, so the destination is clear
         rhs->setpos( here, lhs_cached_pos );
-        if( is_primary_player( *lhs ) ) {
+        if( lhs == &sim_world().u ) {
             walk_move( rhs_cached_pos ); // Does vehicle boarding! Do not double board! DON'T DO IT! >:(
             return true;
         } else {
@@ -248,14 +248,14 @@ bool game::swap_critters( Creature &a, Creature &b )
         ccb::domains::maps::unboard_vehicle( here,  rhs_cached_pos );
     }
 
-    if( is_primary_player( *lhs ) ) {
+    if( lhs == &sim_world().u ) {
         if( here.veh_at( lhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
             ccb::domains::maps::board_vehicle( here,  lhs_cached_pos, rhs_as_char ); // sets position!
         }
         rhs->setpos( here, lhs_cached_pos ); // If board vehicle didn't move us, harmless otherwise.
         walk_move( rhs_cached_pos ); // boards if needed!
         return true;
-    } else if( is_primary_player( *rhs ) ) {
+    } else if( rhs == &sim_world().u ) {
         if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
             ccb::domains::maps::board_vehicle( here,  rhs_cached_pos, lhs_as_char );
         }
@@ -565,9 +565,4 @@ Creature *game::get_creature_if( const std::function<bool( const Creature & )> &
         }
     }
     return nullptr;
-}
-
-bool game::is_primary_player( const Creature &c ) const
-{
-    return &c == &sim_world().u;
 }

@@ -40,6 +40,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 namespace
 {
@@ -250,7 +251,9 @@ std::string melee_message( const ma_technique &tec, Character &p,
 
     if( tec.id != tec_none ) {
         std::string message;
-        if( !p.capabilities().requires_prompts ) {
+        if( !( p.world() != nullptr &&
+               p.world()->controls() != nullptr ? p.world()->controls()->controlled( p ) :
+               p.has_native_player_control() ) ) {
             message = tec.npc_message.translated();
         } else {
             message = tec.avatar_message.translated();
@@ -260,7 +263,9 @@ std::string melee_message( const ma_technique &tec, Character &p,
         }
     }
 
-    const bool npc = !p.capabilities().requires_prompts;
+    const bool npc = !( p.world() != nullptr &&
+                        p.world()->controls() != nullptr ? p.world()->controls()->controlled( p ) :
+                        p.has_native_player_control() );
 
     // Cutting has more messages and so needs different handling
     const bool cutting = dominant_type.first == damage_cut;
@@ -311,7 +316,9 @@ void player_hit_message( Character *attacker, const std::string &message,
     Character &player_character = ( here.world() != nullptr ? here.world()->player() :
                                     g->runtime().player() );
     if( dam <= 0 ) {
-        if( !attacker->capabilities().requires_prompts ) {
+        if( !( attacker->world() != nullptr &&
+               attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
+                   *attacker ) : attacker->has_native_player_control() ) ) {
             //~ NPC hits something but does no damage
             msg = string_format( _( "%s but does no damage." ), message );
         } else {
@@ -321,7 +328,10 @@ void player_hit_message( Character *attacker, const std::string &message,
         msgtype = m_neutral;
     } else if( crit ) {
         //Player won't see exact numbers of damage dealt by NPC unless player has DEBUG_NIGHTVISION trait
-        if( !attacker->capabilities().requires_prompts && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+        if( !( attacker->world() != nullptr &&
+               attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
+                   *attacker ) : attacker->has_native_player_control() ) &&
+            !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
             //~ NPC hits something (critical)
             msg = string_format( _( "%s.  Critical!" ), message );
         } else if( technique && !wp_hit.empty() ) {
@@ -335,7 +345,10 @@ void player_hit_message( Character *attacker, const std::string &message,
         sSCTmod = _( "Critical!" );
         gmtSCTcolor = m_critical;
     } else {
-        if( !attacker->capabilities().requires_prompts && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+        if( !( attacker->world() != nullptr &&
+               attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
+                   *attacker ) : attacker->has_native_player_control() ) &&
+            !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
             //~ NPC hits something
             msg = string_format( _( "%s." ), message );
         } else if( technique && !wp_hit.empty() ) {
@@ -347,7 +360,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         }
     }
 
-    if( dam > 0 && attacker->capabilities().requires_prompts ) {
+    if( dam > 0 && &*attacker == &player_character ) {
         //player hits monster melee
         SCT.add( t_pos.xy().raw(),
                  direction_from( point::zero, point( t_pos.x() - pos.x(), t_pos.y() - pos.y() ) ),

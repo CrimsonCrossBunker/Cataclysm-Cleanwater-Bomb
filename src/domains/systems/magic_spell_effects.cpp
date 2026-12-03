@@ -45,6 +45,7 @@
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "json.h"
@@ -271,7 +272,10 @@ void spell::gain_exp( const Character &guy, int nxp )
 {
     int oldLevel = get_level();
     experience += nxp;
-    if( guy.capabilities().controllable_by_player && oldLevel != get_level() ) {
+    const bool controlled = guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                            guy.world()->controls()->controlled( guy ) :
+                            guy.has_native_player_control();
+    if( controlled && oldLevel != get_level() ) {
         get_event_bus().send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
                 spell_class() );
     }

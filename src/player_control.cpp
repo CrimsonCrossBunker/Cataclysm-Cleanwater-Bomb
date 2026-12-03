@@ -9,7 +9,6 @@
 #include "character_id.h"
 #include "creature.h"
 #include "safe_reference.h"
-#include "domains/character/char_progression_social_ops.h"
 
 struct player_control_scope {};
 
@@ -75,10 +74,20 @@ bool player_control_registry::observes_assignment( const Character &actor,
     return actor.identity().player_control_.lock().get() == state;
 }
 
-bool ccb::domains::character::is_player_controlled( const Character &char_self )
+bool Character::is_controlled_in( const player_control_registry &controls ) const
 {
-    const auto state = char_self.identity().player_control_.lock();
-    return state && state->get() == (&char_self);
+    return controls.controlled( *this );
+}
+
+bool player_control_registry::controlled( const Character &actor ) const
+{
+    const auto state = actor.identity().player_control_.lock();
+    return state && state->owner.lock() == impl_->owner && state->get() == &actor;
+}
+
+bool player_control_registry::controlled( const Creature &actor ) const
+{
+    return actor.is_controlled_in( *this );
 }
 
 bool Character::has_native_player_control() const
@@ -153,7 +162,8 @@ player_control player_control_registry::claim( const player_id &player, Characte
         throw std::runtime_error( "Invalid player control assignment" );
     }
     impl_->prune();
-    if( impl_->players.count( player ) || is_claimed( actor ) || ccb::domains::character::is_player_controlled( actor ) ) {
+    if( impl_->players.count( player ) || is_claimed( actor ) || controlled( actor ) ||
+        actor.has_native_player_control() ) {
         throw std::runtime_error( "Player or character already has a controller" );
     }
     auto state = std::make_shared<player_control_state>();

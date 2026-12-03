@@ -9,6 +9,7 @@
 #include "sim/control/player_control_modes.h"
 
 class Character;
+class Creature;
 class player_control_registry;
 struct player_control_state;
 
@@ -69,6 +70,8 @@ class player_control_registry
                               player_control_kind kind = player_control_kind::native );
         player_control_reference find( const player_id &player ) const;
         bool is_claimed( const Character &actor ) const;
+        bool controlled( const Character &actor ) const;
+        bool controlled( const Creature &actor ) const;
         bool is_reserved( const player_id &player ) const;
         // Native simulation phases for an exact, living assigned actor. False
         // means no phase ran; a copied character ID never authorizes dispatch.

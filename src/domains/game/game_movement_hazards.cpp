@@ -365,7 +365,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        ( !who.capabilities().requires_prompts || !ccb::sim::prompts::confirm_movement_yn(
+        ( &who != &sim_world().u || !ccb::sim::prompts::confirm_movement_yn(
               "game::prompt_dangerous_tile",
               string_format( _( "Really step into %s?" ),
                              enumerate_as_string( *harmful_stuff ) ) ) ) ) {
@@ -569,7 +569,7 @@ void game::on_move_effects( Character &who )
     // apply martial art move bonuses
     who.progression().martial_arts_data->ma_onmove_effects( who );
 
-    if( lifetime && who.capabilities().requires_prompts ) {
+    if( lifetime && &who == &sim_world().u ) {
         sfx::do_ambient();
     }
 }

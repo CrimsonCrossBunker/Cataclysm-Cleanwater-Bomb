@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <utility>
 
+#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
@@ -33,6 +34,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "output.h"
+#include "player_control.h"
 #include "point.h"
 #include "ranged.h"
 #include "ret_val.h"
@@ -343,12 +345,8 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
     if( x_in_y( c->get_weight() / 1_kilogram, 100 ) ) {
         // destroy trap
         here.remove_trap( p );
-        if( !c->capabilities().requires_prompts ) {
-            add_msg_if_player_sees( p, _( "%s destroys a %s as they move over it!" ),
-                                    c->disp_name( false, true ), trap_name );
-        } else {
-            add_msg( _( "You destroy the %s as you step on it!" ), trap_name );
-        }
+        c->add_msg_player_or_npc( _( "You destroy the %s as you step on it!" ),
+                                  _( "<npcname> destroys a %s as they move over it!" ), trap_name );
     } else if( x_in_y( 40, 100 ) ) {
         // 40% chance disarm trap
         here.tr_at( p ).on_disarmed( here, p );
@@ -384,12 +382,8 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
     if( x_in_y( c->get_weight() / 1_kilogram, 200 ) ) {
         // destroy trap
         here.remove_trap( p );
-        if( !c->capabilities().requires_prompts ) {
-            add_msg_if_player_sees( p, _( "%s destroys a %s as they move over it!" ),
-                                    c->disp_name( false, true ), trap_name );
-        } else {
-            add_msg( _( "You destroy the %s as you step on it!" ), trap_name );
-        }
+        c->add_msg_player_or_npc( _( "You destroy the %s as you step on it!" ),
+                                  _( "<npcname> destroys a %s as they move over it!" ), trap_name );
     } else if( x_in_y( 20, 100 ) ) {
         // 20% chance disarm trap
         here.tr_at( p ).on_disarmed( here, p );
@@ -629,7 +623,7 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
         if( critter->has_effect( effect_ridden ) ) {
             add_msg( m_warning, _( "Your %1$s is caught by a %2$s!" ), critter->get_name(), laid_trap.name() );
         }
-        if( !critter->capabilities().requires_prompts ) {
+        if( critter != &( critter->world() != nullptr ? critter->world()->u() : g->runtime().u() ) ) {
             add_msg_if_player_sees( p, _( "%1$s is caught by a %2$s!" ), critter->get_name(),
                                     laid_trap.name() );
         }
@@ -823,7 +817,8 @@ bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
 static bool query_for_item( const Character *pl, const itype_id &itemname, const char *que )
 {
     return pl->has_amount( itemname, 1 ) &&
-           ( !pl->capabilities().requires_prompts || ccb::sim::prompts::confirm_gameplay_yn(
+           ( pl != &( pl->world() != nullptr ? pl->world()->u() : g->runtime().u() ) ||
+             ccb::sim::prompts::confirm_gameplay_yn(
                  "trapfunc::query_for_item", que ) );
 }
 
@@ -867,7 +862,7 @@ static bool sinkhole_safety_roll( Character &you, const itype_id &itemname, cons
         you.add_msg_player_or_npc( m_good, _( "You pull yourself to safety!" ),
                                    _( "<npcname> steps on a sinkhole, but manages to pull themselves to safety." ) );
         you.setpos( here, random_entry( safe ) );
-        if( you.capabilities().requires_prompts ) {
+        if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
             g->update_map( you );
         }
 
@@ -904,9 +899,12 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
     if( c == nullptr ) {
         return false;
     }
+    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() :
+        ( g != nullptr ? &g->runtime() : nullptr );
     // Monsters and npcs are completely ignored here, should they?
-    if( c->capabilities().requires_prompts ) {
-        add_msg( m_warning, _( "You step on a loose tile, and water starts to flood the room!" ) );
+    if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *c ) ) {
+        c->add_msg_if_player( m_warning,
+                              _( "You step on a loose tile, and water starts to flood the room!" ) );
         tripoint_bub_ms tmp = p;
         int &i = tmp.x();
         int &j = tmp.y();
@@ -930,9 +928,11 @@ bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
     if( c == nullptr ) {
         return false;
     }
+    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() :
+        ( g != nullptr ? &g->runtime() : nullptr );
     // Monsters and npcs are completely ignored here, should they?
-    if( c->capabilities().requires_prompts ) {
-        add_msg( _( "You hear the grinding of shifting rock." ) );
+    if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *c ) ) {
+        c->add_msg_if_player( _( "You hear the grinding of shifting rock." ) );
         map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
                     c->world()->current_map() : g->runtime().current_map();
         const ter_id &type = here.ter( p );
@@ -1032,7 +1032,10 @@ bool trapfunc::hum( const tripoint_bub_ms &p, Creature *, item * )
 
 bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
 {
-    if( c == nullptr || !c->capabilities().requires_prompts ) {
+    const ccb::sim::WorldRuntime *const rt = c != nullptr ?
+        ( c->world() != nullptr ? c->world() : ( g != nullptr ? &g->runtime() : nullptr ) ) : nullptr;
+    if( c == nullptr || rt == nullptr || rt->controls() == nullptr ||
+        !rt->controls()->controlled( *c ) ) {
         return false;
     }
     map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
@@ -1260,14 +1263,9 @@ void monster::on_mounted_trap_step( const tripoint_bub_ms &p )
     if( !rider ) {
         rider = &( world() != nullptr ? world()->player() : g->runtime().player() );
     }
-    if( rider->capabilities().requires_prompts ) {
-        //~Player with an animal mount. e.g. "Your horse stepped on a spiked board!"
-        add_msg( m_warning, _( "Your %s stepped on a %s!" ), get_name(), here.tr_at( p ).name() );
-    } else {
-        //~NPC with an animal mount. e.g. "Jane's horse stepped on a spiked board!"
-        add_msg_if_player_sees( p, _( "%s %s stepped on a %s!" ), rider->disp_name( true ),
-                                get_name(), here.tr_at( p ).name() );
-    }
+    rider->add_msg_player_or_npc( m_warning, _( "Your %s stepped on a %s!" ),
+                                  _( "<npcname>'s %s stepped on a %s!" ),
+                                  get_name(), here.tr_at( p ).name() );
     rider->mod_moves( -get_speed() * 0.8 );
 }
 
@@ -1319,7 +1317,7 @@ void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
         setpos( here, random_entry( valid ) );
     }
     mod_moves( -get_speed() * 1.5 );
-    if( capabilities().requires_prompts ) {
+    if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
         g->update_map( *this );
     }
     if( !is_mounted() ) {

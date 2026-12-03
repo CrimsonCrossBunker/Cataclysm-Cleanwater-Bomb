@@ -29,6 +29,7 @@
 #include "output.h"
 #include "overmap.h"
 #include "player_activity.h"
+#include "player_control.h"
 #include "pocket_type.h"
 #include "point.h"
 #include "translations.h"
@@ -147,7 +148,8 @@ void ebooksave_activity_actor::completed_scanning_current_book( player_activity 
 
         ereader->put_in( *scanned_book, pocket_type::E_FILE_STORAGE );
 
-        if( who.capabilities().requires_prompts ) {
+        if( who.world() != nullptr && who.world()->controls() != nullptr ?
+            who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
             if( ccb::domains::items::is_identifiable( *(scanned_book) ) && !who.has_identified( scanned_book->typeId() ) ) {
                 who.identify( *scanned_book );
             }
@@ -167,10 +169,16 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
         // We can end up here with books left if the player has speed>100
         completed_scanning_current_book( act, who );
     }
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ) ) {
         add_msg( m_info, _( "You scan %d %s into your device." ), handled_books,
                  n_gettext( "book", "books", handled_books ) );
-    } else { // who.is_npc()
+    } else {
+        if( who.world() != nullptr && who.world()->controls() != nullptr ?
+            who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
+            who.add_msg_if_player( m_info, _( "You scan %d %s into your device." ), handled_books,
+                                   n_gettext( "book", "books", handled_books ) );
+        }
         add_msg_if_player_sees( who, _( "%s scans %d %s into their device." ),
                                 who.disp_name( false, true ), handled_books, n_gettext( "book", "books", handled_books ) );
     }
@@ -179,9 +187,14 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
 
 void ebooksave_activity_actor::canceled( player_activity &act, Character &who )
 {
-    if( who.capabilities().requires_prompts ) {
+    if( who.world() != nullptr ? &who == &who.world()->player() :
+        ( g != nullptr && &who == &g->runtime().player() ) ) {
         add_msg( m_info, _( "You stop scanning the remaining books." ) );
-    } else { // who.is_npc()
+    } else {
+        if( who.world() != nullptr && who.world()->controls() != nullptr ?
+            who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
+            who.add_msg_if_player( m_info, _( "You stop scanning the remaining books." ) );
+        }
         add_msg_if_player_sees( who, _( "%s stops scanning books." ),
                                 who.disp_name( false, true ) );
     }

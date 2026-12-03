@@ -99,6 +99,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "player_control.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );
@@ -137,7 +138,8 @@ bool monster::ignores_projectile_attacker( const Creature &attacker ) const
 
 bool npc::ignores_projectile_attacker( const Creature &attacker ) const
 {
-    if( attacker.capabilities().requires_prompts ) {
+    if( attacker.world() != nullptr && attacker.world()->controls() != nullptr &&
+        attacker.world()->controls()->controlled( attacker ) ) {
         switch( get_attitude() ) {
             case NPCATT_KILL:
             case NPCATT_FLEE:

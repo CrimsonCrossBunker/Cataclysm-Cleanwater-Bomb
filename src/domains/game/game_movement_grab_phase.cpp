@@ -203,7 +203,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
             return true;
         }
         ccb::domains::maps::creature_on_trap( here,  who );
-        if( lifetime && who.capabilities().requires_prompts ) {
+        if( lifetime && &who == &sim_world().u ) {
             get_event_bus().send<event_type::phase_move>( tunneldist, true );
         }
         return true;
@@ -269,7 +269,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
             ccb::domains::maps::unboard_vehicle( here,  pos );
         }
 
-        if( who.capabilities().requires_prompts && dest.z() != pos.z() ) {
+        if( &who == &sim_world().u && dest.z() != pos.z() ) {
             // calling vertical_shift here doesn't actually move the character for some reason, but it does perform other necessary tasks for vertical movement
             vertical_shift( dest.z() );
         }
@@ -294,7 +294,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         }
         ccb::domains::maps::creature_on_trap( here,  who );
 
-        if( lifetime && who.capabilities().requires_prompts ) {
+        if( lifetime && &who == &sim_world().u ) {
             get_event_bus().send<event_type::phase_move>( tunneldist, false );
         }
         return true;
