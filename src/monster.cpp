@@ -134,6 +134,7 @@ static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const efftype_id effect_grabbing( "grabbing" );
 static const efftype_id effect_has_bag( "has_bag" );
+static const efftype_id effect_harnessed( "harnessed" );
 static const efftype_id effect_heavysnare( "heavysnare" );
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_in_pit( "in_pit" );
@@ -222,6 +223,10 @@ static const species_id species_PLANT( "PLANT" );
 static const species_id species_PSI_NULL( "PSI_NULL" );
 static const species_id species_ROBOT( "ROBOT" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
+static const efftype_id effect_weather_cold( "weather_cold" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
+static const efftype_id effect_hibernating( "hibernating" );
+static const efftype_id effect_hibernation_disturbed( "hibernation_disturbed" );
 static const species_id species_nether_player_hate( "nether_player_hate" );
 
 static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
@@ -1591,20 +1596,20 @@ bool monster::can_act() const
 int monster::sight_range( const float light_level ) const
 {
     // Non-aquatic monsters can't see much when submerged
-    if( !can_see() || effect_cache[VISION_IMPAIRED] ||
+    if( is_weather_frozen() || is_weather_dormant() || !can_see() || effect_cache[VISION_IMPAIRED] ||
         ( underwater && !swims() && !has_flag( mon_flag_AQUATIC ) && !digging() ) ) {
         return 1;
     }
     static const float default_daylight = default_daylight_level();
-    if( light_level == 0 ) {
-        return calculate_by_enchantment( type->vision_night, enchant_vals::mod::VISION_RANGE, true );
-    } else if( light_level >= default_daylight ) {
-        return calculate_by_enchantment( type->vision_day, enchant_vals::mod::VISION_RANGE, true );
-    }
-    int range = ( light_level * type->vision_day + ( default_daylight - light_level ) *
+    const float light = std::clamp( light_level, 0.0f, default_daylight );
+    int range = ( light * type->vision_day + ( default_daylight - light ) *
                   type->vision_night ) / default_daylight;
 
     range = calculate_by_enchantment( range, enchant_vals::mod::VISION_RANGE, true );
+
+    if( get_effect_int( effect_weather_cold ) == 1 || get_effect_int( effect_weather_torpor ) == 1 ) {
+        range = std::max( 1, range * 3 / 4 );
+    }
 
     return range;
 }
@@ -2313,7 +2318,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
-    if( /*This happens sometimes*/ this == &target || !is_adjacent( &target, true ) ) {
+    if( is_weather_frozen() || is_weather_dormant() || /*This happens sometimes*/ this == &target ||
+        !is_adjacent( &target, true ) ) {
         return false;
     }
     if( !sees( here, target ) && !target.is_hallucination() ) {
@@ -2565,7 +2571,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
             return;
         }
     }
-    if( du.type == damage_bullet || du.type->edged ) {
+    if( !is_weather_frozen() && ( du.type == damage_bullet || du.type->edged ) ) {
         time_duration bleed_dur = 1_minutes * rng( 0, adjusted_damage );
         if( du.type == damage_cut ) {
             const Creature *src_creature = source.resolve_creature();
@@ -2580,7 +2586,21 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
         make_bleed( source, bleed_dur );
     }
 
-    Creature::deal_damage_handle_type( source, du,  bp, damage, pain );
+    damage_unit frozen_damage = du;
+    if( is_weather_frozen() ) {
+        const bool brittle = is_deep_frozen();
+        if( du.type == damage_bash ) {
+            frozen_damage.damage_multiplier *= brittle ? 1.5f : 1.2f;
+        } else if( du.type == damage_cut ) {
+            frozen_damage.damage_multiplier *= brittle ? 0.5f : 0.65f;
+        } else if( du.type->edged ) {
+            frozen_damage.damage_multiplier *= brittle ? 0.65f : 0.8f;
+        }
+        if( du.type == damage_heat ) {
+            weather_body_temperature_c = std::min( 20.0, weather_body_temperature_c + adjusted_damage * 0.15 );
+        }
+    }
+    Creature::deal_damage_handle_type( source, frozen_damage, bp, damage, pain );
 }
 
 int monster::heal( const int delta_hp, bool overheal )
@@ -2608,6 +2628,9 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
 {
     if( is_dead_state() || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return;
+    }
+    if( dam > 0 ) {
+        disturb_hibernation();
     }
     // Ensure we can try to get at what hit us.
     reset_pathfinding_cd();
@@ -3223,7 +3246,8 @@ float monster::stability_roll() const
 
 float monster::get_dodge() const
 {
-    if( has_effect( effect_downed ) || has_flag( json_flag_CANNOT_MOVE ) ) {
+    if( is_weather_frozen() || is_weather_dormant() || has_effect( effect_downed ) ||
+        has_flag( json_flag_CANNOT_MOVE ) ) {
         return 0.0f;
     }
 
@@ -3386,8 +3410,182 @@ void monster::explode()
     hp = INT_MIN + 1;
 }
 
+bool monster::is_weather_frozen() const
+{
+    return get_effect_int( effect_weather_cold ) >= 2;
+}
+
+bool monster::is_deep_frozen() const
+{
+    return get_effect_int( effect_weather_cold ) >= 3;
+}
+
+bool monster::is_weather_dormant() const
+{
+    return has_effect( effect_hibernating ) || get_effect_int( effect_weather_torpor ) >= 2;
+}
+
+double monster::frozen_temperature_c() const
+{
+    return weather_body_temperature_c;
+}
+
+bool monster::wants_winter_shelter() const
+{
+    static const mon_flag_str_id hibernates( "HIBERNATES" );
+    const season_type season = season_of_year( calendar::turn );
+    const tripoint_abs_omt surface( project_to<coords::omt>( pos_abs() ).xy(), 0 );
+    return has_flag( hibernates.id() ) && is_warm() && !in_species( species_ZOMBIE ) &&
+           ( season == AUTUMN || season == WINTER ) &&
+           get_weather().get_area_temperature( surface ) <
+           units::from_celsius( has_effect( effect_hibernating ) ? 10 : 5 );
+}
+
+bool monster::wants_weather_shelter() const
+{
+    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
+    static const mon_flag_str_id coldproof( "COLDPROOF" );
+    if( in_species( species_ZOMBIE ) || is_hallucination() || is_likely_underwater( get_map() ) ||
+        has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() ) ) {
+        return false;
+    }
+    const bool ectotherm = !is_warm() && ( has_flag( cold_blooded.id() ) ||
+                                           has_flag( mon_flag_ARTHROPOD_BLOOD ) );
+    return wants_winter_shelter() ||
+           ( ( has_flag( mon_flag_ANIMAL ) || ectotherm ) &&
+             get_weather().get_area_temperature( project_to<coords::omt>( pos_abs() ) ) <
+             units::from_celsius( ectotherm ? 10 : -20 ) );
+}
+
+bool monster::is_weather_shelter( const tripoint_bub_ms &p ) const
+{
+    map &here = get_map();
+    if( !here.inbounds( p ) ) {
+        return false;
+    }
+    if( !here.is_outside( p ) || here.has_flag( ter_furn_flag::TFLAG_HIDE_PLACE, p ) ||
+        ( has_flag( mon_flag_SMALL_HIDER ) && here.has_flag( ter_furn_flag::TFLAG_SMALL_HIDE, p ) ) ) {
+        return true;
+    }
+    static const mon_flag_str_id hibernates( "HIBERNATES" );
+    if( has_flag( hibernates.id() ) && get_size() >= creature_size::medium &&
+        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
+        for( const tripoint_bub_ms &neighbor : here.points_in_radius( p, 1 ) ) {
+            if( here.inbounds( neighbor ) && here.has_flag( ter_furn_flag::TFLAG_TREE, neighbor ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void monster::disturb_hibernation()
+{
+    if( has_effect( effect_hibernating ) ) {
+        remove_effect( effect_hibernating );
+        add_effect( effect_hibernation_disturbed, 1_hours );
+    }
+}
+
+void monster::initialize_weather_exposure()
+{
+    if( !weather_exposure_initialized ) {
+        last_weather_update = std::min( calendar::start_of_cataclysm, calendar::turn );
+        weather_exposure_initialized = true;
+    }
+    update_weather_exposure( true );
+}
+
+void monster::update_weather_exposure( bool force )
+{
+    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ||
+        last_weather_update > calendar::turn ) {
+        last_weather_update = calendar::turn;
+        weather_exposure_initialized = true;
+    }
+    if( !force && calendar::turn - last_weather_update < 1_minutes ) {
+        return;
+    }
+    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
+    static const mon_flag_str_id coldproof( "COLDPROOF" );
+    map &here = get_map();
+    const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() );
+    const bool undead = !exempt && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh );
+    const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
+                           ( has_flag( cold_blooded.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
+    const bool sheltered = !here.is_outside( pos_bub() );
+    const bool submerged = is_likely_underwater( here );
+    if( !exempt && wants_winter_shelter() && is_weather_shelter( pos_bub() ) &&
+        !has_effect( effect_hibernation_disturbed ) && !has_effect( effect_ridden ) &&
+        !has_effect( effect_harnessed ) ) {
+        if( !has_effect( effect_hibernating ) ) {
+            add_effect( effect_hibernating, 1_turns, true );
+        }
+    } else {
+        remove_effect( effect_hibernating );
+    }
+    if( !undead ) {
+        remove_effect( effect_weather_cold );
+    }
+    if( !ectotherm ) {
+        remove_effect( effect_weather_torpor );
+    }
+    if( !undead && !ectotherm ) {
+        last_weather_update = calendar::turn;
+        return;
+    }
+    const double size_scale = 0.5 + static_cast<int>( get_size() ) * 0.25;
+    const double time_constant = to_seconds<double>( undead ? 2_hours : 30_minutes ) *
+                                 size_scale * ( sheltered ? 4.0 : 1.0 );
+    if( calendar::turn - last_weather_update >= 1_minutes ) {
+        weather_manager &weather = get_weather();
+        const units::temperature local_temperature = weather.get_temperature( pos_bub() );
+        const units::temperature_delta local_modifier = local_temperature -
+                weather.get_area_temperature( project_to<coords::omt>( pos_abs() ) );
+        // Bound catch-up work after long absences to at most 24 weather samples.
+        time_point sample = std::max( last_weather_update, calendar::turn - 48_hours );
+        while( sample < calendar::turn ) {
+            const time_point end = std::min( sample + 2_hours, calendar::turn );
+            const units::temperature ambient = end == calendar::turn || posz() < 0 ||
+                                               weather.forced_temperature ? local_temperature :
+                                               weather.get_historical_temperature( pos_abs(), sample ) + local_modifier;
+            const double temperature = submerged ? std::max( 4.0f, units::to_celsius( ambient ) ) :
+                                       units::to_celsius( ambient );
+            const double retention = std::exp( -to_seconds<double>( end - sample ) / time_constant );
+            weather_body_temperature_c = temperature +
+                                         ( weather_body_temperature_c - temperature ) * retention;
+            sample = end;
+        }
+        last_weather_update = calendar::turn;
+    }
+    if( ectotherm ) {
+        const bool torpid = get_effect_int( effect_weather_torpor ) >= 2;
+        const int stage = weather_body_temperature_c < ( torpid ? 8.0 : 2.0 ) ? 2 :
+                          weather_body_temperature_c < 15.0 ? 1 : 0;
+        if( stage == 0 ) {
+            remove_effect( effect_weather_torpor );
+        } else if( get_effect_int( effect_weather_torpor ) != stage ) {
+            add_effect( effect_weather_torpor, 1_turns, true, stage, true );
+            get_effect( effect_weather_torpor ).set_intensity( stage );
+        }
+        return;
+    }
+    const int stage = weather_body_temperature_c <= -15.0 ? 3 :
+                      weather_body_temperature_c <= -8.0 ? 2 : weather_body_temperature_c < 0.0 ? 1 : 0;
+    if( stage == 0 ) {
+        remove_effect( effect_weather_cold );
+    } else if( get_effect_int( effect_weather_cold ) != stage ) {
+        add_effect( effect_weather_cold, 1_turns, true, stage, true );
+        get_effect( effect_weather_cold ).set_intensity( stage );
+        if( stage >= 2 ) {
+            remove_effect( effect_bleed );
+        }
+    }
+}
+
 void monster::process_turn()
 {
+    update_weather_exposure();
     blocks_left = type->block.count;
 
     map &here = get_map();
@@ -4051,6 +4249,22 @@ void monster::process_one_effect( effect &it, bool is_new )
 void monster::process_effects()
 {
     map &here = get_map();
+    if( get_effect_int( effect_weather_cold ) == 1 ) {
+        mod_speed_bonus( -get_speed_base() / 4 );
+    }
+    if( get_effect_int( effect_weather_torpor ) == 1 ) {
+        mod_speed_bonus( -get_speed_base() / 2 );
+    }
+    if( here.is_outside( pos_bub() ) && !is_likely_underwater( here ) &&
+        ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
+        const weather_manager &weather = get_weather();
+        int penalty = static_cast<int>( weather.weather_id->precip ) * 2 +
+                      std::clamp( ( weather.windspeed - 20 ) / 3, 0, 12 );
+        if( is_warm() && !in_species( species_ZOMBIE ) ) {
+            penalty /= 2;
+        }
+        mod_speed_bonus( -get_speed_base() * penalty / 100 );
+    }
 
     struct lua_effect_tick {
         std::string effect;
@@ -4444,6 +4658,17 @@ bool monster::is_nemesis() const
 
 void monster::init_from_item( item &itm )
 {
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) &&
+        itm.temperature > units::from_kelvin( 0 ) ) {
+        weather_body_temperature_c = units::to_celsius( itm.temperature );
+        weather_exposure_initialized = true;
+        last_weather_update = calendar::turn;
+        const int stage = weather_body_temperature_c <= -15.0 ? 3 :
+                          weather_body_temperature_c <= -8.0 ? 2 : weather_body_temperature_c < 0.0 ? 1 : 0;
+        if( stage > 0 ) {
+            add_effect( effect_weather_cold, 1_turns, true, stage, true );
+        }
+    }
     if( itm.is_corpse() ) {
         set_speed_base( get_speed_base() * 0.8 );
         const int burnt_penalty = itm.burnt;
@@ -4614,12 +4839,23 @@ float monster::get_mountable_weight_ratio() const
 void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const int dist,
                           bool provocative )
 {
-    if( !can_hear() ) {
+    if( is_weather_frozen() || !can_hear() || get_effect_int( effect_weather_torpor ) >= 2 ) {
         return;
     }
 
     const bool goodhearing = has_flag( mon_flag_GOODHEARING );
-    const int volume = goodhearing ? 2 * vol - dist : vol - dist;
+    int volume = goodhearing ? 2 * vol - dist : vol - dist;
+    if( !is_likely_underwater( get_map() ) && get_map().is_outside( pos_bub() ) &&
+        ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
+        const auto &weather = get_weather();
+        volume -= std::max( 0, weather.windspeed - 15 ) / 5;
+    }
+    if( has_effect( effect_hibernating ) ) {
+        if( volume < 30 ) {
+            return;
+        }
+        disturb_hibernation();
+    }
     // Error is based on volume, louder sound = less error
     if( volume <= 0 ) {
         return;
@@ -4748,6 +4984,7 @@ void monster::on_load()
     };
 
     try_upgrade( false );
+    initialize_weather_exposure();
     try_reproduce();
     try_biosignature();
 

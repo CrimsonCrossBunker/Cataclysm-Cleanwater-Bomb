@@ -587,6 +587,9 @@ bool monster::mating_angry() const
 
 void monster::plan()
 {
+    if( is_weather_frozen() || is_weather_dormant() ) {
+        return;
+    }
     CATA_PROFILE_SCOPE();
     monster_plan mon_plan( *this );
 
@@ -986,6 +989,10 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
 void monster::move()
 {
     map &here = get_map();
+    if( is_weather_frozen() || is_weather_dormant() ) {
+        moves = 0;
+        return;
+    }
 
     add_msg_debug( debugmode::DF_MONMOVE, "Monster %s starting monmove::move, remaining moves %d",
                    name(), moves );
@@ -1135,6 +1142,47 @@ void monster::move()
         }
     }
 
+    bool seeking_shelter = false;
+    if( friendly == 0 && current_attitude == MATT_IGNORE && wants_weather_shelter() ) {
+        if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos_bub() ) ) {
+            const tripoint_bub_ms below = pos_bub() + tripoint::below;
+            if( here.inbounds( below ) && here.valid_move( pos_bub(), below, false, true ) &&
+                move_to( below ) ) {
+                return;
+            }
+        }
+        if( !is_weather_shelter( pos_bub() ) ) {
+            if( weather_shelter && ( !here.inbounds( here.get_bub( *weather_shelter ) ) ||
+                                     !can_move_to( here.get_bub( *weather_shelter ) ) ||
+                                     calendar::turn - last_shelter_search >= 10_minutes ) ) {
+                weather_shelter.reset();
+            }
+            if( !weather_shelter && ( last_shelter_search == calendar::before_time_starts ||
+                                      calendar::turn - last_shelter_search >= 10_minutes ) ) {
+                last_shelter_search = calendar::turn;
+                int distance = INT_MAX;
+                for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 12 ) ) {
+                    if( !here.inbounds( p ) ) {
+                        continue;
+                    }
+                    const int candidate_distance = rl_dist( pos_bub(), p ) + ( here.is_outside( p ) ? 12 : 0 );
+                    if( candidate_distance < distance &&
+                        ( is_weather_shelter( p ) || here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, p ) ) &&
+                        can_move_to( p ) && here.clear_path( pos_bub(), p, 12, 1, 100 ) ) {
+                        weather_shelter = here.get_abs( p );
+                        distance = candidate_distance;
+                    }
+                }
+            }
+            if( weather_shelter ) {
+                set_dest( *weather_shelter );
+                seeking_shelter = true;
+            }
+        }
+    } else {
+        weather_shelter.reset();
+    }
+
     if( is_pet_follow() || ( friendly != 0 && has_effect( effect_led_by_leash ) ) ) {
         const int dist = rl_dist( pos_abs(), get_dest() );
         if( ( dist <= 1 || ( dist <= 2 && !has_effect( effect_led_by_leash ) &&
@@ -1145,7 +1193,7 @@ void monster::move()
             stumble_voluntary();
             return;
         }
-    } else if( ( current_attitude == MATT_IGNORE && patrol_route.empty() ) ||
+    } else if( ( current_attitude == MATT_IGNORE && patrol_route.empty() && !seeking_shelter ) ||
                ( ( current_attitude == MATT_FOLLOW ||
                    ( has_flag( mon_flag_KEEP_DISTANCE ) && !( current_attitude == MATT_FLEE ) ) )
                  && rl_dist( pos_abs(), get_dest() ) <= type->tracking_distance ) ) {
@@ -1639,6 +1687,15 @@ tripoint_bub_ms monster::scent_move()
     if( has_flag( mon_flag_KEENNOSE ) ) {
         bestsmell = 1;
         smell_threshold = 400;
+    }
+    if( here.is_outside( pos_bub() ) && !is_likely_underwater( here ) ) {
+        weather_manager &weather = get_weather();
+        const int precipitation = static_cast<int>( weather.weather_id->precip );
+        const int wind = std::max( 0, weather.windspeed );
+        bestsmell += precipitation * 3 + wind / 5;
+        if( weather.get_temperature( pos_bub() ) < units::from_celsius( 0 ) ) {
+            bestsmell *= is_warm() && !in_species( species_ZOMBIE ) ? 2 : 3;
+        }
     }
 
     Character &player_character = get_player_character();

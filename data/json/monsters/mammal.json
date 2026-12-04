@@ -73,7 +73,18 @@
     "vision_night": 20,
     "special_attacks": [ { "type": "bite", "cooldown": 15 } ],
     "fear_triggers": [ "SOUND", "PLAYER_CLOSE" ],
-    "flags": [ "SEES", "SMELLS", "HEARS", "GOODHEARING", "WARM", "FLIES", "ANIMAL", "PATH_AVOID_DANGER", "SMALL_HIDER" ]
+    "flags": [
+      "HIBERNATES",
+      "SEES",
+      "SMELLS",
+      "HEARS",
+      "GOODHEARING",
+      "WARM",
+      "FLIES",
+      "ANIMAL",
+      "PATH_AVOID_DANGER",
+      "SMALL_HIDER"
+    ]
   },
   {
     "id": "mon_bear_cub",
@@ -135,7 +146,19 @@
     "//": "220 days gestation period, the mother and cubs remain together for 16-17 months.",
     "baby_flags": [ "SPRING" ],
     "special_attacks": [ [ "EAT_FOOD", 20 ], { "type": "bite", "cooldown": 15, "infection_chance": 44 }, [ "BROWSE", 40 ] ],
-    "flags": [ "SEES", "HEARS", "SMELLS", "ANIMAL", "PATH_AVOID_DANGER", "WARM", "BASHES", "PUSH_MON", "CORNERED_FIGHTER", "EATS" ],
+    "flags": [
+      "HIBERNATES",
+      "SEES",
+      "HEARS",
+      "SMELLS",
+      "ANIMAL",
+      "PATH_AVOID_DANGER",
+      "WARM",
+      "BASHES",
+      "PUSH_MON",
+      "CORNERED_FIGHTER",
+      "EATS"
+    ],
     "armor": { "bash": 12, "cut": 12, "bullet": 4, "electric": 1 }
   },
   {
@@ -712,7 +735,16 @@
     "dissect": "dissect_mouse_sample_single",
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology" ],
     "fear_triggers": [ "SOUND", "PLAYER_CLOSE" ],
-    "flags": [ "SEES", "SMELLS", "HEARS", "WARM", "ANIMAL", "PATH_AVOID_DANGER", "SMALL_HIDER" ]
+    "flags": [
+      "HIBERNATES",
+      "SEES",
+      "SMELLS",
+      "HEARS",
+      "WARM",
+      "ANIMAL",
+      "PATH_AVOID_DANGER",
+      "SMALL_HIDER"
+    ]
   },
   {
     "id": "mon_cougar",
@@ -1659,7 +1691,18 @@
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology" ],
     "special_attacks": [ [ "GRAZE", 100 ] ],
     "fear_triggers": [ "SOUND", "PLAYER_CLOSE" ],
-    "flags": [ "SEES", "HEARS", "GOODHEARING", "SMELLS", "ANIMAL", "PATH_AVOID_DANGER", "WARM", "EATS", "SMALL_HIDER" ]
+    "flags": [
+      "HIBERNATES",
+      "SEES",
+      "HEARS",
+      "GOODHEARING",
+      "SMELLS",
+      "ANIMAL",
+      "PATH_AVOID_DANGER",
+      "WARM",
+      "EATS",
+      "SMALL_HIDER"
+    ]
   },
   {
     "id": "mon_hare",

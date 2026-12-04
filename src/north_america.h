@@ -37,6 +37,7 @@ regional_climate::coordinates location( point_abs_ms position );
 point_abs_ms position_at( regional_climate::coordinates location );
 // Empty outside the covered land. Coordinates use the same projection as the terrain atlas.
 std::string_view jurisdiction_at( point_abs_ms position );
+std::string jurisdiction_name_at( point_abs_ms position );
 overmap_special_id regional_house_for( std::string_view jurisdiction );
 std::string chart_discovery_key( std::string_view jurisdiction );
 // New ambient spawns only. Existing monsters and mission targets keep their saved types.

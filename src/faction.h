@@ -185,6 +185,7 @@ class faction_template
 class faction : public faction_template
 {
     public:
+        std::string get_name() const;
         faction() = default;
         explicit faction( const faction_template &templ );
 

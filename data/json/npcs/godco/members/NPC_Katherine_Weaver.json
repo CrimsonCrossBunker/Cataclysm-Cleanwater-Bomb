@@ -278,7 +278,7 @@
   {
     "type": "talk_topic",
     "id": "TALK_GODCO_Katherine_Community",
-    "dynamic_line": "I've been a member of the New England Church Community for a quarter of a century, took part in each and every sermon and gathering they held even while I was carrying my boy Jeremiah.  Not to mention the countless times we visited those filthy homeless shelters and prisons filled with sinners.  I even met the Founder himself.  I can confidently say I'm more worthy to be here than those impostors who leech on us at this camp.",
+    "dynamic_line": "I've been a member of the Church Community for a quarter of a century, took part in each and every sermon and gathering they held even while I was carrying my boy Jeremiah.  Not to mention the countless times we visited those filthy homeless shelters and prisons filled with sinners.  I even met the Founder himself.  I can confidently say I'm more worthy to be here than those impostors who leech on us at this camp.",
     "responses": [
       { "text": "The Founder?", "topic": "TALK_GODCO_Katherine_Founder" },
       { "text": "Tell me about your family.", "topic": "TALK_GODCO_Katherine_Family" },

@@ -139,7 +139,7 @@
     "type": "talk_topic",
     "id": "TALK_GODCO_Gemma_Firstmeet",
     "dynamic_line": {
-      "gendered_line": "It's nice to meet you too, survivor.  It's a tragedy what's become of the New England Church Community, perhaps it'll flourish again someday.",
+      "gendered_line": "It's nice to meet you too, survivor.  It's a tragedy what's become of the Church Community, perhaps it'll flourish again someday.",
       "relevant_genders": [ "u" ]
     },
     "responses": [ { "text": "<end_talking_leave>  Nice meeting you.", "topic": "TALK_DONE" } ]

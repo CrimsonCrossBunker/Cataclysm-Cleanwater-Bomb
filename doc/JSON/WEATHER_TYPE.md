@@ -91,3 +91,18 @@ Each weather type is a type of weather that occurs, and what causes it. The only
     ]
   }
 ]
+
+
+## Monster exposure
+
+Weather visibility still uses the outdoor transparency map's `sight_penalty`;
+sound delivery still applies `sound_attn`. Monster hearing additionally loses
+signal in strong outdoor wind. Outdoor zombies and wildlife move more slowly
+in precipitation and strong wind; warm living animals receive half that
+movement penalty. Rain and wind raise the scent threshold, and freezing
+conditions further reduce scent tracking. Shelter and submersion suppress
+these additional outdoor penalties.
+
+Cold exposure, zombie freezing, living-animal torpor and winter shelter rules
+are described in [MONSTERS.md](MONSTERS.md#weather-exposure-and-winter-dormancy).
+NPC weather physiology is outside these monster rules.

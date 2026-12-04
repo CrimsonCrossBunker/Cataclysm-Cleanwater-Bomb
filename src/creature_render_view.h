@@ -35,6 +35,7 @@ entity_render_view capture_monster_overlay_view( const monster &mon );
 // same rider/body/effect/icon order as the legacy draw path.
 struct creature_render_view {
     std::string body;
+    std::string variant;
     std::string species;
     std::string ridden_body;
     std::optional<entity_render_view> rider;

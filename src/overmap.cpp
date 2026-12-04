@@ -2549,12 +2549,16 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             const bool highway = on_highway( p );
             const bool controlled_corridor = highway && ( tile.lanes >= 4 ||
                                              tile.mapped_wide_connections != 0 );
+            const bool underpass = viaduct_underpass( p );
+            const std::size_t mapped_links = underpass ? tile.mapped_narrow_connections :
+                                             tile.mapped_connections;
             std::size_t links = 0;
             for( const auto direction : om_direction::all ) {
-                if( mapped && om_lines::has_segment( tile.mapped_connections, direction ) &&
-                    ( om_lines::has_segment( tile.mapped_wide_connections, direction ) ||
+                if( mapped && om_lines::has_segment( mapped_links, direction ) &&
+                    ( underpass || om_lines::has_segment( tile.mapped_wide_connections, direction ) ||
                       ( !controlled_corridor &&
-                        !on_highway( p + om_direction::displace( direction ) ) ) ) ) {
+                        ( !on_highway( p + om_direction::displace( direction ) ) ||
+                          viaduct_underpass( p + om_direction::displace( direction ) ) ) ) ) ) {
                     links = om_lines::set_segment( links, direction );
                 }
             }
@@ -2574,7 +2578,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 }
                 ter_set( p + tripoint::above, ns || ew ? oter_type_bridge_road->get_rotated( axis ) :
                          oter_type_atlas_raised_bridge_deck->get_linear( links ) );
-            } else if( links || can_build_street( p ) ) {
+            } else if( links || can_build_street( p ) || viaduct_underpass( p ) ) {
                 std::optional<om_direction::type> bridge_direction;
                 for( const auto direction : om_direction::all ) {
                     if( om_lines::has_segment( links, direction ) &&
@@ -2596,9 +2600,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     const bool arterial_arm = om_lines::has_segment( tile.arterial_connections, direction );
                     if( !generate_city_streets ||
                         ( highway && !arterial_arm && !viaduct_underpass( p ) ) ||
-                        !om_lines::has_segment( tile.connections, direction ) ||
+                        !om_lines::has_segment( tile.street_connections, direction ) ||
                         om_lines::has_segment( links, direction ) ||
-                        om_lines::has_segment( tile.mapped_connections, direction ) ) {
+                        ( !underpass && om_lines::has_segment( tile.mapped_connections, direction ) ) ) {
                         continue;
                     }
                     const tripoint_om_omt next = p + om_direction::displace( direction );
@@ -2617,7 +2621,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     }
                     bool land = false;
                     if( inbounds( next ) ) {
-                        land = can_build_street( next ) ||
+                        land = can_build_street( next ) || viaduct_underpass( next ) ||
                                ( atlas_water_at( next ) && arterial_arm );
                     } else {
                         land = !atlas_water_at( next ) || arterial_arm;
@@ -2742,7 +2746,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     } else {
                         const std::size_t links = om_lines::set_segment(
                                                       om_lines::set_segment( 0, forward ), om_direction::opposite( forward ) );
-                        ter_set( position, oter_type_bridge->get_rotated( forward ) );
+                        if( !bridge.elevated_underpass ||
+                            ter( position )->get_type_id() != oter_type_road ) {
+                            ter_set( position, oter_type_bridge->get_rotated( forward ) );
+                        }
                         ter_set( position + tripoint::above, oter_type_atlas_raised_bridge_deck->get_linear( links ) );
                     }
                     continue;

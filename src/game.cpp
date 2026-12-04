@@ -6,6 +6,7 @@
 #include "item_disposition.h"
 #include "character_action_guard.h"
 #include "item_uid.h"
+#include "monster_uid.h"
 #include "vehicle_uid.h"
 #include "render_backend.h"
 #include "mp_world_session.h"
@@ -7762,6 +7763,14 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const int factorD = u.max_quality( qual_CUT_FINE, pickup_range );
     const std::string no_knife_msg = _( "You don't have a butchering tool." );
     const std::string no_corpse_msg = _( "There are no corpses here to butcher." );
+    std::vector<std::pair<std::int64_t, std::string>> frozen_targets;
+    for( const monster &mon : all_monsters() ) {
+        if( mon.is_weather_frozen() && !mon.is_dead() && mon.posz() == u.posz() &&
+            rl_dist( mon.pos_bub(), u.pos_bub() ) <= 1 && u.sees( here, mon ) &&
+            here.clear_path( u.pos_bub(), mon.pos_bub(), 1, 1, 100 ) ) {
+            frozen_targets.emplace_back( mon.uid().get_value(), mon.name() );
+        }
+    }
 
     //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
@@ -7829,7 +7838,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         corpses.clear();
     }
 
-    if( corpses.empty() && disassembles.empty() && salvageables.empty() ) {
+    if( corpses.empty() && disassembles.empty() && salvageables.empty() && frozen_targets.empty() ) {
         if( factor > INT_MIN || factorD > INT_MIN ) {
             add_msg( m_info, no_corpse_msg );
         } else {
@@ -7861,7 +7870,8 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const int MULTIBUTCHER = MAX_ITEM + 2;
     const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
     const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
-    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 5;
+    const int SHATTER_FROZEN = MAX_ITEM + 5;
+    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 6;
     // What are we butchering (i.e.. which vector to pick indices from)
     enum {
         BUTCHER_CORPSE,
@@ -7877,9 +7887,21 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const auto salvage_stacks = generate_butcher_stack_display( salvageables );
     // Always ask before cutting up/disassembly, but not before butchery
     size_t ret = 0;
-    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ) {
+    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ||
+        !frozen_targets.empty() ) {
         uilist kmenu;
         kmenu.text = _( "Choose corpse to butcher / item to disassemble" );
+        if( std::any_of( corpses.begin(), corpses.end(), []( const auto & corpse ) {
+        return corpse->has_flag( flag_id( "FROZEN" ) );
+        } ) ) {
+            kmenu.text += "\n";
+            kmenu.text +=
+                _( "Frozen corpses need a metal saw and take longer to cut apart.  Thaw them before bleeding, field dressing, skinning or dissection." );
+        }
+        if( !frozen_targets.empty() ) {
+            kmenu.addentry( SHATTER_FROZEN, shatter_frozen_activity_actor::has_tool( u ), 'f',
+                            _( "Smash a nearby frozen creature (wield an ice axe, pickaxe or heavy bludgeon)" ) );
+        }
 
         size_t i = 0;
         // Add corpses, disassembleables, and salvagables to the UI
@@ -7941,6 +7963,18 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
 
         ret = static_cast<size_t>( kmenu.ret );
+        if( ret == static_cast<size_t>( SHATTER_FROZEN ) ) {
+            uilist targets;
+            targets.text = _( "Smash which frozen creature?" );
+            for( std::size_t index = 0; index < frozen_targets.size(); ++index ) {
+                targets.addentry( index, true, MENU_AUTOASSIGN, frozen_targets[index].second );
+            }
+            targets.query();
+            if( targets.ret >= 0 && static_cast<std::size_t>( targets.ret ) < frozen_targets.size() ) {
+                u.assign_activity( shatter_frozen_activity_actor( frozen_targets[targets.ret].first ) );
+            }
+            return;
+        }
         if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
             ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
             butcher_select = BUTCHER_OTHER;

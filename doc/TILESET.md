@@ -944,3 +944,20 @@ It takes a single mandatory argument, which is the path to the tileset directory
 decompose.py creates a sufficient directory hierarchy and file names for a tileset to be compositing, but it is machine-generated and will be badly organized.  New compositing tilesets should use more sensible file names and a better organization.
 
 It shouldn't be necessary to run decompose.py very often.  Legacy tilesets should only need to be converted to composite tilesets one time.
+
+
+## Frozen monster variants
+
+A weather-frozen flesh zombie requests the existing tile variant named
+`frozen`. For example, supply a `mon_zombie_var_frozen` tile to replace
+`mon_zombie` while it is frozen. Mounted monster sprites can similarly provide
+`rid_<monster_id>_var_frozen`.
+
+```json
+{ "id": "mon_zombie_var_frozen", "fg": 1234 }
+```
+
+Use an actual sprite index from your tileset in place of `1234`. The ordinary
+variant lookup and `looks_like` fallback remain in effect: an omitted frozen
+variant uses the normal monster tile. No duplicate base sprites are required.
+Living-animal hibernation and cold torpor do not request the frozen variant.

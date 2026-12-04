@@ -3282,6 +3282,14 @@ void monster::load( const JsonObject &data, const tripoint_abs_sm &submap_loc )
 
 void monster::load( const JsonObject &data )
 {
+    data.read( "weather_body_temperature_c", weather_body_temperature_c );
+    data.read( "weather_exposure_initialized", weather_exposure_initialized );
+    data.read( "last_weather_update", last_weather_update );
+    if( !weather_exposure_initialized ) {
+        // Older ambient spawns may have never caught up with world weather.
+        last_weather_update = std::min( calendar::start_of_cataclysm, calendar::turn );
+        weather_exposure_initialized = true;
+    }
     Creature::load( data );
 
     int64_t loaded_uid = 0;
@@ -3494,6 +3502,9 @@ void monster::serialize( JsonOut &json ) const
 
 void monster::store( JsonOut &json ) const
 {
+    json.member( "weather_body_temperature_c", weather_body_temperature_c );
+    json.member( "weather_exposure_initialized", weather_exposure_initialized );
+    json.member( "last_weather_update", last_weather_update );
     Creature::store( json );
     json.member( "uid", uid_ );
     json.member( "typeid", type->id );
