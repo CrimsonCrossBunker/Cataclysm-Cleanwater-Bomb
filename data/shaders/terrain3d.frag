@@ -205,6 +205,9 @@ scene_light_sample sample_scene_light()
 
 float cloud_sun_visibility()
 {
+    if( atmosphere_wind.z <= 0.001 ) {
+        return 1.0;
+    }
     if( atmosphere_sun.z <= 0.05 || atmosphere_sun.w <= 0.05 ) {
         return 1.0;
     }

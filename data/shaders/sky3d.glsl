@@ -36,7 +36,7 @@ vec3 sky3d_radiance( vec3 ray, vec3 eye_position, vec3 sun_direction, float dayl
         col += sun_emission;
     }
 
-    if( ray.z > 0.02 ) {
+    if( ray.z > 0.02 && cloudiness > 0.001 ) {
         float horizon_fade = smoothstep( 0.02, 0.12, ray.z );
         float high_height = cloud_height * 1.85;
         if( high_height > eye_position.z ) {

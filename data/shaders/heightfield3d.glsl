@@ -11,8 +11,12 @@ float terrain_raw_height_at( vec2 world_xy )
     ivec2 size = textureSize( height_tex, 0 );
     vec2 clamped = clamp( p, vec2( 0.0 ), vec2( size - 1 ) );
     ivec2 base = ivec2( floor( clamped ) );
-    ivec2 next = min( base + ivec2( 1 ), size - 1 );
     vec2 f = clamped - floor( clamped );
+    // Grid vertices and their four normal taps land exactly on height texels.
+    if( f.x == 0.0 && f.y == 0.0 ) {
+        return texelFetch( height_tex, base, 0 ).r;
+    }
+    ivec2 next = min( base + ivec2( 1 ), size - 1 );
     float top = mix( texelFetch( height_tex, base, 0 ).r,
                      texelFetch( height_tex, ivec2( next.x, base.y ), 0 ).r, f.x );
     float bottom = mix( texelFetch( height_tex, ivec2( base.x, next.y ), 0 ).r,

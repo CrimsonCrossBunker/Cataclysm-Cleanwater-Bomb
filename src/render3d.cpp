@@ -196,6 +196,27 @@ struct terrain_grid_bucket {
     SDL_Texture *atlas = nullptr;
     std::vector<Uint32> indices;
 };
+
+constexpr uint64_t TERRAIN_GRID_HASH_BASIS = 14695981039346656037ull;
+constexpr uint64_t TERRAIN_GRID_HASH_PRIME = 1099511628211ull;
+
+uint64_t terrain_grid_hash_u32( uint64_t hash, const uint32_t value )
+{
+    for( int byte = 0; byte < 4; ++byte ) {
+        hash ^= ( value >> ( byte * 8 ) ) & 0xffu;
+        hash *= TERRAIN_GRID_HASH_PRIME;
+    }
+    return hash;
+}
+
+uint64_t terrain_grid_hash_float( uint64_t hash, const float value )
+{
+    uint32_t bits = 0;
+    static_assert( sizeof( bits ) == sizeof( value ), "terrain grid hashes float bit patterns" );
+    std::memcpy( &bits, &value, sizeof( bits ) );
+    return terrain_grid_hash_u32( hash, bits );
+}
+
 struct terrain_grid_gather {
     std::vector<float> materials;
     std::vector<terrain_grid_bucket> buckets;
@@ -209,12 +230,25 @@ struct terrain_grid_gather {
     int max_y = -1;
     uint64_t tiles = 0;
     uint32_t serial = 0;
+    uint64_t hash = TERRAIN_GRID_HASH_BASIS;
+    uint64_t previous_hash = TERRAIN_GRID_HASH_BASIS;
 
     bool empty() const {
         return tiles == 0;
     }
-    void clear() {
+    void finish() {
+        if( hash == previous_hash ) {
+            return;
+        }
+        previous_hash = hash;
         ++serial;
+        for( const Uint32 cell : cells ) {
+            materials[static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS + 15] =
+                static_cast<float>( serial );
+        }
+    }
+    void clear() {
+        hash = TERRAIN_GRID_HASH_BASIS;
         materials.resize( TERRAIN_HEIGHT_SAMPLE_COUNT * TERRAIN_GRID_MATERIAL_FLOATS );
         // Only invalidate metadata written last frame. Most of this large table
         // is sparse, and stale occupancy must not create phantom cliff faces.
@@ -261,6 +295,7 @@ struct distant_terrain_snapshot {
 // float3 pos + float3 scale + float2 uv0 + float2 uv1 + float4 color + float flags + float pad
 // + float4 emission + float logical (undeformed) Z.
 constexpr int INSTANCE_STRIDE = 84;
+uint64_t g_water_instances = 0;
 
 constexpr float LEVEL_HEIGHT = 2.6f;
 constexpr int SHADOW_MAP_SIZE = 2048;
@@ -272,6 +307,21 @@ constexpr size_t LIGHT_LAYER_BYTES = static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_
 constexpr int WEATHER_MASK_LAYERS = 7;
 constexpr int WEATHER_MASK_HEIGHT = MAPSIZE_Y * WEATHER_MASK_LAYERS;
 constexpr size_t WEATHER_MASK_BYTES = static_cast<size_t>( MAPSIZE_X ) * WEATHER_MASK_HEIGHT;
+
+std::vector<smooth_lighting::lightmap_texel> g_light_pixels;
+std::array<uint64_t, OVERMAP_LAYERS> g_light_generations{};
+bool g_light_tint = true;
+float g_light_vision_threshold = -1.0f;
+
+struct weather_mask_state {
+    std::vector<uint8_t> pixels;
+    int center_z = 0;
+    uint64_t revision = 0;
+    std::array<Uint64, WEATHER_MASK_LAYERS> refreshed{};
+    int next_layer = 0;
+};
+weather_mask_state g_weather_mask;
+
 constexpr int RAIN_PARTICLE_COUNT = 1800;
 constexpr int SNOW_PARTICLE_COUNT = 700;
 constexpr float FLOOR_THICK = 0.1f;
@@ -785,11 +835,11 @@ struct frame_slot {
     size_t terrain_grid_ib_size = 0;
     SDL_GPUTransferBuffer *terrain_grid_index_tb = nullptr;
     size_t terrain_grid_index_tb_size = 0;
+    uint64_t terrain_grid_hash = 0;
+    uint32_t terrain_grid_serial = 0;
     SDL_GPUTexture *weather_mask_tex = nullptr;
     SDL_GPUTransferBuffer *weather_mask_tb = nullptr;
-    int weather_mask_center_z = 0;
-    Uint64 weather_mask_updated = 0;
-    bool weather_mask_valid = false;
+    uint64_t weather_mask_revision = 0;
     std::array<uint64_t, OVERMAP_LAYERS> light_generations{};
     bool light_tint = true;
     float light_vision_threshold = -1.0f;
@@ -1395,6 +1445,10 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         ( has_indices && ( !slot.terrain_grid_ib || !slot.terrain_grid_index_tb ) ) ) {
         return false;
     }
+    if( slot.terrain_grid_hash == g_terrain_grid.hash &&
+        slot.terrain_grid_serial == g_terrain_grid.serial ) {
+        return true;
+    }
 
     auto *material = static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
                                          slot.terrain_grid_material_tb, false ) );
@@ -1458,6 +1512,8 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
     if( has_indices ) {
         SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
     }
+    slot.terrain_grid_hash = g_terrain_grid.hash;
+    slot.terrain_grid_serial = g_terrain_grid.serial;
     g_profile.grid_upload_bytes += index_bytes +
                                    static_cast<size_t>( width ) * height * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
     return true;
@@ -1683,7 +1739,9 @@ void context::teardown()
                 SDL_ReleaseGPUTransferBuffer( device, slot.weather_mask_tb );
                 slot.weather_mask_tb = nullptr;
             }
-            slot.weather_mask_valid = false;
+            slot.terrain_grid_hash = 0;
+            slot.terrain_grid_serial = 0;
+            slot.weather_mask_revision = 0;
             slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
             if( slot.instance_tb ) {
                 SDL_ReleaseGPUTransferBuffer( device, slot.instance_tb );
@@ -1950,7 +2008,9 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
             SDL_ReleaseGPUTransferBuffer( g_ctx.device, slot.weather_mask_tb );
             slot.weather_mask_tb = nullptr;
         }
-        slot.weather_mask_valid = false;
+        slot.terrain_grid_hash = 0;
+        slot.terrain_grid_serial = 0;
+        slot.weather_mask_revision = 0;
         slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
     }
 
@@ -2041,7 +2101,7 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
         weather_ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         weather_ti.size = static_cast<Uint32>( WEATHER_MASK_BYTES );
         slot.weather_mask_tb = SDL_CreateGPUTransferBuffer( g_ctx.device, &weather_ti );
-        slot.weather_mask_valid = false;
+        slot.weather_mask_revision = 0;
         if( !slot.weather_mask_tex || !slot.weather_mask_tb ) {
             write_status( "weather roof mask unavailable; precipitation disabled" );
         }
@@ -2117,6 +2177,17 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         slot.light_tint = tint;
         slot.light_vision_threshold = vision_threshold;
     }
+    constexpr size_t layer_texels = static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_Y;
+    const size_t texture_texels = layer_texels * OVERMAP_LAYERS;
+    if( g_light_pixels.size() != texture_texels ) {
+        g_light_pixels.resize( texture_texels );
+        g_light_generations.fill( std::numeric_limits<uint64_t>::max() );
+    }
+    if( g_light_tint != tint || g_light_vision_threshold != vision_threshold ) {
+        g_light_generations.fill( std::numeric_limits<uint64_t>::max() );
+        g_light_tint = tint;
+        g_light_vision_threshold = vision_threshold;
+    }
     bool any_update = false;
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
         const level_cache &cache = here.get_cache_ref( z );
@@ -2135,7 +2206,6 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.light_tb );
         return false;
     }
-    std::vector<smooth_lighting::lightmap_texel> pixels( static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_Y );
     const std::array<float, 3> white{ 1.0f, 1.0f, 1.0f };
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
         const int layer = z + OVERMAP_DEPTH;
@@ -2143,37 +2213,41 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         if( slot.light_generations[layer] == cache.lightmap_generation ) {
             continue;
         }
-        for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            for( int x = 0; x < MAPSIZE_X; ++x ) {
-                std::array<float, 3> hue = tint && cache.has_colored_lights
-                                           ? smooth_lighting::illumination_hue( cache.light_color_cache[x][y],
-                                                   cache.lm[x][y].max() )
-                                           : white;
-                const float scalar_light = cache.lm[x][y].max();
-                // The light map already contains smooth source falloff.  Upload
-                // that energy instead of forcing every texel to full brightness;
-                // visibility and map memory remain independent display gates.
-                const float light = smooth_lighting::light_above_threshold(
-                                        scalar_light, vision_threshold );
-                if( tint && hue == white && cache.natural_light_level_cache < LIGHT_AMBIENT_LIT ) {
-                    // Uncolored artificial sources get a restrained tungsten
-                    // warmth.  Natural night fill stays cool, and explicitly
-                    // colored lights keep their authored hue.
-                    const float natural = cache.outside_cache[x][y]
-                                          ? cache.natural_light_level_cache : LIGHT_AMBIENT_LOW;
-                    const float artificial = std::max( 0.0f, scalar_light - natural );
-                    const float warmth = std::clamp( 1.6f * artificial / LIGHT_AMBIENT_LIT,
-                                                     0.0f, 1.0f );
-                    hue[1] = 1.0f - 0.20f * warmth;
-                    hue[2] = 1.0f - 0.38f * warmth;
+        smooth_lighting::lightmap_texel *pixels = g_light_pixels.data() + layer * layer_texels;
+        if( g_light_generations[layer] != cache.lightmap_generation ) {
+            for( int y = 0; y < MAPSIZE_Y; ++y ) {
+                for( int x = 0; x < MAPSIZE_X; ++x ) {
+                    std::array<float, 3> hue = tint && cache.has_colored_lights
+                                               ? smooth_lighting::illumination_hue( cache.light_color_cache[x][y],
+                                                       cache.lm[x][y].max() )
+                                               : white;
+                    const float scalar_light = cache.lm[x][y].max();
+                    // The light map already contains smooth source falloff.  Upload
+                    // that energy instead of forcing every texel to full brightness;
+                    // visibility and map memory remain independent display gates.
+                    const float light = smooth_lighting::light_above_threshold(
+                                            scalar_light, vision_threshold );
+                    if( tint && hue == white && cache.natural_light_level_cache < LIGHT_AMBIENT_LIT ) {
+                        // Uncolored artificial sources get a restrained tungsten
+                        // warmth.  Natural night fill stays cool, and explicitly
+                        // colored lights keep their authored hue.
+                        const float natural = cache.outside_cache[x][y]
+                                              ? cache.natural_light_level_cache : LIGHT_AMBIENT_LOW;
+                        const float artificial = std::max( 0.0f, scalar_light - natural );
+                        const float warmth = std::clamp( 1.6f * artificial / LIGHT_AMBIENT_LIT,
+                                                         0.0f, 1.0f );
+                        hue[1] = 1.0f - 0.20f * warmth;
+                        hue[2] = 1.0f - 0.38f * warmth;
+                    }
+                    const bool barrier = cache.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID;
+                    pixels[x + y * MAPSIZE_X] = smooth_lighting::encode_light_texel( { light, true }, hue,
+                                                barrier );
                 }
-                const bool barrier = cache.transparency_cache[x][y] <= LIGHT_TRANSPARENCY_SOLID;
-                pixels[x + y * MAPSIZE_X] = smooth_lighting::encode_light_texel( { light, true }, hue,
-                                            barrier );
             }
+            g_light_generations[layer] = cache.lightmap_generation;
         }
         const size_t offset = static_cast<size_t>( layer ) * LIGHT_LAYER_BYTES;
-        std::memcpy( mapped + offset, pixels.data(), LIGHT_LAYER_BYTES );
+        std::memcpy( mapped + offset, pixels, LIGHT_LAYER_BYTES );
         SDL_GPUTextureTransferInfo src{};
         src.transfer_buffer = slot.light_tb;
         src.offset = static_cast<Uint32>( offset );
@@ -2193,14 +2267,53 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
     return true;
 }
 
+void rebuild_weather_mask_layer( map &here, const int center_z, const int layer )
+{
+    const int z = center_z + layer - WEATHER_MASK_LAYERS / 2;
+    uint8_t *out = g_weather_mask.pixels.data() + layer * MAPSIZE_X * MAPSIZE_Y;
+    for( int y = 0; y < MAPSIZE_Y; ++y ) {
+        for( int x = 0; x < MAPSIZE_X; ++x ) {
+            const tripoint_bub_ms p( x, y, z );
+            const bool exposed = here.inbounds( p ) && !here.is_roofed( p );
+            out[y * MAPSIZE_X + x] = exposed ? 255 : 0;
+        }
+    }
+}
+
+void refresh_weather_mask( map &here, const int center_z, const Uint64 now_ticks )
+{
+    const bool rebuild_all = g_weather_mask.pixels.empty() ||
+                             g_weather_mask.center_z != center_z;
+    if( rebuild_all ) {
+        g_weather_mask.pixels.resize( WEATHER_MASK_BYTES );
+        for( int layer = 0; layer < WEATHER_MASK_LAYERS; ++layer ) {
+            rebuild_weather_mask_layer( here, center_z, layer );
+        }
+        g_weather_mask.center_z = center_z;
+        g_weather_mask.refreshed.fill( now_ticks );
+        g_weather_mask.next_layer = 0;
+        ++g_weather_mask.revision;
+        return;
+    }
+
+    const int layer = g_weather_mask.next_layer;
+    g_weather_mask.next_layer = ( layer + 1 ) % WEATHER_MASK_LAYERS;
+    if( now_ticks - g_weather_mask.refreshed[layer] < 250 ) {
+        return;
+    }
+    rebuild_weather_mask_layer( here, center_z, layer );
+    g_weather_mask.refreshed[layer] = now_ticks;
+    ++g_weather_mask.revision;
+}
+
 bool upload_weather_mask( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here,
                           const int center_z, const Uint64 now_ticks )
 {
     if( !slot.weather_mask_tex || !slot.weather_mask_tb ) {
         return false;
     }
-    if( slot.weather_mask_valid && slot.weather_mask_center_z == center_z &&
-        now_ticks - slot.weather_mask_updated < 250 ) {
+    refresh_weather_mask( here, center_z, now_ticks );
+    if( slot.weather_mask_revision == g_weather_mask.revision ) {
         return true;
     }
     auto *mapped = static_cast<uint8_t *>( SDL_MapGPUTransferBuffer( g_ctx.device,
@@ -2208,16 +2321,7 @@ bool upload_weather_mask( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here
     if( !mapped ) {
         return false;
     }
-    for( int layer = 0; layer < WEATHER_MASK_LAYERS; ++layer ) {
-        const int z = center_z + layer - WEATHER_MASK_LAYERS / 2;
-        for( int y = 0; y < MAPSIZE_Y; ++y ) {
-            for( int x = 0; x < MAPSIZE_X; ++x ) {
-                const tripoint_bub_ms p( x, y, z );
-                const bool exposed = here.inbounds( p ) && !here.is_roofed( p );
-                mapped[layer * MAPSIZE_X * MAPSIZE_Y + y * MAPSIZE_X + x] = exposed ? 255 : 0;
-            }
-        }
-    }
+    std::memcpy( mapped, g_weather_mask.pixels.data(), WEATHER_MASK_BYTES );
 
     SDL_GPUTextureTransferInfo src{};
     src.transfer_buffer = slot.weather_mask_tb;
@@ -2236,9 +2340,7 @@ bool upload_weather_mask( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here
     SDL_UploadToGPUTexture( copy, &src, &region, false );
     SDL_EndGPUCopyPass( copy );
     SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.weather_mask_tb );
-    slot.weather_mask_center_z = center_z;
-    slot.weather_mask_updated = now_ticks;
-    slot.weather_mask_valid = true;
+    slot.weather_mask_revision = g_weather_mask.revision;
     return true;
 }
 
@@ -3571,6 +3673,9 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
         return;
     }
+    if( water ) {
+        ++g_water_instances;
+    }
     const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
     const size_t material = static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
     float *out = g_terrain_grid.materials.data() + material;
@@ -3590,12 +3695,33 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     out[11] = emission[2];
     register_grid_ground_height( dx, dy, grade, water_depth );
 
+    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, cell );
+    const uint64_t atlas = reinterpret_cast<uintptr_t>( spr.atlas );
+    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
+                          static_cast<uint32_t>( atlas ) );
+    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
+                          static_cast<uint32_t>( atlas >> 32 ) );
+    // The content serial is derived after gathering; it must not make identical
+    // frames look different. Remaining active material channels affect sampling.
+    for( int i = 0; i <= 16; ++i ) {
+        if( i != 15 ) {
+            g_terrain_grid.hash = terrain_grid_hash_float( g_terrain_grid.hash, out[i] );
+        }
+    }
+
     const Uint32 v00 = cell * 4;
     const Uint32 v10 = v00 + 1;
     const Uint32 v11 = v00 + 2;
     const Uint32 v01 = v00 + 3;
     std::vector<Uint32> &indices = terrain_grid_bucket_for( spr.atlas );
-    indices.insert( indices.end(), { v00, v10, v11, v00, v11, v01 } );
+    const size_t first = indices.size();
+    indices.resize( first + 6 );
+    indices[first] = v00;
+    indices[first + 1] = v10;
+    indices[first + 2] = v11;
+    indices[first + 3] = v00;
+    indices[first + 4] = v11;
+    indices[first + 5] = v01;
     g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
     g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
     g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
@@ -3690,6 +3816,7 @@ void build_terrain_cliffs()
                 continue;
             }
             const Uint32 side = side_base + ( cell * 4 + static_cast<Uint32>( dir ) ) * 4;
+            g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, side );
             g_terrain_grid.cliff_indices.insert( g_terrain_grid.cliff_indices.end(),
             { side, side + 1, side + 2, side, side + 2, side + 3 } );
         }
@@ -3783,6 +3910,9 @@ void push_instance( instance_sink out, const float dx, const float dy,
                     const std::array<float, 4> &emission = {}, const bool water = false,
                     const bool shadow_only = false )
 {
+    if( water ) {
+        ++g_water_instances;
+    }
     out.data[0] = dx;
     out.data[1] = dy;
     out.data[2] = z;
@@ -3847,6 +3977,7 @@ void mark_water_surface( std::vector<float> &out )
     constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
     if( out.size() >= stride ) {
         out[out.size() - stride + 14] += static_cast<float>( WATER_FLAG );
+        ++g_water_instances;
     }
 }
 
@@ -4396,6 +4527,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 {
     map &here = get_map();
     g_shadow_only_gather = false;
+    g_water_instances = 0;
     g_terrain_grid.clear();
     sprite_lookup_3d cliff_layers;
     lookup_sprite_layers_3d( tiles, "t_soil", TILE_CATEGORY::TERRAIN, center,
@@ -8259,6 +8391,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     grid_segments.clear();
     grid_indices.clear();
     build_terrain_cliffs();
+    g_terrain_grid.finish();
     for( size_t i = 0; i < g_terrain_grid.bucket_count; ++i ) {
         const terrain_grid_bucket &bucket = g_terrain_grid.buckets[i];
         if( bucket.indices.empty() ) {
@@ -8781,11 +8914,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     const bool bloom_ready = !nv_tint_active() && mrt_ready && bloom_targets_ready &&
                              g_ctx.bloom_extract_pipeline && g_ctx.bloom_blur_pipeline &&
                              g_ctx.post_bloom_pipeline && g_ctx.linear_sampler;
-    const bool water_ready = !nv_tint_active() && mrt_ready && slot.water_tex &&
-                             slot.depth_tex && g_ctx.water_pipeline &&
-                             g_ctx.sampler && g_ctx.linear_sampler;
+    const bool water_present = g_water_instances > 0;
+    const bool water_resources_ready = !nv_tint_active() && mrt_ready && slot.water_tex &&
+                                       slot.depth_tex && g_ctx.water_pipeline &&
+                                       g_ctx.sampler && g_ctx.linear_sampler;
+    const bool water_ready = water_present && water_resources_ready;
     const bool mrt_active = bloom_ready || water_ready || bounce_ready;
-    uniforms.water_vertex[3] = water_ready
+    uniforms.water_vertex[3] = water_present
                                ? std::clamp( 0.035f + weather.windspeed * 0.0015f, 0.035f, 0.065f )
                                : 0.0f;
     shadow_uniforms.water_vertex = uniforms.water_vertex;
