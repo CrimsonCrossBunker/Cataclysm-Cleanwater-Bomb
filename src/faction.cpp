@@ -21,6 +21,9 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "lua_platform_content.h"
+#include "north_america.h"
+#include "npc.h"
+#include "overmapbuffer.h"
 #include "pimpl.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -143,6 +146,24 @@ faction_template::faction_template( const JsonObject &jsobj )
     load_relations( jsobj );
     mon_faction = mfaction_str_id( jsobj.get_string( "mon_faction", "human" ) );
     optional( jsobj, false, "epilogues", epilogue_data );
+}
+
+std::string faction::get_name() const
+{
+    static const faction_id church( "gods_community" );
+    if( id == church && north_america::active() ) {
+        for( const auto &member : members ) {
+            const auto person = overmap_buffer.find_npc( member.first );
+            if( person && person->get_faction_id() == church ) {
+                const std::string region = north_america::jurisdiction_name_at( person->pos_abs().xy() );
+                if( !region.empty() ) {
+                    return string_format( _( "%s Church Community" ), region );
+                }
+            }
+        }
+        return _( "Regional Church Community" );
+    }
+    return faction_template::get_name();
 }
 
 std::string faction::describe() const

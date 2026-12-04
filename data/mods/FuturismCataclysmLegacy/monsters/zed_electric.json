@@ -1,0 +1,30 @@
+[
+  {
+    "id": "mon_zombie_electric",
+    "type": "MONSTER",
+    "copy-from": "mon_zombie_electric",
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_CIV"
+  },
+  {
+    "id": "mon_skeleton_electric",
+    "type": "MONSTER",
+    "copy-from": "mon_skeleton_electric",
+    "harvest": "fcl_mr_bones_burnt_CBM",
+    "dissect": "CBM_CIV_mr_bones"
+  },
+  {
+    "id": "mon_zombie_brute_shocker",
+    "type": "MONSTER",
+    "copy-from": "mon_zombie_brute_shocker",
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SUBS"
+  },
+  {
+    "id": "mon_zombie_nullfield",
+    "type": "MONSTER",
+    "copy-from": "mon_zombie_nullfield",
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SUBS"
+  }
+]

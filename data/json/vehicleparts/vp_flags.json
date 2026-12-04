@@ -1,5 +1,42 @@
 [
   {
+    "id": "SELECTABLE_ORIENTATION",
+    "type": "json_flag",
+    "info": "Choose longitudinal or transverse orientation when installing this part."
+  },
+  {
+    "id": "TRANSFER_CASE",
+    "type": "json_flag",
+    "info": "Distributes drive to multiple axles and turns a transverse power take-off."
+  },
+  {
+    "id": "DRIVE_SHAFT",
+    "type": "json_flag",
+    "info": "Transfers torque between the power unit and a remote axle."
+  },
+  {
+    "id": "DRIVE_DIFFERENTIAL",
+    "type": "json_flag",
+    "info": "Connects the wheels on this axle to the driveline."
+  },
+  {
+    "id": "COLUMN_GEAR_SELECTOR",
+    "type": "json_flag",
+    "info": "A steering-column-mounted gear selector."
+  },
+  {
+    "id": "GEAR_SELECTOR",
+    "type": "json_flag",
+    "info": "A physical gear selector required to change transmission gears.",
+    "requires_flag": "CONTROLS"
+  },
+  {
+    "id": "TRANSMISSION",
+    "type": "json_flag",
+    "requires_flag": "ENGINE",
+    "info": "Transfers engine torque through its gear ratios to the wheels."
+  },
+  {
     "id": "SPLIT_HVAC_INDOOR",
     "type": "json_flag"
   },
@@ -322,6 +359,12 @@
     "info": "Attached to a door or a hatch, it can be used to lock it."
   },
   {
+    "id": "DOOR_ELOCKING",
+    "type": "json_flag",
+    "requires_flag": "LOCKABLE_DOOR",
+    "info": "Attached to a door, trunk lid, or hood, it locks electronically and requires the paired car key or an electrohack to unlock."
+  },
+  {
     "id": "DOOR_MOTOR",
     "type": "json_flag",
     "requires_flag": "OPENABLE"
@@ -470,6 +513,11 @@
   {
     "id": "FREEZER",
     "type": "json_flag"
+  },
+  {
+    "id": "ENGINE_HOOD",
+    "type": "json_flag",
+    "info": "Covers an engine compartment and can be opened or closed to inspect and work on the engine underneath."
   },
   {
     "id": "FRIDGE",
@@ -863,5 +911,15 @@
     "id": "LADDER",
     "type": "json_flag",
     "info": "This part is a ladder, letting you climb down from the vehicle."
+  },
+  {
+    "id": "VEHICLE_SHELL",
+    "type": "json_flag",
+    "info": "Outer aerodynamic body shell or fairing that lowers vehicle air drag and helps shield enclosed parts."
+  },
+  {
+    "id": "EXHAUST_PIPE",
+    "type": "json_flag",
+    "info": "This part carries combustion exhaust between neighboring chassis mounts.  Missing or broken sections disconnect the silencer."
   }
 ]

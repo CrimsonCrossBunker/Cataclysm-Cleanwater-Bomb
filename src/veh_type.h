@@ -141,10 +141,36 @@ enum vpart_bitflags : int {
     VPFLAG_PROPELLER,
     VPFLAG_LADDER,
     VPFLAG_TRAP_PROOF,
+    VPFLAG_SHELL,
 
     NUM_VPFLAGS
 };
 
+
+struct engine_fuel_economy {
+    int mass_kg;
+    double litres_per_100km;
+};
+
+struct engine_acceleration_reference {
+    int mass_kg = 0;
+    double zero_to_100_kmh_seconds = 0;
+    std::string vehicle;
+    std::string transmission;
+    std::string source;
+};
+
+struct vpslot_transmission {
+    std::string type = "AT";
+    std::vector<double> ratios = { 3.5, 2.1, 1.4, 1.0, 0.8, 0.65 };
+    double final_drive = 3.7;
+    double reverse_ratio = 3.2;
+    double efficiency = 0.9;
+    double shift_seconds = 0.25;
+    double cvt_min_ratio = 0.4;
+    double cvt_max_ratio = 2.5;
+    void deserialize( const JsonObject &jo );
+};
 
 struct vpslot_engine {
     bool was_loaded = false;
@@ -157,7 +183,15 @@ struct vpslot_engine {
     int m2c = 100;
     int displacement_ml = 0;
     int rated_rpm = 0;
+    int idle_rpm = 750;
+    int redline_rpm = 0;
+    int continuous_rpm = 0;
+    int peak_torque_nm = 0;
+    int peak_torque_rpm = 0;
+    int altitude_compensation_m = 0;
     bool turbine = false;
+    std::optional<engine_fuel_economy> typical_fuel_economy;
+    std::optional<engine_acceleration_reference> typical_acceleration;
     std::vector<std::string> exclusions;
     std::vector<itype_id> fuel_opts;
 
@@ -176,6 +210,22 @@ struct veh_ter_mod {
     }
 };
 
+struct vpslot_tire {
+    int width_mm = 225;
+    int aspect_ratio = 55;
+    int rim_diameter_in = 17;
+    std::string type = "all_season";
+    float rolling_coefficient = 0.012f;
+    float dry_grip = 0.95f;
+    float wet_grip = 0.75f;
+    float offroad_grip = 0.55f;
+    float ice_grip = 0.12f;
+
+    bool is_valid() const;
+    double diameter_m() const;
+    void deserialize( const JsonObject &jo );
+};
+
 struct vpslot_wheel {
     bool was_loaded = false;
 
@@ -183,6 +233,7 @@ struct vpslot_wheel {
     int contact_area = 1;
     std::vector<veh_ter_mod> terrain_modifiers;
     float offroad_rating = 0.5f;
+    std::optional<vpslot_tire> tire;
 
     void deserialize( const JsonObject &jo );
 };
@@ -191,6 +242,7 @@ struct vpslot_rotor {
     bool was_loaded = false;
 
     int rotor_diameter = 1;
+    int max_flight_altitude_m = 4300;
 
     void deserialize( const JsonObject &jo );
 };
@@ -206,11 +258,23 @@ struct vpslot_propeller {
 struct vpslot_balloon {
     bool was_loaded = false;
     float height = 0.0f;
+    int max_flight_altitude_m = 3000;
     void deserialize( const JsonObject &jo );
 };
 
 struct vpslot_ladder {
     int length = 0;
+};
+
+struct vpslot_shell {
+    bool was_loaded = false;
+
+    float drag_coeff = 0.35f;
+    float frontal_height_m = 1.45f;
+    float crumple_absorption = 0.25f;
+    int hardness = 16;
+
+    void deserialize( const JsonObject &jo );
 };
 
 
@@ -384,11 +448,13 @@ class vpart_info
         std::optional<vpslot_workbench> workbench_info;
         std::optional<vpslot_toolkit> toolkit_info;
         std::optional<vpslot_engine> engine_info;
+        std::optional<vpslot_transmission> transmission_info;
         std::optional<vpslot_wheel> wheel_info;
         std::optional<vpslot_rotor> rotor_info;
         std::optional<vpslot_propeller> propeller_info;
         std::optional<vpslot_balloon> balloon_info;
         std::optional<vpslot_ladder> ladder_info;
+        std::optional<vpslot_shell> shell_info;
         std::optional<vpslot_terrain_transform> transform_terrain_info;
 
         //Enchantments
@@ -510,6 +576,12 @@ class vpart_info
         /** Maximum damage part can sustain before being destroyed */
         int durability = 0;
 
+        /** Structural/material impact hardness rating (used for collision & armor protection) */
+        int hardness = 0;
+
+        /** Physical footprint in 0.125-tile (1/8 m) units: x = length, y = width */
+        point sub_size = point( 8, 8 );
+
         /** Damage modifier (percentage) used when damaging other entities upon collision */
         int dmg_mod = 100;
 
@@ -598,10 +670,11 @@ struct vehicle_prototype {
             std::pair<int, int> ammo_qty = { -1, -1 };
             itype_id fuel = itype_id::NULL_ID();
             std::vector<itype_id> tools;
+            double direction = 0;
 
             bool operator==( const part_def &other ) const {
                 return pos == other.pos && mount_level == other.mount_level && part == other.part &&
-                       variant == other.variant &&
+                       variant == other.variant && direction == other.direction &&
                        with_ammo == other.with_ammo && ammo_types == other.ammo_types && ammo_qty == other.ammo_qty &&
                        fuel == other.fuel && tools == other.tools;
             }
@@ -623,6 +696,8 @@ struct vehicle_prototype {
 
         vproto_id id;
         translation name;
+        int grid_scale = 1;
+        units::mass target_curb_mass = 0_gram;
         std::vector<part_def> parts;
         std::vector<vehicle_item_spawn> item_spawns;
         std::vector<zone_def> zone_defs;
@@ -633,6 +708,11 @@ struct vehicle_prototype {
         /** Built during finalization: part-id string -> palette color-group index. */
         std::map<std::string, int> color_match;
 
+        std::string drive_layout;
+        std::string engine_orientation;
+        std::string gear_selector;
+        std::string front_tire;
+        std::string rear_tire;
         shared_ptr_fast<vehicle> blueprint;
 
         void load( const JsonObject &jo, std::string_view src );

@@ -18,6 +18,7 @@
 #include "memory_fast.h"
 #include "point.h" // IWYU pragma: keep
 #include "type_id.h"
+#include "vehicle_part_sprite.h"
 
 class zzip_stack;
 
@@ -34,6 +35,8 @@ class memorized_tile
         const std::string &get_dec_id() const;
         void set_ter_id( std::string_view id );
         void set_dec_id( std::string_view id );
+        const std::vector<vehicle_part_sprite> &get_vehicle_parts() const;
+        void set_vehicle_parts( const std::vector<vehicle_part_sprite> &parts );
 
         int get_ter_rotation() const;
         void set_ter_rotation( int rotation );
@@ -53,6 +56,7 @@ class memorized_tile
         friend struct mm_submap; // serialization needs access to private members
         ter_str_id ter_id;       // terrain tile id
         std::string dec_id;      // decoration tile id (furniture, vparts ...)
+        std::shared_ptr<const std::vector<vehicle_part_sprite>> vehicle_parts;
         int8_t ter_rotation = 0;
         int8_t dec_rotation = 0;
         int8_t ter_subtile = 0;
@@ -174,7 +178,8 @@ class map_memory
          * @param pos tile position, in global ms coords.
          */
         void set_tile_decoration( const tripoint_abs_ms &pos, std::string_view id,
-                                  int subtile, int rotation );
+                                  int subtile, int rotation,
+                                  const std::vector<vehicle_part_sprite> &parts = {} );
 
         /**
          * Memorizes symbol at \p pos, overwriting old symbol.

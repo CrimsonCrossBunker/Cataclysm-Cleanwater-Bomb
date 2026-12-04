@@ -167,7 +167,7 @@ Special prefixes that are used include:
 
 `overlay_` for movement modes.
 
-`vp_` for vehicle parts (see also [`symbols` and `standard_symbols` JSON keys](JSON/JSON_INFO.md#symbols-and-variants) that are used as suffixes).
+`vp_` for vehicle parts (see also [`symbols` and `standard_symbols` JSON keys](JSON/JSON_INFO.md#symbols-and-variants) that are used as suffixes).  For `grid_scale > 1` sub-tile vehicles, an optional `vp_subtile_` override prefix is also checked before `vp_` (see [Sub-tile Vehicles (1/8-Grid)](#sub-tile-vehicles-18-grid)).
 
 `explosion_` for spell explosion effects.  Multitile is required; only supports "center", "edge" and "corner".
 
@@ -800,6 +800,136 @@ Each legacy tileset has a `tile_config.json` describing how to map the contents 
   }
 ```
 
+### Sub-tile Vehicles (1/8-Grid)
+
+Vehicles with `"grid_scale": 8` place parts in 1/8-tile local units (a full world tile is `8 x 8` units) and render every part with continuous rigid-body rotation and sub-tile offsets.
+
+#### 1. Sprite Lookup Priority
+When rendering a part `<id>` with variant `<variant>` on a sub-tile vehicle, 2D tilesets check IDs in this order:
+1. Dedicated sub-tile override (no `looks_like` fallback):
+   `vp_subtile_<id>_<variant>` -> right-to-left `_` variant truncation -> `vp_subtile_<id>`
+2. Standard vehicle-part lookup (with `looks_like` fallback):
+   `vp_<id>_<variant>` -> right-to-left `_` variant truncation -> `vp_<id>` -> `vp_<looks_like>` -> `<looks_like>`
+3. Multitile states (`"multitile": true`, `additional_tiles`): `"open"`, `"broken"`.
+
+Use `vp_subtile_<id>` when you want to keep classic `1x1` (`vp_<id>`) artwork unchanged while providing dedicated sub-tile sprites. Parts flagged `VEHICLE_SHELL` (e.g. `shell_sedan`, `shell_commercial`) are skipped unless the tileset explicitly defines `vp_subtile_<id>` or `vp_<id>` without relying on `looks_like`.
+
+#### 2. Canonical Orientation & Layer Rotation
+* All vehicle-part sprites at index `0` (and single-sprite entries) must be drawn facing **North (`0°` / Up)** in top-down 2D tilesets: local vehicle `+x` (front) points Up, local `+y` (right side) points Right.
+* Multi-sprite rotation arrays follow `[N, E, S, W]` (4 sprites) or `[N/S, E/W]` (2 sprites). During rendering, the engine selects the nearest cardinal sprite and rotates it by the residual continuous angle (`exact_angle_deg`).
+* Both `fg` and single-sprite `bg` layers rotate with the vehicle chassis on sub-tile vehicles, so any `bg` pad/underlay must match the North-up silhouette of `fg` (oversized `1x1` square `bg` fills will poke out underneath angled seats or consoles).
+
+#### 3. Footprint Scaling & `"subtile_scale"`
+Each part has a `sub_size` `[length, width]` in 1/8-tile units (resolved at runtime via `vehicle::effective_sub_size`, clamping non-boardable perimeter walls on `[6, 1]`/`[1, 6]` `frame_narrow` sills to `2` sub-units thick). The renderer positions each sprite at `world_offset - precalc` around its sub-tile pivot (`offset_x * tile_width`, `offset_y * tile_height`).
+
+By default, legacy `1x1` sprites (`"subtile_scale": true`) are automatically scaled around their pivot using `effective_sub_size`:
+* `dim >= 6`: `clamp(dim / 6.0, 0.95, 1.5)`
+* `dim == 5`: `0.85`
+* `dim <= 4`: `clamp(dim / 6.5, 0.35, 0.85)` (parts at `engine_block` are capped at `0.72`)
+* For 2/4-sprite pre-rotated arrays, E/W indices automatically swap `scale_x` and `scale_y`.
+
+If your tileset already draws a sprite pre-proportioned inside its tile canvas for 1/8-grid vehicles (e.g. a narrow door `vp_door_subtile`, narrow sill `vp_frame_narrow`, or custom `vp_subtile_*` sprite), set `"subtile_scale": false` on that tile entry (and/or its `additional_tiles`) so the engine keeps `1:1` sprite proportions while still applying exact sub-tile position, continuous rotation, z-ordering, and paint tinting:
+```jsonc
+{
+  "id": "vp_subtile_seat",
+  "fg": "subtile_seat_north",
+  "rotates": true,
+  "subtile_scale": false
+}
+```
+
+#### 4. Z-Order, Occlusion & Tinting
+* Parts with `location->z_order < 0` (`on_ground`, etc.) are skipped on the vehicle sprite pass.
+* Parts render in ascending `(vehicle_z_order, screen_y)` order. The default is ten times the existing location layer, plus a small semantic offset: cargo, seats and other interior parts `+0`, engine hoods/front trunks `+1`, obstacle doors `+2`, quarterpanels/solid boards/windows `+3`, lights `+4`. Lights use at least the `center` location layer before adding their offset. With the stock locations, these are `70`, `71`, `72`, `73`, and `74`; structural frames remain `50` and wheels `60`. This makes both rear quarterpanels cover the luggage well and trunk door, headlights cover hoods, and side doors cover seats independently of the vehicle heading.
+* A vehicle sprite entry can set the optional integer `"vehicle_z_order"` to replace that default. Higher values draw later. It applies to the resolved sprite, including dedicated `vp_subtile_*` IDs, standard `vp_*` IDs, variants, and `looks_like` fallback artwork. An `additional_tiles` state inherits its parent value unless it supplies its own. Sorting resolves this metadata from the active tileset for both live and remembered vehicles; the override is not stored in the save.
+* Within each effective layer, all `bg` pads draw before any `fg` sprites. Existing `fg`/`bg`, `height_3d`, sprite offsets, scaling, and character `overlay_ordering` keep their existing meanings. Roofs still use their separate pass above occupants; changing a sprite's order does not change roof visibility or gameplay collision.
+* Engine blocks and alternators remain hidden beneath non-openable body boards at their mount. A closed, working engine hood also hides engines, alternators, batteries, tanks, reactors, security devices, and cargo whose mount centers fall inside its footprint on the same deck. Opening or breaking the hood exposes those components.
+* **Trunk lids & Engine hoods (`door_trunk`, `hddoor_trunk`, `hatchback_trunk`, `hood`, `hdhood`, `xlhood`)**:
+  * **Trunk lids** already exist in vanilla (`vp_door_trunk`, `vp_hddoor_trunk`, `vp_hatchback_trunk`) and support `"multitile": true` with an `"open"` sub-tile in `additional_tiles`.
+  * **Engine hoods** (`vp_hood`, `vp_hdhood`, `vp_xlhood`, or sub-tile overrides `vp_subtile_hood` / `vp_subtile_hdhood` / `vp_subtile_xlhood`, with variant lookup e.g. `_horizontal_front` / `_cover`) fall back via `looks_like` (`halfboard` / `hdhalfboard` / `xlhalfboard`) when closed. When opened (`open`), if a tileset defines an `"open"` sub-tile on `vp_subtile_<id>` or `vp_<id>`, that open-hood sprite renders over the exposed `engine_block` and `ALTERNATOR`; otherwise the closed fallback sprite is omitted while open so the engine compartment underneath is cleanly visible.
+* Parts with `z_order >= on_roof` (such as roofs and roof-mounted racks/rotors) are hidden when the player is boarded inside the vehicle.
+* `default_tint_color` and instance vehicle paint tint are applied automatically when `VEHICLE_PART_COLOR` is enabled.
+
+For example, a tileset can define `vp_subtile_halfboard` / `vp_halfboard` at
+`"vehicle_z_order": 73`, `vp_subtile_door_subtile` / `vp_door_subtile` at `72`,
+and `vp_subtile_headlight` / `vp_headlight` at `74`. Their directional variants
+and `open`/`broken` states use the same lookup rules as the artwork. These
+values are defaults, not enforced limits: a pack may supply another integer
+to match its own sprite composition.
+
+#### Engine Hood Artwork
+
+| Part ID | Dedicated sub-tile ID | Standard ID | Closed fallback | Base footprint `[length, width]` |
+| --- | --- | --- | --- | --- |
+| `hood` | `vp_subtile_hood` | `vp_hood` | `halfboard` | `[5, 5]` |
+| `hdhood` | `vp_subtile_hdhood` | `vp_hdhood` | `hdhalfboard` | `[5, 5]` |
+| `xlhood` | `vp_subtile_xlhood` | `vp_xlhood` | `xlhalfboard` | `[4, 4]` |
+
+Hoods inherit the corresponding quarterpanel's footprint, mounting requirements, `OBSTACLE` and `HALF_BOARD` flags, variants, and closed `looks_like` artwork. They use the same footprint orientation, narrow-sill thickness adjustment, and sprite scaling described above. Draw them as quarterpanel-sized pieces at their own mounting pivots, rather than one enlarged sprite spanning the whole engine bay. Front-engine road vehicle templates replace the old front quarterpanels with matching hood panels, preserving their coordinates and variants. Connected hood panels in the same transverse mounting row open and close together through one vehicle-examine action. The underlying quarterpanel barrier remains in place when the cover is raised: it blocks movement and provides the same low-posture sight coverage as the quarterpanel, while the exposed engine-bay components become visible.
+
+Provide the closed appearance in the main tile entry and the `open` and `broken` appearances in `additional_tiles`. For example, a compositing tileset can define the following entry.
+
+```jsonc
+{
+  "id": "vp_subtile_hood",
+  "fg": "hood_closed_north",
+  "rotates": true,
+  "multitile": true,
+  "subtile_scale": true,
+  "additional_tiles": [
+    { "id": "open", "fg": "hood_open_north", "subtile_scale": true },
+    { "id": "broken", "fg": "hood_broken_north", "subtile_scale": true }
+  ]
+}
+```
+
+Variant IDs such as `vp_subtile_hood_horizontal_front` and `vp_hood_cover` follow the same rules. For an open or broken hood, the renderer searches variant entries, progressively shorter variant names, and the base entry for that state. It searches the dedicated sub-tile family first, followed by the standard family, then repeats along the part's `looks_like` chain. An open hood with no `open` artwork in that chain exposes the engine bay with the cover omitted. A broken hood can use the existing damaged fallback artwork.
+
+Keep the open sprite's center at the mounting pivot. Its visible lid can extend toward the hinge through transparent canvas padding, while the bay area stays transparent so the exposed components remain visible. Both states receive the part's paint tint and continuous chassis rotation. Body palettes match `hood`, `frunk`, and `shell_` IDs. Manual area painting colors eligible parts individually and spends paint per part. Parts flagged `NO_PAINT` retain their own colors.
+
+#### Front Trunk Artwork
+
+Front trunks combine the cargo compartment and its lid in one installable part. They reuse hood footprints, variants, orientation, sill adjustment, grouped opening, and continuous rotation. Their cargo and locks use the existing trunk machinery. Closing an intact lid suppresses its cargo highlight; the lid itself stays visible.
+
+| Part ID | Dedicated sub-tile ID | Standard ID | `looks_like` | Base footprint `[length, width]` | Capacity per part |
+| --- | --- | --- | --- | --- | --- |
+| `frunk` | `vp_subtile_frunk` | `vp_frunk` | `hood` | `[5, 5]` | 75 L |
+| `hdfrunk` | `vp_subtile_hdfrunk` | `vp_hdfrunk` | `hdhood` | `[5, 5]` | 75 L |
+| `xlfrunk` | `vp_subtile_xlfrunk` | `vp_xlfrunk` | `xlhood` | `[4, 4]` | 50 L |
+
+Use the hood example above with `"id": "vp_subtile_frunk"` (or the other IDs) and front-luggage-lid artwork. Define `open` and `broken` in `additional_tiles`; variant IDs such as `vp_subtile_xlfrunk_cover_left` work too. Closed artwork falls back to the matching hood. Open/broken states also fall back through the hood's artwork chain, so a tileset can add front trunk graphics independently without duplicating all hood sprites. Keep raised lids centered on their own hinges and leave the exposed luggage well transparent. These entries receive body paint and are captured with their state and geometry in map memory.
+
+#### Body Shell Artwork
+
+Body shells already expose dedicated `vp_subtile_<part_id>` and standard `vp_<part_id>` hooks. The dedicated family takes priority. Shells render only when one of these IDs is explicitly present; their inherited `looks_like: roof` does not draw a generic roof over the cabin. The same renderer is used for visible vehicles and their map-memory snapshots.
+
+| Part ID | Dedicated ID | Standard ID | Base footprint `[length, width]` |
+| --- | --- | --- | --- |
+| `shell_motorcycle_fairing` | `vp_subtile_shell_motorcycle_fairing` | `vp_shell_motorcycle_fairing` | `[14, 5]` |
+| `shell_micro` | `vp_subtile_shell_micro` | `vp_shell_micro` | `[22, 12]` |
+| `shell_compact` | `vp_subtile_shell_compact` | `vp_shell_compact` | `[30, 13]` |
+| `shell_sedan` | `vp_subtile_shell_sedan` | `vp_shell_sedan` | `[36, 15]` |
+| `shell_aerodynamic` | `vp_subtile_shell_aerodynamic` | `vp_shell_aerodynamic` | `[36, 15]` |
+| `shell_suv` | `vp_subtile_shell_suv` | `vp_shell_suv` | `[40, 16]` |
+| `shell_commercial` | `vp_subtile_shell_commercial` | `vp_shell_commercial` | `[48, 18]` |
+| `shell_long_body` | `vp_subtile_shell_long_body` | `vp_shell_long_body` | `[72, 19]` |
+| `shell_armored_hull` | `vp_subtile_shell_armored_hull` | `vp_shell_armored_hull` | `[46, 18]` |
+
+Draw shell artwork North-up around the shell's mounting pivot. Use transparent cabin/window openings to preserve the visibility of occupants, seats, and the independently rendered hood panels. A shell is an outer-body overlay; keep engine-bay lid artwork in the hood entries so opening a hood can reveal the components underneath. For a shell pre-drawn to its full vehicle dimensions, set `"subtile_scale": false`; otherwise it uses the ordinary per-axis scaling and its `1.5` cap. Shells receive the normal continuous vehicle rotation and body paint tint. Define damaged artwork with the usual `broken` entry in `additional_tiles`.
+
+```jsonc
+{
+  "id": "vp_subtile_shell_sedan",
+  "fg": "sedan_shell_north",
+  "rotates": true,
+  "multitile": true,
+  "subtile_scale": false,
+  "additional_tiles": [
+    { "id": "broken", "fg": "sedan_shell_broken_north", "subtile_scale": false }
+  ]
+}
+```
+
 ### decompose.py
 
 [`tools/gfx_tools/decompose.py`](/tools/gfx_tools/decompose.py)
@@ -814,3 +944,20 @@ It takes a single mandatory argument, which is the path to the tileset directory
 decompose.py creates a sufficient directory hierarchy and file names for a tileset to be compositing, but it is machine-generated and will be badly organized.  New compositing tilesets should use more sensible file names and a better organization.
 
 It shouldn't be necessary to run decompose.py very often.  Legacy tilesets should only need to be converted to composite tilesets one time.
+
+
+## Frozen monster variants
+
+A weather-frozen flesh zombie requests the existing tile variant named
+`frozen`. For example, supply a `mon_zombie_var_frozen` tile to replace
+`mon_zombie` while it is frozen. Mounted monster sprites can similarly provide
+`rid_<monster_id>_var_frozen`.
+
+```json
+{ "id": "mon_zombie_var_frozen", "fg": 1234 }
+```
+
+Use an actual sprite index from your tileset in place of `1234`. The ordinary
+variant lookup and `looks_like` fallback remain in effect: an omitted frozen
+variant uses the normal monster tile. No duplicate base sprites are required.
+Living-animal hibernation and cold torpor do not request the frozen variant.

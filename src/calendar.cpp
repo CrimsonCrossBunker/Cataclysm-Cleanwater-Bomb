@@ -819,9 +819,10 @@ std::optional<regional_climate::seasonal_cycle> local_season_cycle;
 
 int regional_model_day( const time_point &p )
 {
-    const double fraction = time_past_new_year( p ) / calendar::year_length();
-    return std::clamp( static_cast<int>( fraction * regional_climate::model_year_days ),
-                       0, regional_climate::model_year_days - 1 );
+    constexpr int year_days = regional_climate::model_year_days;
+    const long long elapsed = to_turns<int>( time_past_new_year( p ) );
+    const int day = static_cast<int>( elapsed * year_days / to_turns<int>( calendar::year_length() ) );
+    return std::clamp( day, 0, year_days - 1 );
 }
 
 std::pair<int, int> season_day_and_length( const time_point &p, bool ignore_eternal = false )
@@ -878,8 +879,10 @@ season_type fixed_season_of_year( const time_point &p, bool ignore_eternal_seaso
         // Keep the opening season even if the season length changes during play.
         return calendar::initial_season;
     }
-    return static_cast<season_type>(
-               to_turn<int>( p ) / to_turns<int>( calendar::season_length() ) % 4 );
+    const time_duration year = calendar::year_length();
+    const time_duration elapsed = ( p - calendar::turn_zero ) % year;
+    return static_cast<season_type>( static_cast<int>(
+                                         ( elapsed < 0_turns ? elapsed + year : elapsed ) / calendar::season_length() ) );
 }
 
 season_type season_of_year( const time_point &p, bool ignore_eternal_season )
@@ -888,6 +891,30 @@ season_type season_of_year( const time_point &p, bool ignore_eternal_season )
         return local_season_cycle->air[regional_model_day( p )];
     }
     return fixed_season_of_year( p, ignore_eternal_season );
+}
+
+std::optional<time_duration> time_until_season_change( const time_point &p )
+{
+    if( calendar::eternal_season() ) {
+        return std::nullopt;
+    }
+    if( !local_season_cycle ) {
+        const time_duration quarter = calendar::season_length();
+        return quarter - ( p - calendar::turn_zero ) % quarter;
+    }
+
+    constexpr int year_days = regional_climate::model_year_days;
+    const auto &seasons = local_season_cycle->air;
+    const int day = regional_model_day( p );
+    const time_duration year = calendar::year_length();
+    for( int offset = 1; offset < year_days; ++offset ) {
+        if( seasons[( day + offset ) % year_days] != seasons[day] ) {
+            const auto boundary = static_cast<long long>( day + offset ) * to_turns<int>( year );
+            return time_duration::from_turns( ( boundary + year_days - 1 ) / year_days -
+                                              to_turns<int>( time_past_new_year( p ) ) );
+        }
+    }
+    return std::nullopt;
 }
 
 season_type foliage_season_of_year( const time_point &p )
@@ -900,7 +927,8 @@ season_type foliage_season_of_year( const time_point &p )
 
 std::string to_string( const time_point &p, bool ignore_eternal_season )
 {
-    const int year = calendar::years_since_cataclysm( p ) + 1;
+    const int calendar_year = calendar::years_since_cataclysm( p );
+    const int year = calendar_year < 0 ? calendar_year : calendar_year + 1;
     const std::string time = to_string_time_of_day( p );
     if( get_option<bool>( "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
         const std::pair<month, int> month_day = month_and_day( p );
@@ -936,7 +964,8 @@ time_duration calendar::turn_zero_offset()
 
 int calendar::years_since_cataclysm( time_point turn )
 {
-    return to_turn<int>( ( turn + turn_zero_offset() ) / calendar::year_length() );
+    const time_duration elapsed = turn - turn_zero + turn_zero_offset();
+    return static_cast<int>( ( elapsed - time_past_new_year( turn ) ) / year_length() );
 }
 
 std::pair<month, int> month_and_day( time_point turn )

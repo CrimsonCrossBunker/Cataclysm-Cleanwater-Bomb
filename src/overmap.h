@@ -635,6 +635,7 @@ class overmap
         std::unordered_set<point_om_omt> city_tiles;
         // Fill in any gaps in city_tiles that don't connect to the map edge
         void flood_fill_city_tiles();
+        void reconcile_road_links();
         void build_atlas_neighborhoods( const overmap_connection &road,
                                         const std::vector<north_america::road_cell> &streets );
         std::multimap<tripoint_om_sm, mongroup> zg; // NOLINT(cata-serialize)
@@ -943,7 +944,7 @@ class overmap
         void build_connection( const point_om_omt &source, const point_om_omt &dest, int z,
                                const overmap_connection &connection, bool must_be_unexplored,
                                cube_direction initial_dir = cube_direction::last );
-        // Rail entrances join the existing network rather than the city centre.
+        // Rail and rural road entrances join nearby existing connections.
         void build_special_connection( const point_om_omt &target, const tripoint_om_omt &entrance,
                                        const overmap_connection &connection, bool must_be_unexplored,
                                        cube_direction initial_dir );

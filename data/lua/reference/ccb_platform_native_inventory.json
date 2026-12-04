@@ -707,7 +707,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2166
+          "line": 2174
         },
         "direct_roots": [
           "ComputerAccessContext",
@@ -967,7 +967,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_world_content.cpp",
-          "line": 1827
+          "line": 1899
         },
         "direct_roots": [
           "FactionDefinition",
@@ -1171,7 +1171,7 @@
         "callee": "platform_v1.content_transaction.install_lua_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2169
+          "line": 2177
         },
         "surfaces": [
           "platform_v1"
@@ -1182,7 +1182,7 @@
         "callee": "platform_v1.install_runtime_callback_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2202
+          "line": 2210
         },
         "surfaces": [
           "platform_v1"
@@ -1193,7 +1193,7 @@
         "callee": "platform_v1.install_runtime_dialogue_presentation_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2200
+          "line": 2208
         },
         "surfaces": [
           "platform_v1"
@@ -1204,7 +1204,7 @@
         "callee": "platform_v1.install_runtime_state_task_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2204
+          "line": 2212
         },
         "surfaces": [
           "platform_v1"
@@ -1281,7 +1281,7 @@
         "callee": "shared.install_value_type_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2487
+          "line": 2495
         },
         "surfaces": [
           "platform_v1"
@@ -1292,7 +1292,7 @@
         "callee": "shared.install_game_handle_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2490
+          "line": 2498
         },
         "surfaces": [
           "platform_v1"
@@ -1303,7 +1303,7 @@
         "callee": "shared.install_mission_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3073
+          "line": 3081
         },
         "surfaces": [
           "platform_v1"
@@ -1314,7 +1314,7 @@
         "callee": "shared.install_horde_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3075
+          "line": 3083
         },
         "surfaces": [
           "platform_v1"
@@ -1325,7 +1325,7 @@
         "callee": "shared.install_script_mapgen_context_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2170
+          "line": 2178
         },
         "surfaces": [
           "platform_v1"
@@ -1336,7 +1336,7 @@
         "callee": "shared.install_mapgen_service_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2484
+          "line": 2492
         },
         "surfaces": [
           "platform_v1"
@@ -1347,7 +1347,7 @@
         "callee": "shared.install_trade_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3069
+          "line": 3077
         },
         "surfaces": [
           "platform_v1"
@@ -1358,7 +1358,7 @@
         "callee": "shared.install_zone_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3139
+          "line": 3147
         },
         "surfaces": [
           "platform_v1"
@@ -1369,7 +1369,7 @@
         "callee": "shared.install_camp_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3172
+          "line": 3180
         },
         "surfaces": [
           "platform_v1"
@@ -1380,7 +1380,7 @@
         "callee": "shared.install_overmap_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3308
+          "line": 3316
         },
         "surfaces": [
           "platform_v1"
@@ -1391,7 +1391,7 @@
         "callee": "shared.install_map_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3079
+          "line": 3087
         },
         "surfaces": [
           "platform_v1"
@@ -4966,7 +4966,7 @@
       "registration_name": "ComputerAccessContext",
       "registration": {
         "path": "src/lua_platform_runtime_services.cpp",
-        "line": 2182,
+        "line": 2190,
         "installer": "platform_v1.install_runtime_api",
         "namespace": "ccb"
       },
@@ -5004,7 +5004,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2187
+                "line": 2195
               }
             ]
           },
@@ -5022,7 +5022,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2191
+                "line": 2199
               }
             ]
           },
@@ -5039,7 +5039,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2195
+                "line": 2203
               }
             ]
           },
@@ -5056,7 +5056,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2197
+                "line": 2205
               }
             ]
           },
@@ -5073,7 +5073,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2184
+                "line": 2192
               }
             ]
           },
@@ -5091,7 +5091,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2193
+                "line": 2201
               }
             ]
           },
@@ -5109,7 +5109,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2185
+                "line": 2193
               }
             ]
           },
@@ -5126,7 +5126,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2196
+                "line": 2204
               }
             ]
           },
@@ -5143,7 +5143,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2199
+                "line": 2207
               }
             ]
           },
@@ -5161,7 +5161,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2189
+                "line": 2197
               }
             ]
           },
@@ -5178,7 +5178,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2198
+                "line": 2206
               }
             ]
           }
@@ -7768,7 +7768,7 @@
       "registration_name": "FactionDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1838,
+        "line": 1910,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -7807,7 +7807,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1839
+                "line": 1911
               }
             ]
           }
@@ -11331,7 +11331,7 @@
       "registration_name": "ItemUseContext",
       "registration": {
         "path": "src/lua_platform_runtime_services.cpp",
-        "line": 2172,
+        "line": 2180,
         "installer": "platform_v1.install_runtime_api",
         "namespace": "ccb"
       },
@@ -11375,7 +11375,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2177
+                "line": 2185
               }
             ]
           },
@@ -11393,7 +11393,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2180
+                "line": 2188
               }
             ]
           },
@@ -11410,7 +11410,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2178
+                "line": 2186
               }
             ]
           },
@@ -11427,7 +11427,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2176
+                "line": 2184
               }
             ]
           },
@@ -11444,7 +11444,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2174
+                "line": 2182
               }
             ]
           },
@@ -11631,7 +11631,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2175
+                "line": 2183
               }
             ]
           },
@@ -11648,7 +11648,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2179
+                "line": 2187
               }
             ]
           }
@@ -16183,7 +16183,7 @@
       "registration_name": "NpcClassDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1840,
+        "line": 1912,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -16222,7 +16222,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1841
+                "line": 1913
               }
             ]
           }
@@ -16236,7 +16236,7 @@
       "registration_name": "NpcDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1842,
+        "line": 1914,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -16275,7 +16275,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1843
+                "line": 1915
               }
             ]
           }
@@ -17061,7 +17061,7 @@
       "registration_name": "OvermapSpecialDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1846,
+        "line": 1918,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -17100,7 +17100,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1847
+                "line": 1919
               }
             ]
           }
@@ -17114,7 +17114,7 @@
       "registration_name": "OvermapTerrainDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1844,
+        "line": 1916,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -17153,7 +17153,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1845
+                "line": 1917
               }
             ]
           }
@@ -30434,7 +30434,7 @@
       "registration_name": "VehicleDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1850,
+        "line": 1922,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -30473,7 +30473,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1851
+                "line": 1923
               }
             ]
           }
@@ -30682,7 +30682,7 @@
       "registration_name": "VehiclePartDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1848,
+        "line": 1920,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -30721,7 +30721,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1849
+                "line": 1921
               }
             ]
           }

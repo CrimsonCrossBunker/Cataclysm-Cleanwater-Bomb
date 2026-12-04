@@ -1,0 +1,31 @@
+[
+  {
+    "type": "monstergroup",
+    "id": "GROUP_MIL_BASE",
+    "monsters": [ { "monster": "mon_zombie_bio_op", "weight": 30, "cost_multiplier": 5 } ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_MIL_STRONG",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_MIL_HELIPAD",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_MIL_EXTRA",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 4 },
+      { "monster": "mon_zombie_bio_op2", "weight": 2, "starts": "60 days" }
+    ]
+  }
+]

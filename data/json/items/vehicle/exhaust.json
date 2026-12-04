@@ -1,0 +1,38 @@
+[
+  {
+    "id": "exhaust_pipe",
+    "type": "ITEM",
+    "name": { "str": "exhaust pipe section" },
+    "description": "A flexible, heat-resistant steel exhaust section with clamps and hangers, about 75 cm long.",
+    "weight": "900 g",
+    "volume": "1500 ml",
+    "looks_like": "pipe",
+    "symbol": "/",
+    "color": "light_gray",
+    "material": [ "lc_steel" ],
+    "category": "veh_parts",
+    "price": "25 USD",
+    "price_postapoc": "1 USD",
+    "to_hit": { "grip": "solid", "length": "short", "surface": "any", "balance": "neutral" },
+    "melee_damage": { "bash": 4 }
+  },
+  {
+    "id": "exhaust_pipe_short",
+    "copy-from": "exhaust_pipe",
+    "type": "ITEM",
+    "name": { "str": "short exhaust pipe section" },
+    "description": "A compact flexible exhaust section with clamps, about 50 cm long, suitable for motorcycles and scooters.",
+    "weight": "600 g",
+    "volume": "1 L"
+  },
+  {
+    "id": "muffler_motorcycle",
+    "copy-from": "muffler",
+    "type": "ITEM",
+    "name": { "str": "motorcycle muffler" },
+    "description": "A compact silencer and tailpipe assembly for a motorcycle or scooter.",
+    "looks_like": "muffler",
+    "weight": "2500 g",
+    "volume": "2 L"
+  }
+]

@@ -4,12 +4,14 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <numeric>
 #include <set>
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -18,6 +20,7 @@
 #include "cata_utility.h"
 #include "climate_seasons.h"
 #include "coordinates.h"
+#include "farming.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -25,6 +28,7 @@
 #include "item.h"
 #include "itype.h"
 #include "map.h"
+#include "map_scale_constants.h"
 #include "mapdata.h"
 #include "north_america.h"
 #include "north_america_elevation.h"
@@ -49,12 +53,14 @@ crop_climate_profile crop_climate_profile::load( const JsonObject &jo )
         jo.get_float( "base_c" ), jo.get_float( "optimum_c" ),
         jo.get_float( "min_c" ), jo.get_float( "max_c" ),
         jo.get_float( "degree_days" ), jo.get_float( "water_mm" ), jo.get_int( "growing_days" ),
-        jo.get_float( "water_peak", 0.5 )
+        jo.get_float( "water_peak", 0.5 ), jo.get_int( "vernalization_days", 0 ),
+        jo.get_float( "root_zone_water_mm", 0.0 ), jo.get_float( "harvest_yield_g_per_m2", 0.0 )
     };
     if( result.min_c > result.base_c || result.base_c >= result.optimum_c ||
         result.optimum_c >= result.max_c || result.degree_days <= 0 ||
         result.water_mm <= 0 || result.growing_days <= 0 ||
-        result.water_peak < 0 || result.water_peak > 1 ) {
+        result.water_peak < 0 || result.water_peak > 1 || result.vernalization_days < 0 ||
+        result.root_zone_water_mm < 0 || result.harvest_yield_g_per_m2 < 0 ) {
         jo.throw_error( "Invalid crop climate profile" );
     }
     return result;
@@ -80,14 +86,12 @@ std::optional<time_point> field_crop::sowing_date( time_point when ) const
         return time_duration::from_turns( std::lround(
                                               to_turns<double>( year ) * day / calendar_days ) );
     };
-    const time_duration date = ( time_past_new_year( when ) + year ) % year;
-    time_point planted = when - date + day_offset( planting_day );
-    if( planted > when ) {
-        planted -= year;
+    time_point harvest_year = when - time_past_new_year( when );
+    if( when >= harvest_year + day_offset( harvest_day + 1 ) ) {
+        harvest_year += year;
     }
-    const int field_season = ( harvest_day - planting_day + calendar_days ) % calendar_days + 1;
-    return when - planted < day_offset( field_season ) ?
-           std::optional<time_point>( planted ) : std::nullopt;
+    const time_point planted = harvest_year + year * planting_year_offset + day_offset( planting_day );
+    return planted <= when ? std::optional<time_point>( planted ) : std::nullopt;
 }
 
 namespace
@@ -96,6 +100,54 @@ struct weighted_crop {
     field_crop crop;
     unsigned weight;
 };
+
+const itype_id itype_seed_wheat( "seed_wheat" );
+const itype_id itype_seed_red_winter_wheat( "seed_red_winter_wheat" );
+
+std::unordered_map<point_abs_omt, point_abs_omt> field_origins;
+std::unordered_map<point_abs_omt, std::optional<field_crop>> field_crops;
+
+bool is_crop_field( point_abs_omt field )
+{
+    const oter_id &terrain = overmap_buffer.ter_existing( tripoint_abs_omt( field, 0 ) );
+    return terrain && terrain->get_travel_cost_type() == oter_travel_cost_type::crop_field;
+}
+
+point_abs_omt field_origin( point_abs_omt field )
+{
+    if( const auto known = field_origins.find( field ); known != field_origins.end() ) {
+        return known->second;
+    }
+    if( !is_crop_field( field ) ) {
+        return field;
+    }
+    // Farmland specials stay within an overmap. Roads and other terrain separate parcels.
+    const auto region = project_to<coords::om>( field );
+    const auto special = overmap_buffer.overmap_special_at( tripoint_abs_omt( field, 0 ) );
+    std::vector<point_abs_omt> parcel{ field };
+    std::unordered_set<point_abs_omt> seen{ field };
+    point_abs_omt origin = field;
+    for( std::size_t i = 0; i < parcel.size(); ++i ) {
+        for( const point &step : four_cardinal_directions ) {
+            const point_abs_omt next = parcel[i] + step;
+            if( project_to<coords::om>( next ) == region && seen.insert( next ).second &&
+                is_crop_field( next ) &&
+                overmap_buffer.overmap_special_at( tripoint_abs_omt( next, 0 ) ) == special ) {
+                parcel.push_back( next );
+                origin = std::min( origin, next );
+            }
+        }
+    }
+    for( const point_abs_omt &member : parcel ) {
+        field_origins.emplace( member, origin );
+    }
+    return origin;
+}
+
+std::size_t field_hash( point_abs_omt field )
+{
+    return std::hash<point_abs_omt>{}( field ) ^ g->get_seed();
+}
 
 int crop_calendar_day( const JsonValue &value )
 {
@@ -115,10 +167,7 @@ int crop_calendar_day( const JsonValue &value )
     return quarter * 91 + month_start[within_quarter] +
            std::min( day, within_quarter == 0 ? 31 : 30 ) - 1;
 }
-} // namespace
-
-std::optional<field_crop> regional_field_crop( std::string_view region, unsigned field_roll,
-        const itype_id &existing_seed )
+const std::vector<weighted_crop> &regional_field_options( point_abs_omt field )
 {
     static const auto profiles = [] {
         std::unordered_map<std::string, std::vector<weighted_crop>> result;
@@ -135,10 +184,17 @@ std::optional<field_crop> regional_field_crop( std::string_view region, unsigned
                     if( weight <= 0 || weight > 100 ) {
                         row.throw_error( "Field crop weights must be between 1 and 100" );
                     }
+                    const int planting = crop_calendar_day( values[2] );
+                    const int harvest = crop_calendar_day( values[3] );
+                    const int default_offset = planting > harvest ? -1 : 0;
+                    const int year_offset = values.size() > 4 ?
+                                            values.get_object( 4 ).get_int( "planting_year_offset" ) : default_offset;
+                    if( year_offset != default_offset ) {
+                        row.throw_error( "Field planting year must match the planting and harvest dates" );
+                    }
                     options.push_back( {
                         {
-                            itype_id( values.get_string( 0 ) ), crop_calendar_day( values[2] ),
-                            crop_calendar_day( values[3] )
+                            itype_id( values.get_string( 0 ) ), planting, harvest, year_offset
                         },
                         static_cast<unsigned>( weight )
                     } );
@@ -147,29 +203,82 @@ std::optional<field_crop> regional_field_crop( std::string_view region, unsigned
         } );
         return result;
     }();
-    const auto options = profiles.find( std::string( region ) );
-    if( options == profiles.end() || options->second.empty() ) {
+    const point_abs_ms center = project_to<coords::ms>( field ) + point( SEEX, SEEY );
+    const auto options = profiles.find( std::string( north_america::jurisdiction_at( center ) ) );
+    static const std::vector<weighted_crop> empty;
+    return options == profiles.end() ? empty : options->second;
+}
+
+std::optional<field_crop> weighted_field_crop( const std::vector<weighted_crop> &options,
+        point_abs_omt field )
+{
+    const unsigned total = std::accumulate( options.begin(), options.end(), 0u,
+    []( unsigned sum, const weighted_crop &choice ) {
+        return sum + choice.weight;
+    } );
+    if( total == 0 ) {
         return std::nullopt;
     }
-    if( !existing_seed.is_null() ) {
-        const auto match = std::find_if( options->second.begin(), options->second.end(),
-        [&]( const weighted_crop & choice ) {
-            return choice.crop.seed == existing_seed;
-        } );
-        return match == options->second.end() ? std::nullopt : std::optional<field_crop>( match->crop );
-    }
-    unsigned total = 0;
-    for( const weighted_crop &choice : options->second ) {
-        total += choice.weight;
-    }
-    unsigned roll = field_roll % total;
-    for( const weighted_crop &choice : options->second ) {
+    unsigned roll = static_cast<unsigned>( field_hash( field ) % total );
+    for( const weighted_crop &choice : options ) {
         if( roll < choice.weight ) {
             return choice.crop;
         }
         roll -= choice.weight;
     }
     return std::nullopt;
+}
+} // namespace
+
+std::optional<field_crop> regional_field_crop( point_abs_omt field,
+        const itype_id &existing_seed )
+{
+    const point_abs_omt origin = existing_seed.is_null() ? field_origin( field ) : field;
+    const auto &options = regional_field_options( origin );
+    if( !existing_seed.is_null() ) {
+        const weighted_crop *matching = nullptr;
+        const weighted_crop *winter_wheat = nullptr;
+        for( const weighted_crop &choice : options ) {
+            if( choice.crop.seed == existing_seed ) {
+                matching = &choice;
+            }
+            if( choice.crop.seed == itype_seed_red_winter_wheat ) {
+                winter_wheat = &choice;
+            }
+        }
+        if( existing_seed == itype_seed_wheat && winter_wheat &&
+            ( !matching || field_hash( origin ) % ( matching->weight + winter_wheat->weight ) <
+              winter_wheat->weight ) ) {
+            return winter_wheat->crop;
+        }
+        if( matching ) {
+            return matching->crop;
+        }
+        if( existing_seed.is_valid() && existing_seed->seed && existing_seed->seed->climate ) {
+            const crop_climate_profile &climate = *existing_seed->seed->climate;
+            if( climate.vernalization_days > 0 ) {
+                return field_crop{ existing_seed, 273, 211, -1 };
+            }
+            return field_crop{ existing_seed, climate.base_c >= 8 ? 125 : 105, 303, 0 };
+        }
+        return std::nullopt;
+    }
+    if( const auto known = field_crops.find( origin ); known != field_crops.end() ) {
+        return known->second;
+    }
+    std::vector<weighted_crop> in_season;
+    std::copy_if( options.begin(), options.end(), std::back_inserter( in_season ),
+    [&]( const weighted_crop &choice ) {
+        return choice.crop.seed.is_valid() && choice.crop.seed->seed &&
+               regional_field_sowing( choice.crop, origin, calendar::start_of_cataclysm );
+    } );
+    if( options.empty() && is_crop_field( field ) ) {
+        const auto wheat = regional_field_crop( origin, itype_seed_wheat );
+        if( wheat && regional_field_sowing( *wheat, origin, calendar::start_of_cataclysm ) ) {
+            in_season.push_back( { *wheat, 1 } );
+        }
+    }
+    return field_crops.emplace( origin, weighted_field_crop( in_season, origin ) ).first->second;
 }
 
 fruit_climate_profile fruit_climate_profile::load( const JsonObject &jo )
@@ -193,7 +302,24 @@ struct crop_day {
     double low;
     double high;
     std::array<double, 24> rain;
+    double reference_et_mm = 0;
 };
+
+double reference_evapotranspiration( double latitude, time_point date, double low, double high )
+{
+    constexpr double pi = 3.14159265358979323846;
+    const double day = 365.0 * ( time_past_new_year( date ) / calendar::year_length() ) + 1;
+    const double angle = 2 * pi * day / 365;
+    const double phi = std::clamp( latitude, -89.9, 89.9 ) * pi / 180;
+    const double declination = 0.409 * std::sin( angle - 1.39 );
+    const double sunset = std::acos( std::clamp( -std::tan( phi ) * std::tan( declination ), -1.0, 1.0 ) );
+    const double radiation = 24 * 60 / pi * 0.0820 * ( 1 + 0.033 * std::cos( angle ) ) *
+                             ( sunset * std::sin( phi ) * std::sin( declination ) +
+                               std::cos( phi ) * std::cos( declination ) * std::sin( sunset ) );
+    // FAO-56 Hargreaves: radiation in MJ/m²/day becomes equivalent evaporation in mm/day.
+    return std::max( 0.0, 0.0023 * ( ( low + high ) / 2 + 17.8 ) *
+                     std::sqrt( std::max( 0.0, high - low ) ) * 0.408 * radiation );
+}
 
 struct crop_weather_cell {
     std::optional<regional_climate::normals> normals;
@@ -234,8 +360,7 @@ crop_weather_cell &cell_at( const tripoint_abs_omt &cell, const weather_generato
 
 time_duration crop_time_of_day( time_point when )
 {
-    const time_duration elapsed = time_past_midnight( when );
-    return elapsed < 0_turns ? elapsed + 1_days : elapsed;
+    return time_past_midnight( when );
 }
 
 const crop_day &sample_day( const tripoint_abs_ms &pos, time_point date,
@@ -260,34 +385,16 @@ const crop_day &sample_day( const tripoint_abs_ms &pos, time_point date,
     const weather_type_id forced = field_history ? WEATHER_NULL :
                                    eternal == "normal" ? weather.weather_override : weather_type_id( eternal );
     const auto &normals = cached.normals;
-    // For pregame fields, use the local precipitation normal rather than the
-    // current weather override or a particular roll of the storm model.
-    std::optional<double> historical_rate;
-    if( field_history && normals ) {
-        const time_duration year = calendar::year_length();
-        const time_duration date_in_year = ( time_past_new_year( start + 12_hours ) + year ) % year;
-        const double model_day = date_in_year / year * model_days;
-        const auto normal = regional_climate::temperature_for_day( *normals, model_day );
-        const double days_in_month = ( normal.month % 3 == 0 ? 31.0 : 30.0 ) *
-                                     to_days<double>( year ) / model_days;
-        // Partition the monthly normal into rain and snow from the local seasonal temperature.
-        const double rain_fraction = std::clamp( ( normal.mean_c + 1.0 ) / 4.0, 0.0, 1.0 );
-        historical_rate = rain_fraction * normals->months[normal.month].precipitation_mm /
-                          ( days_in_month * 24 );
-    }
+    // Historical fields use the same regional rain events as live weather, without debug overrides.
     crop_day result{ 100, -100, {} };
     for( int hour = 0; hour < 24; ++hour ) {
         const w_point sample = generator.get_weather( location, start + hour * 1_hours, g->get_seed(),
                                false, &normals );
         const double c = units::to_celsius( field_history ? sample.temperature :
                                             weather.forced_temperature.value_or( sample.temperature ) );
-        if( hour % 6 == 3 ) {
-            result.low = std::min( result.low, c );
-            result.high = std::max( result.high, c );
-        }
-        if( historical_rate ) {
-            result.rain[hour] = *historical_rate;
-        } else if( c > 1 ) {
+        result.low = std::min( result.low, c );
+        result.high = std::max( result.high, c );
+        if( c > 1 ) {
             if( forced == WEATHER_NULL && sample.climate_precipitation_mm_per_hour ) {
                 result.rain[hour] = *sample.climate_precipitation_mm_per_hour;
                 continue;
@@ -299,6 +406,11 @@ const crop_day &sample_day( const tripoint_abs_ms &pos, time_point date,
             }
         }
     }
+    const auto geographic = north_america::active() ?
+                            std::optional<regional_climate::coordinates>( north_america::location( location.xy() ) ) :
+                            generator.climate_location( location );
+    result.reference_et_mm = reference_evapotranspiration(
+                                 geographic ? geographic->latitude : 42.0, start, result.low, result.high );
     return days.emplace( day, result ).first->second;
 }
 
@@ -341,24 +453,40 @@ double effective_crop_turns( const item &seed )
 }
 
 double crop_water_need( const item &seed, const furn_t &furniture, double stage,
-                        double water_use )
+                        double water_use, double reference_et )
 {
     const crop_climate_profile &climate = *seed.type->seed->climate;
     return climate.water_mm / climate.growing_days * model_days /
            to_days<double>( calendar::year_length() ) * water_use *
-           iexamine::get_plant_water_consumption_multiplier( furniture ) *
+           iexamine::get_plant_water_consumption_multiplier( furniture ) * reference_et / 4.0 *
            ( 1.25 - 0.6 * std::abs( std::clamp( stage, 0.0, 1.0 ) - climate.water_peak ) );
+}
+
+double crop_base_water_capacity( const crop_climate_profile &climate )
+{
+    return climate.root_zone_water_mm > 0 ? climate.root_zone_water_mm :
+           std::max( 40.0, climate.water_mm / climate.growing_days * 20 );
+}
+
+bool winter_crop_dormant( const crop_climate_profile &climate, double mean_c )
+{
+    return climate.vernalization_days > 0 && mean_c <= std::max( 4.0, climate.base_c );
+}
+
+double crop_temperature_offset( const map &here, const tripoint_bub_ms &p, bool sheltered )
+{
+    if( sheltered && &here == &get_map() ) {
+        weather_manager &weather = get_weather();
+        const auto ambient = weather.forced_temperature.value_or( weather.temperature );
+        return units::to_celsius( weather.get_temperature( p ) ) - units::to_celsius( ambient );
+    }
+    return 0;
 }
 
 double crop_heat_fraction( const map &here, const tripoint_bub_ms &p,
                            const crop_climate_profile &climate, const crop_day &day, bool sheltered )
 {
-    double offset = 0;
-    if( sheltered && &here == &get_map() ) {
-        weather_manager &weather = get_weather();
-        const auto ambient = weather.forced_temperature.value_or( weather.temperature );
-        offset = units::to_celsius( weather.get_temperature( p ) ) - units::to_celsius( ambient );
-    }
+    const double offset = crop_temperature_offset( here, p, sheltered );
     const double mean = ( day.low + day.high ) / 2;
     const double restraint = sheltered ? ( day.high - day.low ) * 0.2 : 0;
     const double low = std::min( mean, day.low + restraint ) + offset;
@@ -366,11 +494,209 @@ double crop_heat_fraction( const map &here, const tripoint_bub_ms &p,
     return climate.heat_units( low, high ) * model_days /
            to_days<double>( calendar::year_length() ) / climate.degree_days;
 }
+
+double vernalization_fraction( double low, double high )
+{
+    if( high <= low ) {
+        return low >= -1 && low <= 10 ? 1.0 : 0.0;
+    }
+    return std::clamp( ( std::min( high, 10.0 ) - std::max( low, -1.0 ) ) /
+                       ( high - low ), 0.0, 1.0 );
+}
 } // namespace
+
+namespace
+{
+std::optional<time_point> field_sowing_at( const field_crop &crop, point_abs_omt field,
+        time_point when )
+{
+    field_crop local = crop;
+    // Stagger adjacent fields within the local planting window without varying within a field.
+    const int planting_delay = static_cast<int>( ( field_hash( field ) >> 8 ) % 10 );
+    if( crop.seed.is_valid() && crop.seed->seed && crop.seed->seed->climate &&
+        crop.planting_year_offset == 0 && crop.planting_day < crop.harvest_day ) {
+        const crop_climate_profile &growth = *crop.seed->seed->climate;
+        const auto &normals = cell_at( snow_climate_cell( tripoint_abs_omt( field, 0 ) ),
+                                      get_weather_const().get_cur_weather_gen() ).normals;
+        const int latest = std::min( crop.harvest_day - 1, crop.planting_day + 35 );
+        local.planting_day = std::min( latest, crop.planting_day + planting_delay );
+        if( normals ) {
+            const double minimum = std::max( 5.0, growth.base_c + 2.0 );
+            for( int day = crop.planting_day; day <= latest; ++day ) {
+                const auto temperature = regional_climate::temperature_for_day( *normals, day );
+                if( temperature.mean_c >= minimum && temperature.mean_c - temperature.daily_range_c >=
+                    std::max( growth.min_c, growth.base_c - 5 ) ) {
+                    local.planting_day = std::min( latest, day + planting_delay );
+                    return local.sowing_date( when );
+                }
+            }
+            return std::nullopt;
+        }
+    } else if( crop.planting_year_offset < 0 ) {
+        local.planting_day = std::min( crop.planting_day + planting_delay,
+                                      regional_climate::model_year_days - 1 );
+    }
+    return local.sowing_date( when );
+}
+} // namespace
+
+std::optional<time_point> regional_field_sowing( const field_crop &crop, point_abs_omt field,
+        time_point when )
+{
+    return field_sowing_at( crop, field_origin( field ), when );
+}
+
+void repair_regional_field_crop( map &here, const tripoint_bub_ms &p, item &seed )
+{
+    const bool update_winter_wheat = seed.typeId() == itype_seed_red_winter_wheat &&
+                                     !seed.has_var( "crop_winter_wheat_v2" );
+    if( ( seed.has_var( "crop_field_history_v4" ) && !update_winter_wheat ) ||
+        p.z() != 0 || !north_america::active() ||
+        seed.has_flag( json_flag_HIDDEN_ITEM ) || !seed.type->seed->climate ) {
+        return;
+    }
+    static const furn_str_id field_seed( "f_plant_seed" );
+    static const furn_str_id field_seedling( "f_plant_seedling" );
+    static const furn_str_id field_mature( "f_plant_mature" );
+    static const furn_str_id field_harvest( "f_plant_harvest" );
+    static const furn_str_id field_overgrown( "f_plant_unharvested_overgrown" );
+    const furn_id furniture = here.furn( p );
+    if( !furniture->plant || ( furniture != field_seed.id() && furniture != field_seedling.id() &&
+                              furniture != field_mature.id() && furniture != field_harvest.id() &&
+                              furniture != field_overgrown.id() ) ) {
+        return;
+    }
+    const tripoint_abs_omt omt = project_to<coords::omt>( here.get_abs( p ) );
+    if( !seed.has_var( "crop_field_sown" ) &&
+        ( seed.birthday() > calendar::start_of_cataclysm ||
+          overmap_buffer.ter_existing( omt )->get_travel_cost_type() != oter_travel_cost_type::crop_field ) ) {
+        return;
+    }
+    seed.set_var( "crop_field_history_v4", true );
+    if( update_winter_wheat ) {
+        seed.set_var( "crop_winter_wheat_v2", true );
+    }
+    if( iexamine::is_plant_fertilized( seed ) || iexamine::get_plant_water( seed ) > 0 ) {
+        return;
+    }
+    const auto crop = regional_field_crop( omt.xy(), seed.typeId() );
+    if( !crop ) {
+        return;
+    }
+    const auto sown = update_winter_wheat && seed.has_var( "crop_field_sown" ) ?
+                      std::optional<time_point>( time_point::from_turn(
+                                  static_cast<int>( seed.get_var( "crop_field_sown", 0.0 ) ) ) ) :
+                      field_sowing_at( *crop, omt.xy(), calendar::start_of_cataclysm );
+    if( !sown ) {
+        return;
+    }
+    if( !update_winter_wheat && crop->seed == seed.typeId() && seed.has_var( "crop_field_sown" ) &&
+        seed.get_var( "crop_field_sown", 0.0 ) == to_turn<int>( *sown ) ) {
+        return;
+    }
+
+    // Reconstruct growth from the corrected date so the old season's heat and rain aren't reused.
+    if( crop->seed != seed.typeId() ) {
+        seed.convert( crop->seed );
+    }
+    if( crop->seed == itype_seed_red_winter_wheat ) {
+        seed.set_var( "crop_winter_wheat_v2", true );
+    }
+    seed.set_birthday( std::max( *sown, calendar::turn_zero ) );
+    seed.set_var( "crop_field_sown", to_turn<int>( *sown ) );
+    seed.set_var( "crop_field_history_v3", true );
+    iexamine::set_plant_last_water_check( seed, *sown );
+    iexamine::set_plant_effective_growth_turns( seed, 0 );
+    seed.erase_var( "crop_soil_moisture_mm" );
+    seed.erase_var( "crop_thermal_growth" );
+    seed.erase_var( "crop_growing_time" );
+    seed.erase_var( "crop_vernalization_days" );
+    seed.erase_var( "crop_sampled_rain_mm" );
+    seed.erase_var( "crop_degree_days" );
+    here.furn_set( p, field_seed );
+}
 
 void clear_plant_climate_cache()
 {
     cells.clear();
+    field_origins.clear();
+    field_crops.clear();
+}
+
+bool is_primary_crop_seed( const item &value )
+{
+    return value.is_seed() && !value.has_var( "crop_relay_waiting" );
+}
+
+item *relay_crop_at( map &here, const tripoint_bub_ms &p )
+{
+    for( item &value : here.i_at( p ) ) {
+        if( value.has_var( "crop_relay_waiting" ) && value.is_seed() ) {
+            return &value;
+        }
+    }
+    return nullptr;
+}
+
+bool relay_corn_has_planting_weather( const map &here, const tripoint_bub_ms &p )
+{
+    const tripoint_abs_ms pos = here.get_abs( p );
+    const crop_day &today = sample_day( pos, calendar::turn );
+    if( ( today.low + today.high ) / 2 < 10 || today.low < 4 ) {
+        return false;
+    }
+    const crop_day &tomorrow = sample_day( pos, calendar::turn + 1_days );
+    return ( tomorrow.low + tomorrow.high ) / 2 >= 10 && tomorrow.low >= 4;
+}
+
+void release_relay_crop( const map &here, const tripoint_bub_ms &p, item &seed,
+                         double soil_water_mm )
+{
+    seed.erase_var( "crop_relay_waiting" );
+    iexamine::set_plant_last_water_check( seed, calendar::turn );
+    const islot_seed &slot = *seed.type->seed;
+    if( !slot.climate || slot.get_harvest_stage_idx() <= 0 ) {
+        return;
+    }
+    const auto &climate = *slot.climate;
+    const auto &stages = slot.get_cumulative_stage_thresholds();
+    const double emergence = to_turns<double>( stages.front() );
+    const double maturity = to_turns<double>( stages[slot.get_harvest_stage_idx() - 1] );
+    const double limit = emergence / maturity;
+    const double per_model_day = model_days / to_days<double>( calendar::year_length() );
+    const auto soil = north_america::crop_soil_at( here.ter( p ) );
+    const double capacity = crop_base_water_capacity( climate ) * soil.water_capacity;
+    double moisture = std::clamp( seed.get_var( "crop_relay_start_water_mm", soil_water_mm ),
+                                  0.0, capacity );
+    seed.erase_var( "crop_relay_start_water_mm" );
+    const double water_use = std::max( 0.01f, get_option<float>( "CROP_WATER_CONSUMPTION" ) );
+    const double growth_speed = get_option<float>( "CROP_GROWTH_SPEED" );
+    double development = 0;
+    const tripoint_abs_ms pos = here.get_abs( p );
+    // A shaded understory can establish a seedling while the wheat finishes grain fill.
+    const time_point start = is_crop_sheltered( here, p ) ? calendar::turn :
+                             std::max( seed.birthday(), calendar::turn - 60_days );
+    for( time_point cursor = start; cursor < calendar::turn && development < limit; ) {
+        const time_duration elapsed = crop_time_of_day( cursor );
+        const time_duration step = std::min( 1_days - elapsed, calendar::turn - cursor );
+        const crop_day &day = sample_day( pos, cursor );
+        const double days = to_days<double>( step ) * per_model_day;
+        moisture = std::min( capacity, moisture +
+                             crop_rain_for_interval( day, elapsed, step ) * soil.infiltration );
+        const double demand = std::max( 0.0001, days * climate.water_mm / climate.growing_days *
+                                       0.35 * water_use * day.reference_et_mm / 4.0 );
+        const double water = std::min( moisture, demand );
+        moisture -= water;
+        development += 0.5 * days * ( water / demand ) * growth_speed * soil.root_growth *
+                       std::min( climate.heat_units( day.low, day.high ) / climate.degree_days,
+                                 1.0 / climate.growing_days );
+        cursor += step;
+    }
+    development = std::min( limit, development );
+    seed.set_var( "crop_thermal_growth", development );
+    seed.set_var( "crop_growing_time", development );
+    seed.set_var( "crop_soil_moisture_mm", std::clamp( soil_water_mm, 0.0, capacity ) );
+    iexamine::set_plant_effective_growth_turns( seed, static_cast<int>( maturity * development ) );
 }
 
 crop_water_status get_crop_water_status( const map &here, const tripoint_bub_ms &p,
@@ -381,7 +707,7 @@ crop_water_status get_crop_water_status( const map &here, const tripoint_bub_ms 
     const crop_climate_profile &climate = *slot.climate;
     const auto &thresholds = slot.get_cumulative_stage_thresholds();
     const double maturity = to_turns<double>( thresholds[slot.get_harvest_stage_idx() - 1] );
-    const double capacity = std::max( 12.0, climate.water_mm / climate.growing_days * 5 ) *
+    const double capacity = crop_base_water_capacity( climate ) *
                             crop_soil( here, p, furniture ).water_capacity;
     const double moisture = std::clamp( seed.get_var( "crop_soil_moisture_mm", capacity * 0.65 ),
                                         0.0, capacity );
@@ -390,12 +716,44 @@ crop_water_status get_crop_water_status( const map &here, const tripoint_bub_ms 
                                 seed.get_var( "crop_irrigation_fraction", 0.0 ) ) * charge_mm : 0;
     const double day_fraction = model_days / to_days<double>( calendar::year_length() ) /
                                 climate.growing_days;
+    const crop_day &day = sample_day( here.get_abs( p ), calendar::turn );
+    const bool sheltered = p.z() < 0 || here.is_roofed( p );
+    const bool dormant = winter_crop_dormant( climate, ( day.low + day.high ) / 2 +
+                         crop_temperature_offset( here, p, sheltered ) );
     return { moisture, capacity, irrigation,
              crop_water_need( seed, furniture, effective_crop_turns( seed ) / maturity,
-                              get_option<float>( "CROP_WATER_CONSUMPTION" ) ),
-             crop_heat_fraction( here, p, climate, sample_day( here.get_abs( p ), calendar::turn ),
-                                 p.z() < 0 || here.is_roofed( p ) ) <
-             day_fraction };
+                              get_option<float>( "CROP_WATER_CONSUMPTION" ), day.reference_et_mm ) *
+             ( dormant ? 0.05 : 1.0 ),
+             crop_heat_fraction( here, p, climate, day, sheltered ) < day_fraction, dormant };
+}
+
+double crop_harvest_multiplier( const item &seed )
+{
+    const double demand = seed.get_var( "crop_water_demand_mm", 0.0 );
+    if( demand <= 0 ) {
+        return 1;
+    }
+    const double supplied = seed.get_var( "crop_water_supplied_mm", demand );
+    return std::clamp( 1.0 - 1.1 * ( 1.0 - supplied / demand ), 0.0, 1.0 );
+}
+
+int crop_harvest_count( const item &seed, int count )
+{
+    if( count <= 0 ) {
+        return 0;
+    }
+    const islot_seed &slot = *seed.type->seed;
+    if( slot.climate && slot.climate->harvest_yield_g_per_m2 > 0 ) {
+        const item fruit( slot.fruit_id, calendar::turn );
+        const double grams = static_cast<double>( units::to_gram( fruit.weight() ) );
+        if( grams > 0 ) {
+            count = std::max( 1, static_cast<int>( std::round( slot.climate->harvest_yield_g_per_m2 /
+                                                   grams * get_option<float>( "CROP_HARVEST_MULTIPLIER" ) ) ) );
+        }
+    }
+    // A harvestable standing crop retains a minimum primary yield; dead crops pass zero.
+    return std::max( 1, static_cast<int>( std::round(
+            count * crop_harvest_multiplier( seed ) ) ) );
 }
 
 time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, item &seed,
@@ -417,7 +775,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const bool covered = here.is_roofed( p ) || p.z() < 0;
     const furn_t *stage_furniture = &furniture;
     north_america::crop_soil_properties soil = crop_soil( here, p, furniture );
-    const double base_capacity = std::max( 12.0, climate.water_mm / climate.growing_days * 5 );
+    const double base_capacity = crop_base_water_capacity( climate );
     double capacity = base_capacity * soil.water_capacity;
     double irrigation = iexamine::get_plant_max_water( furniture ) > 0 ?
                         ( iexamine::get_plant_water( seed ) +
@@ -427,26 +785,10 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     time_point start = iexamine::get_plant_last_water_check( seed );
     const time_point history_end = calendar::start_of_game;
     const tripoint_abs_ms position = here.get_abs( p );
-    const bool had_field_date = seed.has_var( "crop_field_sown" );
-    time_point sown = time_point::from_turn( static_cast<int>(
-                          seed.get_var( "crop_field_sown", to_turn<int>( seed.birthday() ) ) ) );
-    const time_point previous_sowing = sown;
-    bool field_crop = had_field_date;
-    const bool repair_history = !seed.has_var( "crop_field_history_v2" );
-    if( repair_history && p.z() == 0 && north_america::active() &&
-        ( had_field_date || ( !seed.has_flag( json_flag_HIDDEN_ITEM ) &&
-                              ( seed.birthday() < calendar::start_of_cataclysm ||
-                                ( seed.birthday() == calendar::start_of_cataclysm &&
-                                  overmap_buffer.ter_existing( project_to<coords::omt>( position ) )->get_travel_cost_type() ==
-                                  oter_travel_cost_type::crop_field ) ) ) ) ) {
-        const auto crop = regional_field_crop( north_america::jurisdiction_at( position.xy() ), 0,
-                                               seed.typeId() );
-        if( const auto date = crop ? crop->sowing_date( calendar::start_of_cataclysm ) : std::nullopt ) {
-            sown = *date;
-        }
-        seed.set_var( "crop_field_sown", to_turn<int>( sown ) );
-        field_crop = true;
-    }
+    const time_point sown = time_point::from_turn( static_cast<int>(
+                                seed.get_var( "crop_field_sown", to_turn<int>( seed.birthday() ) ) ) );
+    const bool field_crop = seed.has_var( "crop_field_sown" );
+    const bool repair_history = !seed.has_var( "crop_field_history_v3" );
     if( !seed.has_var( "seed_last_water_check" ) || start < sown ) {
         start = sown;
     }
@@ -469,12 +811,14 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const double day_fraction = per_model_day / climate.growing_days;
     double thermal_growth = seed.get_var( "crop_thermal_growth", effective / maturity_turns );
     double growing_time = seed.get_var( "crop_growing_time", effective / maturity_turns );
+    double chill = seed.get_var( "crop_vernalization_days", 0.0 );
     double sampled_rain = seed.get_var( "crop_sampled_rain_mm", 0.0 );
     double degree_days = seed.get_var( "crop_degree_days", 0.0 );
+    double water_demand = seed.get_var( "crop_water_demand_mm", 0.0 );
+    double water_supplied = seed.get_var( "crop_water_supplied_mm", 0.0 );
     if( field_crop && repair_history ) {
-        // Backfill an empty ledger. When a calendar correction moves sowing earlier, add
-        // only the newly included days to a ledger that already contains weather.
-        const auto backfill = [&]( bool rain, bool heat, time_point recorded_until ) {
+        // Backfill an empty ledger in older saves.
+        const auto backfill = [&]( bool rain, bool heat, bool cold, time_point recorded_until ) {
             for( time_point cursor = sown; cursor < recorded_until; ) {
                 const time_duration elapsed = crop_time_of_day( cursor );
                 const time_duration step = std::min( recorded_until - cursor, 1_days - elapsed );
@@ -489,23 +833,30 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
                     degree_days += crop_heat_fraction( here, p, climate, day, false ) *
                                    to_days<double>( step ) * climate.degree_days;
                 }
+                if( cold ) {
+                    chill = std::min( static_cast<double>( climate.vernalization_days ),
+                                      chill + to_days<double>( step ) * per_model_day *
+                                      vernalization_fraction( day.low, day.high ) );
+                }
                 cursor += step;
             }
         };
         const bool missing_rain = sampled_rain <= 0;
         const bool missing_heat = degree_days <= 0;
         const time_point recorded_until = std::min( start, history_end );
-        if( missing_rain || missing_heat ) {
-            backfill( missing_rain, missing_heat, recorded_until );
+        const bool missing_chill = climate.vernalization_days > 0 &&
+                                   !seed.has_var( "crop_vernalization_days" ) && thermal_growth >= 0.025;
+        if( missing_rain || missing_heat || missing_chill ) {
+            backfill( missing_rain, missing_heat, missing_chill, recorded_until );
         }
-        if( sown < previous_sowing && ( !missing_rain || !missing_heat ) ) {
-            backfill( !missing_rain, !missing_heat, std::min( recorded_until, previous_sowing ) );
-        }
-        seed.set_var( "crop_field_history_v2", true );
+        seed.set_var( "crop_field_history_v3", true );
     }
     time_point sampled_date = start - 1_days;
     bool sampled_history = false;
     double heat_fraction = 0;
+    double daily_mean = 0;
+    double daily_chill = 0;
+    double daily_et = 0;
     std::array<double, 24> hourly_rain{};
     while( start < end && effective < final_growth ) {
         while( current_stage >= 0 && current_stage < final_stage &&
@@ -528,14 +879,25 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
         if( date != sampled_date || historical != sampled_history ) {
             const crop_day &day = sample_day( position, date, historical );
             heat_fraction = crop_heat_fraction( here, p, climate, day, covered && !historical );
+            const double offset = crop_temperature_offset( here, p, covered && !historical );
+            daily_mean = ( day.low + day.high ) / 2 + offset;
+            daily_chill = vernalization_fraction( day.low + offset, day.high + offset );
             hourly_rain = day.rain;
+            daily_et = day.reference_et_mm;
             sampled_date = date;
             sampled_history = historical;
         }
         const int hour = to_hours<int>( elapsed );
-        const double activity = std::clamp( heat_fraction / day_fraction, 0.15, 1.0 );
-        const double need = crop_water_need( seed, *stage_furniture, effective / maturity_turns,
-                                             std::max( 0.01f, water_use ) ) * days * activity;
+        const bool winter_crop = climate.vernalization_days > 0;
+        const bool dormant = winter_crop_dormant( climate, daily_mean );
+        if( winter_crop && thermal_growth >= 0.025 ) {
+            chill = std::min( static_cast<double>( climate.vernalization_days ),
+                              chill + days * per_model_day * daily_chill );
+        }
+        const double activity = dormant ? 0.05 : std::clamp( heat_fraction / day_fraction, 0.15, 1.0 );
+        const double need = std::max( 0.000001,
+                                     crop_water_need( seed, *stage_furniture, effective / maturity_turns,
+                                             std::max( 0.01f, water_use ), daily_et ) * days * activity );
         const double rain = covered && !historical ? 0 : hourly_rain[hour] * to_hours<double>( step );
         sampled_rain += rain;
         degree_days += heat_fraction * days * climate.degree_days;
@@ -544,22 +906,30 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
         irrigation -= consumed;
         const double available = moisture + consumed;
         const double water_ratio = std::clamp( available / need, 0.0, 1.0 );
+        if( effective < maturity_turns && !dormant ) {
+            water_demand += need;
+            water_supplied += std::min( available, need );
+        }
         moisture = std::clamp( available - need, 0.0, capacity );
-        moisture -= std::max( 0.0, moisture - 0.5 * capacity ) *
-                    ( 1 - std::pow( 1 - soil.drainage, days ) );
+        // Capacity is plant-available water at field capacity, not saturation.
+        // Rain above it has already drained at the storage clamp.
 
         const double rate = stage_furniture->plant ?
                             growth_speed * stage_furniture->plant->growth_multiplier : growth_speed;
         if( effective >= maturity_turns ) {
             effective += to_turns<double>( step ) * rate;
-        } else {
-            const double growth_days = days * std::sqrt( water_ratio ) * rate * soil.root_growth;
-            thermal_growth += heat_fraction * growth_days;
+        } else if( !dormant ) {
+            const bool establishing = effective < to_turns<double>( thresholds.front() );
+            const double establishment = establishing ? std::sqrt( water_ratio ) * soil.root_growth : 1.0;
+            const double growth_days = days * rate * establishment;
+            // Before cold exposure, winter wheat can establish leaves but cannot head.
+            const double stage_limit = chill < climate.vernalization_days ? 0.33 : 1.0;
+            thermal_growth = std::min( stage_limit, thermal_growth + heat_fraction * growth_days );
             if( heat_fraction > 0 ) {
-                growing_time += day_fraction * growth_days;
+                growing_time += day_fraction * days * rate;
             }
             effective = std::max( effective, maturity_turns *
-                                  std::min( { 1.0, thermal_growth, growing_time } ) );
+                                  std::min( { stage_limit, thermal_growth, growing_time } ) );
         }
         start += step;
         if( effective >= final_growth ) {
@@ -592,8 +962,13 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     seed.set_var( "crop_soil_moisture_mm", moisture );
     seed.set_var( "crop_thermal_growth", thermal_growth );
     seed.set_var( "crop_growing_time", growing_time );
+    if( climate.vernalization_days > 0 ) {
+        seed.set_var( "crop_vernalization_days", chill );
+    }
     seed.set_var( "crop_sampled_rain_mm", sampled_rain );
     seed.set_var( "crop_degree_days", degree_days );
+    seed.set_var( "crop_water_demand_mm", water_demand );
+    seed.set_var( "crop_water_supplied_mm", water_supplied );
     iexamine::set_plant_last_water_check( seed, start );
     iexamine::set_plant_effective_growth_turns( seed, static_cast<int>( effective ) );
     seed.set_var( "crop_growth_fraction", effective - static_cast<int>( effective ) );

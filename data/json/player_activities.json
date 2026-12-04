@@ -494,6 +494,14 @@
     "can_resume": false
   },
   {
+    "id": "ACT_SHATTER_FROZEN",
+    "type": "activity_type",
+    "activity_level": "EXTRA_EXERCISE",
+    "verb": "smashing a frozen creature",
+    "based_on": "neither",
+    "can_resume": false
+  },
+  {
     "id": "ACT_HAND_CRANK",
     "type": "activity_type",
     "activity_level": "MODERATE_EXERCISE",

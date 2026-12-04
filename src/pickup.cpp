@@ -212,6 +212,16 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     // We already checked in do_pickup if this was a nullptr
     // Make copies so the original remains untouched if we bail out
     item_location newloc = loc;
+    if( newloc.where() == item_location::type::vehicle ) {
+        const tripoint_bub_ms vpos = newloc.pos_bub( here );
+        const optional_vpart_position ovp = here.veh_at( vpos );
+        if( ovp && ovp->vehicle().is_tile_cargo_locked_from( here, vpos, &player_character ) ) {
+            if( prompts == Pickup::interaction::interactive ) {
+                player_character.add_msg_if_player( m_info, _( "That compartment is locked." ) );
+            }
+            return true;
+        }
+    }
     //original item reference
     item &it = *newloc.get_item();
     //new item (copy)

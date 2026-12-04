@@ -124,6 +124,65 @@ For example the tileset lookups for `seat_leather#windshield_left` are as follow
 
 `default_tint_color` may be set on a `vehicle_part` definition to tint that part's tiles sprite when it has no instance paint color from vehicle palettes or player painting.  It accepts the same color strings as vehicle color palettes, including named colors and hex colors.  Instance paint color takes priority.
 
+### Sub-tile (`grid_scale`) & Tileset Interface
+Modern stock vehicles set `"grid_scale": 8` on the `"type": "vehicle"` prototype, placing part `(x, y)` mounts in `1/8`-tile sub-units (where `8` units = `1` full world tile) around the `(0, 0)` local origin.
+* On `"type": "vehicle_part"`, `"sub_size": [ length, width ]` defines the unrotated footprint in `1/8`-tile units (`length` along local `+x` front-back, `width` along local `+y` left-right). Elongated parts swap `[x, y]` for `vertical`/`left`/`right`/`wheel_left`/`wheel_right`/`*_edge` variants, and non-boardable obstacle walls mounted on `[6, 1]`/`[1, 6]` `frame_narrow` sills clamp thickness to `<= 2`.
+* `"VEHICLE_SHELL"` parts (in `data/json/vehicleparts/shells.json`) provide aerodynamic shell drag/armor without rendering a fallback `roof` block unless a tileset explicitly defines `vp_subtile_<id>` or `vp_<id>`.
+* Openable engine covers (`hood`, `hdhood`, `xlhood` flagged `ENGINE_HOOD` + `OPENABLE`) inherit quarterpanel footprints, mounting rules, movement barriers, low-posture sight coverage, and closed fallback art. A working closed hood hides engine-bay components whose mount centers fall within its footprint on the same deck. Connected panels in one transverse row open together. Explicit `open` artwork is drawn when available; otherwise the raised cover sprite is omitted, exposing the bay. Trunk lids use existing vanilla `door_trunk`, `hddoor_trunk`, or `hatchback_trunk` parts.
+* For sprite authoring conventions (`vp_subtile_<id>`, North-up `0°` facing, `fg`/`bg` continuous rotation, `"open"` hood/trunk sub-tiles, and `"subtile_scale": false` for pre-proportioned custom art), see [TILESET.md](../TILESET.md#sub-tile-vehicles-18-grid).
+
+### Front luggage compartments
+
+`frunk`, `hdfrunk`, and `xlfrunk` are front luggage compartments with integrated hinged lids. They inherit the corresponding `hood`, `hdhood`, and `xlhood` mounting, footprint, variants, quarterpanel barrier, opening, and lock behavior, and add the standard `CARGO`, `LOCKABLE_CARGO`, and `COVERED` flags. Capacity is 75 L per normal/heavy part and 50 L per lightweight part; a row of panels has that combined capacity. Do not install a separate `trunk` at the same mount: both occupy the center slot and provide cargo.
+
+Use these parts at unoccupied front mounts on mid/rear-engine vehicles, retaining engine-bay hoods wherever an engine or drive unit is installed. The supercar body (including inherited variants), classic rear-engine compact, rear-engine microcars, electric sedan/SUV, and electric sports car provide examples. The front axle drive units on the latter electric vehicles retain their own hoods. Adjacent lid panels in one transverse row open together through the vehicle examine menu, including the normal ownership and paired-key lock checks. These parts use `ENGINE_HOOD` for lid geometry and operation; a cargo-bearing lid is excluded from its own engine-bay occlusion.
+
+Body palettes include `frunk`. Dedicated `vp_subtile_<id>` and ordinary `vp_<id>` entries, variants, and `open`/`broken` artwork are documented in [TILESET.md](../TILESET.md#front-trunk-artwork). Existing saved vehicles retain their installed parts; spawn a new vehicle to see prototype changes.
+
+### Road powertrain variants and placement
+
+Engine items and parts in `items/vehicle/road_engines.json` and `vehicleparts/road_engines.json` use displacement, cylinder layout, and mechanical features in their display names. Vehicle variants in `vehicles/road_engine_variants.json` inherit an existing body and replace its engine with `replace_parts`. Diesel variants must inherit diesel fuel tanks as well; changing only the engine in a gasoline prototype leaves the wrong fuel onboard. Add the variants to the relevant entries in `vehicle_groups.json` so they can occur outside debug spawning.
+
+The following additional archetypes have independent item/part IDs. Prefix a key with `engine_` and suffix it with `_road` for its part ID; suffix it with `_road_engine` for its item ID. Every part has `looks_like` pointing to its existing engine family, so dedicated graphics are optional.
+
+| Key | Displayed engine | Rated output | Peak torque |
+| --- | --- | --- | --- |
+| `i4_23t` | 2.3 L turbo I4 | 231 kW at 5,500 rpm | 475 Nm at 3,000 rpm |
+| `v6_35tt` | 3.5 L twin-turbo V6 | 298 kW at 6,000 rpm | 678 Nm at 3,100 rpm |
+| `v8_46` | 4.6 L SOHC V8 | 186 kW at 5,000 rpm | 403 Nm at 4,000 rpm |
+| `v8_62_ohv` | 6.2 L OHV V8 | 343 kW at 6,000 rpm | 630 Nm at 4,600 rpm |
+| `v8_62sc` | 6.2 L supercharged OHV V8 | 485 kW at 6,400 rpm | 881 Nm at 3,600 rpm |
+| `i4_20t` | 2.0 L turbo I4 | 180 kW at 5,000 rpm | 370 Nm at 1,600 rpm |
+| `i4_20td` | 2.0 L turbo diesel I4 | 140 kW at 4,000 rpm | 400 Nm at 1,750 rpm |
+| `i6_30t` | 3.0 L turbo I6 | 275 kW at 5,500 rpm | 500 Nm at 1,800 rpm |
+| `i6_30td` | 3.0 L turbo diesel I6 | 195 kW at 4,000 rpm | 580 Nm at 1,750 rpm |
+| `v8_40tt` | 4.0 L twin-turbo V8 | 338 kW at 6,000 rpm | 620 Nm at 1,800 rpm |
+| `v12_60` | 6.0 L high-revving V12 | 485 kW at 7,800 rpm | 657 Nm at 5,500 rpm |
+| `h4_16_air` | 1.6 L air-cooled H4 | 37 kW at 4,000 rpm | 103 Nm at 2,000 rpm |
+
+Nominal output and torque references are the [2020 Mustang specifications](https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2020/mustang/2020-Mustang-Tech_Specs.pdf), [2021 F-150 specifications](https://media.ford.com/content/dam/fordmedia/North%20America/US/product/2021/f150/pdfs/2021-F-150-Technical-Specs.pdf), [2011 Police Interceptor modifier guide](https://www.fordservicecontent.com/ford_content/catalog/motorcraft/2011PoliceInterceptorModifierGuide.pdf), [Chevrolet performance catalog](https://www.chevrolet.com/content/dam/chevrolet/na/us/english/index/performance/order-catalog/Chevrolet_Performance_Catalog.pdf), [Golf GTI drivetrain reference](https://www.volkswagen-newsroom.com/en/the-new-golf-gti-gtd-and-gte-5810/drivetrains-5816), [2019 3 Series Touring reference](https://www.press.bmwgroup.com/netherlands/article/detail/T0297106NL/prijzen-nieuwe-bmw-3-serie-touring?language=nl), [Cayenne GTS reference](https://newsroom.porsche.com/en/press-kits/the-new-cayenne-gts/cayenne-gts-since-2007.html), [Enzo manufacturer brochure](https://asset.moto.it/pricelist/auto/1e6b33b4f088ba89c0909cb1bb4107d1/brochure-enzo-1.pdf), and [classic air-cooled 1600 reference](https://www.volkswagen-newsroom.com/en/engine-versions-beetle-kaefer-12001200l-profile-19586). These sources explain the archetypes; their brand names are not used as engine display names. Item masses, footprints, fuel-consumption calibration, and the equipped generic vehicle variants' curb masses are gameplay estimates.
+
+Place an engine relative to the cabin, axles, and the actual body centerline, and provide a supporting frame and an accessible cover. An inherited prototype's `parts` are appended to its parent's parts, so add only the new equipment at an inherited mount; adding another frame there creates a location conflict. The stock layouts use these conventions:
+
+| Vehicle family | Powertrain placement |
+| --- | --- |
+| V12 supercar | Centered behind the cockpit and ahead of the rear axle, with its own middle engine-bay row |
+| Classic Beetle, microcars, classic camper van | Centered rear engine bay; the air-cooled classics use the H4 archetype |
+| Single/dual motor road EVs | Drive units centered at the corresponding axle, retaining symmetric pairs when already present |
+| Transit/touring buses | Rear engine compartment; conventional school buses keep their front engine |
+| Wheeled armored carriers | Front-right compartment beside and ahead of the driver |
+| Cab-over heavy cargo truck | Central compartment under the cab, with the conflicting center passenger position removed |
+| Diesel forklift, road roller | Behind the centered driving position and in the rear machine compartment, respectively |
+| Kart | Right-rear engine beside the driver |
+| Apache | Two separate lateral engine pods behind the cockpit, rather than two units in line down the fuselage |
+| Locomotives | Existing propulsion sections distributed down the centerline; the current aggregate power and unit counts are retained |
+
+The position changes use the existing vehicle propulsion model; they do not introduce per-axle differential or traction simulation. Boat origins can be asymmetric: determine the centerline from the hull before changing a valid stern outboard or a symmetric twin-engine installation.
+
+`policecar_old` is an independent old-style patrol sedan with a front 4.6 L SOHC V8, a longer rear chassis/wheelbase, police body colors, emergency lights, and the usual police equipment spawns. It shares the existing police vehicle groups. These layout and equipment changes apply to newly spawned prototypes; saved vehicles retain their installed parts.
+
+Installing a turret transfers the selected gun intact, including its gunmods, magazine, ammunition, and item state. Vehicle installation accepts clean, non-pseudo modified guns; ordinary crafting retains its existing component-stripping behavior.
+
 ### Items list
 The items list contains an arbitrary number of lines. Each line is of the form:
     { "x": X, "y": Y, TYPE: DATA },

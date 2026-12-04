@@ -153,6 +153,16 @@ Generating an overmap happens in the following sequence of functions ( see gener
 
 This has some consequences on overmap special spawning, as discussed in the relevant section.
 
+Atlas highway service sites use a pair of slip ramps on each served side of a controlled-access highway. The ramps diverge from and rejoin the same carriageway through acceleration/deceleration tapers. Each ramp ends directly at one of the two lateral mouths of the facility's existing circulation aisle. The template rotation and actual plot width determine these mouths, so diagonal highways can meet cardinal building layouts with smooth tangent transitions. The service plot is reserved before stamping road terrain, and its mouth grades blend into the leveled forecourt. The generic center driveway cutter does not run on planned service plots.
+
+Service plans are deterministic from the mapped corridor and station coordinates. The pool contains `Gas Station`, `Rural Gas Station`, `Rest_Area`, and `s_lot`; the compact `s_gas_1` layout remains available on ordinary streets. Planned facilities suppress their ordinary existing-road connector, which would otherwise create a third entrance toward a city. Service lookup includes neighboring planning buckets so a plot offset from the highway does not lose its connection metadata at a bucket boundary. Placement avoids water, urban interiors, route endpoints, nearby grade-separated crossings, and overmap boundaries.
+
+This simplified circulation follows the direct entrance/exit-ramp and clear internal-flow principles in [Caltrans Highway Design Manual, Chapter 910](https://dot.ca.gov/-/media/dot-media/programs/design/documents/chp0910-032020.pdf), sections 912.1 and 913.3. It is game-scale geometry rather than an engineering-standard dimensional model.
+
+Ordinary special rotation scoring, neighborhood frontage selection, local-road pathfinding, and driveway cuts check the actual controlled highway footprint, including ramps and auxiliary lanes. A highway cell still classified as ordinary `road` cannot satisfy a facility's direct road connection. Rural interchanges search up to 64 OMTs for a same-side mapped road using land-only paths, avoiding water, freeway corridors, and diagonal corner cutting. Ramp pairs are emitted only after finding that connection. Connection geometry is queried beyond the owning planning bucket so longer access roads remain continuous through neighboring buckets.
+
+Building foundation references only traverse adjacent `structure` OMTs when the current terrain is a structure. Farm fields may share the farmhouse's special-instance argument slot, but they no longer contribute to its foundation reference. Open-air pads retain their existing shared reference behavior. Layout and grading changes apply to newly generated terrain; already generated maps retain their existing roads and surface grades.
+
 ## Terminology and Types
 
 First we need to briefly discuss some of the data types used by the

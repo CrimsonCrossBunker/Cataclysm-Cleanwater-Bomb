@@ -147,7 +147,7 @@ struct mission_target_params {
 namespace mission_util
 {
 tripoint_abs_omt random_house_in_closest_city();
-tripoint_abs_omt random_house_in_closest_city( const Character &who );
+tripoint_abs_omt random_house_in_closest_city( const Character &player_character );
 bool reveal_road( const tripoint_abs_omt &source, const tripoint_abs_omt &dest,
                   overmapbuffer &omb );
 tripoint_abs_omt reveal_om_ter( tripoint_abs_omt origin, const std::string &omter, int reveal_rad,

@@ -22,6 +22,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -31,6 +32,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 
 #include "action.h"
@@ -116,6 +118,7 @@
 #include "value_ptr.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "vehicle_part_location.h"
 #include "viewer.h"
 #include "vpart_position.h"
 #include "weather.h"
@@ -127,6 +130,8 @@ static const itype_id itype_corpse( "corpse" );
 
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
+
+static const vpart_location_id vpart_location_center( "center" );
 
 // Iterating a vehicle's "structure" parts yields one part per occupied square, so the vehicle
 // preview draws exactly one sprite per tile (the same basis the ASCII display_veh() uses).
@@ -189,6 +194,60 @@ auto simple_point_hash = []( const point &p )
 {
     return p.x + p.y * 65536;
 };
+
+const tile_type *find_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
+        const std::string &variant )
+{
+    if( !variant.empty() ) {
+        std::string chunk = variant;
+        while( !chunk.empty() ) {
+            std::string id = prefix_id;
+            id += '_';
+            id += chunk;
+            if( const tile_type *tt = ts.find_tile_type( id ) ) {
+                return tt;
+            }
+            const size_t underscore = chunk.rfind( '_' );
+            if( underscore == std::string::npos ) {
+                break;
+            }
+            chunk.erase( underscore );
+        }
+    }
+    return ts.find_tile_type( prefix_id );
+}
+
+bool has_direct_vpart_tile( const tileset &ts, const std::string &prefix_id,
+                            const std::string &variant )
+{
+    return find_direct_vpart_tile( ts, prefix_id, variant ) != nullptr;
+}
+
+std::optional<std::string> find_direct_vpart_subtile( const tileset &ts,
+        const std::string &prefix_id,
+        const std::string &variant, const std::string &subtile_name )
+{
+    const auto matches = [&ts, &subtile_name]( const std::string & id ) {
+        const tile_type *tt = ts.find_tile_type( id );
+        return tt && std::find( tt->available_subtiles.begin(), tt->available_subtiles.end(),
+                                subtile_name ) != tt->available_subtiles.end();
+    };
+    std::string chunk = variant;
+    while( !chunk.empty() ) {
+        std::string id = prefix_id;
+        id += '_';
+        id += chunk;
+        if( matches( id ) ) {
+            return id;
+        }
+        const size_t underscore = chunk.rfind( '_' );
+        if( underscore == std::string::npos ) {
+            break;
+        }
+        chunk.erase( underscore );
+    }
+    return matches( prefix_id ) ? std::optional<std::string>( prefix_id ) : std::nullopt;
+}
 
 } // namespace
 
@@ -872,24 +931,23 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
         // Generate new draw points
         creature_tracker &creatures = get_creature_tracker();
-        for( int row = min_row; row < max_row; row ++ ) {
-            // Reserve columns on each row
-            for( int zlevel = center.z(); zlevel >= draw_min_z; zlevel -- ) {
-                draw_points_cache_.tiles[zlevel][row].reserve( std::max( 0, max_col - min_col ) );
-            }
+        std::vector<const level_cache *> draw_levels;
+        for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
+            draw_levels.push_back( &here.access_cache( zlevel ) );
+        }
+        for( int row = min_row; row < max_row; ++row ) {
             for( int col = min_col; col < max_col; col ++ ) {
                 const std::optional<point> temp = tile_to_player( { col, row } );
                 if( !temp.has_value() ) {
                     continue;
                 }
-                for( int zlevel = center.z(); zlevel >= draw_min_z; zlevel -- ) {
-                    // todo: conversion slightly simplified, a couple of calls already use pos as tripoint_bub_ms
-                    const tripoint_bub_ms pos( point_bub_ms( temp.value() ), zlevel );
-                    const tripoint_abs_ms pos_global = here.get_abs( pos );
-                    const int &x = pos.x();
-                    const int &y = pos.y();
+                const point map_pos = *temp;
+                const bool outside_view = map_pos.y < min_visible.y || map_pos.y > max_visible.y ||
+                                          map_pos.x < min_visible.x || map_pos.x > max_visible.x;
+                for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
+                    const tripoint_bub_ms pos( point_bub_ms( *temp ), zlevel );
                     const bool is_center_z = zlevel == center.z();
-                    const level_cache &ch2 = here.access_cache( zlevel );
+                    const level_cache &ch2 = *draw_levels[center.z() - zlevel];
 
                     // light level is used for choosing between grayscale filter and normal lit tiles.
                     lit_level ll;
@@ -897,8 +955,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     std::array<bool, 5> invisible;
                     invisible[0] = false;
 
-                    if( y < min_visible.y || y > max_visible.y || x < min_visible.x || x > max_visible.x ) {
-                        if( you.has_memory_at( pos_global ) ) {
+                    if( outside_view ) {
+                        if( you.has_memory_at( here.get_abs( pos ) ) ) {
                             ll = lit_level::MEMORIZED;
                             invisible[0] = true;
                         } else if( has_draw_override( pos ) ) {
@@ -913,7 +971,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             break;
                         }
                     } else {
-                        ll = ch2.visibility_cache[x][y];
+                        ll = ch2.visibility_cache[map_pos.x][map_pos.y];
                     }
 
                     if( is_center_z ) {
@@ -922,7 +980,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT ) && !invisible[0] ) {
                             const int scent_value = get_scent().get( pos );
                             if( scent_value > 0 ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( scent_value ),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -933,7 +991,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT_TYPE ) && !invisible[0] ) {
                             const scenttype_id scent_type = get_scent().get_type( pos );
                             if( !scent_type.is_empty() ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( scent_type.c_str(),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -951,7 +1009,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     col = catacurses::cyan;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( rad_value ),
                                                                         8 + col, direction::NORTH ) );
                             }
@@ -968,7 +1026,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     color = catacurses::white;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( val ), color,
                                                                         direction::NORTH ) );
                             }
@@ -1003,7 +1061,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             } else {
                                 temp_str = string_format( "%.0f", units::to_fahrenheit( temp_value ) );
                             }
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( temp_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1028,7 +1086,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             }
 
                             std::string snow_str = string_format( "%.0f", snow_mm );
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( snow_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1042,11 +1100,11 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                                     SDL_Color{ 192, 192, 192, 255 };
                             block_color.a = 100;
                             color_blocks_cache_.first = SDL_BLENDMODE_BLEND;
-                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( x, y ) ), block_color );
+                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( map_pos ) ), block_color );
 
                             // overlay string
                             std::string visibility_str = visibility ? "+" : "-";
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + quarter_tile,
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + quarter_tile,
                                                             formatted_text( visibility_str, catacurses::black,
                                                                     direction::NORTH ) );
                         }
@@ -1059,7 +1117,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 SDL_Color blue = { 0, 0, 255, 255 };
                                 lighting_colors = color_linear_interpolate( white, blue, 9 );
                             }
-                            point tile_pos = player_to_screen( point_bub_ms( x, y ) );
+                            point tile_pos = player_to_screen( point_bub_ms( map_pos ) );
 
                             // color overlay
                             SDL_Color color = lighting_colors[std::min( std::max( 0, color_hue ), 10 )];
@@ -1075,7 +1133,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
                         if( g->display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
                             if( g->displaying_lighting_condition == 0 ) {
-                                const float light = here.ambient_light_at( {x, y, center.z()} );
+                                const float light = here.ambient_light_at( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                                 // note: lighting will be constrained in the [1.0, 11.0] range.
                                 int intensity =
                                     static_cast<int>( std::max( 1.0, LIGHT_AMBIENT_LIT - light + 1.0 ) ) - 1;
@@ -1084,7 +1142,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         }
 
                         if( g->display_overlay_state( ACTION_DISPLAY_TRANSPARENCY ) ) {
-                            const float tr = here.light_transparency( tripoint_bub_ms{x, y, center.z()} );
+                            const float tr = here.light_transparency( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                             int intensity =  tr <= LIGHT_TRANSPARENCY_SOLID ? 10 :  static_cast<int>
                                              ( ( tr - LIGHT_TRANSPARENCY_OPEN_AIR ) * 8 );
                             draw_debug_tile( intensity, string_format( "%.2f", tr ) );
@@ -1095,7 +1153,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         const visibility_type vis_type = here.get_visibility( ll, cache );
                         if( would_apply_vision_effects( vis_type ) ) {
                             const Creature *critter = creatures.creature_at( pos, true );
-                            if( has_draw_override( pos ) || you.has_memory_at( pos_global ) ||
+                            if( has_draw_override( pos ) || you.has_memory_at( here.get_abs( pos ) ) ||
                                 ( critter &&
                                   ( critter->has_flag( mon_flag_ALWAYS_VISIBLE )
                                     || you.sees_with_specials( *critter ) ) ) ) {
@@ -1310,9 +1368,12 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         auto &vp_ov = vpart_override;
         for( int zlevel = center.z(); zlevel >= draw_min_z; zlevel-- ) {
             for( int row = min_row; row < max_row; row++ ) {
-                draw_points_cache_t::row_vec &points = draw_points_cache_.tiles[zlevel][row];
-                for( const std::size_t index : points.sprite_indices() ) {
-                    tile_render_info &tri = points[index];
+                auto *points = draw_points_cache_.tiles[zlevel].find( row );
+                if( !points ) {
+                    continue;
+                }
+                for( const std::size_t index : points->sprite_indices() ) {
+                    tile_render_info &tri = ( *points )[index];
                     tile_render_info::sprite *const var =
                         &std::get<tile_render_info::sprite>( tri.var );
 
@@ -1374,23 +1435,44 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             here.veh_at( tri.view.pos );
                         if( ovp ) {
                             const vehicle &veh = ovp->vehicle();
-                            const vpart_display vd =
-                                veh.get_display_of_tile(
-                                    ovp->mount_pos3() );
-                            if( !vd.id.is_null() ) {
-                                const int subtile =
-                                    vd.is_open ? open_ :
-                                    vd.is_broken ? broken : 0;
-                                var->set_vpart_content(
-                                    vd.id, subtile,
-                                    angle_to_dir4( veh.face.dir()
-                                                   - 270_degrees ),
-                                    vd.variant.id,
-                                    vd.carried_furn,
-                                    vd.has_cargo,
-                                    get_vpart_tint( veh,
-                                                    ovp->mount_pos3() ) );
-                                continue;
+                            if( veh.is_subtile() ) {
+                                const tripoint_rel_ms &world_rel = veh.part( ovp->part_index() ).precalc[0];
+                                const vpart_display vd = veh.get_display_of_world_tile( world_rel );
+                                if( !vd.id.is_null() ) {
+                                    const int subtile =
+                                        vd.is_open ? open_ :
+                                        vd.is_broken ? broken : 0;
+                                    const int rot4 = angle_to_dir4( veh.face.dir() - 270_degrees );
+                                    var->set_vpart_content(
+                                        vd.id, subtile, rot4,
+                                        vd.variant.id, vd.carried_furn, vd.has_cargo,
+                                        get_vpart_tint( veh, ovp->mount_pos3() ) );
+                                    var->subtile_vparts = veh.get_subtile_sprites(
+                                                              world_rel, !veh.is_passenger( get_player_character() ) );
+                                    for( vehicle_part_sprite &entry : var->subtile_vparts ) {
+                                        entry.sort_y = static_cast<float>( tri.view.pos.y() ) + entry.offset_y;
+                                    }
+                                    continue;
+                                }
+                            } else {
+                                const vpart_display vd =
+                                    veh.get_display_of_tile(
+                                        ovp->mount_pos3() );
+                                if( !vd.id.is_null() ) {
+                                    const int subtile =
+                                        vd.is_open ? open_ :
+                                        vd.is_broken ? broken : 0;
+                                    var->set_vpart_content(
+                                        vd.id, subtile,
+                                        angle_to_dir4( veh.face.dir()
+                                                       - 270_degrees ),
+                                        vd.variant.id,
+                                        vd.carried_furn,
+                                        vd.has_cargo,
+                                        get_vpart_tint( veh,
+                                                        ovp->mount_pos3() ) );
+                                    continue;
+                                }
                             }
                         }
                     } else {
@@ -1415,6 +1497,10 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 std::string{},
                                 false,
                                 std::nullopt );
+                            var->subtile_vparts = t.get_vehicle_parts();
+                            for( vehicle_part_sprite &entry : var->subtile_vparts ) {
+                                entry.sort_y = static_cast<float>( tri.view.pos.y() ) + entry.offset_y;
+                            }
                             continue;
                         }
                     }
@@ -1470,6 +1556,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         m_deferred_glide_critters.clear();
         m_collecting_glide_critters = !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
                                       !m_creature_attack_anims.empty();
+        m_deferred_subtile_tiles.clear();
+        m_deferred_subtile_critters.clear();
+        m_deferring_subtile_pass = true;
         int cur_zlevel = std::max( center.z() - here.observer_z_range( get_avatar() ), here.min_z() );
         bool draw_aborted = false;
         const cata_shader::variant_pass *const tint_vp = get_shared_variant_pass();
@@ -1551,7 +1640,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             for( int z = cur_zlevel; z <= center.z(); ++z ) {
                 const auto &range = is_isometric() ? z_any_tile_range[center.z() - z] : top_any_tile_range;
                 for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
-                    preparation_tiles += draw_points_cache_.tiles[z][row].size();
+                    if( const auto *points = draw_points_cache_.tiles[z].find( row ) ) {
+                        preparation_tiles += points->size();
+                    }
                 }
             }
         }
@@ -1568,8 +1659,10 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     const level_cache &level = here.access_cache( z );
                     const bool colored = level.has_colored_lights && tint_overlay;
                     for( int row = range.p_min.y; row < range.p_max.y; ++row ) {
-                        for( const tile_render_info &tile : draw_points_cache_.tiles[z][row] ) {
-                            inputs.push_back( capture_preparation( tile, level, colored ) );
+                        if( const auto *points = draw_points_cache_.tiles[z].find( row ) ) {
+                            for( const tile_render_info &tile : *points ) {
+                                inputs.push_back( capture_preparation( tile, level, colored ) );
+                            }
                         }
                     }
                 }
@@ -1626,8 +1719,11 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 // tint overlay. We do this before the layer loop so that:
                 //   (a) we can skip bounds/sprite tracking for tiles that won't be tinted,
                 //   (b) the overlay pass later can iterate only tinted tiles.
-                draw_points_cache_t::row_vec &row_points =
-                    draw_points_cache_.tiles[cur_zlevel][row];
+                auto *points = draw_points_cache_.tiles[cur_zlevel].find( row );
+                if( !points ) {
+                    continue;
+                }
+                draw_points_cache_t::row_vec &row_points = *points;
                 row_sprites.clear();
                 row_tinted.clear();
                 if( row_sprites.capacity() < row_points.size() ) {
@@ -2103,6 +2199,106 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     }
                 }
             }
+            // --- Per-z-level deferred sub-tile vehicle + critter flush ---
+            // Paint all sub-tile non-roof parts across this z-level after the ground
+            // row loop (so southern terrain rows never slice north-edge shifted sprites),
+            // followed by interior riders, roofs, and nearby exterior critters.
+            m_deferring_subtile_pass = false;
+            const bool prev_collecting_glide = m_collecting_glide_critters;
+            m_collecting_glide_critters = false;
+            if( !m_deferred_subtile_tiles.empty() || !m_deferred_subtile_critters.empty() ) {
+                m_cur_bounds = nullptr;
+                m_cur_tint_sprites = nullptr;
+                m_cur_tint = nullptr;
+                struct deferred_subtile_item {
+                    const deferred_subtile_tile *src = nullptr;
+                    const tile_render_info::sprite::subtile_vpart_entry *entry = nullptr;
+                    int z_order = 0;
+                };
+                std::vector<deferred_subtile_item> non_roof_items;
+                std::vector<deferred_subtile_item> roof_items;
+                for( const deferred_subtile_tile &dt : m_deferred_subtile_tiles ) {
+                    const tile_render_info::sprite &cap =
+                        std::get<tile_render_info::sprite>( dt.tile->var );
+                    for( const tile_render_info::sprite::subtile_vpart_entry &entry : cap.subtile_vparts ) {
+                        if( entry.is_roof ) {
+                            roof_items.push_back( { &dt, &entry, subtile_vpart_z_order( entry ) } );
+                        } else {
+                            non_roof_items.push_back( { &dt, &entry, subtile_vpart_z_order( entry ) } );
+                        }
+                    }
+                }
+                const auto sort_vparts = []( const deferred_subtile_item & a,
+                const deferred_subtile_item & b ) {
+                    if( a.z_order != b.z_order ) {
+                        return a.z_order < b.z_order;
+                    }
+                    return a.entry->sort_y < b.entry->sort_y;
+                };
+                std::stable_sort( non_roof_items.begin(), non_roof_items.end(), sort_vparts );
+                std::stable_sort( roof_items.begin(), roof_items.end(), sort_vparts );
+
+                std::map<tripoint_bub_ms, int> subtile_heights;
+                const auto draw_vpart_layers = [this, &subtile_heights](
+                const std::vector<deferred_subtile_item> &items, bool roof ) {
+                    for( size_t first = 0; first < items.size(); ) {
+                        size_t last = first + 1;
+                        while( last < items.size() && items[last].z_order == items[first].z_order ) {
+                            ++last;
+                        }
+                        // Background pads stay below every foreground on their own layer.
+                        for( const auto pass : {
+                                 subtile_vpart_pass::background, subtile_vpart_pass::foreground
+                             } ) {
+                            for( size_t i = first; i < last; ++i ) {
+                                const deferred_subtile_item &it = items[i];
+                                m_cur_tile = it.src->tile;
+                                const tripoint_bub_ms &pos = it.src->tile->view.pos;
+                                int h3d = it.src->height_3d;
+                                const auto hit = subtile_heights.find( pos );
+                                if( roof && hit != subtile_heights.end() ) {
+                                    h3d = std::max( h3d, hit->second );
+                                }
+                                if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
+                                    !roof && pass == subtile_vpart_pass::foreground ) {
+                                    auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
+                                    if( !inserted ) {
+                                        iter->second = std::max( iter->second, h3d );
+                                    }
+                                }
+                            }
+                        }
+                        first = last;
+                    }
+                };
+                draw_vpart_layers( non_roof_items, false );
+                std::stable_sort( m_deferred_subtile_critters.begin(),
+                                  m_deferred_subtile_critters.end(),
+                []( const deferred_subtile_critter & a, const deferred_subtile_critter & b ) {
+                    return a.sort_y < b.sort_y;
+                } );
+                m_cur_tile = nullptr;
+                for( deferred_subtile_critter &c : m_deferred_subtile_critters ) {
+                    if( c.inside_subtile ) {
+                        int h3d = c.height_3d;
+                        const auto hit = subtile_heights.find( c.pos );
+                        if( hit != subtile_heights.end() ) {
+                            h3d = std::max( h3d, hit->second );
+                        }
+                        draw_critter_at( c.pos, c.ll, h3d, c.invisible );
+                    }
+                }
+                draw_vpart_layers( roof_items, true );
+                m_cur_tile = nullptr;
+                for( deferred_subtile_critter &c : m_deferred_subtile_critters ) {
+                    if( !c.inside_subtile ) {
+                        draw_critter_at( c.pos, c.ll, c.height_3d, c.invisible );
+                    }
+                }
+                m_deferred_subtile_tiles.clear();
+                m_deferred_subtile_critters.clear();
+            }
+            m_collecting_glide_critters = prev_collecting_glide;
             // --- Per-z-level deferred critter flush ---
             // A small subset of animating critters defer to here: only those whose
             // sprite is pushed DOWN/south this frame (see draw_critter_at), because the
@@ -2122,6 +2318,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 m_deferred_glide_critters.clear();
                 m_collecting_glide_critters = true;
             }
+            m_deferring_subtile_pass = true;
             cur_zlevel += 1;
         }
 
@@ -2160,6 +2357,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         m_cur_tint = nullptr;
         m_collecting_glide_critters = false;
         m_deferred_glide_critters.clear();
+        m_deferring_subtile_pass = false;
+        m_deferred_subtile_tiles.clear();
+        m_deferred_subtile_critters.clear();
     }
     m_zlev_tint_bound = false;
     // The prompt redraws the UI, so it must run outside every render target scope
@@ -2179,9 +2379,12 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     if( !monster_override.empty() ) {
         // display number of monsters to spawn in mapgen preview
         for( int row = top_any_tile_range.p_min.y; row < top_any_tile_range.p_max.y; row ++ ) {
-            draw_points_cache_t::row_vec &points = draw_points_cache_.tiles[center.z()][row];
-            for( const std::size_t index : points.sprite_indices() ) {
-                const tile_render_info &p = points[index];
+            auto *points = draw_points_cache_.tiles[center.z()].find( row );
+            if( !points ) {
+                continue;
+            }
+            for( const std::size_t index : points->sprite_indices() ) {
+                const tile_render_info &p = ( *points )[index];
                 const auto mon_override = monster_override.find( p.view.pos );
                 if( mon_override != monster_override.end() ) {
                     const int count = std::get<1>( mon_override->second );
@@ -3131,19 +3334,22 @@ point_bub_ms cata_tiles::screen_to_player(
     const point &win_size, const point_bub_ms &center,
     const bool iso )
 {
+    return screen_to_player_subtile( scr_pos, tile_size, win_size, center, iso ).first;
+}
+
+std::pair<point_bub_ms, point> cata_tiles::screen_to_player_subtile(
+    const point &scr_pos, const point &tile_size,
+    const point &win_size, const point_bub_ms &center,
+    const bool iso )
+{
     if( tile_size.x == 0 || tile_size.y == 0 ) {
         debugmsg( "tile_size is 0 in screen_to_player" );
-        return center;
+        return { center, point( 3, 3 ) };
     }
 
     // `scr_pos` is the offset from the window origin
     const point base_tile = get_window_base_tile_counts( win_size, tile_size, iso );
     if( iso ) {
-        // Unlike `player_to_screen`, not shifting vertically here because only
-        // the base tile is considered.
-        //
-        // col = round_down( x / ( tw / 2.0 ) ) + 1 =>
-        // row = round_down( y / ( tw / 4.0 ) ) + 1 =>
         const point colrow( divide_round_down( scr_pos.x * 2, tile_size.x ) + 1,
                             divide_round_down( scr_pos.y * 4, tile_size.x ) + 1 );
         const std::optional<point_bub_ms> player_1 = tile_to_player(
@@ -3151,46 +3357,37 @@ point_bub_ms cata_tiles::screen_to_player(
         const std::optional<point_bub_ms> player_2 = tile_to_player(
                     //NOLINTNEXTLINE(cata-use-named-point-constants): the name would be confusing here (screen 'NSWE' are not map NSWE)
                     colrow + point( 1, 0 ), center, base_tile, iso );
-        // We do not know the precise shape of the base tile, assuming rhombuses.
-        // TODO: maybe let tilesets provide the exact shape of the base tile.
         if( player_1.has_value() ) {
-            // cell at `colrow` => |/|
             const point pos_in_cell = scr_pos - point(
-                                          // relative to top-right of the cell:
-                                          // dx = x - col * ( tw / 2.0 ) =>
                                           divide_round_down( colrow.x * tile_size.x, 2 ),
-                                          // dy = y - ( row - 1 ) * ( tw / 4.0 ) =>
                                           divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
             if( pos_in_cell.y * 2 <= -pos_in_cell.x ) {
-                // top-left of the cell, which is one tile north of player_1
-                return player_1.value() + point_rel_ms( 0, -1 );
+                return { player_1.value() + point_rel_ms( 0, -1 ), point( 3, 3 ) };
             } else {
-                // lower-right of the cell, which is player_1
-                return player_1.value();
+                return { player_1.value(), point( 3, 3 ) };
             }
         } else {
-            // cell at `colrow` => |\|
             const point pos_in_cell = scr_pos - point(
-                                          // relative to top-left of the cell:
-                                          // dx = x - ( col - 1 ) * ( tw / 2.0 ) =>
                                           divide_round_down( ( colrow.x - 1 ) * tile_size.x, 2 ),
-                                          // dy = y - ( row - 1 ) * ( tw / 4.0 ) =>
                                           divide_round_down( ( colrow.y - 1 ) * tile_size.x, 4 ) );
             if( pos_in_cell.y * 2 <= pos_in_cell.x ) {
-                // top-right of the cell, which is one tile north of player_2
-                return player_2.value() + point_rel_ms( 0, -1 );
+                return { player_2.value() + point_rel_ms( 0, -1 ), point( 3, 3 ) };
             } else {
-                // lower-left of the cell, which is one tile northwest of player_2
-                return player_2.value() + point_rel_ms( -1, -1 );
+                return { player_2.value() + point_rel_ms( -1, -1 ), point( 3, 3 ) };
             }
         }
     } else {
-        return tile_to_player( point( divide_round_down( scr_pos.x, tile_size.x ),
-                                      divide_round_down( scr_pos.y, tile_size.y ) ),
-                               // similar to the subtraction by `POSX`/`POSY` in cata_tiles::draw
-                               center - point_rel_ms( win_size.x / tile_size.x / 2,
-                                       win_size.y / tile_size.y / 2 ),
-                               base_tile, iso ).value();
+        const point colrow( divide_round_down( scr_pos.x, tile_size.x ),
+                            divide_round_down( scr_pos.y, tile_size.y ) );
+        const point_bub_ms tile = tile_to_player( colrow,
+                                  center - point_rel_ms( win_size.x / tile_size.x / 2,
+                                          win_size.y / tile_size.y / 2 ),
+                                  base_tile, iso ).value();
+        const point remainder( scr_pos.x - colrow.x * tile_size.x,
+                               scr_pos.y - colrow.y * tile_size.y );
+        const point subtile( std::clamp( remainder.x * 8 / tile_size.x, 0, 7 ),
+                             std::clamp( remainder.y * 8 / tile_size.y, 0, 7 ) );
+        return { tile, subtile };
     }
 }
 
@@ -3902,10 +4099,10 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
     //draw it!
     tile_render_params rp{ ll, nv_color_active, pos, m_draw_light, m_shown_anchor };
     test_draw_id = test_draw_light_log ? sprite_id : nullptr;
-    // Vehicle parts carry a per-instance paint color via pending_part_tint_
-    // (set by draw_vpart). Only apply it to vehicle part sprites.
+    // Vehicle parts carry per-instance paint tint & optional sub-tile offset/scale.
     if( category == TILE_CATEGORY::VEHICLE_PART ) {
         rp.tint = pending_part_tint_;
+        render_offset += pending_part_offset_;
     }
     draw_tile_at( display_tile, screen_pos, loc_rand, rota, rp,
                   retract, height_3d, render_offset, /*allow_diagonal_rota:*/ category == TILE_CATEGORY::BULLET );
@@ -4029,20 +4226,20 @@ bool cata_tiles::draw_sprite_at(
     bool rotate_sprite = false;
     int sprite_num = 0;
     if( !rota_fg && spritelist.size() == 1 ) {
-        // don't rotate, a background tile without manual rotations
-        rotate_sprite = false;
+        // Rotate single-sprite backgrounds alongside sub-tile vehicle parts so base pads align with the hull.
+        rotate_sprite = !is_isometric() && pending_part_exact_angle_deg_.has_value() &&
+                        rp.tint.has_value() == pending_part_tint_.has_value();
         sprite_num = 0;
     } else if( spritelist.size() == 1 ) {
         // just one tile, apply SDL sprite rotation if not in isometric mode
         rotate_sprite = true;
         sprite_num = 0;
     } else {
-        // multiple rotated tiles defined, don't apply sprite rotation after picking one
-        rotate_sprite = false;
-        // two tiles, tile 0 is N/S, tile 1 is E/W
-        // four tiles, 0=N, 1=E, 2=S, 3=W
-        // extending this to more than 4 rotated tiles will require changing rota to degrees
+        // multiple rotated tiles defined: pick closest cardinal sprite and apply residual
+        // continuous angle if exact_angle_deg is active for sub-tile vehicles.
         sprite_num = rota % spritelist.size();
+        rotate_sprite = !is_isometric() && pending_part_exact_angle_deg_.has_value() &&
+                        rp.tint.has_value() == pending_part_tint_.has_value();
     }
 
     const int sprite_index = spritelist[sprite_num];
@@ -4067,9 +4264,10 @@ bool cata_tiles::draw_sprite_at(
     // fragment shader. On unsupported variant (untinted NORMAL, custom MEMORY
     // preset, clean session-disable) try_begin reports use_atlas; abort_frame
     // means undefined shader state -- latch recovery and throw.
+    const bool use_subtile_angle = rotate_sprite && pending_part_exact_angle_deg_.has_value();
     const bool scene_lit = smooth_lighting::lit_path_for( smooth_lighting_active,
                            rp.light == draw_light::scene, lit_extent.covers( rp.pos ) ) &&
-                           !rp.tint && !allow_diagonal_rota;
+                           !rp.tint && !allow_diagonal_rota && !use_subtile_angle;
     // sprites that keep their lit_level's look draw classic while lighting is on
     const bool shown_unlit = smooth_lighting_active && !scene_lit;
     if( test_draw_light_log && test_draw_id ) {
@@ -4124,6 +4322,11 @@ bool cata_tiles::draw_sprite_at(
         if( const texture *tinted = tileset_ptr->get_tinted_tile(
                                         renderer, sprite_index, *rp.tint, sprite_tex ) ) {
             sprite_tex = tinted;
+        } else if( renderer_boundary_recovery_pending() ||
+                   display_buffer_scope_recovery_pending() ) {
+            display_buffer_scope_signal_recovery_required();
+            throw std::runtime_error(
+                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
         }
     }
 
@@ -4147,6 +4350,35 @@ bool cata_tiles::draw_sprite_at(
     geometry_input.rotation = rota;
     geometry_input.isometric = is_isometric();
     geometry_input.allow_diagonal_rotation = allow_diagonal_rota;
+    geometry_input.anchor_to_tile_center = !is_isometric() &&
+                                           pending_part_exact_angle_deg_.has_value();
+    if( !is_isometric() && pending_part_exact_angle_deg_ ) {
+        if( spritelist.size() <= 1 ) {
+            geometry_input.exact_angle_deg = pending_part_exact_angle_deg_;
+        } else if( rotate_sprite ) {
+            double snapped = 0.0;
+            if( spritelist.size() == 2 ) {
+                snapped = ( sprite_num % 2 ) == 1 ? 90.0 : 0.0;
+            } else {
+                snapped = static_cast<double>( sprite_num ) * 90.0;
+            }
+            double residual = std::fmod( *pending_part_exact_angle_deg_ - snapped + 540.0, 360.0 ) - 180.0;
+            if( spritelist.size() == 2 && std::abs( residual ) > 90.0 ) {
+                residual = residual > 0.0 ? residual - 180.0 : residual + 180.0;
+            }
+            geometry_input.exact_angle_deg = residual;
+        }
+    }
+    if( tile.subtile_scale &&
+        ( pending_part_scale_x_ != 1.0f || pending_part_scale_y_ != 1.0f ) && !is_isometric() ) {
+        if( spritelist.size() >= 2 && ( sprite_num % 2 ) == 1 ) {
+            geometry_input.scale_x = pending_part_scale_y_;
+            geometry_input.scale_y = pending_part_scale_x_;
+        } else {
+            geometry_input.scale_x = pending_part_scale_x_;
+            geometry_input.scale_y = pending_part_scale_y_;
+        }
+    }
     geometry_input.calculate_opaque_bounds = m_cur_bounds != nullptr;
     if( geometry_input.calculate_opaque_bounds ) {
         const SDL_Rect opaque = sprite_tex->get_opaque_rect();
@@ -4254,10 +4486,14 @@ bool cata_tiles::draw_tile_at(
     const point &offset, bool allow_diagonal_rota )
 {
     int fake_int = height_3d;
-    draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
-                    retract, fake_int, offset, allow_diagonal_rota );
-    draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
-                    retract, height_3d, offset, allow_diagonal_rota );
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground ) {
+        draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
+                        retract, fake_int, offset, allow_diagonal_rota );
+    }
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::background ) {
+        draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
+                        retract, height_3d, offset, allow_diagonal_rota );
+    }
     return true;
 }
 
@@ -4721,6 +4957,155 @@ bool cata_tiles::draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &h
     return draw_vpart( p, ll, height_3d, invisible, true );
 }
 
+std::optional<std::pair<std::string, std::string>> cata_tiles::resolve_subtile_vpart_tile(
+            const tile_render_info::sprite::subtile_vpart_entry &entry ) const
+{
+    if( !tileset_ptr || !entry.id.is_valid() ) {
+        return std::nullopt;
+    }
+    const vpart_info &info = entry.id.obj();
+    if( info.has_flag( VPFLAG_SHELL ) &&
+        !has_direct_vpart_tile( *tileset_ptr, "vp_subtile_" + entry.id.str(), entry.variant ) &&
+        !has_direct_vpart_tile( *tileset_ptr, "vp_" + entry.id.str(), entry.variant ) ) {
+        return std::nullopt;
+    }
+    const std::string subtile_tile_id = "vp_subtile_" + entry.id.str();
+    const std::string standard_tile_id = "vp_" + entry.id.str();
+    std::string tile_id = has_direct_vpart_tile( *tileset_ptr, subtile_tile_id, entry.variant ) ?
+                          subtile_tile_id : standard_tile_id;
+    std::string variant = entry.variant;
+    if( info.has_flag( "ENGINE_HOOD" ) ) {
+        std::set<vpart_id> seen;
+        for( vpart_id id = entry.id; id.is_valid() && seen.insert( id ).second;
+             id = vpart_id( id->looks_like ) ) {
+            if( has_direct_vpart_tile( *tileset_ptr, "vp_subtile_" + id.str(), entry.variant ) ) {
+                tile_id = "vp_subtile_" + id.str();
+                break;
+            }
+            if( has_direct_vpart_tile( *tileset_ptr, "vp_" + id.str(), entry.variant ) ) {
+                tile_id = "vp_" + id.str();
+                break;
+            }
+        }
+    }
+    if( info.has_flag( "ENGINE_HOOD" ) && ( entry.subtile == open_ || entry.subtile == broken ) ) {
+        const std::string state = entry.subtile == open_ ? "open" : "broken";
+        std::optional<std::string> resolved;
+        std::set<vpart_id> seen;
+        for( vpart_id id = entry.id; id.is_valid() && seen.insert( id ).second;
+             id = vpart_id( id->looks_like ) ) {
+            resolved = find_direct_vpart_subtile( *tileset_ptr, "vp_subtile_" + id.str(),
+                                                  entry.variant, state );
+            if( !resolved ) {
+                resolved = find_direct_vpart_subtile( *tileset_ptr, "vp_" + id.str(),
+                                                      entry.variant, state );
+            }
+            if( resolved ) {
+                break;
+            }
+        }
+        if( resolved ) {
+            tile_id = *resolved;
+            variant.clear();
+        } else if( entry.subtile == open_ ) {
+            return std::nullopt;
+        }
+    }
+    return std::make_pair( std::move( tile_id ), std::move( variant ) );
+}
+
+int cata_tiles::subtile_vpart_z_order(
+    const tile_render_info::sprite::subtile_vpart_entry &entry ) const
+{
+    int z_order = entry.z_order * 10;
+    if( !entry.id.is_valid() ) {
+        return z_order;
+    }
+    const vpart_info &info = entry.id.obj();
+    if( info.has_flag( VPFLAG_LIGHT ) ) {
+        z_order = std::max( z_order, vpart_location_center->z_order * 10 ) + 4;
+    } else if( info.has_flag( "ENGINE_HOOD" ) ) {
+        ++z_order;
+    } else if( info.has_flag( VPFLAG_OPENABLE ) && info.has_flag( VPFLAG_OBSTACLE ) ) {
+        z_order += 2;
+    } else if( info.has_flag( "HALF_BOARD" ) || info.has_flag( "FULL_BOARD" ) ||
+               info.has_flag( VPFLAG_WINDOW ) ) {
+        z_order += 3;
+    }
+    const auto tile = resolve_subtile_vpart_tile( entry );
+    if( !tile ) {
+        return z_order;
+    }
+    std::optional<tile_lookup_res> resolved = find_tile_looks_like(
+                tile->first, TILE_CATEGORY::VEHICLE_PART, tile->second );
+    if( !resolved ) {
+        return z_order;
+    }
+    if( entry.subtile >= 0 &&
+        entry.subtile < static_cast<int>( tile_lookup_frame::subtile_keys.size() ) &&
+        resolved->tile().multitile ) {
+        const std::string &state = tile_lookup_frame::subtile_keys[entry.subtile];
+        const std::vector<std::string> &states = resolved->tile().available_subtiles;
+        if( std::find( states.begin(), states.end(), state ) != states.end() ) {
+            const std::optional<tile_lookup_res> child = find_tile_looks_like(
+                        resolved->id() + "_" + state, TILE_CATEGORY::VEHICLE_PART, "" );
+            if( child ) {
+                resolved = child;
+            }
+        }
+    }
+    return resolved->tile().vehicle_z_order.value_or( z_order );
+}
+
+bool cata_tiles::draw_subtile_vpart_entry(
+    const tile_render_info::sprite::subtile_vpart_entry &entry,
+    const tripoint_bub_ms &p, const lit_level ll, int &height_3d, const subtile_vpart_pass pass )
+{
+    const auto tile = resolve_subtile_vpart_tile( entry );
+    if( !tile ) {
+        return false;
+    }
+    const int tw = tileset_ptr->get_tile_width();
+    const int th = tileset_ptr->get_tile_height();
+    int local_height = height_3d;
+    restore_on_out_of_scope restore_tint( pending_part_tint_ );
+    restore_on_out_of_scope restore_angle( pending_part_exact_angle_deg_ );
+    restore_on_out_of_scope restore_off( pending_part_offset_ );
+    restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
+    restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
+    restore_on_out_of_scope restore_pass( pending_subtile_vpart_pass_ );
+    pending_subtile_vpart_pass_ = pass;
+    pending_part_tint_ = entry.tint;
+    pending_part_exact_angle_deg_ = entry.exact_angle_deg;
+    pending_part_offset_ = point( static_cast<int>( std::lround( entry.offset_x * tw ) ),
+                                  static_cast<int>( std::lround( entry.offset_y * th ) ) );
+    pending_part_scale_x_ = entry.scale_x;
+    pending_part_scale_y_ = entry.scale_y;
+    const bool ret = draw_from_id_string(
+                         tile->first,
+                         TILE_CATEGORY::VEHICLE_PART, empty_string, p,
+                         entry.subtile, entry.rotation, ll,
+                         nv_goggles_activated, local_height, 0,
+                         tile->second );
+    if( ret && pass != subtile_vpart_pass::background ) {
+        pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
+        pending_part_exact_angle_deg_.reset();
+        pending_part_scale_x_ = 1.0f;
+        pending_part_scale_y_ = 1.0f;
+        if( entry.has_cargo && ll != lit_level::MEMORIZED ) {
+            draw_item_highlight( p, local_height );
+        }
+        if( !entry.carried_furn.empty() ) {
+            draw_from_id_string( entry.carried_furn,
+                                 TILE_CATEGORY::FURNITURE, empty_string, p, 0,
+                                 angle_to_dir4( 0_degrees ), ll,
+                                 nv_goggles_activated, local_height );
+        }
+        height_3d = std::max( height_3d, local_height );
+    }
+    return ret;
+}
+
 bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height_3d,
                              const std::array<bool, 5> &invisible, bool roof )
 {
@@ -4735,6 +5120,50 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
         m_draw_light = draw_light::fixed;
     }
 
+    if( invisible[0] ) {
+        ll = lit_level::MEMORIZED;
+    }
+    if( !cap.subtile_vparts.empty() ) {
+        if( m_deferring_subtile_pass ) {
+            if( !roof ) {
+                m_deferred_subtile_tiles.push_back( { m_cur_tile, ll, height_3d, invisible } );
+            }
+            return false;
+        }
+        int max_height = height_3d;
+        bool drew_any = false;
+        std::vector<std::pair<int, const tile_render_info::sprite::subtile_vpart_entry *>> entries;
+        for( const tile_render_info::sprite::subtile_vpart_entry &entry : cap.subtile_vparts ) {
+            if( entry.is_roof == roof ) {
+                entries.emplace_back( subtile_vpart_z_order( entry ), &entry );
+            }
+        }
+        std::stable_sort( entries.begin(), entries.end(), []( const auto & a, const auto & b ) {
+            return a.first < b.first || ( a.first == b.first && a.second->sort_y < b.second->sort_y );
+        } );
+        for( size_t first = 0; first < entries.size(); ) {
+            size_t last = first + 1;
+            while( last < entries.size() && entries[last].first == entries[first].first ) {
+                ++last;
+            }
+            for( const auto pass : {
+                     subtile_vpart_pass::background, subtile_vpart_pass::foreground
+                 } ) {
+                for( size_t i = first; i < last; ++i ) {
+                    int local_height = height_3d;
+                    if( draw_subtile_vpart_entry( *entries[i].second, p, ll, local_height, pass ) ) {
+                        drew_any = true;
+                        max_height = std::max( max_height, local_height );
+                    }
+                }
+            }
+            first = last;
+        }
+        if( !roof ) {
+            height_3d = max_height;
+        }
+        return drew_any;
+    }
     if( !invisible[0] ) {
         // Normal or override path — both read from the per-frame cache
         int height_3d_temp = height_3d;
@@ -4772,6 +5201,34 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
                    height_3d_mem, 0, cap.vpart_variant );
     }
     return false;
+}
+
+std::optional<point_rel_ms> cata_tiles::vehicle_preview_click_delta(
+    const catacurses::window &w_disp, const vehicle &veh, const point &coord_px )
+{
+    if( is_isometric() ) {
+        return std::nullopt;
+    }
+    const window_dimensions dim = get_window_dimensions( w_disp );
+    const point win_px_beg = dim.window_pos_pixel;
+    const point win_px_size = dim.window_size_pixel / get_scaling_factor();
+    const half_open_rectangle<point> bounds( win_px_beg, win_px_beg + win_px_size );
+    if( !bounds.contains( coord_px ) ) {
+        return std::nullopt;
+    }
+    const int saved_zoom = g->get_zoom();
+    on_out_of_scope restore_scale( [this, saved_zoom]() {
+        set_draw_scale( saved_zoom );
+    } );
+    set_draw_scale( veh.is_subtile() ? 24 : 16 );
+    const point step_px = veh.is_subtile()
+                          ? point( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) )
+                          : point( std::max( 1, tile_width ), std::max( 1, tile_height ) );
+    const point win_center = win_px_beg + win_px_size / 2;
+    const point diff = coord_px - win_center;
+    return point_rel_ms(
+               divide_round_down( diff.x + step_px.x / 2, step_px.x ),
+               divide_round_down( diff.y + step_px.y / 2, step_px.y ) );
 }
 
 SDL_Rect cata_tiles::vehicle_preview_selection_rect( const point_rel_ms &first,
@@ -4823,7 +5280,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     // This panel is drawn into the logical display buffer. Generic window
     // dimensions include UI scaling in their size, but not their position.
     const point win_px_size = dim.window_size_pixel / get_scaling_factor();
-    const point center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
+    point center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
 
     // Repurpose the draw origin so a synthetic tile coordinate maps straight to a screen
     // pixel: player_to_screen( pos ) == op + ( pos - o ) * { tile_width, tile_height } in the
@@ -4844,46 +5301,101 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
     RenderSetClipRect( renderer, &clip );
 
     int center_part = -1;
-    // One sprite per structural square, mirroring the ASCII display_veh().
-    for( const int part_idx : veh.all_parts_at_location( vpart_location_structure ) ) {
-        const vehicle_part &vp = veh.part( part_idx );
-        if( vp.mount_level != deck ) {
-            continue;
+    if( veh.is_subtile() ) {
+        // Scale preview up slightly so 0.125m parts are clear in the workshop pane
+        const int subtile_preview_scale = 24;
+        set_draw_scale( subtile_preview_scale );
+        const int tw = tileset_ptr->get_tile_width();
+        const int th = tileset_ptr->get_tile_height();
+        center_px = win_px_beg + ( win_px_size - point( tile_width, tile_height ) ) / 2;
+        op = center_px;
+        constexpr int subtile_step = 4; // 1 mount step = 1/8 tile = tw / 4 px at zoomed preview
+        for( int part_idx = 0; part_idx < veh.part_count(); ++part_idx ) {
+            const vehicle_part &vp = veh.part( part_idx );
+            if( vp.removed || vp.is_fake || vp.hidden || vp.mount_level != deck ) {
+                continue;
+            }
+            const vpart_info &vpi = vp.info();
+            const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
+            const point cell( divide_round_down( q_sub.x(), subtile_step ),
+                              divide_round_down( q_sub.y(), subtile_step ) );
+            const tripoint_bub_ms screen_tile( tripoint( cell, 0 ) );
+            const point remainder = q_sub.raw() - cell * subtile_step;
+            restore_on_out_of_scope restore_tint( pending_part_tint_ );
+            restore_on_out_of_scope restore_off( pending_part_offset_ );
+            restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
+            restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
+            pending_part_offset_ = point( remainder.x * tw / subtile_step, remainder.y * th / subtile_step );
+            const point eff_sz = vpi.has_flag( "SELECTABLE_ORIENTATION" ) ? vpi.sub_size :
+                                 veh.effective_sub_size( vp );
+            pending_part_scale_x_ = std::clamp( static_cast<float>( eff_sz.y ) / 4.0f, 0.25f, 2.5f );
+            pending_part_scale_y_ = std::clamp( static_cast<float>( eff_sz.x ) / 4.0f, 0.25f, 2.5f );
+            if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
+                pending_part_tint_ = vp.has_custom_color() ? vp.get_color( true ).fg
+                                     : vpi.default_tint_color;
+            }
+            const int subtile = ( vp.open && vpi.has_flag( VPFLAG_OPENABLE ) ) ? open_
+                                : ( vp.is_broken() ? broken : 0 );
+            int height_3d = 0;
+            draw_from_id_string( "vp_" + vpi.id.str(), TILE_CATEGORY::VEHICLE_PART, empty_string,
+                                 screen_tile, subtile, vpi.has_flag( "SELECTABLE_ORIENTATION" ) ?
+                                 angle_to_dir4( vp.direction ) : 0, lit_level::LIT, false, height_3d, 0,
+                                 vp.variant );
+            if( vpi.has_flag( VPFLAG_CARGO ) && !veh.get_items( vp ).empty() ) {
+                draw_item_highlight( screen_tile, height_3d );
+            }
+            if( q_sub == point_rel_ms::zero ) {
+                center_part = part_idx;
+            }
         }
-        const vpart_display vd = veh.get_display_of_tile( vp.mount_pos3(), false, false );
-        if( vd.id.is_null() ) {
-            continue;
-        }
-        // Same fixed, heading-independent layout transform the ASCII view uses.
-        const point_rel_ms q = ( vp.mount + cursor_vp_mount ).rotate( 3 );
-        const tripoint_bub_ms screen_tile( tripoint( q.x(), q.y(), 0 ) );
-        const int subtile = vd.is_open ? open_ : vd.is_broken ? broken : 0;
-        // Canonical (un-rotated) orientation, the tile analogue of the ASCII path's
-        // rotate=false symbols. If the whole vehicle looks rotated by a multiple of 90
-        // degrees, change this to 1, 2 or 3.
-        const int rotation = 0;
-        int height_3d = 0;
-        // Tint with the DISPLAYED part's paint (which may be a board/door on top
-        // of this structure frame), mirroring the main-map path. The frame itself
-        // is never colored by a palette, so checking vp here would always be empty.
-        pending_part_tint_ = get_vpart_tint( veh, vp.mount_pos3() );
-        draw_from_id_string( "vp_" + vd.id.str(), TILE_CATEGORY::VEHICLE_PART, empty_string,
-                             screen_tile, subtile, rotation, lit_level::LIT, false, height_3d, 0,
-                             vd.variant.id );
-        pending_part_tint_ = std::nullopt;
-        if( vd.has_cargo ) {
-            // Cargo space holding items: overlay the item-highlight, as the map path does.
-            draw_item_highlight( screen_tile, height_3d );
-        }
-        if( q == point_rel_ms::zero ) {
-            center_part = part_idx;   // the part under the cursor, drawn at the window centre
+    } else {
+        // One sprite per structural square, mirroring the ASCII display_veh().
+        for( const int part_idx : veh.all_parts_at_location( vpart_location_structure ) ) {
+            const vehicle_part &vp = veh.part( part_idx );
+            if( vp.mount_level != deck ) {
+                continue;
+            }
+            const vpart_display vd = veh.get_display_of_tile( vp.mount_pos3(), false, false );
+            if( vd.id.is_null() ) {
+                continue;
+            }
+            // Same fixed, heading-independent layout transform the ASCII view uses.
+            const point_rel_ms q = ( vp.mount + cursor_vp_mount ).rotate( 3 );
+            const tripoint_bub_ms screen_tile( tripoint( q.x(), q.y(), 0 ) );
+            const int subtile = vd.is_open ? open_ : vd.is_broken ? broken : 0;
+            // Canonical (un-rotated) orientation, the tile analogue of the ASCII path's
+            // rotate=false symbols. If the whole vehicle looks rotated by a multiple of 90
+            // degrees, change this to 1, 2 or 3.
+            const int rotation = 0;
+            int height_3d = 0;
+            // Tint with the DISPLAYED part's paint (which may be a board/door on top
+            // of this structure frame), mirroring the main-map path. The frame itself
+            // is never colored by a palette, so checking vp here would always be empty.
+            pending_part_tint_ = get_vpart_tint( veh, vp.mount_pos3() );
+            draw_from_id_string( "vp_" + vd.id.str(), TILE_CATEGORY::VEHICLE_PART, empty_string,
+                                 screen_tile, subtile, rotation, lit_level::LIT, false, height_3d, 0,
+                                 vd.variant.id );
+            pending_part_tint_ = std::nullopt;
+            if( vd.has_cargo ) {
+                // Cargo space holding items: overlay the item-highlight, as the map path does.
+                draw_item_highlight( screen_tile, height_3d );
+            }
+            if( q == point_rel_ms::zero ) {
+                center_part = part_idx;   // the part under the cursor, drawn at the window centre
+            }
         }
     }
     cpart = center_part;
 
     if( selection ) {
+        const point sel_cell = veh.is_subtile()
+                               ? point( std::max( 1, tile_width / 4 ), std::max( 1, tile_height / 4 ) )
+                               : point( tile_width, tile_height );
+        const point sel_origin = veh.is_subtile()
+                                 ? center_px + point( tile_width / 2, tile_height / 2 ) - sel_cell / 2
+                                 : center_px;
         const SDL_Rect area = vehicle_preview_selection_rect( selection->first, selection->second,
-                              cursor_vp_mount, center_px, point( tile_width, tile_height ) );
+                              cursor_vp_mount, sel_origin, sel_cell );
         SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
         GetRenderDrawBlendMode( renderer, saved_blend );
         SDL_Color saved_color{ 0, 0, 0, 255 };
@@ -4894,17 +5406,47 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
         } );
         SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        flush_sprite_shader_for_untextured_draw();
         // Include empty cells while keeping the vehicle sprites visible below the selection.
         geometry->rect( renderer, area, SDL_Color{ 64, 160, 255, 72 } );
         SetRenderDrawColor( renderer, 96, 192, 255, 255 );
         RenderDrawRect( renderer, &area );
     }
 
-    // Mark the selected cell with the "cursor" sprite (the yellow selection box, the same
-    // sprite the look-around cursor uses). The cursor part is at the synthetic origin, i.e.
-    // the window centre. Drawn after the parts so it sits on top, and still inside the clip.
-    draw_from_id_string( "cursor", tripoint_bub_ms( tripoint::zero ), 0, 0, lit_level::LIT,
-                         false );
+    if( veh.is_subtile() ) {
+        const int cell_w = std::max( 4, tile_width / 4 );
+        const int cell_h = std::max( 4, tile_height / 4 );
+        const point ctr = center_px + point( tile_width / 2, tile_height / 2 );
+        const SDL_Rect cell_rect{ ctr.x - cell_w / 2, ctr.y - cell_h / 2, cell_w, cell_h };
+        SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
+        GetRenderDrawBlendMode( renderer, saved_blend );
+        SDL_Color saved_color{ 0, 0, 0, 255 };
+        SDL_GetRenderDrawColor( renderer.get(), &saved_color.r, &saved_color.g, &saved_color.b,
+                                &saved_color.a );
+        on_out_of_scope restore_cursor_state( [this, saved_blend, saved_color]() {
+            SetRenderDrawBlendMode( renderer, saved_blend );
+            SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b, saved_color.a );
+        } );
+        SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        flush_sprite_shader_for_untextured_draw();
+        if( cpart >= 0 && cpart < veh.part_count() ) {
+            const point esz = veh.effective_sub_size( veh.part( cpart ) );
+            const int fp_w = std::max( cell_w, esz.y * cell_w );
+            const int fp_h = std::max( cell_h, esz.x * cell_h );
+            const SDL_Rect fp_rect{ ctr.x - fp_w / 2, ctr.y - fp_h / 2, fp_w, fp_h };
+            SetRenderDrawColor( renderer, 80, 210, 255, 210 );
+            RenderDrawRect( renderer, &fp_rect );
+        }
+        geometry->rect( renderer, cell_rect, SDL_Color{ 255, 225, 40, 72 } );
+        SetRenderDrawColor( renderer, 255, 235, 60, 255 );
+        RenderDrawRect( renderer, &cell_rect );
+    } else {
+        // Mark the selected cell with the "cursor" sprite (the yellow selection box, the same
+        // sprite the look-around cursor uses). The cursor part is at the synthetic origin, i.e.
+        // the window centre. Drawn after the parts so it sits on top, and still inside the clip.
+        draw_from_id_string( "cursor", tripoint_bub_ms( tripoint::zero ), 0, 0, lit_level::LIT,
+                             false );
+    }
 
     return true;
 }
@@ -5072,6 +5614,51 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
     // offset. All kinds defer to the post-z-level overlay pass so the offset sprite
     // sits on top of terrain instead of being overdrawn by rows painted later.
     restore_on_out_of_scope restore_entity_offset( m_entity_draw_offset );
+    point off;
+    bool near_subtile = false;
+    bool inside_subtile = false;
+    float subtile_sort_y = static_cast<float>( p.y() );
+    if( monster_override.empty() ) {
+        if( const optional_vpart_position ovp = here.veh_at( p ) ) {
+            const vehicle &veh = ovp->vehicle();
+            if( veh.is_subtile() ) {
+                near_subtile = true;
+                const Creature *crit = get_creature_tracker().creature_at( p );
+                const Character *ch = crit ? crit->as_character() : nullptr;
+                const int p_idx = ch ? veh.find_passenger_part( *ch ) : -1;
+                if( p_idx >= 0 ) {
+                    inside_subtile = true;
+                    const vehicle_part &pvp = veh.part( p_idx );
+                    const double dx = pvp.world_offset[0].x - pvp.precalc[0].x();
+                    const double dy = pvp.world_offset[0].y - pvp.precalc[0].y();
+                    subtile_sort_y = static_cast<float>( p.y() + dy );
+                    if( is_isometric() ) {
+                        off.x += static_cast<int>( std::lround( ( dx - dy ) * tile_width * 0.5 ) );
+                        off.y += static_cast<int>( std::lround( ( dx + dy ) * tile_width * 0.25 ) );
+                    } else {
+                        off.x += static_cast<int>( std::lround( dx * tile_width ) );
+                        off.y += static_cast<int>( std::lround( dy * tile_height ) );
+                    }
+                }
+            }
+        }
+        if( m_deferring_subtile_pass && !near_subtile ) {
+            for( const tripoint_bub_ms &nb : here.points_in_radius( p, 1 ) ) {
+                if( nb == p ) {
+                    continue;
+                }
+                const optional_vpart_position nvp = here.veh_at( nb );
+                if( nvp && nvp->vehicle().is_subtile() ) {
+                    near_subtile = true;
+                    break;
+                }
+            }
+        }
+    }
+    if( m_deferring_subtile_pass && near_subtile ) {
+        m_deferred_subtile_critters.push_back( { p, ll, height_3d, invisible, subtile_sort_y, inside_subtile } );
+        return false;
+    }
     if( !m_creature_anims.empty() || !m_creature_hit_anims.empty() ||
         !m_creature_attack_anims.empty() ) {
         const tripoint_abs_ms abs = here.get_abs( p );
@@ -5091,7 +5678,6 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                 const point screen_there = player_to_screen( p.xy() + point_rel_ms( d.x, d.y ) );
                 return screen_there - screen_here;
             };
-            point off;
             if( has_move ) {
                 const creature_move_anim &anim = move_it->second;
                 // Remaining fraction of the trip back to the old tile.
@@ -5128,21 +5714,14 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                 off.x += static_cast<int>( dir_px.x * l );
                 off.y += static_cast<int>( dir_px.y * l );
             }
-            // Defer to the post-row overlay pass ONLY when the sprite is pushed DOWN
-            // (off.y > 0), i.e. it visually intrudes into the tile row to the south.
-            // That southern row is painted later, so it would overdraw the intruding
-            // part of this sprite — the "moving up gets covered by the ground"
-            // artifact the deferred pass exists to fix. When the sprite stays put
-            // vertically or moves up/north (off.y <= 0, including pure east/west
-            // glides and upward hops), it only intrudes into already-painted northern
-            // rows, so the normal in-place draw is correct and keeps natural painter
-            // occlusion: tall terrain and creatures south of the mover still cover it.
-            if( m_collecting_glide_critters && off.y > 0 ) {
-                m_deferred_glide_critters.push_back( { p, ll, height_3d, invisible } );
-                return false;
-            }
-            m_entity_draw_offset = off;
         }
+    }
+    if( off != point::zero ) {
+        if( m_collecting_glide_critters && off.y > 0 ) {
+            m_deferred_glide_critters.push_back( { p, ll, height_3d, invisible } );
+            return false;
+        }
+        m_entity_draw_offset = off;
     }
 
     const std::optional<creature_render_view> captured = capture_critter_view( p, invisible[0] );
@@ -5168,7 +5747,8 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                                 tileset_ptr->find_tile_type( view.ridden_body ) ?
                                 view.ridden_body : view.body;
         result = draw_from_id_string( id, TILE_CATEGORY::MONSTER, view.species, p, corner,
-                                      view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d );
+                                      view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d,
+                                      0, view.variant );
     }
     if( view.character ) {
         draw_entity_view( *view.character, p, ll, height_3d );
@@ -5805,12 +6385,15 @@ void cata_tiles::init_draw_line( const tripoint_bub_ms &p, std::vector<tripoint_
     line_endpoint_id = std::move( name );
     line_trajectory = std::move( trajectory );
 }
-void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p )
+void cata_tiles::init_draw_cursor( const tripoint_bub_ms &p, const std::optional<point> subtile )
 {
     do_draw_cursor = true;
     cursors.emplace_back( p );
+    if( subtile ) {
+        cursor_subtiles[p] = *subtile;
+    }
     // the 3D terrain view replaces cata_tiles::draw, so forward cursors to it
-    render3d::push_cursor( p, false );
+    render3d::push_cursor( p, false, subtile );
 }
 void cata_tiles::init_draw_highlight( const tripoint_bub_ms &p )
 {
@@ -5943,6 +6526,7 @@ void cata_tiles::void_cursor()
 {
     do_draw_cursor = false;
     cursors.clear();
+    cursor_subtiles.clear();
 }
 void cata_tiles::void_highlight()
 {
@@ -6590,6 +7174,39 @@ void cata_tiles::draw_cursor()
 {
     for( const tripoint_bub_ms &p : cursors ) {
         draw_from_id_string( "cursor", p, 0, 0, lit_level::LIT, false );
+        const auto sub_it = cursor_subtiles.find( p );
+        if( sub_it != cursor_subtiles.end() && !is_isometric() ) {
+            flush_sprite_shader_for_untextured_draw();
+            const point tl = player_to_screen( p.xy() );
+            const int sw = std::max( 6, tile_width / 8 );
+            const int sh = std::max( 6, tile_height / 8 );
+            const point center_px( tl.x + sub_it->second.x * tile_width / 8 + tile_width / 16,
+                                   tl.y + sub_it->second.y * tile_height / 8 + tile_height / 16 );
+            const SDL_Rect sub_rect{ center_px.x - sw / 2, center_px.y - sh / 2, sw, sh };
+            SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
+            GetRenderDrawBlendMode( renderer, saved_blend );
+            SDL_Color saved_color{ 0, 0, 0, 255 };
+            SDL_GetRenderDrawColor( renderer.get(), &saved_color.r, &saved_color.g, &saved_color.b,
+                                    &saved_color.a );
+            on_out_of_scope restore_state( [this, saved_blend, saved_color]() {
+                SetRenderDrawBlendMode( renderer, saved_blend );
+                SetRenderDrawColor( renderer, saved_color.r, saved_color.g, saved_color.b,
+                                    saved_color.a );
+            } );
+            SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+            const SDL_Rect outer{ sub_rect.x - 1, sub_rect.y - 1, sub_rect.w + 2, sub_rect.h + 2 };
+            SetRenderDrawColor( renderer, 0, 0, 0, 200 );
+            RenderDrawRect( renderer, &outer );
+            geometry->rect( renderer, sub_rect, SDL_Color{ 64, 255, 110, 96 } );
+            SetRenderDrawColor( renderer, 64, 255, 110, 255 );
+            RenderDrawRect( renderer, &sub_rect );
+            const int arm = std::max( 3, tile_width / 10 );
+            const SDL_Color tick_col{ 64, 255, 110, 220 };
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x - arm, center_px.y, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x + sub_rect.w, center_px.y, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ center_px.x, sub_rect.y - arm, 1, arm }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ center_px.x, sub_rect.y + sub_rect.h, 1, arm }, tick_col );
+        }
     }
 }
 void cata_tiles::draw_highlight()

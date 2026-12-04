@@ -6,6 +6,7 @@
 #include "item_disposition.h"
 #include "character_action_guard.h"
 #include "item_uid.h"
+#include "monster_uid.h"
 #include "vehicle_uid.h"
 #include "render_backend.h"
 #include "mp_world_session.h"
@@ -2643,23 +2644,58 @@ int game::inventory_item_menu( item_location locThisItem,
     return cMenu;
 }
 
+namespace
+{
+bool has_subtile_vehicle_at( const map &here, const tripoint_bub_ms &tile,
+                             const std::optional<point> &sub )
+{
+    if( const optional_vpart_position vp = here.veh_at( tile ); vp && vp->vehicle().is_subtile() ) {
+        return true;
+    }
+    if( !sub ) {
+        return false;
+    }
+    for( const tripoint_bub_ms &near_p : here.points_in_radius( tile, 1 ) ) {
+        if( near_p.z() != tile.z() ) {
+            continue;
+        }
+        if( const optional_vpart_position nvp = here.veh_at( near_p );
+            nvp && nvp->vehicle().is_subtile() &&
+            !nvp->vehicle().parts_at_subtile_world( here, tile, *sub ).empty() ) {
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 // Checks input to see if mouse was moved and handles the mouse view box accordingly.
 // Returns true if input requires breaking out into a game action.
 bool game::handle_mouseview( input_context &ctxt, std::string &action )
 {
     std::optional<tripoint_bub_ms> liveview_pos;
+    std::optional<point> liveview_sub;
+    const map &here = get_map();
 
     do {
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                    ter_view_p.raw().xy(),
-                    true );
-            if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
-                liveview_pos = mouse_pos;
-                liveview.show( liveview_pos->raw() );
-            } else if( !mouse_pos ) {
+            const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+                        ctxt.get_subtile_coordinates( w_terrain, ter_view_p.raw().xy(), true );
+            if( mouse_sub ) {
+                const tripoint_bub_ms &pos = mouse_sub->first;
+                const std::optional<point> sub =
+                    has_subtile_vehicle_at( here, pos, mouse_sub->second )
+                    ? std::optional<point>( mouse_sub->second )
+                    : std::nullopt;
+                if( !liveview_pos || pos != *liveview_pos || sub != liveview_sub ) {
+                    liveview_pos = pos;
+                    liveview_sub = sub;
+                    liveview.show( liveview_pos->raw(), liveview_sub );
+                }
+            } else if( liveview_pos ) {
                 liveview_pos.reset();
+                liveview_sub.reset();
                 liveview.hide();
             }
             ui_manager::redraw();
@@ -2782,11 +2818,10 @@ tripoint_rel_omt game::mouse_edge_scrolling_overmap( input_context &ctxt )
 
 input_context get_default_mode_input_context()
 {
-    static input_context default_ctxt = [] {
+    static const auto make_context = []( bool driving ) {
         input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
 #if defined(__ANDROID__)
-        if( android_ui_mode::is_new_ui_build() )
-        {
+        if( android_ui_mode::is_new_ui_build() ) {
             ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
         }
 #endif
@@ -2840,7 +2875,7 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "zones" );
         ctxt.register_action( "inventory" );
         ctxt.register_action( "compare" );
-        ctxt.register_action( "organize" );
+        ctxt.register_action( driving ? "vehicle_shift_up" : "organize" );
         ctxt.register_action( "apply" );
         ctxt.register_action( "apply_wielded" );
         ctxt.register_action( "wear" );
@@ -2875,7 +2910,7 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "sort_armor" );
         ctxt.register_action( "wait" );
         ctxt.register_action( "craft" );
-        ctxt.register_action( "recraft" );
+        ctxt.register_action( driving ? "vehicle_shift_down" : "recraft" );
         ctxt.register_action( "long_craft" );
         ctxt.register_action( "construct" );
         ctxt.register_action( "disassemble" );
@@ -2950,8 +2985,14 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "CLICK_AND_DRAG" );
         ctxt.register_action( "SEC_SELECT" );
         return ctxt;
-    }();
-    return default_ctxt;
+    };
+    static input_context default_ctxt = make_context( false );
+    static input_context driving_ctxt = make_context( true );
+    bool driving = g && get_player_character().controlling_vehicle;
+#ifdef MP_ENABLED
+    driving = driving || ( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() );
+#endif
+    return driving ? driving_ctxt : default_ctxt;
 }
 
 vehicle *game::remoteveh()
@@ -3148,6 +3189,14 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 
     const bool is_adjacent = square_dist( mouse_target.xy(), u.pos_bub().xy() ) <= 1;
     const bool is_self = square_dist( mouse_target.xy(), u.pos_bub().xy() ) <= 0;
+    const tripoint_bub_ms target_3d( mouse_target.xy(), u.posz() );
+    const optional_vpart_position target_vp = here.veh_at( target_3d );
+    const optional_vpart_position player_vp = here.veh_at( u.pos_bub() );
+    const bool click_board_vehicle =
+        !is_self && target_vp && !target_vp->vehicle().is_appliance() &&
+        ( !player_vp || &player_vp->vehicle() != &target_vp->vehicle() ) &&
+        std::abs( target_vp->vehicle().velocity ) <= 100 &&
+        target_vp.part_with_feature( VPFLAG_BOARDABLE, true );
     if( const monster *const mon = get_creature_tracker().creature_at<monster>( mouse_target ) ) {
         if( !u.sees( here, *mon ) ) {
             add_msg( _( "Nothing relevant here." ) );
@@ -3162,6 +3211,30 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
         // TODO: Add weapon range check. This requires weapon to be reloaded.
 
         act = ACTION_FIRE;
+    } else if( click_board_vehicle ) {
+        if( is_adjacent ) {
+            act = get_movement_action_from_delta( target_3d - u.pos_bub(), iso_rotate::yes );
+            if( act == ACTION_NULL ) {
+                return false;
+            }
+        } else {
+            std::optional<std::vector<tripoint_bub_ms>> route =
+            safe_route_to( u, target_3d, 0, []( std::string_view ) {} );
+            if( !route || route->empty() ) {
+                route = safe_route_to( u, target_3d, 1, []( const std::string & msg ) {
+                    add_msg( msg );
+                } );
+            }
+            if( !route || route->empty() ) {
+                return false;
+            }
+            u.set_destination( *route );
+            act = u.get_next_auto_move_direction();
+            if( act == ACTION_NULL ) {
+                u.clear_destination();
+                return false;
+            }
+        }
     } else if( is_adjacent &&
                here.close_door( tripoint_bub_ms( mouse_target.xy(), u.posz() ),
                                 !here.is_outside( u.pos_bub() ), true ) ) {
@@ -5834,8 +5907,10 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
 
     if( const optional_vpart_position vp = here.veh_at( target_pos ) ) {
         veh = &vp->vehicle();
-        const int controls_idx = veh->avail_part_with_feature( vp->mount_pos3(), "CONTROLS" );
-        const int reins_idx = veh->avail_part_with_feature( vp->mount_pos3(), "CONTROL_ANIMAL" );
+        const std::optional<vpart_reference> controls = vp->avail_part_with_feature( "CONTROLS" );
+        const std::optional<vpart_reference> reins = vp->avail_part_with_feature( "CONTROL_ANIMAL" );
+        const int controls_idx = controls ? controls->part_index() : -1;
+        const int reins_idx = reins ? reins->part_index() : -1;
         controls_ok = controls_idx >= 0; // controls available to "drive"
         reins_ok = reins_idx >= 0 // reins + animal available to "drive"
                    && veh->has_engine_type( fuel_type_animal, false )
@@ -6625,14 +6700,15 @@ std::optional<tripoint_bub_ms> game::look_debug()
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache )
+void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                                    [[maybe_unused]] const std::optional<point> subtile )
 {
     const map &here = get_map();
 
     if( !liveview.is_enabled() ) {
 #if defined( TILES )
         if( is_draw_tiles_mode() ) {
-            draw_cursor( lp );
+            draw_cursor( lp, subtile );
             return;
         }
 #endif
@@ -6788,6 +6864,10 @@ look_around_result game::look_around(
     int &lx = lp.x();
     int &ly = lp.y();
     int &lz = lp.z();
+    std::optional<point> sub_pos;
+    if( !is_moving_zone && has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+        sub_pos = point( 3, 3 );
+    }
 
     int soffset = get_option<int>( "FAST_SCROLL_OFFSET" );
     static bool fast_scroll = false;
@@ -6923,12 +7003,12 @@ look_around_result game::look_around(
 
             int first_line = 1;
             const int last_line = getmaxy( w_info ) - 4;
-            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache );
+            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache, sub_pos );
 
             wnoutrefresh( w_info );
         } );
         ter_indicator_cb = make_shared_fast<draw_callback_t>( [&]() {
-            draw_look_around_cursor( lp, cache );
+            draw_look_around_cursor( lp, cache, sub_pos );
         } );
         add_draw_callback( ter_indicator_cb );
     }
@@ -7031,6 +7111,11 @@ look_around_result game::look_around(
             }
             lz = clamp( lz + dz, min_levz, max_levz );
             center.z() = next_z;
+            if( !has_subtile_vehicle_at( here, lp, sub_pos ) ) {
+                sub_pos.reset();
+            } else if( !sub_pos ) {
+                sub_pos = point( 3, 3 );
+            }
 
             add_msg_debug( debugmode::DF_GAME, "levx: %d, levy: %d, levz: %d",
                            here.get_abs_sub().x(), here.get_abs_sub().y(), center.z() );
@@ -7074,6 +7159,9 @@ look_around_result game::look_around(
             center = peeking ? here.observer_position( u ) : u.pos_bub();
             lp = center;
             u.view_offset.z() = center.z() - u.posz();
+            sub_pos = has_subtile_vehicle_at( here, lp, std::nullopt )
+                      ? std::optional<point>( point( 3, 3 ) )
+                      : std::nullopt;
         } else if( action == "MOUSE_MOVE" || action == "TIMEOUT" ) {
             // This block is structured this way so that edge scroll can work
             // whether the mouse is moving at the edge or simply stationary
@@ -7083,24 +7171,62 @@ look_around_result game::look_around(
             if( edge_scrolling ) {
                 center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
             } else if( action == "MOUSE_MOVE" ) {
-                const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                        ter_view_p.raw().xy(),
-                        true );
-                if( mouse_pos ) {
-                    lx = mouse_pos->x();
-                    ly = mouse_pos->y();
+                const std::optional<std::pair<tripoint_bub_ms, point>> mouse_sub =
+                            ctxt.get_subtile_coordinates( w_terrain, ter_view_p.raw().xy(), true );
+                if( mouse_sub ) {
+                    lx = mouse_sub->first.x();
+                    ly = mouse_sub->first.y();
+                    if( !is_moving_zone && has_subtile_vehicle_at( here, lp, mouse_sub->second ) ) {
+                        sub_pos = mouse_sub->second;
+                    } else {
+                        sub_pos.reset();
+                    }
                 }
             }
         } else if( std::optional<tripoint_rel_ms> vec = ctxt.get_direction_rel_ms( action ) ) {
             if( fast_scroll ) {
                 vec->x() *= soffset;
                 vec->y() *= soffset;
+                sub_pos.reset();
             }
 
-            lx = lx + vec->x();
-            ly = ly + vec->y();
-            center.x() = center.x() + vec->x();
-            center.y() = center.y() + vec->y();
+            if( !is_moving_zone && !fast_scroll && vec->xy() != point_rel_ms::zero ) {
+                if( sub_pos ) {
+                    const point global_sub = lp.xy().raw() * 8 + *sub_pos + vec->xy().raw();
+                    const tripoint_bub_ms next_lp( divide_round_down( global_sub.x, 8 ),
+                                                   divide_round_down( global_sub.y, 8 ), lz );
+                    const point next_sub = global_sub - next_lp.xy().raw() * 8;
+                    const point_rel_ms tile_delta = next_lp.xy() - lp.xy();
+                    lp = next_lp;
+                    center.x() += tile_delta.x();
+                    center.y() += tile_delta.y();
+                    if( has_subtile_vehicle_at( here, lp, next_sub ) ) {
+                        sub_pos = next_sub;
+                    } else {
+                        sub_pos.reset();
+                    }
+                } else {
+                    const tripoint_bub_ms next_lp = lp + vec->xy();
+                    lp = next_lp;
+                    center.x() += vec->x();
+                    center.y() += vec->y();
+                    if( has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+                        sub_pos = point(
+                                      vec->x() > 0 ? 0 : ( vec->x() < 0 ? 7 : 3 ),
+                                      vec->y() > 0 ? 0 : ( vec->y() < 0 ? 7 : 3 ) );
+                    }
+                }
+            } else {
+                lx = lx + vec->x();
+                ly = ly + vec->y();
+                center.x() = center.x() + vec->x();
+                center.y() = center.y() + vec->y();
+                if( !is_moving_zone && has_subtile_vehicle_at( here, lp, std::nullopt ) ) {
+                    sub_pos = point( 3, 3 );
+                } else {
+                    sub_pos.reset();
+                }
+            }
         } else if( action == "throw_blind" ) {
             result.peek_action = PA_BLIND_THROW;
         } else if( action == "throw_blind_wielded" ) {
@@ -7141,6 +7267,7 @@ look_around_result game::look_around(
 
     if( action == "CONFIRM" || action == "SELECT" ) {
         result.position = is_moving_zone ? zone_start.value() : lp;
+        result.subtile = is_moving_zone ? std::nullopt : sub_pos;
     }
 
 #if defined(TILES)
@@ -7636,6 +7763,14 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const int factorD = u.max_quality( qual_CUT_FINE, pickup_range );
     const std::string no_knife_msg = _( "You don't have a butchering tool." );
     const std::string no_corpse_msg = _( "There are no corpses here to butcher." );
+    std::vector<std::pair<std::int64_t, std::string>> frozen_targets;
+    for( const monster &mon : all_monsters() ) {
+        if( mon.is_weather_frozen() && !mon.is_dead() && mon.posz() == u.posz() &&
+            rl_dist( mon.pos_bub(), u.pos_bub() ) <= 1 && u.sees( here, mon ) &&
+            here.clear_path( u.pos_bub(), mon.pos_bub(), 1, 1, 100 ) ) {
+            frozen_targets.emplace_back( mon.uid().get_value(), mon.name() );
+        }
+    }
 
     //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
@@ -7703,7 +7838,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         corpses.clear();
     }
 
-    if( corpses.empty() && disassembles.empty() && salvageables.empty() ) {
+    if( corpses.empty() && disassembles.empty() && salvageables.empty() && frozen_targets.empty() ) {
         if( factor > INT_MIN || factorD > INT_MIN ) {
             add_msg( m_info, no_corpse_msg );
         } else {
@@ -7735,7 +7870,8 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const int MULTIBUTCHER = MAX_ITEM + 2;
     const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
     const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
-    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 5;
+    const int SHATTER_FROZEN = MAX_ITEM + 5;
+    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 6;
     // What are we butchering (i.e.. which vector to pick indices from)
     enum {
         BUTCHER_CORPSE,
@@ -7751,9 +7887,21 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     const auto salvage_stacks = generate_butcher_stack_display( salvageables );
     // Always ask before cutting up/disassembly, but not before butchery
     size_t ret = 0;
-    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ) {
+    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ||
+        !frozen_targets.empty() ) {
         uilist kmenu;
         kmenu.text = _( "Choose corpse to butcher / item to disassemble" );
+        if( std::any_of( corpses.begin(), corpses.end(), []( const auto & corpse ) {
+        return corpse->has_flag( flag_id( "FROZEN" ) );
+        } ) ) {
+            kmenu.text += "\n";
+            kmenu.text +=
+                _( "Frozen corpses need a metal saw and take longer to cut apart.  Thaw them before bleeding, field dressing, skinning or dissection." );
+        }
+        if( !frozen_targets.empty() ) {
+            kmenu.addentry( SHATTER_FROZEN, shatter_frozen_activity_actor::has_tool( u ), 'f',
+                            _( "Smash a nearby frozen creature (wield an ice axe, pickaxe or heavy bludgeon)" ) );
+        }
 
         size_t i = 0;
         // Add corpses, disassembleables, and salvagables to the UI
@@ -7815,6 +7963,18 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
 
         ret = static_cast<size_t>( kmenu.ret );
+        if( ret == static_cast<size_t>( SHATTER_FROZEN ) ) {
+            uilist targets;
+            targets.text = _( "Smash which frozen creature?" );
+            for( std::size_t index = 0; index < frozen_targets.size(); ++index ) {
+                targets.addentry( index, true, MENU_AUTOASSIGN, frozen_targets[index].second );
+            }
+            targets.query();
+            if( targets.ret >= 0 && static_cast<std::size_t>( targets.ret ) < frozen_targets.size() ) {
+                u.assign_activity( shatter_frozen_activity_actor( frozen_targets[targets.ret].first ) );
+            }
+            return;
+        }
         if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
             ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
             butcher_select = BUTCHER_OTHER;
@@ -8522,7 +8682,7 @@ bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
 }
 
 bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp,
-                      const bool furniture_move, const walk_move_choices *choices )
+                      const bool furniture_move, const walk_move_choices *choices, bool climb_slope )
 {
     map &here = get_map();
     const character_action_guard lifetime( who );
@@ -8571,7 +8731,7 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
         const bool rope = who.has_amount( itype_rope_30, 1 );
         if( who.is_mounted() || who.get_grab_type() != object_type::NONE ||
             who.get_working_arm_count() < 2 ||
-            ( !rope && !anchor && !who.has_flag( json_flag_CLIMB_NO_LADDER ) ) ||
+            ( !climb_slope && !rope && !anchor && !who.has_flag( json_flag_CLIMB_NO_LADDER ) ) ||
             grade > north_america::rope_grade_limit ) {
             who.add_msg_if_player( m_info, _( "That slope is too steep to cross on foot." ) );
             return false;
@@ -9442,11 +9602,24 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     }
     // If the player is in a vehicle, unboard them from the current part
     bool was_in_control_same_pos = false;
+    int64_t exited_subtile_vid = 0;
     if( who.in_vehicle ) {
         if( who.pos_bub() == dest_loc ) {
             was_in_control_same_pos = true;
         } else {
-            if( here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+            const optional_vpart_position cur_vp = here.veh_at( who.pos_bub() );
+            if( cur_vp && cur_vp->vehicle().is_subtile() ) {
+                exited_subtile_vid = cur_vp->vehicle().uid().get_value();
+                const int p_idx = cur_vp->vehicle().find_passenger_part( who );
+                if( p_idx >= 0 ) {
+                    here.unboard_vehicle( vpart_reference( cur_vp->vehicle(), p_idx ), &who );
+                } else if( cur_vp.part_with_feature( "BOARDABLE", true ) ) {
+                    here.unboard_vehicle( who.pos_bub() );
+                } else {
+                    who.in_vehicle = false;
+                    who.controlling_vehicle = false;
+                }
+            } else if( cur_vp.part_with_feature( "BOARDABLE", true ) ) {
                 here.unboard_vehicle( who.pos_bub() );
             } else {
                 who.in_vehicle = false;
@@ -9471,6 +9644,19 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
             who.stop_hauling();
         }
     }
+    // Pre-resolve preferred sub-tile entry seat before update_map shifts dest_loc
+    int planned_subtile_seat = -1;
+    int64_t planned_subtile_vid = 0;
+    if( !was_in_control_same_pos && vp1 && vp1->vehicle().is_subtile() &&
+        vp1->vehicle().uid().get_value() != exited_subtile_vid &&
+        !who.is_mounted() ) {
+        int tmp_door = -1;
+        bool tmp_solid = false;
+        planned_subtile_seat = vp1->vehicle().find_entry_seat_and_door(
+                                   who.pos_bub(), here, dest_loc, tmp_door, tmp_solid );
+        planned_subtile_vid = vp1->vehicle().uid().get_value();
+    }
+
     who.setpos( here, dest_loc );
     if( !lifetime ) {
         return point_rel_sm::zero;
@@ -9554,9 +9740,17 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     // If the new tile is a boardable part, board it
-    if( !was_in_control_same_pos &&
-        here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) && !who.is_mounted() ) {
-        here.board_vehicle( who.pos_bub(), &who );
+    if( !was_in_control_same_pos && !who.is_mounted() ) {
+        const optional_vpart_position dest_vp = here.veh_at( who.pos_bub() );
+        if( dest_vp && dest_vp->vehicle().is_subtile() &&
+            dest_vp->vehicle().uid().get_value() == planned_subtile_vid &&
+            planned_subtile_seat >= 0 ) {
+            here.board_vehicle_part( dest_vp->vehicle(), planned_subtile_seat, &who );
+        } else if( dest_vp.part_with_feature( "BOARDABLE", true ) &&
+                   !( dest_vp->vehicle().is_subtile() &&
+                      dest_vp->vehicle().uid().get_value() == exited_subtile_vid ) ) {
+            here.board_vehicle( who.pos_bub(), &who );
+        }
     }
 
     // Traps!
@@ -11347,7 +11541,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     }
     // Without this vehicles only load in after walking around a bit
     here.reset_vehicles_sm_pos();
-    if( here.veh_at( player.pos_bub() ) ) {
+    if( here.veh_at( player.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
         here.board_vehicle( player.pos_bub(), &player );
         player.controlling_vehicle = controlling_vehicle;
     }

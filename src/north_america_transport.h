@@ -22,8 +22,10 @@ struct road_cell {
     unsigned lanes = 0;
     std::size_t connections = 0;
     std::size_t mapped_connections = 0;
+    std::size_t mapped_narrow_connections = 0;
     std::size_t mapped_wide_connections = 0;
     std::array<unsigned, 4> mapped_lanes{};
+    std::size_t street_connections = 0;
     std::size_t arterial_connections = 0;
     urban_road street = urban_road::none;
 };
@@ -38,8 +40,34 @@ bool is_avenue_flank( const oter_id &terrain );
 bool draw_mapped_road( mapgendata &dat );
 std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials );
+bool controlled_highway_at( point_abs_omt tile, bool city_streets );
+bool highway_service_connection_at( point_abs_omt tile, bool city_streets );
+
+struct wide_bridge_cell {
+    bool present = false;
+    bool approach = false;
+    bool vertical = false;
+    bool lower_end = false;
+    bool elevated_underpass = false;
+};
+
+struct highway_service_site {
+    point_abs_omt position;
+    point facing;
+    overmap_special_id building;
+    std::vector<point_abs_omt> lots;
+    std::array<point_abs_ms, 2> mouths;
+};
+
+std::vector<highway_service_site> highway_services( point_abs_omt origin, int width, int height,
+        bool city_streets );
+
+std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int width, int height,
+        bool mapped, bool arterials, const std::vector<unsigned char> &roads );
 oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
+void grade_water_crossing( mapgendata &dat );
+void connect_wide_road_driveways( mapgendata &dat );
 
 } // namespace north_america
 

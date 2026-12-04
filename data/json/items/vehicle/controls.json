@@ -199,5 +199,34 @@
     "price": "20 USD",
     "price_postapoc": "20 cent",
     "melee_damage": { "bash": 1 }
+  },
+  {
+    "type": "ITEM",
+    "id": "door_elock",
+    "name": { "str": "electronic door lock" },
+    "description": "An electronic central-locking actuator assembly designed to secure a vehicle's doors, trunk lid, or hood.",
+    "symbol": "*",
+    "color": "light_blue",
+    "material": [ "lc_steel", "plastic" ],
+    "category": "veh_parts",
+    "weight": "500 g",
+    "volume": "250 ml",
+    "price": "45 USD",
+    "price_postapoc": "2 USD"
+  },
+  {
+    "type": "ITEM",
+    "id": "car_key_fob",
+    "name": { "str": "car key fob" },
+    "description": "A wireless keyless entry fob with an integrated transponder blade, paired to a specific vehicle.  Activate it nearby to lock or unlock the vehicle, or carry it to open its locked doors, trunk, and hood.",
+    "symbol": "p",
+    "color": "cyan",
+    "category": "other",
+    "material": [ "plastic", "steel" ],
+    "weight": "24 g",
+    "volume": "10 ml",
+    "price": "80 USD",
+    "price_postapoc": "10 cent",
+    "use_action": [ "CAR_KEY" ]
   }
 ]

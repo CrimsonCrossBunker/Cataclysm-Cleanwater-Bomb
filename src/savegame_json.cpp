@@ -3282,6 +3282,14 @@ void monster::load( const JsonObject &data, const tripoint_abs_sm &submap_loc )
 
 void monster::load( const JsonObject &data )
 {
+    data.read( "weather_body_temperature_c", weather_body_temperature_c );
+    data.read( "weather_exposure_initialized", weather_exposure_initialized );
+    data.read( "last_weather_update", last_weather_update );
+    if( !weather_exposure_initialized ) {
+        // Older ambient spawns may have never caught up with world weather.
+        last_weather_update = std::min( calendar::start_of_cataclysm, calendar::turn );
+        weather_exposure_initialized = true;
+    }
     Creature::load( data );
 
     int64_t loaded_uid = 0;
@@ -3494,6 +3502,9 @@ void monster::serialize( JsonOut &json ) const
 
 void monster::store( JsonOut &json ) const
 {
+    json.member( "weather_body_temperature_c", weather_body_temperature_c );
+    json.member( "weather_exposure_initialized", weather_exposure_initialized );
+    json.member( "last_weather_update", last_weather_update );
     Creature::store( json );
     json.member( "uid", uid_ );
     json.member( "typeid", type->id );
@@ -5029,6 +5040,10 @@ void vehicle::deserialize( const JsonObject &data )
     }
 
     data.read( "type", type );
+    grid_scale = std::clamp( data.get_int( "grid_scale", 1 ), 1, 8 );
+    chassis_ballast_mass = 0_gram;
+    data.read( "chassis_ballast_mass", chassis_ballast_mass );
+    initial_structure_count = data.get_int( "initial_structure_count", 0 );
     data.read( "posx", pos.x() );
     data.read( "posy", pos.y() );
     data.read( "om_id", om_id );
@@ -5058,12 +5073,18 @@ void vehicle::deserialize( const JsonObject &data )
         }
     }
     data.read( "cruise_velocity", cruise_velocity );
+    transmission_gear = std::clamp( data.get_int( "transmission_gear", 1 ), 0, 18 );
+    engine_load = std::clamp( data.get_float( "engine_load", 0.0 ), 0.0, 1.0 );
+    data.read( "last_transmission_shift", last_transmission_shift );
     data.read( "vertical_velocity", vertical_velocity );
     data.read( "engine_on", engine_on );
     data.read( "tracking_on", tracking_on );
     data.read( "skidding", skidding );
     data.read( "of_turn_carry", of_turn_carry );
     data.read( "is_locked", is_locked );
+    data.read( "lock_key_id", lock_key_id );
+    data.read( "has_electronic_lock", has_electronic_lock );
+    data.read( "key_spawn_pending", key_spawn_pending );
     data.read( "is_alarm_on", is_alarm_on );
     data.read( "camera_on", camera_on );
     data.read( "autopilot_on", autopilot_on );
@@ -5110,6 +5131,9 @@ void vehicle::deserialize( const JsonObject &data )
     data.read( "smart_controller", smart_controller_cfg );
     data.read( "vehicle_noise", vehicle_noise );
     data.read( "tags", tags );
+    if( transmission_part() >= 0 ) {
+        tags.insert( "TRANSMISSION_REQUIRED" );
+    }
     data.read( "labels", labels );
     data.read( "fuel_remainder", fuel_remainder );
     data.read( "fuel_used_last_turn", fuel_used_last_turn );
@@ -5167,6 +5191,13 @@ void vehicle::serialize( JsonOut &json ) const
     json.start_object();
     json.member( "uid", uid_ );
     json.member( "type", type );
+    if( grid_scale != 1 ) {
+        json.member( "grid_scale", grid_scale );
+    }
+    if( chassis_ballast_mass > 0_gram ) {
+        json.member( "chassis_ballast_mass", chassis_ballast_mass );
+        json.member( "initial_structure_count", initial_structure_count );
+    }
     json.member( "posx", pos.x() );
     json.member( "posy", pos.y() );
     json.member( "om_id", om_id );
@@ -5186,6 +5217,9 @@ void vehicle::serialize( JsonOut &json ) const
         json.member( "flight_altitude_m", *flight_altitude_m );
     }
     json.member( "cruise_velocity", cruise_velocity );
+    json.member( "transmission_gear", transmission_gear );
+    json.member( "engine_load", engine_load );
+    json.member( "last_transmission_shift", last_transmission_shift );
     json.member( "vertical_velocity", vertical_velocity );
     json.member( "engine_on", engine_on );
     json.member( "tracking_on", tracking_on );
@@ -5220,6 +5254,15 @@ void vehicle::serialize( JsonOut &json ) const
     json.member( "other_tow_point", other_tow_temp_point );
 
     json.member( "is_locked", is_locked );
+    if( lock_key_id != 0 ) {
+        json.member( "lock_key_id", lock_key_id );
+    }
+    if( has_electronic_lock ) {
+        json.member( "has_electronic_lock", has_electronic_lock );
+    }
+    if( key_spawn_pending ) {
+        json.member( "key_spawn_pending", key_spawn_pending );
+    }
     json.member( "is_alarm_on", is_alarm_on );
     json.member( "camera_on", camera_on );
     json.member( "autopilot_on", autopilot_on );
@@ -5639,6 +5682,46 @@ void player_morale::load( const JsonObject &jsin )
     invalidate();
 }
 
+void vehicle_part_sprite::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "id", id );
+    jsout.member( "subtile", subtile );
+    jsout.member( "rotation", rotation );
+    jsout.member( "z_order", z_order );
+    jsout.member( "angle", exact_angle_deg );
+    jsout.member( "offset_x", offset_x );
+    jsout.member( "offset_y", offset_y );
+    jsout.member( "scale_x", scale_x );
+    jsout.member( "scale_y", scale_y );
+    jsout.member( "roof", is_roof );
+    jsout.member( "cargo", has_cargo );
+    jsout.member( "variant", variant );
+    jsout.member( "furniture", carried_furn );
+    if( tint ) {
+        jsout.member( "tint", *tint );
+    }
+    jsout.end_object();
+}
+
+void vehicle_part_sprite::deserialize( const JsonObject &jo )
+{
+    jo.read( "id", id );
+    jo.read( "subtile", subtile );
+    jo.read( "rotation", rotation );
+    jo.read( "z_order", z_order );
+    jo.read( "angle", exact_angle_deg );
+    jo.read( "offset_x", offset_x );
+    jo.read( "offset_y", offset_y );
+    jo.read( "scale_x", scale_x );
+    jo.read( "scale_y", scale_y );
+    jo.read( "roof", is_roof );
+    jo.read( "cargo", has_cargo );
+    jo.read( "variant", variant );
+    jo.read( "furniture", carried_furn );
+    jo.read( "tint", tint );
+}
+
 void mm_submap::serialize( JsonOut &jsout ) const
 {
     jsout.start_array();
@@ -5659,6 +5742,9 @@ void mm_submap::serialize( JsonOut &jsout ) const
             jsout.write( last.dec_id );
             jsout.write( static_cast<int>( last.dec_subtile ) );
             jsout.write( static_cast<int>( last.dec_rotation ) );
+            if( !last.get_vehicle_parts().empty() ) {
+                jsout.write( last.get_vehicle_parts() );
+            }
         }
         jsout.end_array();
     };
@@ -5745,6 +5831,11 @@ void mm_submap::deserialize( int version, const JsonArray &ja )
                         tile.set_dec_id( ja_tile.get_string( 5 ) );
                         tile.dec_subtile = ja_tile.get_int( 6 );
                         tile.dec_rotation = ja_tile.get_int( 7 );
+                        if( ja_tile.size() > 8 ) {
+                            std::vector<vehicle_part_sprite> parts;
+                            ja_tile.read( 8, parts );
+                            tile.set_vehicle_parts( parts );
+                        }
                     } else {
                         tile.set_dec_id( "" );
                         tile.dec_subtile = 0;
@@ -5763,7 +5854,7 @@ void mm_submap::deserialize( int version, const JsonArray &ja )
 void mm_region::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
-    jsout.member( "version", 1 );
+    jsout.member( "version", 2 );
     jsout.write( "data" );
     jsout.write_member_separator();
     jsout.start_array();

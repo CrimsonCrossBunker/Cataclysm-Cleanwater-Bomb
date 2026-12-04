@@ -20,9 +20,12 @@
 #include "line.h"
 #include "map.h"
 #include "mapgen_functions.h"
+#include "north_america.h"
+#include "north_america_transport.h"
 #include "overmap.h"
 #include "overmap_connection.h"
 #include "overmapbuffer.h"
+#include "regional_settings.h"
 #include "rng.h"
 
 void fixed_overmap_special_data::finalize(
@@ -252,6 +255,15 @@ int fixed_overmap_special_data::score_rotation_at( const overmap &om, const trip
             return -1;
         }
         const oter_id &oter = om.ter( rp );
+        static const overmap_connection_id local_road( "local_road" );
+        const region_settings &region = om.get_settings();
+        if( north_america::active() && rp.z() == 0 && con.connection == local_road &&
+            ( region.place_roads || region.overmap_highway.has_value() ) &&
+            !oter->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( project_to<coords::omt>( om.pos() ) + rp.xy().raw(),
+                    region.city_spec && region.get_settings_city().city_size > 0 ) ) {
+            return -1;
+        }
 
         if( ( oter->get_type_id() == oter_type_str_id( con.terrain.str() ) ) ) {
             ++score; // Found another one satisfied connection.

@@ -17,6 +17,8 @@
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "15 m", "using": [ [ "adhesive", 2 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "vehicle_nail_removal", 1 ] ] }
     },
+    "sub_size": [ 2, 6 ],
+    "hardness": 6,
     "variants_bases": [ { "id": "full", "label": "Full" } ],
     "variants": [
       { "id": "horizontal", "label": "Horizontal", "symbols": "\"", "symbols_broken": "0" },
@@ -90,6 +92,8 @@
       "install": { "skills": [ [ "mechanics", 4 ] ], "time": "30 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] }
     },
+    "sub_size": [ 2, 6 ],
+    "hardness": 18,
     "variants_bases": [ { "id": "full", "label": "Full" } ]
   }
 ]

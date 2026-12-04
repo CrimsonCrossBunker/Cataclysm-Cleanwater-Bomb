@@ -5035,6 +5035,45 @@ local OvermapSpecialDefinition = {}
 ---@field extend_exhaust? string[] Add only exhaust emissions absent from the inherited set.
 ---@field delete_exhaust? string[] Remove only exhaust emissions present in the inherited set.
 
+---@class VehiclePartFuelEconomyOptions
+---@field mass_kg integer Positive reference vehicle mass in kilograms.
+---@field litres_per_100km number Positive combined city/highway fuel consumption at the reference mass.
+
+---@class VehiclePartAccelerationReference
+---@field mass_kg integer Positive curb mass of the reference vehicle, excluding occupants.
+---@field zero_to_100_kmh_seconds number Published or measured 0-100 km/h time; reference only, never an acceleration override.
+---@field vehicle? string Optional reference vehicle and calibration; core data omits model names.
+---@field transmission string Reference gearbox configuration.
+---@field source? string Optional provenance; core reference sources are documented separately.
+
+---@class VehiclePartTransmissionOptions
+---@field type? 'MT'|'AT'|'DCT'|'AMT'|'CVT' Defaults to AT; only MT takes manual shift input.
+---@field ratios? number[] Positive strictly descending forward ratios, at most 18; defaults to legacy six-speed ratios.
+---@field final_drive? number Positive final drive reduction.
+---@field reverse_ratio? number Positive reverse gear reduction.
+---@field efficiency? number Mechanical efficiency in (0, 1].
+---@field shift_seconds? number Torque interruption duration in [0, 1] seconds.
+---@field cvt_min_ratio? number Positive minimum continuously variable reduction.
+---@field cvt_max_ratio? number Maximum continuously variable reduction, at least cvt_min_ratio.
+
+---@class VehiclePartTireOptions
+---@field width_mm integer Nominal section width, 100..600 mm.
+---@field aspect_ratio integer Sidewall height as a percentage of section width, 15..100.
+---@field rim_diameter_in integer Rim diameter, 10..30 inches.
+---@field type? 'all_season'|'summer'|'performance'|'semi_slick'|'slick'|'winter'|'all_terrain'|'mud_terrain'
+---@field rolling_coefficient? number Positive reference road rolling coefficient, at most 0.1.
+---@field dry_grip? number Positive dry-road friction coefficient, at most 2.
+---@field wet_grip? number Positive exposed wet-road friction coefficient, at most 2.
+---@field offroad_grip? number Positive loose-ground friction coefficient, at most 2.
+---@field ice_grip? number Positive ice friction coefficient, at most 2.
+
+---@class VehiclePartWheelOptions
+---@field rolling_resistance? number Nonnegative rolling-resistance multiplier.
+---@field contact_area? integer Positive native wheel contact area.
+---@field offroad_rating? number Native off-road rating.
+---@field terrain_modifiers? table<string, integer[]> Native terrain flag to override/penalty pair.
+---@field tire? VehiclePartTireOptions Exact tire dimensions and compound behavior; omission retains legacy wheel geometry for this wheel definition.
+
 ---@class VehiclePartDefinitionOptions
 ---@field id string Stable vehicle-part id.
 ---@field copy_from? string Existing vehicle-part id used as the patch base.
@@ -5046,12 +5085,24 @@ local OvermapSpecialDefinition = {}
 ---@field color? string Native color id.
 ---@field broken_color? string Native broken color id.
 ---@field fuel_type? string Existing fuel item id.
+---@field wheel? VehiclePartWheelOptions Optional wheel slot; replaces inherited wheel data.
 ---@field durability? integer Positive durability.
 ---@field size_ml? integer Cargo size in milliliters.
 ---@field damage_modifier? integer Native damage modifier.
 ---@field power_watts? integer Mechanical power in watts.
 ---@field epower_watts? integer Electrical power in watts.
 ---@field energy_consumption_watts? integer Fuel-energy consumption in watts.
+---@field typical_fuel_economy? VehiclePartFuelEconomyOptions Reference consumption for a liquid-fuel road engine.
+---@field typical_acceleration? VehiclePartAccelerationReference Detached real-world benchmark; never drives physics.
+---@field transmission? VehiclePartTransmissionOptions Installable transmission metadata replacing the inherited gearbox.
+---@field displacement_ml? integer Engine displacement in millilitres.
+---@field rated_rpm? integer Engine speed at rated power.
+---@field idle_rpm? integer Positive idle RPM; defaults to 750.
+---@field redline_rpm? integer RPM limiter threshold; zero derives a legacy default.
+---@field continuous_rpm? integer Sustained engine RPM; zero derives 90% of redline.
+---@field peak_torque_nm? integer Peak torque in newton metres.
+---@field peak_torque_rpm? integer Engine speed at peak torque.
+
 ---@field balloon_height? number Per-part balloon lift in kilograms.
 ---@field backfire_threshold? number Engine backfire threshold.
 ---@field backfire_frequency? integer Engine backfire frequency.
@@ -5082,6 +5133,7 @@ local VehiclePartDefinition = {}
 ---@field y integer Mount y coordinate.
 ---@field part string Vehicle-part id resolved after global finalization, including native auto-generated turrets.
 ---@field variant? string Vehicle-part variant id.
+---@field direction? number Part-relative orientation in degrees [0,360); selectable engines use 0 or 90.
 ---@field with_ammo? integer Ammo fill percentage.
 ---@field ammo_types? string[] Allowed ammo item ids.
 ---@field ammo_quantity? integer[] Two-element ammo quantity interval.
@@ -5109,6 +5161,11 @@ local VehiclePartDefinition = {}
 ---@field copy_from? string Existing or same-transaction vehicle id used as the patch base.
 ---@field name? string|LocalizedText Player-facing vehicle name; plural text is rejected. Omitted names inherit from copy_from or default to id.
 ---@field color_palette? string Existing vehicle-color-palette id.
+---@field drive_layout? "FWD"|"RWD"|"AWD"|"" Populate physical driveline components; empty clears an inherited profile.
+---@field engine_orientation? "longitudinal"|"transverse"|"" Prototype engine orientation; empty preserves explicit part directions.
+---@field gear_selector? "floor"|"column"|"" Populate a selector at the controls; empty uses floor.
+---@field front_tire? string Factory front-axle wheel-part id; omission inherits, empty keeps the authored wheel.
+---@field rear_tire? string Factory rear-axle wheel-part id; omission inherits, empty keeps the authored wheel.
 ---@field parts VehiclePartPlacementOptions[]
 ---@field items? VehicleItemPlacementOptions[]
 ---@field zones? VehicleZonePlacementOptions[]
@@ -9591,6 +9648,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field mount table<string, integer> Stable mount coordinates for diagnostics.
 ---@field position TripointCoord Current absolute map-square position.
 ---@field variant string
+---@field direction_degrees number Part-relative orientation, in degrees.
 ---@field hp integer
 ---@field durability integer
 ---@field damage_percent number
@@ -9599,6 +9657,9 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field enabled boolean
 ---@field removed boolean
 ---@field fake boolean
+---@field engine? table<string, any> Detached engine metadata including rated_shaft_power_watts, current rpm and optional typical_acceleration benchmark.
+---@field transmission? VehiclePartTransmissionOptions Detached gearbox ratios and type.
+---@field tire? VehiclePartTireOptions Detached tire data, plus overall_diameter_m.
 ---@field features table<string, boolean>
 ---@field ammo? table<string, any>
 
@@ -9620,7 +9681,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field parts integer Current part count; part identity is exposed only by `vehicles.parts`.
 ---@field real_parts integer
 ---@field state table<string, any> Detached vehicle state.
----@field motion table<string, any> Detached motion state.
+---@field motion table<string, any> Detached motion state including gear/load, drive_layout, shaft_power_watts, wheel_power_watts and combined driveline_efficiency.
 ---@field lift table<string, any> Detached lift state.
 
 ---@class CcbVehicleSpawnOptions
@@ -12745,19 +12806,42 @@ function CcbVitaminsApi.definitions(options) end
 ---@field details? boolean
 ---@field order? "id"|"native" Default id; native retains registry enumeration order before filtering and pagination.
 
+---@class CcbRegistrySnapshot
+---@field kind string
+---@field name? string
+---@field book_skill? string Raw skill ID, present only for books that teach a skill.
+
+---@class CcbRegistryRawSnapshot: CcbRegistrySnapshot
+---@field id string
+
+---@class CcbRegistryTypedSnapshot: CcbRegistrySnapshot
+---@field id GameId
+---@field value string
+---@field valid true
+---@field detail_level "snapshot"|"identity"
+
 ---@class CcbRegistryDefinitionsApi
 local CcbRegistryDefinitionsApi = {}
+---@param id GameId
+---@return CcbRegistryTypedSnapshot? snapshot
+function CcbRegistryDefinitionsApi.get(id) end
+
 ---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryDefinitionsApi.list(kind, options) end
 
 ---@class CcbRegistryApi
 ---@field definitions CcbRegistryDefinitionsApi
 local CcbRegistryApi = {}
 ---@param kind string
+---@param id string
+---@return CcbRegistryRawSnapshot? snapshot
+function CcbRegistryApi.get(kind, id) end
+
+---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryApi.list(kind, options) end
 
 ---Read the native monster definition's default faction as raw text.

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "mon_zombie_scientist",
+    "copy-from": "mon_zombie_scientist",
+    "type": "MONSTER",
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SCI"
+  }
+]

@@ -353,8 +353,8 @@ struct basecamp_platform_task_execution_context {
 };
 
 using basecamp_platform_task_executor_dispatch = bool ( * )(
-        basecamp_platform_task_operation operation,
-        basecamp_platform_task_execution_context &context, std::string &error );
+            basecamp_platform_task_operation operation,
+            basecamp_platform_task_execution_context &context, std::string &error );
 
 /**
  * The single native registry entry for a Platform camp-task kind.
@@ -538,17 +538,19 @@ class basecamp
         /// Changes the faction food supply by @ref change, returns the amount of kcal+vitamins consumed, a negative
         /// total food supply hurts morale
         /// Handles vitamin consumption when only a kcal value is supplied
-        nutrients camp_food_supply( nutrients change );
+        nutrients camp_food_supply( nutrients change,
+                                    std::map<time_point, nutrients> *withdrawn = nullptr );
         /// Constructs a new nutrients struct in place and forwards it. Passed argument should be in kilocalories.
-        nutrients camp_food_supply( int change );
+        nutrients camp_food_supply( int change,
+                                    std::map<time_point, nutrients> *withdrawn = nullptr );
         /// Calculates raw kcal cost from duration (including non-work hours) and work exercise, then forwards it to above
         nutrients camp_food_supply( const time_duration &total_time, float exertion_level = NO_EXERCISE,
                                     const time_duration &travel_time = 0_hours );
-        /// Evenly distributes the actual consumed food from a work project to the workers assigned to it
-        void feed_workers( const std::vector<std::reference_wrapper <Character>> &workers, nutrients food,
+        /// Draws up to kcal from camp stores and splits the food evenly among the workers.
+        void feed_workers( const std::vector<std::reference_wrapper <Character>> &workers, int kcal,
                            bool is_player_meal = false );
         /// Helper, forwards to above
-        void feed_workers( Character &worker, nutrients food, bool is_player_meal = false );
+        void feed_workers( Character &worker, int kcal, bool is_player_meal = false );
         void player_eats_meal();
         item make_fake_food( const nutrients &to_use ) const;
         /// Takes all the food from the camp_food zone and increases the faction

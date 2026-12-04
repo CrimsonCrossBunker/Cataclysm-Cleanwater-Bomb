@@ -1,5 +1,15 @@
 [
   {
+    "id": "HIBERNATES",
+    "type": "monster_flag",
+    "//": "Warm-blooded wildlife seeks nearby shelter and hibernates during cold autumns and winters."
+  },
+  {
+    "id": "COLD_BLOODED",
+    "type": "monster_flag",
+    "//": "Body temperature follows the environment; cold causes reversible torpor rather than undead freezing."
+  },
+  {
     "id": "SEES",
     "type": "monster_flag",
     "//": "It can see you (and will run/follow)"

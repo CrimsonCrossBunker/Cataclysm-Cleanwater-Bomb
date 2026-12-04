@@ -383,9 +383,9 @@ void stop_reserved( sfx::channel slot, int fade_out_ms )
         // MIX_StopTrack is not fade-idempotent: each call re-arms the
         // fade countdown. Callers (e.g. sfx::do_ambient) invoke this
         // on every tick while the sound is still audible, so the guard
-        // below lets an in-progress fade finish on its original
+        // below lets an in-progress fade-out finish on its original
         // schedule.
-        if( MIX_GetTrackFadeFrames( track ) != 0 ) {
+        if( MIX_GetTrackFadeFrames( track ) < 0 ) {
             return;
         }
         MIX_StopTrack( track, MIX_TrackMSToFrames( track, fade_out_ms ) );
@@ -402,6 +402,12 @@ bool is_reserved_fading( sfx::channel slot )
 {
     MIX_Track *track = reserved_track( slot );
     return track != nullptr && MIX_GetTrackFadeFrames( track ) != 0;
+}
+
+bool is_reserved_fading_out( sfx::channel slot )
+{
+    MIX_Track *track = reserved_track( slot );
+    return track != nullptr && MIX_GetTrackFadeFrames( track ) < 0;
 }
 
 int set_reserved_volume( sfx::channel slot, int vol )
@@ -421,6 +427,17 @@ int set_reserved_volume( sfx::channel slot, int vol )
     g_reserved_base_gain[idx] = volume_to_gain( vol );
     MIX_SetTrackGain( track, g_reserved_base_gain[idx] * g_reserved_distance_scale[idx] );
     return static_cast<int>( prev_base * 128.0f );
+}
+
+void set_reserved_playback_rate( sfx::channel slot, float rate )
+{
+    MIX_Track *track = reserved_track( slot );
+    if( track == nullptr || !std::isfinite( rate ) || rate <= 0 ) {
+        return;
+    }
+    g_reserved_base_pitch[static_cast<size_t>( slot )] = 1.0f / rate;
+    const float slow = slow_time_predicate_active() ? SLOW_TIME_FACTOR : 1.0f;
+    MIX_SetTrackFrequencyRatio( track, rate * slow );
 }
 
 int get_reserved_volume( sfx::channel slot )
@@ -528,9 +545,9 @@ void fade_group( sfx::group g, int ms )
         if( ms <= 0 ) {
             MIX_StopTrack( t, 0 );
         } else {
-            // Skip if already fading; re-issuing MIX_StopTrack resets
+            // Skip if already fading out; re-issuing MIX_StopTrack resets
             // the fade countdown on SDL3 and would stall the fade.
-            if( MIX_GetTrackFadeFrames( t ) != 0 ) {
+            if( MIX_GetTrackFadeFrames( t ) < 0 ) {
                 continue;
             }
             MIX_StopTrack( t, MIX_TrackMSToFrames( t, ms ) );

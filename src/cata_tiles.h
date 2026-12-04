@@ -101,6 +101,8 @@ struct tile_type {
     weighted_int_list<std::vector<int>> fg, bg;
     bool multitile = false;
     bool rotates = false;
+    bool subtile_scale = true;
+    std::optional<int> vehicle_z_order;
     bool animated = false;
     int height_3d = 0;
     point offset = point::zero;
@@ -1034,6 +1036,10 @@ class cata_tiles
                                    const std::optional<std::pair<point_rel_ms, point_rel_ms>> &selection = std::nullopt,
                                    int deck = 0 );
 
+        /** Convert a click/hover buffer coordinate inside w_disp into a mount cursor delta. */
+        std::optional<point_rel_ms> vehicle_preview_click_delta(
+            const catacurses::window &w_disp, const vehicle &veh, const point &coord_px );
+
         /** Convert an inclusive mount rectangle to pixels in the fixed vehicle preview layout. */
         static SDL_Rect vehicle_preview_selection_rect( const point_rel_ms &first,
                 const point_rel_ms &second, const point_rel_ms &cursor_vp_mount,
@@ -1233,7 +1239,8 @@ class cata_tiles
         void draw_line();
         void void_line();
 
-        void init_draw_cursor( const tripoint_bub_ms &p );
+        void init_draw_cursor( const tripoint_bub_ms &p,
+                               std::optional<point> subtile = std::nullopt );
         void draw_cursor();
         void void_cursor();
 
@@ -1364,6 +1371,10 @@ class cata_tiles
             const point &scr_pos, const point &tile_size,
             const point &win_size, const point_bub_ms &center,
             bool iso );
+        static std::pair<point_bub_ms, point> screen_to_player_subtile(
+            const point &scr_pos, const point &tile_size,
+            const point &win_size, const point_bub_ms &center,
+            bool iso );
         static std::vector<options_manager::id_and_option> build_renderer_list();
         // "auto", then every GPU driver SDL was built with
         static std::vector<options_manager::id_and_option> build_gpu_backend_list();
@@ -1476,6 +1487,10 @@ class cata_tiles
         // part sprite gets recolored with the part's paint color; nullopt
         // otherwise. Consumed when building tile_render_params.
         std::optional<RGBColor> pending_part_tint_ = std::nullopt;
+        std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
+        point pending_part_offset_ = point::zero;
+        float pending_part_scale_x_ = 1.0f;
+        float pending_part_scale_y_ = 1.0f;
         // Shape-exact gray overlay applied to the next drawn sprite (overmap ground
         // shown through open air); set by draw_om around the draw call so multitile
         // and fallback sprites inherit it, then cleared.
@@ -1546,6 +1561,37 @@ class cata_tiles
         // for the deferred pass instead of drawing them in place. False during the
         // deferred pass itself so they draw normally.
         bool m_collecting_glide_critters = false;
+
+        // Sub-tile vehicles offset parts by up to +/-0.5 tiles across row boundaries,
+        // so drawing them per row lets the next row's opaque terrain slice the lower half
+        // of north-edge parts. Deferring sub-tile vehicle layers and nearby critters to a
+        // sorted per-z-level pass keeps sprites whole and properly layered.
+        struct deferred_subtile_tile {
+            const tile_render_info *tile = nullptr;
+            lit_level ll = lit_level::BLANK;
+            int height_3d = 0;
+            std::array<bool, 5> invisible = {};
+        };
+        struct deferred_subtile_critter {
+            tripoint_bub_ms pos;
+            lit_level ll = lit_level::BLANK;
+            int height_3d = 0;
+            std::array<bool, 5> invisible = {};
+            float sort_y = 0.0f;
+            bool inside_subtile = false;
+        };
+        std::vector<deferred_subtile_tile> m_deferred_subtile_tiles;
+        std::vector<deferred_subtile_critter> m_deferred_subtile_critters;
+        bool m_deferring_subtile_pass = false;
+
+        enum class subtile_vpart_pass { all, background, foreground };
+        subtile_vpart_pass pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
+        std::optional<std::pair<std::string, std::string>> resolve_subtile_vpart_tile(
+                    const tile_render_info::sprite::subtile_vpart_entry &entry ) const;
+        int subtile_vpart_z_order( const tile_render_info::sprite::subtile_vpart_entry &entry ) const;
+        bool draw_subtile_vpart_entry( const tile_render_info::sprite::subtile_vpart_entry &entry,
+                                       const tripoint_bub_ms &p, lit_level ll, int &height_3d,
+                                       subtile_vpart_pass pass = subtile_vpart_pass::all );
 
         // Scratch render target for the ortho silhouette mask tint path. Sized
         // to fit the largest batched sprite region; reused across tiles/frames.
@@ -1733,6 +1779,7 @@ class cata_tiles
         std::string line_endpoint_id;
 
         std::vector<tripoint_bub_ms> cursors;
+        std::map<tripoint_bub_ms, point> cursor_subtiles;
         std::vector<tripoint_bub_ms> highlights;
 
         weather_printable anim_weather;

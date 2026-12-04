@@ -5164,7 +5164,7 @@
     "ugliness": 4,
     "destroys_gear": true,
     "restricts_gear": [ "mouth" ],
-    "wet_protection": [ { "part": "mouth", "ignored": 1 } ],
+    "wet_protection": [ { "part": "mouth", "ignored": 1 }, { "part": "beak_bird", "ignored": 1 } ],
     "enchantments": [ { "modified_bodyparts": [ { "lose": "mouth" }, { "gain": "beak_bird" } ] } ]
   },
   {
@@ -5184,7 +5184,7 @@
     "ugliness": 5,
     "destroys_gear": true,
     "restricts_gear": [ "mouth" ],
-    "wet_protection": [ { "part": "mouth", "ignored": 2 } ],
+    "wet_protection": [ { "part": "mouth", "ignored": 2 }, { "part": "beak_woodpecker", "ignored": 2 } ],
     "enchantments": [ { "modified_bodyparts": [ { "lose": "mouth" }, { "gain": "beak_woodpecker" } ] } ],
     "armor": [ { "parts": [ "head", "beak" ], "bash": 3 } ]
   },
@@ -5208,7 +5208,7 @@
     "destroys_gear": true,
     "restricts_gear": [ "mouth" ],
     "enchantments": [ { "modified_bodyparts": [ { "lose": "mouth" }, { "gain": "beak_hummingbird" } ] } ],
-    "wet_protection": [ { "part": "mouth", "ignored": 2 } ]
+    "wet_protection": [ { "part": "mouth", "ignored": 2 }, { "part": "beak_hummingbird", "ignored": 2 } ]
   },
   {
     "type": "mutation",
@@ -5532,7 +5532,7 @@
     "visibility": 8,
     "ugliness": 4,
     "armor": [ { "parts": "eyes", "cut": 3, "bash": 1 } ],
-    "wet_protection": [ { "part": "eyes", "neutral": 1 } ],
+    "wet_protection": [ { "part": "eyes", "neutral": 1 }, { "part": "eyes_frog", "neutral": 1 } ],
     "enchantments": [ { "condition": "ALWAYS", "modified_bodyparts": [ { "lose": "eyes" }, { "gain": "eyes_frog" } ] } ]
   },
   {

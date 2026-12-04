@@ -14,6 +14,8 @@
     "flags": [ "MOUNTABLE", "INITIAL_PART" ],
     "categories": [ "hull" ],
     "damage_reduction": { "all": 20 },
+    "sub_size": [ 6, 6 ],
+    "hardness": 30,
     "variants": [
       { "id": "horizontal", "label": "Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
       {
@@ -83,7 +85,9 @@
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "10 m", "using": [ [ "repair_welding_standard", 6 ] ] }
     },
-    "damage_reduction": { "all": 10 }
+    "damage_reduction": { "all": 10 },
+    "sub_size": [ 4, 4 ],
+    "hardness": 16
   },
   {
     "id": "folding_wooden_frame",
@@ -103,7 +107,9 @@
       "removal": { "skills": [ [ "fabrication", 1 ] ], "time": "15 m", "using": [ [ "vehicle_nail_removal", 1 ] ] },
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "30 m", "using": [ [ "adhesive", 2 ] ] }
     },
-    "damage_reduction": { "all": 3 }
+    "damage_reduction": { "all": 3 },
+    "sub_size": [ 4, 4 ],
+    "hardness": 8
   },
   {
     "id": "frame",
@@ -123,7 +129,9 @@
         "using": [ [ "vehicle_weld_removal", 1 ], [ "vehicle_wrench_2", 1 ] ]
       },
       "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "9 m", "using": [ [ "repair_welding_lc_steel", 5 ] ] }
-    }
+    },
+    "sub_size": [ 6, 6 ],
+    "hardness": 30
   },
   {
     "id": "frame_wood",
@@ -140,7 +148,9 @@
       "removal": { "skills": [ [ "fabrication", 1 ] ], "time": "15 m", "using": [ [ "vehicle_nail_removal", 1 ] ] },
       "repair": { "skills": [ [ "fabrication", 2 ] ], "time": "30 m", "using": [ [ "adhesive", 2 ] ] }
     },
-    "damage_reduction": { "all": 5 }
+    "damage_reduction": { "all": 5 },
+    "sub_size": [ 6, 6 ],
+    "hardness": 12
   },
   {
     "id": "frame_wood_deck",
@@ -164,6 +174,8 @@
       "removal": { "skills": [ [ "fabrication", 0 ] ], "time": "0 m" },
       "repair": { "skills": [ [ "fabrication", 0 ] ], "time": "5 m", "using": [ [ "adhesive", 1 ] ] }
     },
+    "sub_size": [ 6, 6 ],
+    "hardness": 12,
     "extend": {
       "flags": [
         "MOUNTABLE",
@@ -195,7 +207,9 @@
       "repair": { "skills": [ [ "fabrication", 0 ] ], "time": "5 m", "using": [ [ "adhesive", 1 ] ] },
       "removal": { "time": "5 m" }
     },
-    "damage_reduction": { "all": 4 }
+    "damage_reduction": { "all": 4 },
+    "sub_size": [ 4, 4 ],
+    "hardness": 8
   },
   {
     "id": "hdframe",
@@ -220,7 +234,9 @@
       },
       "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "18 m", "using": [ [ "repair_welding_lc_steel", 10 ] ] }
     },
-    "damage_reduction": { "all": 30 }
+    "damage_reduction": { "all": 30 },
+    "sub_size": [ 6, 6 ],
+    "hardness": 52
   },
   {
     "id": "xlframe",
@@ -244,7 +260,9 @@
       },
       "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "9 m", "using": [ [ "repair_welding_alloys", 5 ] ] }
     },
-    "damage_reduction": { "all": 7 }
+    "damage_reduction": { "all": 7 },
+    "sub_size": [ 6, 6 ],
+    "hardness": 22
   },
   {
     "id": "foldxlframe",
@@ -270,7 +288,9 @@
       },
       "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "9 m", "using": [ [ "repair_welding_alloys", 5 ] ] }
     },
-    "damage_reduction": { "all": 7 }
+    "damage_reduction": { "all": 7 },
+    "sub_size": [ 6, 6 ],
+    "hardness": 20
   },
   {
     "id": "frame_concrete_mix",
@@ -280,7 +300,36 @@
     "durability": 150,
     "folded_volume": "10 L",
     "breaks_into": [ { "item": "lc_steel_chunk", "count": [ 1, 4 ] }, { "item": "scrap", "count": [ 5, 25 ] } ],
+    "sub_size": [ 6, 6 ],
+    "hardness": 42,
     "extend": { "flags": [ "NO_INSTALL_HIDDEN", "CABLE_PORTS" ] },
     "damage_reduction": { "all": 7 }
+  },
+  {
+    "id": "xlframe_narrow",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "narrow extra-light frame" },
+    "description": "A narrow pipework frame for bicycles, scooters and other slim vehicles.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 1 ]
+  },
+  {
+    "id": "xlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "small extra-light frame" },
+    "description": "A compact pipework base for shopping carts, hand trucks and other small wheeled equipment.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 4 ]
+  },
+  {
+    "id": "foldxlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "foldxlframe",
+    "name": { "str": "small foldable extra-light frame" },
+    "description": "A compact folding pipework base for small wheeled equipment.",
+    "looks_like": "foldxlframe",
+    "sub_size": [ 5, 4 ]
   }
 ]

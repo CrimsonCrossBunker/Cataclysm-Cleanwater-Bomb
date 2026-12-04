@@ -1,10 +1,13 @@
 #include "display.h"
 
+#include <veh_type.h>
+#include <vpart_range.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -27,8 +30,8 @@
 #include "map.h"
 #include "mood_face.h"
 #include "move_mode.h"
-#include "north_america_elevation.h"
 #include "mtype.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "omdata.h"
 #include "options.h"
@@ -1040,6 +1043,25 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
         const double current = convert_velocity( veh->velocity, VU_VEHICLE );
         vel_text = string_format( "%s < %s %s", three_digit_display( target ),
                                   three_digit_display( current ), velocity_units( VU_VEHICLE ) );
+
+        if( veh->uses_road_transmission() ) {
+            const std::string gear = veh->transmission_gear == 0 ? "N" :
+                                     veh->velocity < 0 ? "R" : std::to_string( veh->transmission_gear );
+            int rpm = 0;
+            for( const vpart_reference &vp : veh->get_avail_parts( "ENGINE" ) ) {
+                if( veh->is_engine_on( vp.part() ) ) {
+                    rpm = std::max( rpm, static_cast<int>( veh->engine_rpm( vp.part() ) ) );
+                }
+            }
+            std::string transmission_type = veh->transmission().type;
+            if( transmission_type == "AMT" ) {
+                transmission_type += veh->is_manual_transmission() ? "-M" : "-A";
+            }
+            vel_text += string_format( " %s%s %d rpm", transmission_type, gear, rpm );
+        }
+        if( veh->tags.count( "DRIVELINE_REQUIRED" ) ) {
+            vel_text += " " + veh->drive_layout();
+        }
 
         const float strain = veh->strain( here );
         if( strain <= 0 ) {

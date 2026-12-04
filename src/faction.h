@@ -133,8 +133,9 @@ class faction_template
         nutrients food_supply() const;
         void add_kcal( int kcal, time_point expires );
         void empty_food_supply();
-        // returns what could not be consumed
-        nutrients consume_food_supply( const nutrients &consumed );
+        // returns unmet demand and optionally records what was taken from each expiry bucket.
+        nutrients consume_food_supply( const nutrients &consumed,
+                                       std::map<time_point, nutrients> *withdrawn = nullptr );
         nutrients add_to_food_supply( const std::map<time_point, nutrients> &added );
 
         // remove rotted items in the food supply
@@ -184,6 +185,7 @@ class faction_template
 class faction : public faction_template
 {
     public:
+        std::string get_name() const;
         faction() = default;
         explicit faction( const faction_template &templ );
 

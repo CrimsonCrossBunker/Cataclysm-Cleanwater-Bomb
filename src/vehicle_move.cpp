@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -34,6 +35,7 @@
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "material.h"
+#include "math_defines.h"
 #include "messages.h"
 #include "monster.h"
 #include "north_america_elevation.h"
@@ -509,7 +511,9 @@ void vehicle::thrust( map &here, int thd, int z )
     }
 
     // TODO: Pass this as an argument to avoid recalculating
-    float traction = k_traction( here, here.vehicle_wheel_traction( *this ) );
+    float traction = ( is_aircraft( here ) && ( z != 0 || is_flying ) )
+                     ? 1.0f
+                     : k_traction( here, here.vehicle_wheel_traction( *this ) );
 
     // If vehicle has wheels on thick ice, increase chance to start skidding
     if( !skidding && !wheelcache.empty() ) {
@@ -533,7 +537,74 @@ void vehicle::thrust( map &here, int thd, int z )
         smart_controller_handle_turn( here, traction );
     }
 
-    int accel = current_acceleration( here ) * traction;
+    update_transmission( here, thrusting );
+    const int gearbox = transmission_part();
+    if( thrusting && engine_on && uses_road_transmission() &&
+        ( ( gearbox < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
+          ( gearbox >= 0 && !part( gearbox ).is_available() ) ) ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The %s cannot drive with a missing or broken transmission." ), name );
+        }
+        cruise_velocity = 0;
+        return;
+    }
+    if( uses_road_transmission() && transmission_gear == 0 && thrusting ) {
+        return;
+    }
+    if( thrusting && engine_on && tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+        }
+        cruise_velocity = 0;
+        return;
+    }
+    if( thrusting && engine_on && uses_road_transmission() && !has_gear_selector() &&
+        operator_character && calendar::once_every( 10_seconds ) ) {
+        operator_character->add_msg_if_player( m_warning,
+                                               _( "The gear selector is missing or broken; the transmission cannot change gear." ) );
+    }
+
+    int accel = ( is_aircraft( here ) && ( z != 0 || is_flying )
+                  ? rotor_acceleration( here, true, std::abs( velocity ) )
+                  : current_acceleration( here ) ) * traction;
+    if( thrusting && engine_on && uses_road_transmission() && transmission().type == "MT" &&
+        !is_autodriving && transmission_gear > 1 && thd > 0 && velocity >= 0 &&
+        vmiph_to_mps( velocity ) < 2.5 && accel > 0 &&
+        !has_engine_type( fuel_type_battery, true ) ) {
+        const vpslot_transmission &box = transmission();
+        const double ratio = box.ratios[transmission_gear - 1];
+        const double coupled_rpm = vmiph_to_mps( velocity ) * 60.0 * ratio * box.final_drive /
+                                   ( 2.0 * M_PI * driven_wheel_radius() );
+        double lugging = 0;
+        for( const int p : engines ) {
+            const vehicle_part &vp = part( p );
+            if( is_engine_on( vp ) && is_engine_type_combustion( vp ) ) {
+                lugging = std::max( lugging, std::clamp( 1.0 - coupled_rpm /
+                                    ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
+            }
+        }
+        // Taller gearing and less wheel force per mass make assisted clutch engagement harder.
+        // Slipping tyres transmit less load to the engine.
+        const double gearing_loss = 1.0 - ratio / box.ratios.front();
+        const double launch_load = std::clamp( static_cast<double>( mps_to_vmiph( 1.0 ) ) *
+                                               traction / accel,
+                                               0.1, 1.0 );
+        if( x_in_y( lugging * gearing_loss * launch_load * std::clamp( traction, 0.0f, 1.0f ),
+                    1.0 ) ) {
+            if( operator_character ) {
+                operator_character->add_msg_if_player( m_warning,
+                                                       _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
+                                                               "Select a lower gear and restart the engine." ),
+                                                       name, transmission_gear );
+            }
+            engine_load = 0;
+            cruise_velocity = 0;
+            stop_engines( here );
+            return;
+        }
+    }
     // A balloon craft can glide on its buoyancy: without propellers or rotors
     // the engine cannot provide horizontal thrust, even though it stays aloft.
     if( is_flying && has_part( "BALLOON" ) &&
@@ -549,6 +620,10 @@ void vehicle::thrust( map &here, int thd, int z )
         return;
     }
     if( thrusting && accel == 0 ) {
+        if( uses_road_transmission() && engine_on && total_power( here ) > 0_W &&
+            ( transmission_part() < 0 || part( transmission_part() ).is_available() ) ) {
+            return;
+        }
         if( z != 0 && is_airship( here ) ) {
             // buoyant craft can still change altitude without engine power;
             // rotorcraft must not bypass engine-on checks this way
@@ -557,35 +632,48 @@ void vehicle::thrust( map &here, int thd, int z )
         } else if( is_airship( here ) ) {
             return;
         }
-        if( operator_character ) {
-            if( has_engine_type( fuel_type_muscle, true ) ) {
-                operator_character->add_msg_if_player( _( "The %s is too heavy to move!" ), name );
-            } else {
-                operator_character->add_msg_if_player( n_gettext( "The %s is too heavy for its engine!",
-                                                       "The %s is too heavy for its engines!",
-                                                       engines.size() ), name );
+        // Rotorcraft taking off or hovering vertically should still climb even if
+        // forward horizontal thrust computes to 0 on the ground.
+        if( !( z != 0 && is_aircraft( here ) && engine_on && total_power( here ) > 0_W ) ) {
+            if( operator_character ) {
+                if( has_engine_type( fuel_type_muscle, true ) ) {
+                    operator_character->add_msg_if_player( _( "The %s is too heavy to move!" ), name );
+                } else {
+                    operator_character->add_msg_if_player( n_gettext( "The %s is too heavy for its engine!",
+                                                           "The %s is too heavy for its engines!",
+                                                           engines.size() ), name );
+                }
             }
+            return;
         }
-        return;
     }
     const int max_vel = traction * max_velocity( here );
-    // maximum braking is 20 mph/s, assumes high friction tires; reduce on thick ice
-    bool on_thick_ice = false;
-    for( const int wheel_idx : wheelcache ) {
-        const vehicle_part &wp = part( wheel_idx );
-        const tripoint_bub_ms pwp = bub_part_pos( here, wp );
-        if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
-            on_thick_ice = true;
-            break;
-        }
-    }
-    const float ICE_BRAKE_FACTOR = 0.25f;
-    const int max_brake = static_cast<int>( 20 * 100 * ( on_thick_ice ? ICE_BRAKE_FACTOR : 1.0f ) );
+    const int max_brake = !wheelcache.empty() && !is_flying && !is_watercraft() ?
+                          mps_to_vmiph( 9.81 * tire_grip( here, false ) ) : 2000;
     //pos or neg if accelerator or brake
     int vel_inc = ( accel + ( thrusting ? 0 : max_brake ) ) * thd;
     // Reverse is only 60% acceleration, unless an electric motor is in use
     if( thd == -1 && thrusting && !has_engine_type( fuel_type_battery, true ) ) {
         vel_inc = .6 * vel_inc;
+    }
+
+    if( thrusting && uses_road_transmission() ) {
+        const vpslot_transmission &box = transmission();
+        const double ratio = ( thd < 0 ? box.reverse_ratio : box.type == "CVT" ? box.cvt_min_ratio :
+                               box.ratios[std::clamp( transmission_gear, 1, static_cast<int>( box.ratios.size() ) ) - 1] ) *
+                             box.final_drive;
+        int limit = max_vel;
+        for( const vpart_reference &vp : get_avail_parts( "ENGINE" ) ) {
+            if( is_engine_on( vp.part() ) && is_engine_type_combustion( vp.part() ) ) {
+                limit = std::min( limit, mps_to_vmiph( engine_redline( vp.part() ) *
+                                                       2.0 * M_PI * driven_wheel_radius() / ( 60.0 * ratio ) ) );
+            }
+        }
+        if( thd > 0 ) {
+            vel_inc = std::min( vel_inc, std::max( 0, limit - velocity ) );
+        } else {
+            vel_inc = std::max( vel_inc, std::min( 0, -limit - velocity ) );
+        }
     }
 
     //find ratio of used acceleration to maximum available, returned in tenths of a percent
@@ -625,6 +713,16 @@ void vehicle::thrust( map &here, int thd, int z )
     if( thrusting && z != 0 && ( is_airship( here ) || engine_on ) ) {
         requested_z_change = z;
     }
+
+    if( thrusting && engine_on && uses_road_transmission() ) {
+        const double available = units::to_watt( wheel_power( here ) );
+        if( available > 0 ) {
+            const double road_load = propulsion_power_w( here, std::abs( vmiph_to_mps( velocity ) ),
+                                     false, false ) / available;
+            load = std::max( load, static_cast<int>( std::clamp( road_load, 0.0, 1.0 ) * 1000 ) );
+        }
+    }
+    engine_load = thrusting ? std::clamp( load / 1000.0, 0.0, 1.0 ) : 0.0;
 
     // only consume resources if engine accelerating
     if( load >= 1 && thrusting ) {
@@ -668,10 +766,12 @@ void vehicle::thrust( map &here, int thd, int z )
         if( !lifetime ) {
             return;
         }
-        //break the engines a bit, if going too fast.
+        // Non-road engines retain their existing strain model.
         const int strn = static_cast<int>( strain( here ) * strain( here ) * 100 );
         for( const int p : engines ) {
-            do_engine_damage( here, parts[p], strn );
+            if( !uses_road_transmission() ) {
+                do_engine_damage( here, parts[p], strn );
+            }
         }
     }
 
@@ -828,17 +928,70 @@ bool vehicle::collision( map &here, std::vector<veh_collision> &colls,
     const int sign_before = sgn( velocity_before );
     bool empty = true;
     part_project_points( dp );
-    for( int p = 0; p < part_count(); p++ ) {
-        const vehicle_part &vp = parts.at( p );
-        if( vp.removed || !vp.is_real_or_active_fake() ) {
-            continue;
-        }
 
-        const vpart_info &info = vp.info();
-        if( !vp.is_fake && info.location != vpart_location_structure && !info.has_flag( VPFLAG_ROTOR ) ) {
-            continue;
+    // On 0.125-tile vehicles, multiple sub-parts can project into the same 1m world tile.
+    // Pick the single strongest/hardest overlapping structural part per destination world tile
+    // so hitting one wall/zombie/vehicle doesn't multiply damage by sub-tile density.
+    std::vector<int> coll_candidates;
+    if( is_subtile() ) {
+        std::map<tripoint_abs_ms, int> best_per_tile;
+        for( int p = 0; p < part_count(); p++ ) {
+            const vehicle_part &vp = parts.at( p );
+            if( vp.removed || vp.is_fake ) {
+                continue;
+            }
+            const vpart_info &info = vp.info();
+            if( info.location != vpart_location_structure && !info.has_flag( VPFLAG_ROTOR ) ) {
+                continue;
+            }
+            empty = false;
+            const tripoint_abs_ms dsp = vp.next_pos;
+            if( info.has_flag( VPFLAG_ROTOR ) ) {
+                coll_candidates.push_back( p );
+                continue;
+            }
+            if( !subtile_overlaps_point( dsp, dp, p ) ) {
+                continue;
+            }
+            auto it = best_per_tile.find( dsp );
+            if( it == best_per_tile.end() ) {
+                best_per_tile.emplace( dsp, p );
+            } else {
+                const int prev_p = it->second;
+                const int cur_score = effective_part_hardness( p ) +
+                                      ( part_with_feature( p, VPFLAG_ARMOR, true ) >= 0 ? 500 : 0 ) +
+                                      ( info.has_flag( "PROTRUSION" ) ? 200 : 0 );
+                const int prev_score = effective_part_hardness( prev_p ) +
+                                       ( part_with_feature( prev_p, VPFLAG_ARMOR, true ) >= 0 ? 500 : 0 ) +
+                                       ( parts.at( prev_p ).info().has_flag( "PROTRUSION" ) ? 200 : 0 );
+                if( cur_score > prev_score ) {
+                    it->second = p;
+                }
+            }
         }
-        empty = false;
+        for( const auto &[dsp, idx] : best_per_tile ) {
+            ( void )dsp;
+            coll_candidates.push_back( idx );
+        }
+    } else {
+        for( int p = 0; p < part_count(); p++ ) {
+            const vehicle_part &vp = parts.at( p );
+            if( vp.removed || !vp.is_real_or_active_fake() ) {
+                continue;
+            }
+            const vpart_info &info = vp.info();
+            if( !vp.is_fake && info.location != vpart_location_structure &&
+                !info.has_flag( VPFLAG_ROTOR ) ) {
+                continue;
+            }
+            empty = false;
+            coll_candidates.push_back( p );
+        }
+    }
+
+    for( const int p : coll_candidates ) {
+        const vehicle_part &vp = parts.at( p );
+        const vpart_info &info = vp.info();
         // Coordinates of where part will go due to movement (dx/dy/dz)
         //  and turning (precalc[1])
         const tripoint_abs_ms dsp = vp.next_pos;
@@ -994,9 +1147,12 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         }
     }
 
-    // Damage armor before damaging any other parts
+    // Damage armor (or outer vehicle shell) before damaging any other parts
     // Actually target, not just damage - spiked plating will "hit back", for example
-    const int armor_part = part_with_feature( ret.part, VPFLAG_ARMOR, true );
+    int armor_part = part_with_feature( ret.part, VPFLAG_ARMOR, true );
+    if( armor_part < 0 ) {
+        armor_part = shell_covering_part( ret.part );
+    }
     if( armor_part >= 0 ) {
         ret.part = armor_part;
     }
@@ -1084,7 +1240,9 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
 
     //k=100 -> 100% damage on part
     //k=0 -> 100% damage on obj
-    float material_factor = ( part_dens - vpart_dens ) * 0.5f;
+    const int hardness_eff = effective_part_hardness( ret.part );
+    const float vpart_resistance = vpart_dens + static_cast<float>( hardness_eff ) * 0.45f;
+    float material_factor = ( part_dens - vpart_resistance ) * 0.45f;
     material_factor = std::max( -25.0f, std::min( 25.0f, material_factor ) );
     // factor = -25 if mass is much greater than mass2
     // factor = +25 if mass2 is much greater than mass
@@ -1146,7 +1304,10 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
         // Damage for vehicle-part
         // Always if no critters, otherwise if critter is real
         if( critter == nullptr || !critter->is_hallucination() ) {
-            part_dmg = dmg * k / 100.0f;
+            const float shell_crumple = vpi.shell_info
+                                        ? ( 1.0f - 0.15f * vpi.shell_info->crumple_absorption )
+                                        : ( 1.0f - 0.10f * static_cast<float>( shell_integrity() ) );
+            part_dmg = dmg * k / 100.0f * std::max( 0.70f, shell_crumple );
             add_msg_debug( debugmode::DF_VEHICLE_MOVE, "Part collision damage: %.2f", part_dmg );
         }
         // Damage for object
@@ -1634,16 +1795,17 @@ bool vehicle::check_heli_descend( map &here, Character &p ) const
 
 bool vehicle::check_heli_ascend( map &here, Character &p ) const
 {
-    if( !is_aircraft( here ) ) {
-        debugmsg( "A vehicle is somehow flying without being an aircraft" );
-        return true;
-    }
-    if( velocity > 0 && !is_flying_in_air() ) {
+    if( velocity != 0 && !is_flying_in_air() ) {
         p.add_msg_if_player( m_bad, _( "It would be unsafe to try and take off while you are moving." ) );
         return false;
     }
     if( sm_pos.z() + 1 >= here.max_z() && !north_america::elevation_active() ) {
         return false; // don't allow trying to ascend to max zlevel
+    }
+    const double step = north_america::elevation_active() ? 2.0 : north_america::floor_height_m;
+    if( !can_climb_to( here, pos_bub( here ) + tripoint::above, operating_altitude( here ) + step ) ) {
+        p.add_msg_if_player( m_bad, _( "The %s has reached its climb limit." ), name );
+        return false;
     }
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_abs_ms &pt : get_points( true ) ) {
@@ -2099,9 +2261,7 @@ bool vehicle::change_speed_on_grade( map &here, const tripoint_bub_ms &from,
     const double train_mass = mass + ( towed ? to_kilogram( towed->total_mass( here ) ) : 0.0 );
     const bool rail = can_use_rails( here );
 
-    // Grade resistance is mg sin(theta). The stock engine model has no gear
-    // ratios or torque curves: estimate low-speed wheel force by limiting P/v
-    // at a crawl, then cap it by the traction available at the wheels.
+    // Grade resistance is mg sin(theta); drive force includes the current gearing.
     constexpr double gravity = 9.81;
     const double opposing = train_mass * gravity * grade / run_factor;
     const bool paved = here.has_flag_ter( ter_furn_flag::TFLAG_ROAD, from );
@@ -2109,8 +2269,7 @@ bool vehicle::change_speed_on_grade( map &here, const tripoint_bub_ms &from,
                         std::clamp( static_cast<double>( average_offroad_rating() ), 0.15, 0.7 );
     const double adhesion = grip * traction * mass * gravity / run_factor;
     const double crawl = has_engine_type( fuel_type_battery, true ) ? 1.5 : 2.5;
-    const double power = engine_on && !skidding ? units::to_watt( total_power( here ) ) : 0;
-    const double drive = std::max( 0.0, power ) / std::max( crawl, speed );
+    const double drive = engine_on && !skidding ? wheel_drive_force( here, speed ) : 0;
     const double available = std::min( drive, adhesion );
     const double distance = std::hypot( to.x() - from.x(), to.y() - from.y() );
     if( grade > 1.0 || grade < -1.0 ||
@@ -2167,6 +2326,12 @@ vehicle *vehicle::move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tile
         }
     }
     const tripoint_bub_ms destination( over.xy(), target_z );
+    if( command > 0 && !can_climb_to( here, destination, target ) ) {
+        if( pilot ) {
+            pilot->add_msg_if_player( m_bad, _( "The %s has reached its climb limit." ), name );
+        }
+        return this;
+    }
     const auto blocked = [&]() {
         if( pilot ) {
             pilot->add_msg_if_player( m_warning, _( "There is no safe clearance for that flight path." ) );
@@ -2202,7 +2367,7 @@ vehicle *vehicle::move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tile
             if( !here.inbounds( tile ) ) {
                 return false;
             }
-            const auto other = here.veh_at( tile );
+            const optional_vpart_position other = here.veh_at( tile );
             const Creature *creature = get_creature_tracker().creature_at( tile );
             return here.passable_ter_furn( tile ) &&
                    !here.get_impassable_field_at( tile ) && ( !other || &other->vehicle() == this ) &&
@@ -2487,8 +2652,13 @@ vehicle *vehicle::act_on_map( map &here )
     } else {
         dp.z() = requested_z_change;
         requested_z_change = 0;
-        if( dp.z() > 0 && is_aircraft( here ) ) {
-            is_flying = true;
+        if( dp.z() > 0 ) {
+            if( is_aircraft( here ) && can_climb_to( here, pt + dp,
+                    operating_altitude( here ) + dp.z() * north_america::floor_height_m ) ) {
+                is_flying = true;
+            } else {
+                dp.z() = 0;
+            }
         }
     }
 
@@ -2899,6 +3069,12 @@ bool vehicle::should_enable_fake( const tripoint_rel_ms &fake_precalc,
 
 void vehicle::update_active_fakes()
 {
+    if( is_subtile() ) {
+        for( const int fake_index : fake_parts ) {
+            parts.at( fake_index ).is_active_fake = false;
+        }
+        return;
+    }
     for( const int fake_index : fake_parts ) {
         vehicle_part &part_fake = parts.at( fake_index );
         if( part_fake.removed ) {

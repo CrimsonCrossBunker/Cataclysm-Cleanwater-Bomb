@@ -1,6 +1,7 @@
 #include "sounds.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -67,8 +68,6 @@
     #include "sound_effect_queue.h"
 
     static int prev_hostiles = 0;
-    static int previous_speed = 0;
-    static int previous_gear = 0;
     static bool audio_muted = false;
 #endif
 
@@ -84,7 +83,6 @@ static float g_sfx_volume_multiplier = 1.0f;
     std::chrono::high_resolution_clock::now();
     static auto sfx_time = end_sfx_timestamp - start_sfx_timestamp;
     static activity_id act;
-    static std::pair<std::string, std::string> engine_external_id_and_variant;
 #endif
 
 static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
@@ -951,144 +949,164 @@ int sfx::set_channel_volume( channel channel, int volume )
     return sound_backend::set_reserved_volume( channel, volume );
 }
 
+namespace
+{
+bool ambient_channel_active( sfx::channel channel )
+{
+    return sfx::is_channel_playing( channel ) && !sound_backend::is_reserved_fading_out( channel );
+}
+
+struct engine_loop_voice {
+    std::string key;
+    int64_t vehicle_id = 0;
+};
+
+void update_engine_voice( sfx::channel channel, engine_loop_voice &voice,
+                          const vehicle &veh, const std::string &id, const std::string &variant,
+                          const std::string &season, bool indoors, bool night, int volume,
+                          double playback_rate, units::angle angle )
+{
+    const std::string key = id + ":" + variant;
+    if( voice.key != key || voice.vehicle_id != veh.uid().get_value() ||
+        !sfx::is_channel_playing( channel ) ) {
+        sound_backend::stop_reserved( channel, 0 );
+        sfx::play_ambient_variant_sound( id, variant, season, indoors, night,
+                                         volume, channel, 120, 1.0 / playback_rate );
+        voice.key = key;
+        voice.vehicle_id = veh.uid().get_value();
+    }
+    sound_backend::set_reserved_playback_rate( channel, playback_rate );
+    sfx::set_channel_volume( channel, volume );
+    sound_backend::set_reserved_position( channel, to_degrees( angle ), 0 );
+}
+
+void vehicle_engine_loops( vehicle &veh, bool internal, int volume, units::angle angle )
+{
+    static std::array<engine_loop_voice, 4> voices;
+    static int64_t previous_vehicle = 0;
+    static time_point previous_shift = calendar::before_time_starts;
+    const sfx::channel low_channel = internal ? sfx::channel::interior_engine_sound :
+                                     sfx::channel::exterior_engine_sound;
+    const sfx::channel high_channel = internal ? sfx::channel::interior_engine_blend :
+                                      sfx::channel::exterior_engine_blend;
+    const Character &listener = get_player_character();
+    const std::string season = season_str( season_of_year( calendar::turn ) );
+    const bool indoors = !is_creature_outside( listener );
+    const bool night = is_night( calendar::turn );
+    const vehicle_part *engine = nullptr;
+    for( int p : veh.engines ) {
+        if( veh.is_engine_on( veh.part( p ) ) ) {
+            if( !engine || veh.part( p ).info().power > engine->info().power ) {
+                engine = &veh.part( p );
+            }
+        }
+    }
+    if( !engine ) {
+        sfx::fade_audio_channel( low_channel, 200 );
+        sfx::fade_audio_channel( high_channel, 200 );
+        return;
+    }
+    const std::string family = veh.is_engine_type( *engine, fuel_type_muscle ) ? "muscle" :
+                               veh.is_engine_type( *engine, fuel_type_wind ) ? "wind" :
+                               veh.is_engine_type( *engine, fuel_type_battery ) ? "electric" : "combustion";
+    const std::string engine_id = engine->info().id.str();
+    std::string state = veh.engine_sound_state( *engine );
+    const std::string id = internal ? "vehicle_engine_internal" : "vehicle_engine_external";
+    const auto present = [&]( const std::string & variant ) {
+        return sfx::has_exact_variant_sound( id, variant, season, indoors, night );
+    };
+    if( internal && previous_vehicle == veh.uid().get_value() &&
+        previous_shift != veh.last_transmission_shift && veh.last_transmission_shift == calendar::turn ) {
+        const std::string transient = engine_id + "/shift";
+        if( present( transient ) ) {
+            sfx::play_variant_sound( id, transient, season, indoors, night, volume, angle );
+        } else {
+            sfx::play_variant_sound( "vehicle", "gear_shift", season, indoors, night, volume, angle );
+        }
+    }
+    if( internal ) {
+        previous_vehicle = veh.uid().get_value();
+        previous_shift = veh.last_transmission_shift;
+    }
+    if( state == "shift" ) {
+        state = veh.engine_load > 0.6 ? "acceleration" : "cruise";
+    }
+    const vpslot_engine &spec = *engine->info().engine_info;
+    const double rpm = std::max( 1.0, veh.engine_rpm( *engine ) );
+    const double redline = std::max( spec.idle_rpm + 1, veh.engine_redline( *engine ) );
+    const double normalized = std::clamp( ( rpm - spec.idle_rpm ) / ( redline - spec.idle_rpm ), 0.0,
+                                          1.0 );
+    const std::array<std::string, 3> bands = { "low", "mid", "high" };
+    const int band = std::min( 1, static_cast<int>( normalized * 2 ) );
+    const double blend = normalized * 2 - band;
+    for( const std::string &identity : {
+             engine_id, family
+         } ) {
+        const std::string prefix = identity + "/" + state;
+        if( present( prefix + "/" + bands[band] ) && present( prefix + "/" + bands[band + 1] ) ) {
+            for( int side = 0; side < 2; ++side ) {
+                const int sample = band + side;
+                const double sample_rpm = spec.idle_rpm + ( redline - spec.idle_rpm ) * sample / 2.0;
+                const double rate = std::clamp( rpm / sample_rpm, 0.5, 2.0 );
+                const int gain = static_cast<int>( volume * std::sqrt( side ? blend : 1.0 - blend ) );
+                update_engine_voice( side ? high_channel : low_channel,
+                                     voices[( internal ? 0 : 2 ) + side], veh, id,
+                                     prefix + "/" + bands[sample], season, indoors, night, gain, rate, angle );
+            }
+            return;
+        }
+        if( present( prefix ) ) {
+            sfx::fade_audio_channel( high_channel, 120 );
+            update_engine_voice( low_channel, voices[internal ? 0 : 2], veh, id, prefix,
+                                 season, indoors, night, volume, 1.0, angle );
+            return;
+        }
+    }
+    sfx::fade_audio_channel( high_channel, 120 );
+    const std::string legacy_id = internal ? "engine_working_internal" : "engine_working_external";
+    std::string variant = family;
+    for( const std::string &identity : {
+             engine_id, engine->info().looks_like, family
+         } ) {
+        if( !identity.empty() &&
+            sfx::has_exact_variant_sound( legacy_id, identity, season, indoors, night ) ) {
+            variant = identity;
+            break;
+        }
+    }
+    double playback_rate = 1.0;
+    if( family == "combustion" || family == "electric" ) {
+        if( spec.rated_rpm > 0 ) {
+            // Legacy loops have no sample RPM metadata; map idle through redline to 1x through 2x.
+            playback_rate += normalized;
+        } else if( veh.velocity != 0 ) {
+            const int safe_speed = std::abs( veh.safe_velocity( get_map() ) );
+            if( safe_speed > 0 ) {
+                const double speed_ratio = std::abs( veh.velocity ) / static_cast<double>( safe_speed );
+                playback_rate = 1.0 / std::max( 0.5, 1.0 - speed_ratio );
+            }
+        }
+    }
+    update_engine_voice( low_channel, voices[internal ? 0 : 2], veh, legacy_id, variant,
+                         season, indoors, night, volume, playback_rate, angle );
+}
+} // namespace
+
 void sfx::do_vehicle_engine_sfx()
 {
-    map &here = get_map();
-
     if( test_mode ) {
         return;
     }
-
-    static const channel ch = channel::interior_engine_sound;
-    const Character &player_character = get_player_character();
-    if( !player_character.in_vehicle ) {
-        fade_audio_channel( ch, 300 );
-        add_msg_debug( debugmode::DF_SOUND, "STOP interior_engine_sound, OUT OF CAR" );
+    const Character &listener = get_player_character();
+    map &here = get_map();
+    vehicle *veh = listener.in_vehicle ? veh_pointer_or_null( here.veh_at( listener.pos_bub(
+                       here ) ) ) : nullptr;
+    if( listener.in_sleep_state() || !veh || !veh->engine_on ) {
+        fade_audio_channel( channel::interior_engine_sound, 200 );
+        fade_audio_channel( channel::interior_engine_blend, 200 );
         return;
     }
-    if( player_character.in_sleep_state() && !audio_muted ) {
-        fade_audio_channel( channel::any, 300 );
-        audio_muted = true;
-        return;
-    } else if( player_character.in_sleep_state() && audio_muted ) {
-        return;
-    }
-    optional_vpart_position vpart_opt = here.veh_at( player_character.pos_bub( here ) );
-    vehicle *veh;
-    if( vpart_opt.has_value() ) {
-        veh = &vpart_opt->vehicle();
-    } else {
-        return;
-    }
-    if( !veh->engine_on ) {
-        fade_audio_channel( ch, 100 );
-        add_msg_debug( debugmode::DF_SOUND, "STOP interior_engine_sound" );
-        return;
-    }
-
-    std::pair<std::string, std::string> id_and_variant;
-    const season_type seas = season_of_year( calendar::turn );
-    const std::string seas_str = season_str( seas );
-    const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( calendar::turn );
-
-    for( const int p : veh->engines ) {
-        const vehicle_part &vp = veh->part( p );
-        if( !veh->is_engine_on( vp ) ) {
-            continue;
-        }
-        std::string variant = vp.info().id.str();
-        if( sfx::has_variant_sound( "engine_working_internal", variant, seas_str, indoors, night ) ) {
-            // has special sound variant for this vpart id
-        } else if( veh->is_engine_type( vp, fuel_type_muscle ) ) {
-            variant = "muscle";
-        } else if( veh->is_engine_type( vp, fuel_type_wind ) ) {
-            variant = "wind";
-        } else if( veh->is_engine_type( vp, fuel_type_battery ) ) {
-            variant = "electric";
-        } else {
-            variant = "combustion";
-        }
-        id_and_variant = std::make_pair( "engine_working_internal", variant );
-    }
-
-    if( !is_channel_playing( ch ) ) {
-        play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
-                                    seas_str, indoors, night,
-                                    sfx::get_heard_volume( player_character.pos_bub() ), ch, 1000 );
-        add_msg_debug( debugmode::DF_SOUND, "START %s %s", id_and_variant.first, id_and_variant.second );
-    } else {
-        add_msg_debug( debugmode::DF_SOUND, "PLAYING" );
-    }
-    int current_speed = veh->velocity;
-    bool in_reverse = false;
-    if( current_speed <= -1 ) {
-        current_speed = current_speed * -1;
-        in_reverse = true;
-    }
-    // Getting the safe speed for a stationary vehicle is expensive and unnecessary, so the calculation
-    // is delayed until it is needed.
-    std::optional<int> safe_speed_cached;
-    auto safe_speed = [veh, &safe_speed_cached, &here]() {
-        if( !safe_speed_cached ) {
-            safe_speed_cached = veh->safe_velocity( here );
-        }
-        return *safe_speed_cached;
-    };
-    int current_gear;
-    if( in_reverse ) {
-        current_gear = -1;
-    } else if( current_speed == 0 ) {
-        current_gear = 0;
-    } else if( current_speed > 0 && current_speed <= safe_speed() / 12 ) {
-        current_gear = 1;
-    } else if( current_speed > safe_speed() / 12 && current_speed <= safe_speed() / 5 ) {
-        current_gear = 2;
-    } else if( current_speed > safe_speed() / 5 && current_speed <= safe_speed() / 4 ) {
-        current_gear = 3;
-    } else if( current_speed > safe_speed() / 4 && current_speed <= safe_speed() / 3 ) {
-        current_gear = 4;
-    } else if( current_speed > safe_speed() / 3 && current_speed <= safe_speed() / 2 ) {
-        current_gear = 5;
-    } else {
-        current_gear = 6;
-    }
-    if( veh->has_engine_type( fuel_type_muscle, true ) ||
-        veh->has_engine_type( fuel_type_wind, true ) ) {
-        current_gear = previous_gear;
-    }
-
-    if( !veh->is_autodriving ) {
-        if( current_gear > previous_gear ) {
-            play_variant_sound( "vehicle", "gear_shift", seas_str, indoors, night,
-                                get_heard_volume( player_character.pos_bub() ), 0_degrees, 0.8, 0.8 );
-            add_msg_debug( debugmode::DF_SOUND, "GEAR UP" );
-        } else if( current_gear < previous_gear ) {
-            play_variant_sound( "vehicle", "gear_shift", seas_str, indoors, night,
-                                get_heard_volume( player_character.pos_bub() ), 0_degrees, 1.2, 1.2 );
-            add_msg_debug( debugmode::DF_SOUND, "GEAR DOWN" );
-        }
-    }
-    double pitch = 1.0;
-    if( current_gear != 0 ) {
-        if( current_gear == -1 ) {
-            pitch = 1.2;
-        } else if( safe_speed() != 0 ) {
-            pitch = 1.0 - static_cast<double>( current_speed ) / static_cast<double>( safe_speed() );
-            pitch = std::max( pitch, 0.5 );
-        }
-    }
-
-    if( !veh->is_autodriving && current_speed != previous_speed ) {
-        sound_backend::stop_reserved( ch, 0 );
-        add_msg_debug( debugmode::DF_SOUND, "STOP speed %d =/= %d", current_speed, previous_speed );
-        play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
-                                    seas_str, indoors, night,
-                                    sfx::get_heard_volume( player_character.pos_bub() ), ch, 1000, pitch );
-        add_msg_debug( debugmode::DF_SOUND, "PITCH %f", pitch );
-    }
-    previous_speed = current_speed;
-    previous_gear = current_gear;
+    vehicle_engine_loops( *veh, true, get_heard_volume( listener.pos_bub() ), 0_degrees );
 }
 
 void sfx::do_vehicle_exterior_engine_sfx()
@@ -1103,6 +1121,7 @@ void sfx::do_vehicle_exterior_engine_sfx()
     // early bail-outs for efficiency
     if( player_character.in_vehicle ) {
         fade_audio_channel( ch, 300 );
+        fade_audio_channel( channel::exterior_engine_blend, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, IN CAR" );
         return;
     }
@@ -1131,72 +1150,13 @@ void sfx::do_vehicle_exterior_engine_sfx()
     }
     if( !noise_factor || !veh ) {
         fade_audio_channel( ch, 300 );
+        fade_audio_channel( channel::exterior_engine_blend, 300 );
         add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, NO NOISE" );
         return;
     }
 
     vol = 128 * noise_factor / veh->vehicle_noise; // 128 = MIX_MAX_VOLUME equivalent
-    std::pair<std::string, std::string> id_and_variant;
-    const season_type seas = season_of_year( calendar::turn );
-    const std::string seas_str = season_str( seas );
-    const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( calendar::turn );
-
-    for( const int p : veh->engines ) {
-        const vehicle_part &vp = veh->part( p );
-        if( !veh->is_engine_on( vp ) ) {
-            continue;
-        }
-        std::string variant = vp.info().id.str();
-        if( sfx::has_variant_sound( "engine_working_external", variant, seas_str, indoors, night ) ) {
-            // has special sound variant for this vpart id
-        } else if( veh->is_engine_type( vp, fuel_type_muscle ) ) {
-            variant = "muscle";
-        } else if( veh->is_engine_type( vp, fuel_type_wind ) ) {
-            variant = "wind";
-        } else if( veh->is_engine_type( vp, fuel_type_battery ) ) {
-            variant = "electric";
-        } else {
-            variant = "combustion";
-        }
-        id_and_variant = std::make_pair( "engine_working_external", variant );
-    }
-
-    if( is_channel_playing( ch ) ) {
-        if( engine_external_id_and_variant == id_and_variant ) {
-            sound_backend::set_reserved_position( ch,
-                                                  to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
-            set_channel_volume( ch, vol );
-            add_msg_debug( debugmode::DF_SOUND, "PLAYING exterior_engine_sound, vol: ex:%d true:%d", vol,
-                           sound_backend::get_reserved_volume( ch ) );
-        } else {
-            engine_external_id_and_variant = id_and_variant;
-            sound_backend::stop_reserved( ch, 0 );
-            add_msg_debug( debugmode::DF_SOUND, "STOP exterior_engine_sound, change id/var" );
-            play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
-                                        seas_str, indoors, night, 128, ch, 0 );
-            sound_backend::set_reserved_position( ch,
-                                                  to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
-            set_channel_volume( ch, vol );
-            add_msg_debug( debugmode::DF_SOUND, "START exterior_engine_sound %s %s vol: %d",
-                           id_and_variant.first,
-                           id_and_variant.second,
-                           sound_backend::get_reserved_volume( ch ) );
-        }
-    } else {
-        play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
-                                    seas_str, indoors, night, 128, ch, 0 );
-        add_msg_debug( debugmode::DF_SOUND, "Vol: %d %d", vol,
-                       sound_backend::get_reserved_volume( ch ) );
-        sound_backend::set_reserved_position( ch,
-                                              to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
-        add_msg_debug( debugmode::DF_SOUND, "Vol: %d %d", vol,
-                       sound_backend::get_reserved_volume( ch ) );
-        set_channel_volume( ch, vol );
-        add_msg_debug( debugmode::DF_SOUND, "START exterior_engine_sound NEW %s %s vol: ex:%d true:%d",
-                       id_and_variant.first,
-                       id_and_variant.second, vol, sound_backend::get_reserved_volume( ch ) );
-    }
+    vehicle_engine_loops( *veh, false, vol, get_heard_angle( veh->pos_bub( here ) ) );
 }
 
 void sfx::do_ambient()
@@ -1218,22 +1178,24 @@ void sfx::do_ambient()
     const int heard_volume = get_heard_volume( player_character.pos_bub() );
     const bool is_underground = player_character.posz() < 0;
     const bool is_sheltered = g->is_sheltered( player_character.pos_bub() );
+    static std::optional<bool> previous_sheltered;
     const bool night = is_night( calendar::turn );
     const bool weather_changed =
         get_weather().weather_id != previous_weather ||
-        !previous_is_night.has_value() || previous_is_night.value() != night;
+        !previous_is_night.has_value() || previous_is_night.value() != night ||
+        !previous_sheltered.has_value() || previous_sheltered.value() != is_sheltered;
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
     // Step in at night time / we are not indoors
     if( night && !is_sheltered &&
-        !is_channel_playing( channel::nighttime_outdoors_env ) && !is_deaf ) {
+        !ambient_channel_active( channel::nighttime_outdoors_env ) && !is_deaf ) {
         fade_audio_group( group::time_of_day, 1000 );
         play_ambient_variant_sound( "environment", "nighttime", seas_str,
                                     indoors, night, heard_volume,
                                     channel::nighttime_outdoors_env, 1000 );
         // Step in at day time / we are not indoors
-    } else if( !night && !is_channel_playing( channel::daytime_outdoors_env ) &&
+    } else if( !night && !ambient_channel_active( channel::daytime_outdoors_env ) &&
                !is_sheltered && !is_deaf ) {
         fade_audio_group( group::time_of_day, 1000 );
         play_ambient_variant_sound( "environment", "daytime", seas_str,
@@ -1241,7 +1203,7 @@ void sfx::do_ambient()
                                     channel::daytime_outdoors_env, 1000 );
     }
     // We are underground
-    if( ( is_underground && !is_channel_playing( channel::underground_env ) &&
+    if( ( is_underground && !ambient_channel_active( channel::underground_env ) &&
           !is_deaf ) || ( is_underground &&
                           weather_changed && !is_deaf ) ) {
         fade_audio_group( group::weather, 1000 );
@@ -1251,7 +1213,7 @@ void sfx::do_ambient()
                                     channel::underground_env, 1000 );
         // We are indoors
     } else if( ( is_sheltered && !is_underground &&
-                 !is_channel_playing( channel::indoors_env ) && !is_deaf ) ||
+                 !ambient_channel_active( channel::indoors_env ) && !is_deaf ) ||
                ( is_sheltered && !is_underground &&
                  weather_changed && !is_deaf ) ) {
         fade_audio_group( group::weather, 1000 );
@@ -1264,7 +1226,7 @@ void sfx::do_ambient()
     // We are indoors and it is also raining
     if( get_weather().weather_id->rains &&
         get_weather().weather_id->precip != precip_class::very_light &&
-        !is_underground && is_sheltered && !is_channel_playing( channel::indoors_rain_env ) ) {
+        !is_underground && is_sheltered && !ambient_channel_active( channel::indoors_rain_env ) ) {
         play_ambient_variant_sound( "environment", "indoors_rain", seas_str, indoors,
                                     night, heard_volume, channel::indoors_rain_env, 1000 );
     }
@@ -1284,7 +1246,7 @@ void sfx::do_ambient()
         };
         std::set<channel> active_channels;
         for( const channel &ch : outdoor_channels ) {
-            if( is_channel_playing( ch ) ) {
+            if( ambient_channel_active( ch ) ) {
                 active_channels.emplace( ch );
                 if( first_only ) {
                     return active_channels;
@@ -1375,6 +1337,7 @@ void sfx::do_ambient()
     // Keep track of weather to compare for next iteration
     previous_weather = get_weather().weather_id;
     previous_is_night = night;
+    previous_sheltered = is_sheltered;
 }
 
 // firing is the item that is fired. It may be the wielded gun, but it can also be an attached

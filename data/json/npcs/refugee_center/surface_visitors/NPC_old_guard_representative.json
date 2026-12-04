@@ -473,7 +473,13 @@
       },
       {
         "condition": { "u_has_items": { "item": "FMCNote", "count": 50 } },
-        "effect": [ { "u_sell_item": "FMCNote", "count": 50 }, { "assign_mission": "MISSION_FIND_SUNKEN_HELICOPTER" } ],
+        "effect": [
+          { "assign_mission": "MISSION_FIND_SUNKEN_HELICOPTER" },
+          {
+            "if": { "u_has_mission": "MISSION_FIND_SUNKEN_HELICOPTER" },
+            "then": { "u_sell_item": "FMCNote", "count": 50 }
+          }
+        ],
         "text": "[50 merch] Fine.",
         "topic": "TALK_OLD_GUARD_REP_SUNKEN_HELICOPTER_2",
         "failure_explanation": "You don't have enough.",
@@ -503,7 +509,11 @@
   {
     "id": "TALK_OLD_GUARD_REP_SUNKEN_HELICOPTER_2",
     "type": "talk_topic",
-    "dynamic_line": "Alright, give me your map I'll show you the location.",
+    "dynamic_line": {
+      "u_has_mission": "MISSION_FIND_SUNKEN_HELICOPTER",
+      "yes": "Alright, give me your map I'll show you the location.",
+      "no": "I can't confirm a suitable deep-water wreck site in the charted region yet.  Explore a large lake and ask me again.  You haven't been charged."
+    },
     "responses": [
       { "text": "I had other questions.", "topic": "TALK_OLD_GUARD_REP_SUNKEN_HELICOPTER_HUB" },
       { "text": "Thanks.", "topic": "TALK_OLD_GUARD_REP" }

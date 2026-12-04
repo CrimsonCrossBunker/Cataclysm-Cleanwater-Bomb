@@ -894,6 +894,8 @@ class map
         const vehicle *veh_at_internal( const tripoint_bub_ms &p, int &part_num ) const;
         // Put player on vehicle at x,y
         void board_vehicle( const tripoint_bub_ms &p, Character *pl );
+        // Put player onto a specific boardable part of a vehicle (used by sub-tile interior movement)
+        void board_vehicle_part( vehicle &veh, int part_idx, Character *pl );
         // Remove given passenger from given vehicle part.
         // If dead_passenger, then null passenger is acceptable.
         void unboard_vehicle( const vpart_reference &, Character *passenger,
@@ -1942,6 +1944,9 @@ class map
                               int init_veh_fuel = -1, veh_spawn_status init_veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG,
                               bool merge_wrecks = true,
                               bool force_status = false );
+        void try_place_paired_key_for_vehicle( vehicle &veh );
+        void try_place_keys_for_house_area( const tripoint_abs_omt &omt_pos );
+        void try_attach_paired_key_to_monster( monster &mon );
 
         // Light/transparency
         float light_transparency( const tripoint_bub_ms &p ) const;

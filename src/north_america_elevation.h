@@ -6,6 +6,7 @@
 
 #include "coordinates.h"
 #include "point.h"
+#include "type_id.h"
 
 class map;
 class mapgendata;
@@ -26,10 +27,16 @@ std::optional<double> dem_elevation( point_abs_ms position );
 struct water_level {
     double metres;
     bool flat;
+    std::optional<double> bed_metres = std::nullopt;
 };
 std::optional<water_level> water_surface_elevation( point_abs_ms position );
+std::optional<water_level> generated_water_surface( point_abs_ms position );
+std::optional<int> water_bed_layer( point_abs_omt position );
+std::optional<oter_id> underwater_terrain( const tripoint_abs_omt &position );
+void grade_water_column( mapgendata &dat );
 bool elevation_active();
 double surface_elevation( point_abs_ms position );
+double road_edge_grade( point_abs_omt from, point_abs_omt to );
 double altitude_at( const tripoint_abs_ms &position );
 double altitude_at( const tripoint_abs_omt &position );
 int minimum_overmap_z( point_abs_omt location );
@@ -38,6 +45,7 @@ std::optional<tripoint_abs_omt> overmap_at_altitude( point_abs_omt location, dou
 double altitude_at( const map &here, const tripoint_bub_ms &position );
 double occupant_altitude( const map &here, const tripoint_bub_ms &position );
 bool within_altitude_limits( double metres );
+bool is_dirt_road_omt( const oter_id &omt );
 void grade_generated_surface( mapgendata &dat );
 void extend_foundation( map &here, const tripoint_bub_ms &p, double previous_altitude );
 
@@ -52,6 +60,7 @@ point surface_slope( const map &here, const tripoint_bub_ms &position );
 int surface_relief_shade( point slope );
 double temperature_delta_at_height( double altitude_m, double reference_m );
 double pressure_ratio_at_height( double altitude_m );
+double air_density_ratio_at_height( double altitude_m );
 double wind_speed_factor( double altitude_m, double surface_m );
 } // namespace north_america
 

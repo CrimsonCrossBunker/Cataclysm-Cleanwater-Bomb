@@ -1634,6 +1634,16 @@ std::optional<tripoint_bub_ms> input_context::get_coordinates( const catacurses:
     }
     return tripoint_bub_ms( p.x, p.y, get_map().get_abs_sub().z() );
 }
+
+std::optional<std::pair<tripoint_bub_ms, point>> input_context::get_subtile_coordinates(
+            const catacurses::window &capture_win, const point &offset, const bool center_cursor ) const
+{
+    if( const std::optional<tripoint_bub_ms> p = get_coordinates( capture_win, offset,
+            center_cursor ) ) {
+        return std::make_pair( *p, point( 3, 3 ) );
+    }
+    return std::nullopt;
+}
 #endif
 
 std::optional<tripoint_rel_omt> input_context::get_coordinates_rel_omt( const catacurses::window

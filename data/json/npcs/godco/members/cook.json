@@ -140,7 +140,7 @@
   {
     "id": "TALK_GODCO_chef_intro",
     "type": "talk_topic",
-    "dynamic_line": "This is the New England Community Church, I should say it's one of their old retreats.  I'm Simon, the head chef around here.",
+    "dynamic_line": "This is the Church Community, I should say it's one of their old retreats.  I'm Simon, the head chef around here.",
     "responses": [
       { "text": "What's your story?", "topic": "TALK_GODCO_chef_past" },
       { "text": "Thanks for the info.", "topic": "TALK_DONE" }

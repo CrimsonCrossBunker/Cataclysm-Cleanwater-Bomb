@@ -711,6 +711,16 @@
   },
   {
     "type": "item_action",
+    "id": "CAR_KEY",
+    "name": { "str": "Lock or unlock paired vehicle" }
+  },
+  {
+    "type": "item_action",
+    "id": "HACK",
+    "name": { "str": "Hack electronic lock or terminal" }
+  },
+  {
+    "type": "item_action",
     "id": "MANAGE_EXOSUIT",
     "name": { "str": "Manage exosuit modules" }
   },

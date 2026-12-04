@@ -9,6 +9,7 @@
   {
     "type": "SPECIES",
     "id": "AMPHIBIAN",
+    "flags": [ "COLD_BLOODED" ],
     "description": "an amphibian",
     "fear_triggers": [ "HURT", "FIRE" ],
     "bleeds": "fd_blood"
@@ -31,6 +32,7 @@
   {
     "type": "SPECIES",
     "id": "REPTILE",
+    "flags": [ "COLD_BLOODED" ],
     "description": "a reptile",
     "fear_triggers": [ "HURT", "FIRE" ],
     "bleeds": "fd_blood"
@@ -38,6 +40,7 @@
   {
     "type": "SPECIES",
     "id": "FISH",
+    "flags": [ "COLD_BLOODED" ],
     "description": "a fish",
     "fear_triggers": [ "HURT", "FRIEND_ATTACKED" ],
     "bleeds": "fd_blood"
@@ -118,7 +121,7 @@
     "anger_triggers": [ "FRIEND_DIED" ],
     "fear_triggers": [ "HURT", "FIRE" ],
     "bleeds": "fd_blood_insect",
-    "flags": [ "DRACULIN_IMMUNE" ]
+    "flags": [ "COLD_BLOODED", "DRACULIN_IMMUNE" ]
   },
   {
     "type": "SPECIES",
@@ -127,7 +130,7 @@
     "footsteps": "skittering.",
     "fear_triggers": [ "FIRE" ],
     "bleeds": "fd_blood_insect",
-    "flags": [ "DRACULIN_IMMUNE" ]
+    "flags": [ "COLD_BLOODED", "DRACULIN_IMMUNE" ]
   },
   {
     "type": "SPECIES",
@@ -135,7 +138,7 @@
     "description": "a flying insect",
     "footsteps": "BZZZZZZZZZZZZZZZZZ",
     "anger_triggers": [ "FRIEND_DIED" ],
-    "flags": [ "LOUDMOVES", "DRACULIN_IMMUNE" ],
+    "flags": [ "COLD_BLOODED", "LOUDMOVES", "DRACULIN_IMMUNE" ],
     "bleeds": "fd_blood_insect"
   },
   {
@@ -145,7 +148,7 @@
     "anger_triggers": [ "FRIEND_DIED" ],
     "fear_triggers": [ "HURT", "FIRE" ],
     "bleeds": "fd_blood_insect",
-    "flags": [ "DRACULIN_IMMUNE" ]
+    "flags": [ "COLD_BLOODED", "DRACULIN_IMMUNE" ]
   },
   {
     "type": "SPECIES",
@@ -158,6 +161,7 @@
   {
     "type": "SPECIES",
     "id": "MOLLUSK",
+    "flags": [ "COLD_BLOODED" ],
     "description": "a mollusk",
     "fear_triggers": [ "HURT", "FIRE" ],
     "//": "Despite having nonstandard blood, mollusks have circulatory systems similar to fish and reptiles, so no DRACULIN_IMMUNE",

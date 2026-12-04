@@ -1,5 +1,7 @@
 #include "faction_camp.h" // IWYU pragma: associated
 
+#include <kill_statistics.h>
+#include <temp_crafting_inventory.h>
 #include <veh_type.h>
 #include <algorithm>
 #include <array>
@@ -62,7 +64,6 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
-#include "kill_tracker.h"
 #include "list.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -89,6 +90,7 @@
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
+#include "plant_climate.h"
 #include "player_activity.h"
 #include "point.h"
 #include "recipe.h"
@@ -743,13 +745,13 @@ void talk_function::start_camp( npc &p )
     const oter_id &omt_ref = overmap_buffer.ter( omt_pos );
     const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( omt_pos );
     const auto &pos_camps = recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ref,
-        maybe_args );
+                            maybe_args );
     if( pos_camps.empty() ) {
         popup( _( "You cannot build a camp here." ) );
         return;
     }
     const recipe_id camp_type = base_camps::select_camp_option( pos_camps,
-        _( "Select a camp type:" ) );
+                                _( "Select a camp type:" ) );
     if( !camp_type ) {
         return;
     }
@@ -764,7 +766,7 @@ void talk_function::start_camp( npc &p )
     }
     const recipe &making = camp_type.obj();
     const ret_val<void> has_vehicle_collision = run_mapgen_update_func( making.get_blueprint(),
-        omt_pos, {} );
+            omt_pos, {} );
     if( !has_vehicle_collision.success() ) {
         popup( _( "%1$s failed to start the %2$s basecamp, %3$s appliance/vehicle seems to be in the way." ),
                p.disp_name(), making.get_blueprint().str(), has_vehicle_collision.str() );
@@ -812,9 +814,9 @@ void basecamp::add_available_recipes( mission_data &mission_key, mission_kind ki
 {
     const mission_id miss_id = {kind, "DUMMY_RECIPE_REPLACED_IN_CAMP", {}, dir};
     std::string miss_desc = string_format( _( "Notes:\n"
-                                              "This will open the regular crafting screen where you may select a recipe and batch size.\n\n"
-                                              "You will be prompted to select an NPC to perform the craft after selecting the recipe.\n\n"
-                                              "Kcal cost will be shown last, you will be prompted to accept or back out." ) );
+                                           "This will open the regular crafting screen where you may select a recipe and batch size.\n\n"
+                                           "You will be prompted to select an NPC to perform the craft after selecting the recipe.\n\n"
+                                           "Kcal cost will be shown last, you will be prompted to accept or back out." ) );
     mission_key.add_start( miss_id, _( "Crafting" ), miss_desc, true );
 }
 
@@ -843,7 +845,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
         std::vector<basecamp_upgrade> upgrades = available_upgrades( dir );
 
         std::sort( upgrades.begin(), upgrades.end(), []( const basecamp_upgrade & p,
-                const basecamp_upgrade & q )->bool {return p.name.translated_lt( q.name ); } );
+                   const basecamp_upgrade & q )->bool {return p.name.translated_lt( q.name ); } );
 
         for( const basecamp_upgrade &upgrade : upgrades ) {
             miss_id.parameters = upgrade.bldg;
@@ -855,7 +857,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
                 std::string display_name = upgrade_mission_name( miss_id, upgrade.name );
                 const recipe &making = *recipe_id( miss_id.parameters );
                 const int foodcost = time_to_food( base_camps::to_workdays( time_duration::from_moves(
-                        making.blueprint_build_reqs().reqs_by_parameters.find( miss_id.mapgen_args )->second.time ) ),
+                                                       making.blueprint_build_reqs().reqs_by_parameters.find( miss_id.mapgen_args )->second.time ) ),
                                                    making.exertion_level() );
                 const int available_calories = fac()->food_supply().kcal();
                 bool can_upgrade = upgrade.avail;
@@ -1207,7 +1209,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
         comp_list npc_list = get_mission_workers( miss_id );
         if( npc_list.size() < faction_mission_camp_plow->positions ) {
             entry = faction_mission_camp_plow->describe( npc_list.size(), nullptr, std::function( [this, &dir,
-            &plots]() {
+                  &plots]() {
                 return farm_description( dir, plots, farm_ops::plow );
             } ) );
 
@@ -1227,7 +1229,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
         comp_list npc_list = get_mission_workers( miss_id );
         if( npc_list.size() < faction_mission_camp_plant->positions ) {
             entry = faction_mission_camp_plant->describe( npc_list.size(), nullptr, std::function( [this, &dir,
-            &plots]() {
+                  &plots]() {
                 return farm_description( dir, plots, farm_ops::plant );
             } ) );
             const tripoint_abs_omt target_omt = omt_pos + dir;
@@ -1250,7 +1252,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
         comp_list npc_list = get_mission_workers( miss_id );
         if( npc_list.size() < faction_mission_camp_harvest->positions ) {
             entry = faction_mission_camp_harvest->describe( npc_list.size(), nullptr, std::function( [this,
-                &dir,
+                    &dir,
             &plots]() {
                 return farm_description( dir, plots, farm_ops::harvest );
             } ) );
@@ -1292,7 +1294,7 @@ void basecamp::get_available_missions( mission_data &mission_key, map &here )
                         const std::optional<mapgen_arguments> *maybe_args =
                             overmap_buffer.mapgen_args( omt_pos + dir.first );
                         possible_expansion_found = recipe_group::has_recipes_by_id( "all_faction_base_expansions",
-                            omt_ref, maybe_args );
+                                                   omt_ref, maybe_args );
                     }
                     if( free_non_field_found && possible_expansion_found ) {
                         break;
@@ -1546,12 +1548,11 @@ void basecamp::player_eats_meal()
     if( food_available <= 0 ) {
         popup( _( "You check storage for some food, but there is nothing but dust and cobwebs…" ) );
         return;
-    } else if( food_available <= kcal_to_eat ) {
+    } else if( food_available < kcal_to_eat ) {
         add_msg( _( "There's only one meal left.  Guess that's dinner!" ) );
         kcal_to_eat = food_available;
     }
-    nutrients dinner = camp_food_supply( -kcal_to_eat );
-    feed_workers( you, dinner, true );
+    feed_workers( you, kcal_to_eat, true );
 }
 
 bool basecamp::handle_mission( const ui_mission_id &miss_id )
@@ -1824,14 +1825,14 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
         return nullptr;
     }
     npc_ptr comp = talk_function::individual_mission( omt_pos, base_camps::id, desc, miss_id,
-        false, equipment, required_skills, false, preselected_choice );
+                   false, equipment, required_skills, false, preselected_choice );
     if( comp != nullptr ) {
         comp->companion_mission_time_ret = calendar::turn + total_time;
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
-            feed_workers( *comp.get()->as_character(), camp_food_supply( total_time, exertion_level,
-                    travel_time ) );
+            feed_workers( *comp.get()->as_character(), time_to_food( total_time, exertion_level,
+                          travel_time ) );
         }
         if( !equipment.empty() ) {
             map &target_map = get_camp_map();
@@ -1898,7 +1899,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
         //  but currently recipes only provides a function to check for the full set of requirement,
         //  with no access to the tool subset, so no tools are actually assigned.
         npc_ptr comp = talk_function::individual_mission( omt_pos, base_camps::id, desc, miss_id,
-            false, {}, required_skills, !result.empty() );
+                       false, {}, required_skills, !result.empty() );
 
         if( comp == nullptr ) {
             break;
@@ -1921,7 +1922,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
             for( npc_ptr &comp : result ) {
                 work_party.emplace_back( *comp.get()->as_character() );
             }
-            feed_workers( work_party, camp_food_supply( work_days * result.size(), making.exertion_level() ) );
+            feed_workers( work_party, time_to_food( work_days * result.size(), making.exertion_level() ) );
         }
         return result;
     }
@@ -2246,7 +2247,7 @@ void basecamp::job_assignment_ui()
                             const int priority = cur_npc->job.get_priority_of_job( elem );
                             player_activity test_act = player_activity( elem );
                             mvwprintz( w_jobs, point( 46, start_y ), c_light_gray, string_format( _( "%s : %s" ),
-                                    test_act.get_verb(), std::to_string( priority ) ) );
+                                       test_act.get_verb(), std::to_string( priority ) ) );
                             start_y++;
                         }
                     } else {
@@ -2301,7 +2302,7 @@ void basecamp::job_assignment_ui()
                         player_activity test_act = player_activity( elem );
                         const int priority = cur_npc->job.get_priority_of_job( elem );
                         smenu.addentry( count, true, MENU_AUTOASSIGN, string_format( _( "%s : %s" ), test_act.get_verb(),
-                                std::to_string( priority ) ) );
+                                        std::to_string( priority ) ) );
                         count++;
                     }
                     smenu.query();
@@ -2394,16 +2395,16 @@ static const std::unordered_set<oter_type_str_id> terrains_field_swamp_forest = 
 void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
 {
     tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest, true,
-        tripoint_abs_omt::invalid, false,
-        _( "Select a forest (or road/trail) from %d to %d tiles away." ) );
+                              tripoint_abs_omt::invalid, false,
+                              _( "Select a forest (or road/trail) from %d to %d tiles away." ) );
     if( !forest.is_invalid() ) {
         standard_npc sample_npc( "Temp" );
         sample_npc.set_fake( true );
         const int tree_est = om_cutdown_trees_est( forest, 50 );
         const int tree_young_est = om_harvest_ter_est( sample_npc, forest,
-            ter_t_tree_young, 50 );
+                                   ter_t_tree_young, 50 );
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         //Very roughly what the player does  + 6 hours for prep, clean up
         time_duration chop_time = 6_hours + 1_hours * tree_est + 7_minutes * tree_young_est;
         // approximate average yields
@@ -2416,7 +2417,7 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
         const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
         if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                chop_time, travel_time, path.dist, trips, need_food ) ) ) {
+                       chop_time, travel_time, path.dist, trips, need_food ) ) ) {
             return;
         }
 
@@ -2446,16 +2447,16 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
         sample_npc.set_fake( true );
         const int tree_est = om_cutdown_trees_est( forest, 95 );
         const int tree_young_est = om_harvest_ter_est( sample_npc, forest,
-            ter_t_tree_young, 95 );
+                                   ter_t_tree_young, 95 );
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         //Very roughly what the player does + 6 hours for prep, clean up
         const time_duration chop_time = 6_hours + 1_hours * tree_est + 7_minutes * tree_young_est;
         const time_duration travel_time = companion_travel_time_calc( path, 2 );
         const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
         if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                chop_time, travel_time, path.dist, 2, need_food ) ) ) {
+                       chop_time, travel_time, path.dist, 2, need_food ) ) ) {
             return;
         }
 
@@ -2474,10 +2475,10 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
 void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_level )
 {
     tripoint_abs_omt forest = om_target_tile( omt_pos, 10, 90, terrains_field_swamp_forest, true,
-        omt_pos, true, _( "Select a forest, swamp, or field from %d to %d tiles away." ) );
+                              omt_pos, true, _( "Select a forest, swamp, or field from %d to %d tiles away." ) );
     if( !forest.is_invalid() ) {
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
         const inventory_filter_preset preset( []( const item_location & location ) {
             return !location->can_revive() && !location->will_spill();
@@ -2487,8 +2488,8 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         units::mass total_mass;
 
         drop_locations losing_equipment = give_equipment( pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to send" ), total_volume,
-            total_mass );
+                                          _( "These are the items you've selected so far." ), _( "Select items to send" ), total_volume,
+                                          total_mass );
 
         const int trips = om_carry_weight_to_trips( total_mass, total_volume );
         const time_duration build_time = 6_hours;
@@ -2496,7 +2497,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
         const int need_food = time_to_food( total_time, exertion_level, travel_time );
         if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                build_time, travel_time, path.dist, trips, need_food ) ) ) {
+                       build_time, travel_time, path.dist, trips, need_food ) ) ) {
             return;
         }
         npc_ptr comp = start_mission( miss_id,
@@ -2519,10 +2520,10 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
 {
     const std::unordered_set<oter_type_str_id> hide_locations = { oter_type_faction_hide_site_0 };
     tripoint_abs_omt forest = om_target_tile( omt_pos, 10, 90, hide_locations, true, omt_pos, true,
-        string_format( _( "Select an existing hide site from %d to %d tiles away." ), 10, 90 ) );
+                              string_format( _( "Select an existing hide site from %d to %d tiles away." ), 10, 90 ) );
     if( !forest.is_invalid() ) {
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
         const inventory_filter_preset preset( []( const item_location & location ) {
             return !location->can_revive() && !location->will_spill();
@@ -2532,8 +2533,8 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         units::mass total_export_mass;
 
         drop_locations losing_equipment = give_equipment( pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to send" ),
-            total_export_volume, total_export_mass );
+                                          _( "These are the items you've selected so far." ), _( "Select items to send" ),
+                                          total_export_volume, total_export_mass );
 
         //Check items in improvised shelters at hide site
         tinymap target_bay;
@@ -2545,8 +2546,8 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         units::mass total_import_mass;
 
         drop_locations gaining_equipment = get_equipment( &target_bay, relay_site_stash, pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to bring back" ),
-            total_import_volume, total_import_mass );
+                                           _( "These are the items you've selected so far." ), _( "Select items to bring back" ),
+                                           total_import_volume, total_import_mass );
 
         if( !losing_equipment.empty() || !gaining_equipment.empty() ) {
             // After calculating round trips for each direction, only the greater one is used.
@@ -2560,7 +2561,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
             const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
             const int need_food = time_to_food( total_time, exertion_level, travel_time );
             if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-                    travel_time, path.dist, trips, need_food ) ) ) {
+                           travel_time, path.dist, trips, need_food ) ) ) {
                 return;
             }
 
@@ -2601,8 +2602,8 @@ static void apply_fortifications( const mission_id &miss_id, const npc_ptr *comp
                             ( miss_id.parameters.empty() &&
                               comp[0]->companion_mission_role_id == faction_wall_level_n_1_string );
     const std::pair<update_mapgen_id, update_mapgen_id> &build = is_spiked ?
-        ( is_ns ? pits[0] : pits[1] ) :
-        ( is_ns ? pits[2] : pits[3] );
+            ( is_ns ? pits[0] : pits[1] ) :
+            ( is_ns ? pits[2] : pits[3] );
 
     //Add fences
     for( size_t pt = 0; pt < build_point.size(); pt++ ) {
@@ -2642,7 +2643,7 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
               "swamps are valid fortification locations.  In addition to existing fortification "
               "constructions." ) );
     tripoint_abs_omt start = om_target_tile( omt_pos, 2, 90, terrains_field_swamp_forest, true, omt_pos,
-        false, _( "Select a start point from %d to %d tiles away." ) );
+                             false, _( "Select a start point from %d to %d tiles away." ) );
     if( start.is_invalid() ) {
         return;
     }
@@ -2700,23 +2701,23 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
         if( miss_id.parameters == faction_wall_level_n_1_string ) {
             trips += 2;
             const pf::simple_path<tripoint_abs_omt> &path = overmap_buffer.get_travel_path( omt_pos, fort_om,
-                overmap_path_params::for_npc() );
+                    overmap_path_params::for_npc() );
             travel_time += companion_travel_time_calc( path, 2 );
             dist += path.dist * 2;
         }
         build_time += making.batch_duration( get_player_character(),
                                              crafting_cost_context::for_recipe( get_player_character(),
-                                                 making ) ); // TODO calculate for NPC, not player
+                                                     making ) ); // TODO calculate for NPC, not player
     }
     // trench requires just one triangular trip
     if( miss_id.parameters != faction_wall_level_n_1_string ) {
         trips = 1;
         const pf::simple_path<tripoint_abs_omt> &path1 = overmap_buffer.get_travel_path( omt_pos, start,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         const pf::simple_path<tripoint_abs_omt> &path2 = overmap_buffer.get_travel_path( start, stop,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         const pf::simple_path<tripoint_abs_omt> &path3 = overmap_buffer.get_travel_path( stop, omt_pos,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         travel_time = companion_travel_time_calc( path1, 1 ) +
                       companion_travel_time_calc( path2, 1 ) +
                       companion_travel_time_calc( path3, 1 );
@@ -2725,10 +2726,10 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     const time_duration total_time = base_camps::to_workdays( travel_time + build_time );
     const int need_food = time_to_food( total_time, exertion_level, travel_time );
     if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-            travel_time, dist, trips, need_food ) ) ) {
+                   travel_time, dist, trips, need_food ) ) ) {
         return;
     } else if( !making.deduped_requirements().can_make_with_inventory( nullptr, _inv,
-            making.get_component_filter(), ( fortify_om.size() * 2 ) - 2 ) ) {
+               making.get_component_filter(), ( fortify_om.size() * 2 ) - 2 ) ) {
         popup( _( "You don't have the material to build the fortification." ) );
         return;
     }
@@ -2802,8 +2803,8 @@ static point_rel_omt check_salt_pipe_neighbors( PathMap &path_map, point_rel_omt
                         path_map[max_salt_water_pipe_distance + pt.x()][max_salt_water_pipe_distance + pt.y()] + cost;
 
                 } else if( path_map[max_salt_water_pipe_distance + pt.x() + i][max_salt_water_pipe_distance + pt.y()
-                        +
-                        k] <=
+                           +
+                           k] <=
                            salt_pipe_swamp ) {
                     if( path_map[max_salt_water_pipe_distance + pt.x() + i][max_salt_water_pipe_distance + pt.y() + k]
                         ==
@@ -2812,13 +2813,13 @@ static point_rel_omt check_salt_pipe_neighbors( PathMap &path_map, point_rel_omt
                         ( path_map[max_salt_water_pipe_distance + pt.x()][max_salt_water_pipe_distance + pt.y()] +
                           cost ) ) {
                         path_map[max_salt_water_pipe_distance + pt.x() + i][max_salt_water_pipe_distance + pt.y() + k] = -
-                            ( path_map[max_salt_water_pipe_distance + pt.x()][max_salt_water_pipe_distance + pt.y()] + cost );
+                                ( path_map[max_salt_water_pipe_distance + pt.x()][max_salt_water_pipe_distance + pt.y()] + cost );
 
                         if( path_map[max_salt_water_pipe_distance + pt.x() + i][max_salt_water_pipe_distance + pt.y() + k] >
                             lowest_found ) {
                             lowest_found = path_map[max_salt_water_pipe_distance + pt.x() + i][max_salt_water_pipe_distance +
-                                pt.y()
-                                + k];
+                                           pt.y()
+                                           + k];
                             found = pt + point( i, k );
                         }
                     }
@@ -2842,7 +2843,7 @@ int salt_water_pipe_segment_of( const recipe &making )
                                   salt_water_pipe_string_suffix.length() ) == salt_water_pipe_string_suffix ) {
             try {
                 segment_number = stoi( element.first.substr( salt_water_pipe_string_base.length(),
-                    element.first.length() - salt_water_pipe_string_suffix.length() - 1 ) );
+                                       element.first.length() - salt_water_pipe_string_suffix.length() - 1 ) );
             } catch( ... ) {
                 std::string msg = "Recipe 'blueprint_requires' that matches the hard coded '";
                 msg += salt_water_pipe_string_base;
@@ -2883,7 +2884,7 @@ point_rel_omt connection_direction_of( const point_rel_omt &dir, const recipe &m
 {
     point_rel_omt connection_dir = point_rel_omt::north;
     const std::string suffix = base_camps::all_directions.at( dir ).id.substr( 1,
-        base_camps::all_directions.at( dir ).id.length() - 2 );
+                               base_camps::all_directions.at( dir ).id.length() - 2 );
     int count = 0;
 
     if( making.has_flag( "MAP_ROTATE_90_IF_" + suffix ) ) {
@@ -3117,7 +3118,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
     for( int i = -max_salt_water_pipe_distance; i <= max_salt_water_pipe_distance; i++ ) {
         for( int k = -max_salt_water_pipe_distance; k <= max_salt_water_pipe_distance; k++ ) {
             tripoint_abs_omt tile = tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + i,
-                omt_pos.y() + dir.y() + connection_dir.y() + k, omt_pos.z() );
+                                    omt_pos.y() + dir.y() + connection_dir.y() + k, omt_pos.z() );
             const oter_type_str_id &omt_ref = overmap_buffer.ter( tile )->get_type_id();
             if( allowed_locations.find( omt_ref ) != allowed_locations.end() ) {
                 path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] = salt_pipe_legal;
@@ -3168,7 +3169,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
                             if( path_map[max_salt_water_pipe_distance + temp.x()][max_salt_water_pipe_distance + temp.y()] >
                                 destination_cost ) {
                                 destination_cost = path_map[max_salt_water_pipe_distance + temp.x()][max_salt_water_pipe_distance +
-                                    temp.y()];
+                                                   temp.y()];
                                 destination = temp;
                                 path_found = true;
                             }
@@ -3195,7 +3196,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
     path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
             destination.y()]
         = -path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
-            destination.y()];
+                destination.y()];
 
     while( destination != point_rel_omt::zero ) {
         pipe->segments.push_back( { tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + destination.x(), omt_pos.y() + dir.y() + connection_dir.y() + destination.y(), omt_pos.z() ), false, false} );
@@ -3207,15 +3208,15 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
                     destination.y() + k > -max_salt_water_pipe_distance &&
                     destination.y() + k < max_salt_water_pipe_distance ) {
                     if( path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                        destination.y() + k] > 0.0 &&
+                            destination.y() + k] > 0.0 &&
                         path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                            destination.y() + k] < path_map[max_salt_water_pipe_distance +
-                                                            destination.x()][max_salt_water_pipe_distance + destination.y()] ) {
+                                destination.y() + k] < path_map[max_salt_water_pipe_distance +
+                                        destination.x()][max_salt_water_pipe_distance + destination.y()] ) {
                         if( path_found ) {
                             if( path_map [max_salt_water_pipe_distance + candidate.x()][max_salt_water_pipe_distance +
-                                candidate.y()] >
+                                    candidate.y()] >
                                 path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                                    destination.y() + k] ) {
+                                        destination.y() + k] ) {
                                 candidate = destination + point( i, k );
                             }
                         } else {
@@ -3295,7 +3296,7 @@ void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_l
               "to end.  Cancel to undo a selection." ) );
     tripoint_abs_omt start = omt_pos;
     const pf::simple_path<tripoint_abs_omt> &scout_path = om_companion_path( start, 90,
-        true );
+            true );
     const std::vector<tripoint_abs_omt> &scout_points = scout_path.points;
     if( scout_points.empty() ) {
         return;
@@ -3310,7 +3311,7 @@ void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_l
     // so we use work time calculation instead of travel time to avoid the constant travel exertion
     const int need_food = time_to_food( total_time, exertion_level );
     if( !query_yn( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, 0_hours,
-            travel_time, scout_path.dist, trips, need_food ) ) ) {
+                   travel_time, scout_path.dist, trips, need_food ) ) ) {
         return;
     }
     npc_ptr comp = start_mission( miss_id, travel_time, true, _( "departs on patrol…" ),
@@ -3328,6 +3329,8 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
     int num_to_make = 1;
     npc dummy;
+    dummy.set_body();
+    dummy.recalc_hp();
     for( const recipe_id &some_known_recipe : recipe_deck_all() ) {
         dummy.learn_recipe( &*some_known_recipe, true );
     }
@@ -3354,7 +3357,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
 
 
     std::pair<Character *, const recipe *> crafter_recipe_pair = select_crafter_and_crafting_recipe(
-            num_to_make, recipe_id(), &dummy, "", true, &_inv );
+                num_to_make, recipe_id(), &dummy, "", true, &_inv );
     if( !crafter_recipe_pair.second ) {
         return; // player aborted crafting
     }
@@ -3416,7 +3419,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
 
     time_duration work_days = base_camps::to_workdays( making->batch_duration( *guy_to_send,
-        crafting_cost_context::for_recipe( *guy_to_send, *making ), num_to_make ) );
+                              crafting_cost_context::for_recipe( *guy_to_send, *making ), num_to_make ) );
 
     int kcal_consumed = time_to_food( work_days, making->exertion_level() );
     int kcal_have = fac()->food_supply().kcal();
@@ -3600,6 +3603,7 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
                                 plant_count *= farm_map.furn( pos )->plant->harvest_multiplier *
                                                ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
                                 plant_count = std::max( plant_count, 1 );
+                                plant_count = crop_harvest_count( *seed, plant_count );
                                 int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
 
                                 // Secure the seed type before EOCs or i_clear destroy the item.
@@ -3699,8 +3703,8 @@ void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_i
                 return loc->is_seed() && loc->typeId() != itype_marloss_seed && loc->typeId() != itype_fungal_seeds;
             } );
             drop_locations seed_selection = give_basecamp_equipment( seed_filter,
-                _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
-                _( "You have no additional seeds to give your companions…" ) );
+                                            _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
+                                            _( "You have no additional seeds to give your companions…" ) );
             if( seed_selection.empty() ) {
                 return;
             }
@@ -3806,7 +3810,7 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
     // Missions that are not fixed_time can try to draw more food than is in the food supply.
     // Fixed-time missions paid up front and have no food to deduct here.
     if( need_food > 0 ) {
-        feed_workers( comp, camp_food_supply( -need_food ) );
+        feed_workers( comp, need_food );
     }
     if( has_water() ) {
         comp.set_thirst( 0 );
@@ -3839,7 +3843,7 @@ npc_ptr basecamp::crafting_mission_return( const mission_id &miss_id, const std:
 npc_ptr basecamp::emergency_recall( const mission_id &miss_id )
 {
     npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
-        calendar::turn - 24_hours, false );
+                   calendar::turn - 24_hours, false );
     if( comp != nullptr ) {
 
         //  Special handing for camp upgrades. If multiple companions are assigned, the remaining time
@@ -3921,8 +3925,8 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
     }
 
     const ret_val<void> has_vehicle_collision = run_mapgen_update_func( making.get_blueprint(), upos,
-        miss_id.mapgen_args, nullptr, true,
-        mirror_horizontal, mirror_vertical, rotation );
+            miss_id.mapgen_args, nullptr, true,
+            mirror_horizontal, mirror_vertical, rotation );
     if( !has_vehicle_collision.success() ) {
         popup( _( "%1$s failed to build the %2$s upgrade, %3$s vehicle/appliance seems to be in the way." ),
                companion_list,
@@ -4002,7 +4006,7 @@ bool basecamp::gathering_return( const mission_id &miss_id, time_duration min_ti
         return false;
     }
     const std::string msg = string_format( _( "returns from %s carrying supplies and has a bit "
-                                              "more experience…" ), task_description );
+                                           "more experience…" ), task_description );
     finish_return( *comp, false, msg, skill_group, 1 );
 
     item_group_id itemlist( "forest" );
@@ -4379,15 +4383,17 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
         return;
     }
     // Time durations always subtract from camp food supply
-    camp_food_supply( 1_days * food_desire );
+    if( food_desire > 0 ) {
+        camp_food_supply( 1_days * food_desire );
+    }
     avatar &player_character = get_avatar();
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
     overmap_buffer.insert_npc( recruit );
     recruit->form_opinion( player_character );
     recruit->mission = NPC_MISSION_NULL;
     recruit->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
-            recruit->pos_abs_omt(),
-            recruit->getID() ) );
+                              recruit->pos_abs_omt(),
+                              recruit->getID() ) );
     talk_function::follow( *recruit );
     g->load_npcs();
 }
@@ -4557,7 +4563,7 @@ bool basecamp::survey_return( const mission_id &miss_id )
         const oter_id &omt_ref = overmap_buffer.ter( where );
         const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( where );
         const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
-            omt_ref, maybe_args );
+                                     omt_ref, maybe_args );
         if( pos_expansions.empty() ) {
             if( query_yn(
                     _( "You can't build any expansion in a %s.  Do you want to finish this mission?  If not, another tile can be checked." ),
@@ -4570,7 +4576,7 @@ bool basecamp::survey_return( const mission_id &miss_id )
         }
 
         const recipe_id expansion_type = base_camps::select_camp_option( pos_expansions,
-            _( "Select an expansion:" ) );
+                                         _( "Select an expansion:" ) );
 
         std::string placement_error;
         const bool placement_is_valid =
@@ -4599,8 +4605,8 @@ bool basecamp::survey_return( const mission_id &miss_id )
         }
 
         const ret_val<void> has_vehicle_collision = run_mapgen_update_func( update_mapgen_id(
-                expansion_type.str() ), where, {}, nullptr, true,
-            mirror_horizontal, mirror_vertical, rotation );
+                    expansion_type.str() ), where, {}, nullptr, true,
+                mirror_horizontal, mirror_vertical, rotation );
         if( !has_vehicle_collision.success() ) {
             popup( _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
                    comp->disp_name(),
@@ -4638,7 +4644,7 @@ bool basecamp::farm_return( const mission_id &miss_id, const point_rel_omt &dir 
 
     const std::string msg = _( "returns from working your fields…" );
     npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
-        calendar::before_time_starts );
+                   calendar::before_time_starts );
     if( comp == nullptr ) {
         return false;
     }
@@ -4711,9 +4717,9 @@ int basecamp::recipe_batch_max( const recipe &making ) const
     for( size_t batch_size = 1000; batch_size > 0; batch_size /= 10 ) {
         for( int iter = 0; iter < max_checks; iter++ ) {
             const time_duration &work_days = base_camps::to_workdays( making.batch_duration(
-                    get_player_character(),
-                    crafting_cost_context::for_recipe( get_player_character(), making ),
-                    max_batch + batch_size ) );
+                                                 get_player_character(),
+                                                 crafting_cost_context::for_recipe( get_player_character(), making ),
+                                                 max_batch + batch_size ) );
             int food_req = time_to_food( work_days );
             bool can_make = making.deduped_requirements().can_make_with_inventory(
                                 nullptr, _inv, making.get_component_filter(), max_batch + batch_size );
@@ -4777,12 +4783,12 @@ void basecamp::hunting_results( int skill, const mission_id &miss_id, int attemp
 
     while( results_from_base_group > 0 ) {
         make_corpse_from_group( MonsterGroupManager::GetResultFromGroup( GROUP_CAMP_HUNTING,
-                &results_from_base_group ) );
+                                &results_from_base_group ) );
     }
 
     while( results_from_mission_group > 0 ) {
         make_corpse_from_group( MonsterGroupManager::GetResultFromGroup( mission_specific_group,
-                &results_from_mission_group ) );
+                                &results_from_mission_group ) );
     }
 }
 
@@ -5131,7 +5137,7 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
             break;
         }
         const pf::simple_path<tripoint_abs_omt> &note_pts = overmap_buffer.get_travel_path( last, spt,
-            overmap_path_params::for_npc() );
+                overmap_path_params::for_npc() );
         if( note_pts.points.empty() ) {
             debugmsg( "Got empty travel path during mission planning." );
             continue;
@@ -5307,7 +5313,7 @@ bool basecamp::set_sort_points()
 
 // camp analysis functions
 std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
-    const tripoint_abs_omt &omt_pos, int range, bool purge )
+            const tripoint_abs_omt &omt_pos, int range, bool purge )
 {
     std::vector<std::pair<std::string, tripoint_abs_omt>> om_camp_region;
     for( const tripoint_abs_omt &omt_near_pos : points_in_radius( omt_pos, range ) ) {
@@ -5363,7 +5369,7 @@ std::string basecamp::craft_description( const recipe_id &itm )
     const requirement_data &req = making.simple_requirements();
     auto tools = req.get_folded_tools_list( nullptr, pane, c_white, _inv, 1 );
     auto comps = req.get_folded_components_list( nullptr, pane, c_white, _inv,
-        making.get_component_filter(), 1 );
+                 making.get_component_filter(), 1 );
 
     component_print_buffer.insert( component_print_buffer.end(), tools.begin(), tools.end() );
     component_print_buffer.insert( component_print_buffer.end(), comps.begin(), comps.end() );
@@ -5377,9 +5383,9 @@ std::string basecamp::craft_description( const recipe_id &itm )
     comp = string_format( _( "Skill used: %s\nDifficulty: %d\n%s\nTime: %s\nCalories per craft: %s\n" ),
                           making.skill_used.obj().name(), making.difficulty, comp,
                           to_string( base_camps::to_workdays( making.batch_duration(
-                                  get_player_character(), camp_ctx ) ) ),
+                                         get_player_character(), camp_ctx ) ) ),
                           time_to_food( base_camps::to_workdays( making.batch_duration(
-                                  get_player_character(), camp_ctx ) ),
+                                            get_player_character(), camp_ctx ) ),
                                         itm.obj().exertion_level() ) );
     return comp;
 }
@@ -5511,16 +5517,16 @@ int basecamp::camp_food_supply_days( float exertion_level ) const
     return fac()->food_supply().kcal() / time_to_food( 24_hours, exertion_level );
 }
 
-nutrients basecamp::camp_food_supply( nutrients change )
+nutrients basecamp::camp_food_supply( nutrients change, std::map<time_point, nutrients> *withdrawn )
 {
     if( !fac()->consumes_food ) {
-        return change;
+        return -change;
     }
     if( change.calories >= 0 ) {
         debugmsg( "camp_food_supply cannot add to stockpile" );
         return change;
     }
-    if( change.vitamins().empty() ) {
+    if( change.vitamins().empty() && fac()->food_supply().calories > 0 ) {
         // We've been passed a raw kcal value, we should also consume a proportional amount of vitamins
         // Kcals are used as a proxy to consume vitamins.
         // e.g. if you have a larder with 10k kcal, 100 vitamin A, 200 vitamin B then consuming 1000 kcal will
@@ -5533,8 +5539,8 @@ nutrients basecamp::camp_food_supply( nutrients change )
     }
 
     // change is negative, so flip the sign
-    nutrients left = fac()->consume_food_supply( -change );
-    if( left.calories >= 0 ) {
+    nutrients left = fac()->consume_food_supply( -change, withdrawn );
+    if( left.calories > 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
         faction *yours = get_player_character().get_faction();
         if( fac()->id == yours->id ) {
@@ -5545,15 +5551,15 @@ nutrients basecamp::camp_food_supply( nutrients change )
         }
     }
     // food consumed
-    return change - left;
+    return ( -change ) - left;
 }
 
-nutrients basecamp::camp_food_supply( int change )
+nutrients basecamp::camp_food_supply( int change, std::map<time_point, nutrients> *withdrawn )
 {
     nutrients added;
     // Kcal to calories
     added.calories = ( change * 1000 );
-    return camp_food_supply( added );
+    return camp_food_supply( added, withdrawn );
 }
 
 nutrients basecamp::camp_food_supply( const time_duration &total_time, float exertion_level,
@@ -5563,19 +5569,28 @@ nutrients basecamp::camp_food_supply( const time_duration &total_time, float exe
 }
 
 void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character>> &workers,
-                             nutrients food, bool is_player_meal )
+                             int kcal, bool is_player_meal )
 {
     const int num_workers = workers.size();
     if( num_workers == 0 ) {
         debugmsg( "feed_workers called without any workers to feed!" );
         return;
     }
+    if( kcal <= 0 ) {
+        return;
+    }
+    std::map<time_point, nutrients> withdrawn;
+    nutrients food = camp_food_supply( -kcal, &withdrawn );
     if( !is_player_meal && get_option<bool>( "NO_NPC_FOOD" ) ) {
+        return;
+    }
+    if( food.calories == 0 && food.vitamins().empty() ) {
         return;
     }
 
     // Split the food into equal sized portions.
     food /= num_workers;
+    int refused = 0;
     for( const auto &worker_reference : workers ) {
         Character &worker = worker_reference.get();
         if( !allowed_access_by( worker ) ) {
@@ -5586,6 +5601,7 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         // Handle allergies and other stuff
         bool query_player = !worker.is_npc();
         const ret_val<edible_rating> rating = worker.will_eat( food_item, query_player );
+        bool refund_food = false;
         switch( rating.value() ) {
             case EDIBLE:
                 // I'd like to use consume_activity_actor here, but our little trick with make_fake_food() requires that the
@@ -5597,24 +5613,29 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 worker.add_msg_player_or_npc( m_neutral,
                                               _( "You are too full to eat right now, and put the meal back into storage." ),
                                               _( "<npcname> is too full to eat right now, and puts the meal back into storage." ) );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case INEDIBLE:
-            case INEDIBLE_MUTATION:
                 debugmsg( "Always-edible food somehow inedible, please report this error." );
-                camp_food_supply( food );
+                refund_food = true;
+                break;
+            case INEDIBLE_MUTATION:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s cannot eat the meal due to their mutations." ),
+                                       worker.get_name() );
+                refund_food = true;
                 break;
             case ALLERGY:
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s takes one look at the food and declines, explaining they're allergic." ),
                                        worker.get_name() );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case ALLERGY_WEAK:
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s takes a bite but spits it out.  It seems something in the food disagrees with them." ),
                                        worker.get_name() );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case CANNIBALISM:
                 worker.add_msg_if_npc( m_bad,
@@ -5633,14 +5654,26 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 debugmsg( "Unexpected food condition encountered in camp larder" );
                 break;
         }
+        if( refund_food ) {
+            ++refused;
+        }
+    }
+    if( refused > 0 && !withdrawn.empty() ) {
+        if( refused < num_workers ) {
+            const double fraction = static_cast<double>( refused ) / num_workers;
+            for( auto &entry : withdrawn ) {
+                entry.second *= fraction;
+            }
+        }
+        fac()->add_to_food_supply( withdrawn );
     }
 }
 
-void basecamp::feed_workers( Character &worker, nutrients food, bool is_player_meal )
+void basecamp::feed_workers( Character &worker, int kcal, bool is_player_meal )
 {
     std::vector<std::reference_wrapper <Character>> work_party;
     work_party.emplace_back( worker );
-    feed_workers( work_party, std::move( food ), is_player_meal );
+    feed_workers( work_party, kcal, is_player_meal );
 }
 
 int basecamp::time_to_food( time_duration total_time, float work_exertion_level,
@@ -5649,7 +5682,7 @@ int basecamp::time_to_food( time_duration total_time, float work_exertion_level,
     // logic here reverses base_camps::to_workdays
     const int days = to_days<int>( total_time );
     const time_duration work_and_travel_time = days * work_day_hours * 1_hours + total_time - days *
-        24_hours;
+            24_hours;
     const time_duration work_time = work_and_travel_time - travel_time;
 
     float effective_hours = work_time * work_exertion_level / 1_hours +
@@ -5813,7 +5846,7 @@ bool basecamp::distribute_food( bool player_command )
         map_stack items = here.i_at( p_food_stock );
         for( auto iter = items.begin(); iter != items.end(); ) {
             ret_val<std::map<time_point, nutrients>> ret = nutrients_from( *iter, nullptr,
-                distribute_vitamins );
+                                                  distribute_vitamins );
             if( ret.success() ) {
                 iter = items.erase( iter );
             } else {
@@ -5829,7 +5862,7 @@ bool basecamp::distribute_food( bool player_command )
             const float cargo_spoil = ovp->info().cargo_spoil_multiplier / 100.0f;
             for( auto iter = items.begin(); iter != items.end(); ) {
                 ret_val<std::map<time_point, nutrients>> ret = nutrients_from( *iter, nullptr,
-                    distribute_vitamins, cargo_spoil );
+                                                      distribute_vitamins, cargo_spoil );
                 if( ret.success() ) {
                     iter = items.erase( iter );
                 } else {
@@ -5914,38 +5947,15 @@ nutrients faction_template::add_to_food_supply( const std::map<time_point, nutri
     // iteration over a map is lowest key -> highest key, the same direction of the list
     auto list_iter = _food_supply.begin();
     for( const std::pair<const time_point, nutrients> &entry : added ) {
-        // on the exact right entry
-        if( entry.first == list_iter->first ) {
-            list_iter->second += entry.second;
-        }
-        // behind the entry we're looking for
-        while( entry.first > list_iter->first ) {
+        while( list_iter != _food_supply.end() && list_iter->first < entry.first ) {
             ++list_iter;
-            // end of list
-            if( list_iter == _food_supply.end() ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-                continue;
-            }
-            // entry we're on is still behind this
-            if( entry.first > list_iter->first ) {
-                continue;
-            }
-            // we found an entry for this existing
-            if( entry.first == list_iter->first ) {
-                list_iter->second += entry.second;
-            }
-            // we've gone far enough that we found an entry further in the future, add behind it
-            if( list_iter->first > entry.first ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-            }
-            break;
         }
-        // the next entry is further in the future, add behind it
-        if( entry.first < list_iter->first ) {
-            list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
+        if( list_iter != _food_supply.end() && list_iter->first == entry.first ) {
+            list_iter->second += entry.second;
+            ++list_iter;
+        } else {
+            _food_supply.emplace( list_iter, entry.first, entry.second );
         }
-        // next list entry, we've inserted into this one
-        ++list_iter;
         accumulator += entry.second;
     }
     return accumulator;
@@ -5965,29 +5975,37 @@ static nutrients consume_left_behind( nutrients &consumer, const nutrients &sour
     return left;
 }
 
-nutrients faction_template::consume_food_supply( const nutrients &consumed )
+nutrients faction_template::consume_food_supply( const nutrients &consumed,
+        std::map<time_point, nutrients> *withdrawn )
 {
     prune_food_supply();
-    // the nutrients we need to supply
-    nutrients to_supply = consumed;
-
-    // only non-perishable food
-    if( _food_supply.size() < 2 ) {
-        if( _food_supply.empty() ) {
-            debugmsg( "Consuming food but no food in store??" );
-            return nutrients();
-        }
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
-        // whatever remains was not consumed
-        return to_supply;
+    if( _food_supply.empty() ) {
+        return consumed;
     }
-    for( auto it = _food_supply.begin(); it != _food_supply.end(); ) {
-        // start by skipping the non-perishable food
-        if( it == _food_supply.begin() ) {
-            ++it;
-            continue;
+    nutrients to_supply = consumed;
+    const auto consume_batch = [&]( std::pair<time_point, nutrients> &batch ) {
+        nutrients remaining = consume_left_behind( to_supply, batch.second );
+        if( withdrawn ) {
+            nutrients taken = batch.second - remaining;
+            taken.ensure_positive();
+            if( taken.calories > 0 || !taken.vitamins().empty() ) {
+                ( *withdrawn )[batch.first] += taken;
+            }
         }
-        it->second = consume_left_behind( to_supply, it->second );
+        batch.second = std::move( remaining );
+    };
+
+    auto it = _food_supply.begin();
+    const bool has_nonperishable = it->first == calendar::turn_zero;
+    if( has_nonperishable ) {
+        ++it;
+        if( it == _food_supply.end() ) {
+            consume_batch( _food_supply.front() );
+            return to_supply;
+        }
+    }
+    for( ; it != _food_supply.end(); ) {
+        consume_batch( *it );
         // remove consumed entries
         if( it->second.calories == 0 && it->second.vitamins().empty() ) {
             it = _food_supply.erase( it );
@@ -5998,10 +6016,9 @@ nutrients faction_template::consume_food_supply( const nutrients &consumed )
             break;
         }
     }
-    // we consumed everything perishable, consume non-perishable
-    if( to_supply.calories > 0 ) {
-        // eat everything here
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
+    // Fall back to non-perishable food only after drawing from dated stock.
+    if( has_nonperishable && to_supply.calories > 0 ) {
+        consume_batch( _food_supply.front() );
     }
     return to_supply;
 }

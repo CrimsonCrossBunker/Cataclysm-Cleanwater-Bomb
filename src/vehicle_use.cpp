@@ -43,6 +43,7 @@
 #include "activity_actor_definitions.h"
 #include "activity_handlers.h"
 #include "avatar.h"
+#include "avatar_action.h"
 #include "character.h"
 #include "character_id.h"
 #include "clone_ptr.h"
@@ -50,6 +51,7 @@
 #include "color.h"
 #include "craft_reservation.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "effect_on_condition.h"
@@ -77,6 +79,7 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "player_activity.h"
+#include "plant_climate.h"
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "rng.h"
@@ -477,6 +480,12 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
 
     std::string variant = vpi.id.str();
 
+    if( sfx::has_exact_variant_sound( "vehicle_engine_external", variant + "/start" ) ) {
+        sfx::play_variant_sound( "vehicle_engine_external", variant + "/start",
+                                 vpi.engine_info->noise_factor );
+        return true;
+    }
+
     if( sfx::has_variant_sound( "engine_start", variant ) ) {
         // has special sound variant for this vpart id
     } else if( vpi.fuel_type == fuel_type_muscle ) {
@@ -506,6 +515,12 @@ void vehicle::stop_engines( map &here )
                        _( "the engine go silent" ) );
 
         std::string variant = vp.info().id.str();
+
+        if( sfx::has_exact_variant_sound( "vehicle_engine_external", variant + "/stop" ) ) {
+            sfx::play_variant_sound( "vehicle_engine_external", variant + "/stop",
+                                     vp.info().engine_info->noise_factor );
+            continue;
+        }
 
         if( sfx::has_variant_sound( "engine_stop", variant ) ) {
             // has special sound variant for this vpart id
@@ -884,6 +899,7 @@ void vehicle::operate_reaper( map &here )
             continue;
         }
         const item seed_snapshot = *seed;
+        plant_count = crop_harvest_count( seed_snapshot, plant_count );
         const ter_id terrain = here.ter( position );
         const furn_str_id furniture = here.furn( position ).id();
         const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here, position );
@@ -1215,11 +1231,19 @@ bool vehicle::can_close( int part_index, Character &who )
         base_element.push_back( part_index );
         openable_parts.emplace_back( base_element );
     }
+    const int pass_part = is_subtile() ? find_passenger_part( who ) : -1;
+    const creature_tracker &creatures = get_creature_tracker();
     for( const std::vector<int> &vec : openable_parts ) {
         for( int partID : vec ) {
             // Check the part for collisions, then if there's a fake part present check that too.
             while( partID >= 0 ) {
-                if( doors::check_mon_blocking_door( who, abs_part_pos( parts[partID] ) ) ) {
+                const tripoint_abs_ms part_pos = abs_part_pos( parts[partID] );
+                // On 0.125-tile cabins a seated occupant can share the rounded 1m world tile
+                // with an adjacent perimeter door mounted on a different sub-tile coordinate.
+                const bool self_in_separate_seat = is_subtile() && pass_part >= 0 &&
+                                                   parts[pass_part].mount != parts[partID].mount &&
+                                                   creatures.creature_at( part_pos ) == &who;
+                if( !self_in_separate_seat && doors::check_mon_blocking_door( who, part_pos ) ) {
                     return false;
                 }
                 if( parts[partID].has_fake &&
@@ -1257,9 +1281,9 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
 {
     const auto part_open_or_close = [&]( const int parti, const bool opening ) {
         vehicle_part &prt = parts.at( parti );
-        // Open doors should never be locked.
+        // Opening a linked panel must never unlock another locked door.
         if( opening && prt.locked ) {
-            unlock( parti );
+            return;
         }
         const auto set_open = [&]( vehicle_part & vp ) {
             vp.open = opening;
@@ -1282,8 +1306,23 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
     const tripoint_abs_ms part_location = abs_part_pos( part_index );
     const int dist = rl_dist( get_player_character().pos_abs(), part_location );
     if( dist < 20 ) {
-        sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
-                                 parts[ part_index ].info().id.str(), 100 - dist * 3 );
+        const std::string sound_id = opening ? "vehicle_open" : "vehicle_close";
+        std::string variant = parts[part_index].info().id.str();
+        if( ( variant == "frunk" || variant == "hdfrunk" || variant == "xlfrunk" ) &&
+            !sfx::has_exact_variant_sound( sound_id, variant ) ) {
+            const std::array<std::string, 3> fallbacks = {
+                variant == "hdfrunk" ? "hddoor_trunk" : "door_trunk",
+                "door_trunk", "hatchback_trunk"
+            };
+            variant = "door_trunk";
+            for( const std::string &fallback : fallbacks ) {
+                if( sfx::has_exact_variant_sound( sound_id, fallback ) ) {
+                    variant = fallback;
+                    break;
+                }
+            }
+        }
+        sfx::play_variant_sound( sound_id, variant, 100 - dist * 3 );
     }
     for( const std::vector<int> &vec : find_lines_of_parts( part_index, "OPENABLE" ) ) {
         for( const int &partID : vec ) {
@@ -2049,6 +2088,25 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     }
 
     if( !is_appliance() ) {
+        if( !player_inside && here != nullptr && std::abs( velocity ) <= 100 &&
+            vp.part_with_feature( VPFLAG_BOARDABLE, true ) &&
+            square_dist( get_player_character().pos_bub( *here ).xy(), vppos.xy() ) <= 1 &&
+            vppos.z() == get_player_character().posz() ) {
+            menu.add( _( "Board seat" ) )
+            .skip_theft_check()
+            .skip_locked_check()
+            .on_submit( [here, vppos] {
+                avatar &who = get_avatar();
+                if( vppos != who.pos_bub( *here ) )
+                {
+                    avatar_action::move( who, *here, vppos - who.pos_bub( *here ) );
+                } else
+                {
+                    here->board_vehicle( vppos, &who );
+                }
+            } );
+        }
+
         menu.add( _( "Examine vehicle" ) )
         .skip_theft_check()
         .skip_locked_check()
@@ -2072,6 +2130,40 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .skip_theft_check()
         .skip_locked_check()
         .on_submit( [this] { display_effects(); } );
+    }
+
+    if( menu.remote_controller == nullptr ) {
+        std::set<int> listed_hoods;
+        for( const vpart_reference &entry : get_avail_parts( "ENGINE_HOOD" ) ) {
+            const int index = static_cast<int>( entry.part_index() );
+            const vehicle_part &hood = entry.part();
+            const point size = effective_sub_size( hood );
+            const int reach = 1 + ( is_subtile() ? ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+            if( hood.is_fake || listed_hoods.count( index ) > 0 ||
+                entry.pos_abs().z() != get_player_character().pos_abs().z() ||
+                rl_dist( entry.pos_abs(), get_player_character().pos_abs() ) > reach ) {
+                continue;
+            }
+            bool locked = hood.locked && part_has_lock( index );
+            for( const std::vector<int> &panels : find_lines_of_parts( index, "OPENABLE" ) ) {
+                for( const int panel : panels ) {
+                    listed_hoods.insert( panel );
+                    locked |= part( panel ).locked && part_has_lock( panel );
+                }
+            }
+            menu.add( string_format( hood.open ? _( "Close %s" ) : _( "Open %s" ), hood.name() ) )
+            .skip_theft_check()
+            .skip_locked_check()
+            .enable( hood.open || !locked )
+            .on_submit( [this, here, index] {
+                Character &who = get_player_character();
+                const auto request = query_vehicle_hood( who, *here, *this, index );
+                if( request && !cata_mp::client_vehicle_control( *request ) )
+                {
+                    execute_vehicle_control( who, *here, *request );
+                }
+            } );
+        }
     }
 
     bool has_immobilizer = false;
@@ -2194,6 +2286,13 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             .hotkey( "CONTROL_ENGINES" )
             .on_submit( [control_action] { control_action( "engines" ); } );
         }
+    }
+
+    if( transmission().type == "AMT" && ( controls_here || remote ) ) {
+        menu.add( _( "AMT shift mode" ) )
+        .enable( has_gear_selector() )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
 
     if( controls_here && has_part( "AUTOPILOT" ) && has_electronic_controls ) {
@@ -2358,11 +2457,16 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     add_vehicle_tool_use_menu( menu, *here, *this, here->get_abs( vppos ) );
     add_vehicle_appliance_menu( menu, *here, *this, here->get_abs( vppos ) );
 
-    const std::optional<vpart_reference> vp_cargo = vp.cargo();
+    const std::vector<vpart_reference> vp_cargo = vp.cargo_parts( true, true );
+    const bool cargo_locked = is_tile_cargo_locked_from( *here, vp.pos_bub( *here ),
+                              &get_player_character() );
     // Whether vehicle part (cargo) contains items, and whether map tile (ground) has items
     if( with_pickup && (
             here->has_items( vp.pos_bub( *here ) ) ||
-            ( vp_cargo && !vp_cargo->items().empty() ) ) ) {
+            ( !cargo_locked &&
+    std::any_of( vp_cargo.begin(), vp_cargo.end(), []( const vpart_reference & vpr ) {
+    return !vpr.items().empty();
+    } ) ) ) ) {
         menu.add( _( "Get items" ) )
         .hotkey( "GET_ITEMS" )
         .skip_locked_check()
@@ -2445,29 +2549,60 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .on_submit( [control_action] { control_action( "fold" ); } );
     }
 
-    const std::optional<vpart_reference> vp_lockable_door =
-        vp.avail_part_with_feature( "LOCKABLE_DOOR" );
-    const std::optional<vpart_reference> vp_door_lock = vp.avail_part_with_feature( "DOOR_LOCKING" );
-    if( vp_lockable_door && vp_door_lock && !vp_lockable_door->part().open ) {
-        if( doors::can_lock_door( *here, get_player_character(), p ) ) {
-            menu.add( string_format( _( "Lock %s" ), vp_lockable_door->part().name() ) )
-            .hotkey( "LOCK_DOOR" )
-            .on_submit( [p, here] {
-                doors::lock_door( *here, get_player_character(), p );
+    const std::vector<vehicle_part *> doors_here = get_parts_at( here, p, "LOCKABLE_DOOR",
+            part_status_flag::available );
+    vehicle_part *locked_door_vp = nullptr;
+    vehicle_part *closed_unlocked_door_vp = nullptr;
+    bool tile_has_elock = false;
+    for( vehicle_part *d : doors_here ) {
+        if( d->open ) {
+            continue;
+        }
+        const int d_idx = index_of_part( d );
+        if( d->locked ) {
+            if( locked_door_vp == nullptr ) {
+                locked_door_vp = d;
+            }
+            if( part_has_electronic_lock( d_idx ) ) {
+                tile_has_elock = true;
+            }
+        } else if( part_has_lock( d_idx ) && closed_unlocked_door_vp == nullptr ) {
+            closed_unlocked_door_vp = d;
+        }
+    }
+    if( locked_door_vp != nullptr ) {
+        if( character_has_matching_key( get_player_character() ) ) {
+            menu.add( string_format( _( "Unlock %s with key fob" ), locked_door_vp->name() ) )
+            .hotkey( "UNLOCK_DOOR" )
+            .on_submit( [this, p] {
+                try_unlock_with_key( get_player_character(), &p );
             } );
         } else if( doors::can_unlock_door( *here, get_player_character(), p ) ) {
-            menu.add( string_format( _( "Unlock %s" ), vp_lockable_door->part().name() ) )
+            menu.add( string_format( _( "Unlock %s" ), locked_door_vp->name() ) )
             .hotkey( "UNLOCK_DOOR" )
             .on_submit( [p, here] {
                 doors::unlock_door( *here, get_player_character(), p );
             } );
-        } else if( vp_lockable_door->part().locked ) {
-            menu.add( string_format( _( "Check the lock on %s" ), vp_lockable_door->part().name() ) )
+        } else if( tile_has_elock ) {
+            menu.add( string_format( _( "Bypass electronic lock on %s" ), locked_door_vp->name() ) )
+            .hotkey( "LOCKPICK" )
+            .on_submit( [p] {
+                iexamine::locked_object( get_player_character(), p );
+            } );
+        } else {
+            menu.add( string_format( _( "Check the lock on %s" ), locked_door_vp->name() ) )
             .hotkey( "LOCKPICK" )
             .on_submit( [p] {
                 iexamine::locked_object( get_player_character(), p );
             } );
         }
+    } else if( closed_unlocked_door_vp != nullptr &&
+               doors::can_lock_door( *here, get_player_character(), p ) ) {
+        menu.add( string_format( _( "Lock %s" ), closed_unlocked_door_vp->name() ) )
+        .hotkey( "LOCK_DOOR" )
+        .on_submit( [p, here] {
+            doors::lock_door( *here, get_player_character(), p );
+        } );
     }
 }
 

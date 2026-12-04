@@ -29,6 +29,7 @@
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
 #include "game.h"
+#include "gates.h"
 #include "game_constants.h"
 #include "flag.h"
 #include "item.h"
@@ -58,6 +59,12 @@ bool autopilot_action( const std::string &action )
 {
     return action == "autopilot_follow" || action == "autopilot_patrol" ||
            action == "autopilot_stop" || action == "precollision_on" || action == "precollision_off";
+}
+
+bool transmission_mode_action( const std::string &action )
+{
+    return action == "transmission_mode" || action == "transmission_manual" ||
+           action == "transmission_auto";
 }
 
 bool management_requires_owner( const vehicle &target, const std::string &operation )
@@ -126,6 +133,25 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     const vehicle_part &selected = target.part( part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        const bool opening = choice.operation == "open_hood";
+        const point size = target.effective_sub_size( selected );
+        const int reach = 1 + ( target.is_subtile() ?
+                                ( std::max( size.x, size.y ) + 15 ) / 16 : 0 );
+        if( opening ) {
+            for( const std::vector<int> &panels : target.find_lines_of_parts( part, "OPENABLE" ) ) {
+                for( const int panel : panels ) {
+                    if( target.part( panel ).locked && target.part_has_lock( panel ) ) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return selected.info().has_flag( "ENGINE_HOOD" ) && selected.is_available() &&
+               selected.open != opening &&
+               rl_dist( who.pos_abs(), position ) <= reach &&
+               ( !opening || !selected.locked || !target.part_has_lock( part ) );
+    }
     if( choice.operation == "relabel" ) {
         return valid_vehicle_text( choice.text );
     }
@@ -185,6 +211,24 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         return false;
     }
     vehicle_part &selected = target.part( current_part );
+    if( choice.operation == "open_hood" || choice.operation == "close_hood" ) {
+        if( !valid_vehicle_management( who, here, target, request.position, choice, current_part ) ) {
+            return false;
+        }
+        const bool opening = choice.operation == "open_hood";
+        if( opening ) {
+            target.open( here, current_part );
+        } else {
+            if( !target.can_close( current_part, who ) ) {
+                return false;
+            }
+            target.close( here, current_part );
+        }
+        if( actor && context ) {
+            who.mod_moves( -doors::opening_moves() );
+        }
+        return true;
+    }
     if( choice.operation == "relabel" ) {
         vpart_position( target, current_part ).set_label( choice.text );
     } else if( choice.operation == "crew" ) {
@@ -426,6 +470,13 @@ bool adjust_vehicle_cruise( Character &who, map &here, int direction )
     return true;
 }
 
+bool shift_vehicle_transmission( Character &who, map &here, int direction )
+{
+    vehicle *target = controlled_vehicle( who, here );
+    return target && target->can_control_on_land( who ) &&
+           target->shift_transmission( who, direction );
+}
+
 bool brake_vehicle( Character &who, map &here )
 {
     vehicle *target = controlled_vehicle( who, here );
@@ -630,7 +681,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
     if( action == "horn" ) {
         return !remote_source && position.z() == who.pos_abs().z() &&
                rl_dist( who.pos_abs(), position ) <= 1 &&
-               target.avail_part_with_feature( at->mount_pos(), "CONTROLS" ) >= 0 &&
+               at->avail_part_with_feature( "CONTROLS" ).has_value() &&
                target.has_part( "HORN" );
     }
     const bool releasing = action == "release";
@@ -651,6 +702,12 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
     const bool direct_turret = action == "turret_direct";
     const bool harness = action == "harness";
     const bool folding = action == "fold";
+    const bool transmission_mode = transmission_mode_action( action );
+    if( transmission_mode && ( target.transmission().type != "AMT" ||
+                               !target.has_gear_selector() || target.transmission_part() < 0 ||
+                               target.part( target.transmission_part() ).is_unavailable() ) ) {
+        return false;
+    }
     if( remote_source &&
         ( !remote_vehicle_accessible( who, here, target, *remote_source ) || security ||
           taking || releasing || appliance || water || heating || repair || toolstation || tool_use ||
@@ -661,7 +718,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
     if( !releasing && !stopping && !taking && action != "start" &&
         action != "engines" && !security && !electronics && !appliance && !water && !heating && !repair &&
         !toolstation && !tool_use && !turret && !direct_turret && !harness && !folding &&
-        !autopilot_action( action ) ) {
+        !autopilot_action( action ) && !transmission_mode ) {
         return false;
     }
     if( releasing ) {
@@ -674,20 +731,20 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
     }
     if( harness ) {
         return position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               target.avail_part_with_feature( at->mount_pos3(), "ANIMAL_CTRL" ) >= 0;
+               at->avail_part_with_feature( "ANIMAL_CTRL" ).has_value();
     }
     if( direct_turret ) {
         // The native direct-fire action operates the gun on the player's tile,
         // without acquiring driving control or unlocking the vehicle.
         return position == who.pos_abs() &&
-               target.avail_part_with_feature( at->mount_pos3(), "TURRET" ) >= 0;
+               at->avail_part_with_feature( "TURRET" ).has_value();
     }
     if( turret ) {
         // A gunner can operate a console while another player drives.
         return !target.is_locked && target.has_part( "TURRET" ) &&
                ( remote_source || resolve_remote_vehicle( who, here ) == &target ||
                  ( position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-                   target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0 ) );
+                   at->avail_part_with_feature( "CONTROLS" ).has_value() ) );
     }
     if( tool_use ) {
         return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
@@ -732,17 +789,17 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
             ( taking && who.pos_abs() != position ) ) {
             return false;
         }
-        const bool controls = target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0;
-        const bool reins = target.avail_part_with_feature( at->mount_pos3(), "CONTROL_ANIMAL" ) >= 0 &&
+        const bool controls = at->avail_part_with_feature( "CONTROLS" ).has_value();
+        const bool reins = at->avail_part_with_feature( "CONTROL_ANIMAL" ).has_value() &&
                            target.has_engine_type( itype_id( "animal" ), false ) && target.get_harnessed_animal( here );
         if( electronics ? ( !target.is_appliance() &&
-                            target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 &&
-                            target.avail_part_with_feature( at->mount_pos3(), "REMOTE_CONTROLS" ) < 0 ) :
+                            !at->avail_part_with_feature( "CTRL_ELECTRONIC" ).has_value() &&
+                            !at->avail_part_with_feature( "REMOTE_CONTROLS" ).has_value() ) :
             ( !controls && ( security || !reins ) ) ) {
             return false;
         }
         if( autopilot_action( action ) && action != "autopilot_stop" &&
-            target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 ) {
+            !at->avail_part_with_feature( "CTRL_ELECTRONIC" ).has_value() ) {
             return false;
         }
     }
@@ -786,6 +843,19 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
         who.add_msg_if_player( _( "You cannot operate these vehicle controls right now." ) );
         return std::nullopt;
     }
+    if( action == "transmission_mode" ) {
+        uilist menu;
+        menu.title = _( "AMT shift mode" );
+        menu.addentry( 0, true, 'a', _( "Automatic" ) );
+        menu.addentry( 1, true, 'm', _( "Manual (- / = to shift)" ) );
+        menu.selected = target.is_manual_transmission() ? 1 : 0;
+        menu.query();
+        if( menu.ret != 0 && menu.ret != 1 ) {
+            return std::nullopt;
+        }
+        return query_vehicle_control( who, here, target, position,
+                                      menu.ret == 1 ? "transmission_manual" : "transmission_auto", remote_source );
+    }
     vehicle_control_selection selection;
     selection.vehicle_id = target.uid().get_value();
     selection.position = position;
@@ -796,7 +866,7 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
                              action == "water" || action == "siphon" || action == "heating" || action == "repair" ||
                              action == "toolstation" ||
                              action == "tool_use" || action == "turret" || action == "harness" || action == "fold" ||
-                             autopilot_action( action );
+                             autopilot_action( action ) || transmission_mode_action( action );
     if( theft_check && target.has_owner() && !target.is_owned_by( who ) ) {
         selection.allow_theft = who.query_yn(
                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
@@ -821,6 +891,44 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
         }
     }
     return selection;
+}
+
+std::optional<vehicle_control_selection> query_vehicle_hood( Character &who, map &here,
+        vehicle &target, int part_index )
+{
+    if( part_index < 0 || part_index >= target.part_count() ) {
+        return std::nullopt;
+    }
+    const vehicle_part &hood = target.part( part_index );
+    auto request = query_vehicle_control( who, here, target, target.abs_part_pos( hood ),
+                                          "management" );
+    if( !request ) {
+        return std::nullopt;
+    }
+    vehicle_management_selection choice;
+    choice.operation = hood.open ? "close_hood" : "open_hood";
+    choice.origin = who.pos_abs();
+    choice.owner = target.get_owner();
+    choice.part_id = hood.get_base().uid().get_value();
+    if( !valid_vehicle_management( who, here, target, request->position, choice, part_index ) ) {
+        return std::nullopt;
+    }
+    const character_action_guard actor( who );
+    const auto context = here.get_context_reference();
+    const auto vehicle_ref = target.get_safe_reference();
+    if( target.has_owner() && !target.is_owned_by( who ) ) {
+        request->allow_theft = who.query_yn(
+                                   _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                   target.get_owner_name() );
+        if( !request->allow_theft ) {
+            return std::nullopt;
+        }
+    }
+    if( !actor || !context || !vehicle_ref || who.pos_abs() != choice.origin ) {
+        return std::nullopt;
+    }
+    request->management = std::move( choice );
+    return request;
 }
 
 std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, map &here,
@@ -883,7 +991,7 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
 {
     uilist menu;
     menu.title = _( "Vehicle controls" );
-    const std::vector<std::pair<std::string, std::string>> options = {
+    std::vector<std::pair<std::string, std::string>> options = {
         { "take", _( "Take control" ) },
         { "release", _( "Let go of controls" ) },
         { "stop_driving", _( "Stop driving" ) },
@@ -909,6 +1017,9 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
         { "harness", _( "Harness an animal" ) },
         { "fold", _( "Fold vehicle" ) }
     };
+    if( target.transmission().type == "AMT" ) {
+        options.emplace_back( "transmission_mode", _( "AMT shift mode" ) );
+    }
     for( size_t i = 0; i < options.size(); ++i ) {
         const auto &action = options[i].first;
         const bool autopilot = action == "autopilot";
@@ -1108,7 +1219,7 @@ bool execute_vehicle_control( Character &who, map &here,
                              selection.action == "heating" || selection.action == "repair" ||
                              selection.action == "toolstation" || selection.action == "tool_use" ||
                              selection.action == "turret" || selection.action == "harness" || selection.action == "fold" ||
-                             autopilot_action( selection.action );
+                             autopilot_action( selection.action ) || transmission_mode_action( selection.action );
     if( theft_check && target->has_owner() && !target->is_owned_by( who ) && !selection.allow_theft ) {
         return false;
     }
@@ -1189,6 +1300,14 @@ bool execute_vehicle_control( Character &who, map &here,
     }
     if( selection.action == "horn" ) {
         target->honk_horn( here, who );
+        return true;
+    }
+    if( selection.action == "transmission_manual" || selection.action == "transmission_auto" ) {
+        target->set_transmission_manual_mode( selection.action == "transmission_manual" );
+        who.mod_moves( -25 );
+        who.add_msg_if_player( target->is_manual_transmission() ?
+                               _( "You select manual shifting.  Use - and = to change gear." ) :
+                               _( "You select automatic shifting." ) );
         return true;
     }
     if( selection.action == "autopilot_patrol" ) {
@@ -1314,8 +1433,20 @@ bool execute_vehicle_control( Character &who, map &here,
     if( taking ) {
         if( resolve_remote_vehicle( who, here ) != target ) {
             const optional_vpart_position seat = here.veh_at( who.pos_bub() );
-            if( seat && seat->part_with_feature( VPFLAG_BOARDABLE, false ) ) {
-                here.board_vehicle( who.pos_bub(), &who );
+            if( seat ) {
+                if( seat->vehicle().is_subtile() ) {
+                    const std::optional<vpart_reference> ctrl = seat->avail_part_with_feature( "CONTROLS" );
+                    const int board_part = ctrl
+                                           ? seat->vehicle().part_with_feature( ctrl->mount_pos3(), VPFLAG_BOARDABLE, true )
+                                           : -1;
+                    if( board_part >= 0 ) {
+                        here.board_vehicle_part( seat->vehicle(), board_part, &who );
+                    } else if( seat->part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+                        here.board_vehicle( who.pos_bub(), &who );
+                    }
+                } else if( seat->part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+                    here.board_vehicle( who.pos_bub(), &who );
+                }
             }
         }
         if( target->engine_on ) {

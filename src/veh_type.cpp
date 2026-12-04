@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <list>
 #include <memory>
 #include <numeric>
@@ -79,6 +80,8 @@ generic_factory<vehicle_prototype> &cata::lua_platform::detail::vehicle_prototyp
 
 static const ammotype ammo_battery( "battery" );
 
+static const damage_type_id damage_bash( "bash" );
+
 static const itype_id fuel_type_animal( "animal" );
 
 static const quality_id qual_JACK( "JACK" );
@@ -138,6 +141,7 @@ static const std::unordered_map<std::string, vpart_bitflags> vpart_bitflag_map =
     { "PROPELLER", VPFLAG_PROPELLER },
     { "LADDER", VPFLAG_LADDER },
     { "TRAP_PROOF", VPFLAG_TRAP_PROOF },
+    { "VEHICLE_SHELL", VPFLAG_SHELL },
     { "FLOATS", VPFLAG_FLOATS },
 
     { "NO_LEAK", VPFLAG_NO_LEAK },
@@ -278,6 +282,17 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "remove_as", removed_item );
     optional( jo, was_loaded, "location", location );
     optional( jo, was_loaded, "durability", durability, 0 );
+    optional( jo, was_loaded, "hardness", hardness, 0 );
+    if( jo.has_array( "sub_size" ) ) {
+        JsonArray sarr = jo.get_array( "sub_size" );
+        if( sarr.size() == 2 ) {
+            sub_size.x = std::max( 1, sarr.get_int( 0 ) );
+            sub_size.y = std::max( 1, sarr.get_int( 1 ) );
+        } else {
+            jo.throw_error_at( "sub_size",
+                               "sub_size must be a 2-element array [length, width] in 0.125-tile units" );
+        }
+    }
     optional( jo, was_loaded, "damage_modifier", dmg_mod, 100 );
     optional( jo, was_loaded, "energy_consumption", energy_consumption, 0_W );
     optional( jo, was_loaded, "power", power, 0_W );
@@ -391,6 +406,13 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         engine_info->deserialize( jo );
     }
 
+    if( jo.has_object( "transmission" ) ) {
+        if( !transmission_info ) {
+            transmission_info.emplace();
+        }
+        transmission_info->deserialize( jo.get_object( "transmission" ) );
+    }
+
     if( has_flag( "WHEEL" ) ) {
         if( !wheel_info ) {
             wheel_info.emplace();
@@ -426,6 +448,16 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         optional( jo, was_loaded, "length", ladder_info->length, 0 );
     }
 
+    if( jo.has_member( "shell" ) ) {
+        if( !shell_info ) {
+            shell_info.emplace();
+        }
+        shell_info->deserialize( jo.get_object( "shell" ) );
+        flags.insert( "VEHICLE_SHELL" );
+    } else if( has_flag( "VEHICLE_SHELL" ) && !shell_info ) {
+        shell_info.emplace();
+    }
+
     if( has_flag( "WORKBENCH" ) ) {
 
         mandatory( jo, was_loaded, "workbench", workbench_info );
@@ -455,12 +487,89 @@ void vpslot_engine::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "m2c", m2c, 100 );
     optional( jo, was_loaded, "displacement_ml", displacement_ml, 0 );
     optional( jo, was_loaded, "rated_rpm", rated_rpm, 0 );
+    optional( jo, was_loaded, "idle_rpm", idle_rpm, 750 );
+    optional( jo, was_loaded, "redline_rpm", redline_rpm, 0 );
+    optional( jo, was_loaded, "continuous_rpm", continuous_rpm, 0 );
+    if( idle_rpm <= 0 || rated_rpm < 0 || redline_rpm < 0 || continuous_rpm < 0 ||
+        ( redline_rpm > 0 && redline_rpm <= idle_rpm ) ||
+        ( continuous_rpm > 0 && redline_rpm > 0 && continuous_rpm > redline_rpm ) ) {
+        jo.throw_error( "Invalid engine idle, continuous or redline RPM" );
+    }
+    optional( jo, was_loaded, "peak_torque_nm", peak_torque_nm, 0 );
+    optional( jo, was_loaded, "peak_torque_rpm", peak_torque_rpm, 0 );
+    optional( jo, was_loaded, "altitude_compensation_m", altitude_compensation_m, 0 );
     optional( jo, was_loaded, "fuel_model_turbine", turbine, false );
+    if( const std::optional<JsonValue> value = jo.get_member_opt( "typical_fuel_economy" ) ) {
+        if( value->test_null() ) {
+            typical_fuel_economy.reset();
+        } else {
+            const JsonObject economy = value->get_object();
+            const int mass = economy.get_int( "mass_kg" );
+            const double consumption = economy.get_float( "litres_per_100km" );
+            if( mass <= 0 ) {
+                economy.throw_error_at( "mass_kg", "Reference vehicle mass must be positive" );
+            }
+            if( !std::isfinite( consumption ) || consumption <= 0 ) {
+                economy.throw_error_at( "litres_per_100km",
+                                        "Reference fuel consumption must be positive and finite" );
+            }
+            typical_fuel_economy = engine_fuel_economy{ mass, consumption };
+        }
+    }
     optional( jo, was_loaded, "muscle_power_factor", muscle_power_factor, 0 );
+    if( const std::optional<JsonValue> value = jo.get_member_opt( "typical_acceleration" ) ) {
+        if( value->test_null() ) {
+            typical_acceleration.reset();
+        } else {
+            const JsonObject ref = value->get_object();
+            engine_acceleration_reference result;
+            result.mass_kg = ref.get_int( "mass_kg" );
+            result.zero_to_100_kmh_seconds = ref.get_float( "zero_to_100_kmh_seconds" );
+            result.vehicle = ref.get_string( "vehicle", "" );
+            result.transmission = ref.get_string( "transmission" );
+            result.source = ref.get_string( "source", "" );
+            if( result.mass_kg <= 0 || !std::isfinite( result.zero_to_100_kmh_seconds ) ||
+                result.zero_to_100_kmh_seconds <= 0 || result.transmission.empty() ) {
+                ref.throw_error( "Acceleration reference requires positive mass/time and transmission" );
+            }
+            typical_acceleration = std::move( result );
+        }
+    }
     optional( jo, was_loaded, "exclusions", exclusions, string_reader{} );
     optional( jo, was_loaded, "fuel_options", fuel_opts, string_id_reader<itype> {} );
 
     was_loaded = true;
+}
+
+void vpslot_transmission::deserialize( const JsonObject &jo )
+{
+    jo.read( "type", type );
+    jo.read( "ratios", ratios );
+    jo.read( "final_drive", final_drive );
+    jo.read( "reverse_ratio", reverse_ratio );
+    jo.read( "efficiency", efficiency );
+    jo.read( "shift_seconds", shift_seconds );
+    jo.read( "cvt_min_ratio", cvt_min_ratio );
+    jo.read( "cvt_max_ratio", cvt_max_ratio );
+    if( type != "MT" && type != "AT" && type != "DCT" && type != "AMT" && type != "CVT" ) {
+        jo.throw_error_at( "type", "Expected MT, AT, DCT, AMT or CVT" );
+    }
+    const auto positive = []( double n ) {
+        return std::isfinite( n ) && n > 0;
+    };
+    if( ratios.empty() || ratios.size() > 18 || !positive( final_drive ) ||
+        !positive( reverse_ratio ) || !positive( efficiency ) || efficiency > 1 ||
+        !std::isfinite( shift_seconds ) || shift_seconds < 0 || shift_seconds > 1 ||
+        !positive( cvt_min_ratio ) || !positive( cvt_max_ratio ) || cvt_min_ratio > cvt_max_ratio ) {
+        jo.throw_error( "Invalid transmission ratios, efficiency or shift duration" );
+    }
+    double previous = std::numeric_limits<double>::max();
+    for( double ratio : ratios ) {
+        if( !positive( ratio ) || ratio >= previous ) {
+            jo.throw_error_at( "ratios", "Forward ratios must be positive, finite and strictly descending" );
+        }
+        previous = ratio;
+    }
 }
 
 void veh_ter_mod::deserialize( const JsonValue &jv )
@@ -477,13 +586,69 @@ void veh_ter_mod::deserialize( const JsonValue &jv )
     move_penalty = ja.get_int( 1 );
 }
 
+bool vpslot_tire::is_valid() const
+{
+    const auto positive = []( float value ) {
+        return std::isfinite( value ) && value > 0;
+    };
+    return width_mm >= 100 && width_mm <= 600 && aspect_ratio >= 15 && aspect_ratio <= 100 &&
+           rim_diameter_in >= 10 && rim_diameter_in <= 30 &&
+           ( type == "all_season" || type == "summer" || type == "performance" ||
+             type == "semi_slick" || type == "slick" || type == "winter" ||
+             type == "all_terrain" || type == "mud_terrain" ) &&
+           positive( rolling_coefficient ) && rolling_coefficient <= 0.1f &&
+           positive( dry_grip ) && dry_grip <= 2 && positive( wet_grip ) && wet_grip <= 2 &&
+           positive( offroad_grip ) && offroad_grip <= 2 && positive( ice_grip ) && ice_grip <= 2;
+}
+
+double vpslot_tire::diameter_m() const
+{
+    return rim_diameter_in * 0.0254 + 2.0 * width_mm * aspect_ratio / 100000.0;
+}
+
+void vpslot_tire::deserialize( const JsonObject &jo )
+{
+    mandatory( jo, false, "width_mm", width_mm );
+    mandatory( jo, false, "aspect_ratio", aspect_ratio );
+    mandatory( jo, false, "rim_diameter_in", rim_diameter_in );
+    optional( jo, false, "type", type, std::string( "all_season" ) );
+    optional( jo, false, "rolling_coefficient", rolling_coefficient, 0.012f );
+    optional( jo, false, "dry_grip", dry_grip, 0.95f );
+    optional( jo, false, "wet_grip", wet_grip, 0.75f );
+    optional( jo, false, "offroad_grip", offroad_grip, 0.55f );
+    optional( jo, false, "ice_grip", ice_grip, 0.12f );
+    if( !is_valid() ) {
+        jo.throw_error( "Invalid tire dimensions, type, rolling coefficient or grip" );
+    }
+}
+
 void vpslot_wheel::deserialize( const JsonObject &jo )
 {
     optional( jo, was_loaded, "rolling_resistance", rolling_resistance, 1.f );
     optional( jo, was_loaded, "contact_area", contact_area, 1 );
     optional( jo, was_loaded, "wheel_offroad_rating", offroad_rating, 0.5f );
+    if( jo.has_null( "tire" ) ) {
+        tire.reset();
+    } else if( jo.has_object( "tire" ) ) {
+        tire.emplace();
+        tire->deserialize( jo.get_object( "tire" ) );
+    }
     optional( jo, was_loaded, "wheel_terrain_modifiers", terrain_modifiers,
               json_read_reader<veh_ter_mod> {} );
+
+    was_loaded = true;
+}
+
+void vpslot_shell::deserialize( const JsonObject &jo )
+{
+    optional( jo, was_loaded, "drag_coeff", drag_coeff, 0.35f );
+    optional( jo, was_loaded, "frontal_height_m", frontal_height_m, 1.45f );
+    optional( jo, was_loaded, "crumple_absorption", crumple_absorption, 0.25f );
+    optional( jo, was_loaded, "hardness", hardness, 16 );
+    drag_coeff = std::clamp( drag_coeff, 0.12f, 1.50f );
+    frontal_height_m = std::clamp( frontal_height_m, 0.5f, 5.0f );
+    crumple_absorption = std::clamp( crumple_absorption, 0.0f, 0.85f );
+    hardness = std::clamp( hardness, 1, 120 );
 
     was_loaded = true;
 }
@@ -491,6 +656,7 @@ void vpslot_wheel::deserialize( const JsonObject &jo )
 void vpslot_rotor::deserialize( const JsonObject &jo )
 {
     optional( jo, was_loaded, "rotor_diameter", rotor_diameter, 1 );
+    optional( jo, was_loaded, "max_flight_altitude_m", max_flight_altitude_m, 4300 );
 
     was_loaded = true;
 }
@@ -506,6 +672,7 @@ void vpslot_balloon::deserialize( const JsonObject &jo )
 {
     // CBN-faithful: "height" is the per-part lift in kilograms.
     optional( jo, was_loaded, "height", height, 1.0f );
+    optional( jo, was_loaded, "max_flight_altitude_m", max_flight_altitude_m, 3000 );
 
     was_loaded = true;
 }
@@ -783,6 +950,19 @@ void vpart_info::finalize()
     }
 
     finalize_damage_map( damage_reduction );
+
+    if( hardness <= 0 ) {
+        if( shell_info ) {
+            hardness = shell_info->hardness;
+        } else {
+            float bash_dr = 0.0f;
+            const auto bash_it = damage_reduction.find( damage_bash );
+            if( bash_it != damage_reduction.end() ) {
+                bash_dr = bash_it->second;
+            }
+            hardness = std::clamp( static_cast<int>( std::lround( bash_dr + durability / 35.0 ) ), 2, 100 );
+        }
+    }
 
     std::set<std::pair<itype_id, int>> &pt = pseudo_tools;
     for( auto it = pt.begin(); it != pt.end(); /* blank */ ) {
@@ -1107,6 +1287,60 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     };
 
     append_desc( description.translated() );
+    append_desc( string_format( _( "Footprint: %1$.3gm x %2$.3gm  Hardness: %3$d." ),
+                                sub_size.x * 0.125, sub_size.y * 0.125, hardness ) );
+    if( wheel_info && wheel_info->tire ) {
+        const vpslot_tire &tire = *wheel_info->tire;
+        append_desc( string_format( _( "Tire: %1$d/%2$d R%3$d.  Overall diameter: %4$.3f m." ),
+                                    tire.width_mm, tire.aspect_ratio, tire.rim_diameter_in, tire.diameter_m() ) );
+        append_desc( string_format( _( "Rolling coefficient: %.3f.  Dry/wet grip: %.2f/%.2f." ),
+                                    tire.rolling_coefficient, tire.dry_grip, tire.wet_grip ) );
+    }
+    if( shell_info ) {
+        append_desc( string_format(
+                         _( "Body shell Cd: %1$.2f  Profile height: %2$.2fm  Crumple absorption: %3$d%%." ),
+                         shell_info->drag_coeff, shell_info->frontal_height_m,
+                         static_cast<int>( std::lround( shell_info->crumple_absorption * 100.0f ) ) ) );
+    }
+    if( engine_info && engine_info->peak_torque_nm > 0 ) {
+        append_desc( string_format(
+                         _( "Rated engine/motor shaft power: %.1f kW (before transmission and driveline losses)." ),
+                         units::to_watt( power ) / 1000.0 ) );
+        if( engine_info->peak_torque_rpm > 0 ) {
+            append_desc( string_format( _( "Peak torque: %1$d N·m at %2$d rpm." ),
+                                        engine_info->peak_torque_nm, engine_info->peak_torque_rpm ) );
+        } else {
+            append_desc( string_format( _( "Peak torque: %d N·m." ), engine_info->peak_torque_nm ) );
+        }
+    }
+
+    if( engine_info && engine_info->typical_fuel_economy ) {
+        const engine_fuel_economy &economy = *engine_info->typical_fuel_economy;
+        append_desc( string_format( _( "Typical combined fuel consumption: %1$.1f L/100 km at %2$d kg." ),
+                                    economy.litres_per_100km, economy.mass_kg ) );
+    }
+
+    if( engine_info && engine_info->typical_acceleration ) {
+        const engine_acceleration_reference &reference = *engine_info->typical_acceleration;
+        append_desc( string_format(
+                         _( "Reference 0-100 km/h: approximately %1$.2f s at %2$d kg; actual performance depends on the vehicle." ),
+                         reference.zero_to_100_kmh_seconds, reference.mass_kg ) );
+    }
+    if( transmission_info ) {
+        append_desc( string_format( _( "Transmission: %1$s, %2$d forward ratios, final drive %3$.3f." ),
+                                    transmission_info->type, static_cast<int>( transmission_info->ratios.size() ),
+                                    transmission_info->final_drive ) );
+    }
+
+    if( rotor_info ) {
+        append_desc( string_format( _( "Ground effect extends up to about %d m above the surface." ),
+                                    rotor_info->rotor_diameter + bonus ) );
+        append_desc( string_format( _( "Operating altitude limit: %d m MSL." ),
+                                    rotor_info->max_flight_altitude_m ) );
+    } else if( balloon_info ) {
+        append_desc( string_format( _( "Operating altitude limit: %d m MSL." ),
+                                    balloon_info->max_flight_altitude_m ) );
+    }
 
     for( const std::string &flagid : flags ) {
         if( flagid == "ALARMCLOCK" || flagid == "WATCH" ) {
@@ -1427,6 +1661,10 @@ struct veh_proto_part_def_reader : generic_typed_reader<veh_proto_part_def_reade
         ret.variant = variant;
         ret.pos = pos;
 
+        ret.direction = jo.get_float( "direction", 0 );
+        if( !std::isfinite( ret.direction ) || ret.direction < 0 || ret.direction >= 360 ) {
+            jo.throw_error_at( "direction", "Part direction must be finite and in [0, 360)." );
+        }
         optional( jo, false, "ammo", ret.with_ammo, numeric_bound_reader{0, 100}, 0 );
         optional( jo, false, "ammo_types", ret.ammo_types, string_id_reader<itype> {} );
         optional( jo, false, "ammo_qty", ret.ammo_qty, { -1, -1 } );
@@ -1481,6 +1719,25 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
 {
     vgroups[vgroup_id( id.str() )].add_vehicle( id, 100 );
     optional( jo, was_loaded, "name", name );
+    optional( jo, was_loaded, "grid_scale", grid_scale, 1 );
+    grid_scale = std::clamp( grid_scale, 1, 8 );
+    optional( jo, was_loaded, "curb_mass", target_curb_mass, 0_gram );
+    optional( jo, was_loaded, "drive_layout", drive_layout, std::string() );
+    optional( jo, was_loaded, "engine_orientation", engine_orientation, std::string() );
+    optional( jo, was_loaded, "gear_selector", gear_selector, std::string() );
+    optional( jo, was_loaded, "front_tire", front_tire, std::string() );
+    optional( jo, was_loaded, "rear_tire", rear_tire, std::string() );
+    if( !drive_layout.empty() && drive_layout != "FWD" && drive_layout != "RWD" &&
+        drive_layout != "AWD" ) {
+        jo.throw_error_at( "drive_layout", "Expected FWD, RWD or AWD." );
+    }
+    if( !engine_orientation.empty() && engine_orientation != "longitudinal" &&
+        engine_orientation != "transverse" ) {
+        jo.throw_error_at( "engine_orientation", "Expected longitudinal or transverse." );
+    }
+    if( !gear_selector.empty() && gear_selector != "floor" && gear_selector != "column" ) {
+        jo.throw_error_at( "gear_selector", "Expected floor or column." );
+    }
 
     if( jo.has_member( "blueprint" ) ) {
         // currently unused, read to suppress unvisited members warning
@@ -1502,6 +1759,22 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
         }
         // gross
         parts.insert( parts.end(), tmp.begin(), tmp.end() );
+    }
+
+    for( const JsonObject replacement : jo.get_array( "replace_parts" ) ) {
+        const vpart_id from( replacement.get_string( "from" ) );
+        const vpart_id to( replacement.get_string( "to" ) );
+        bool found = false;
+        for( part_def &part : parts ) {
+            if( part.part == from ) {
+                part.part = to;
+                part.variant.clear();
+                found = true;
+            }
+        }
+        if( !found ) {
+            replacement.throw_error_at( "from", "No matching part in the vehicle prototype" );
+        }
     }
 
     optional( jo, was_loaded, "items", item_spawns );
@@ -1527,9 +1800,16 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
     json.member( "id", "/TO_BE_REPLACED/" );
     json.member( "type", "vehicle" );
     json.member( "name", "/TO_BE_REPLACED/" );
+    if( veh.grid_scale != 1 ) {
+        json.member( "grid_scale", veh.grid_scale );
+    }
+    if( veh.chassis_ballast_mass > 0_gram ) {
+        json.member( "curb_mass", string_format( "%d kg",
+                     static_cast<int>( std::lround( units::to_kilogram( veh.unloaded_mass() ) ) ) ) );
+    }
     std::map<tripoint_rel_ms, std::list<const vehicle_part *>> vp_map;
-    int mount_min_y = 123;
-    int mount_max_y = -123;
+    int mount_min_y = std::numeric_limits<int>::max();
+    int mount_max_y = std::numeric_limits<int>::min();
     // Form a map of existing real parts
     // get_all_parts() gets all non-fake parts
     // The parts are already in installation order
@@ -1588,6 +1868,9 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "fuel", vp->ammo_current().str() );
                 json.end_object();
                 continue;
@@ -1595,6 +1878,9 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "ammo", 100 );
                 json.member( "ammo_types", vp->ammo_current().str() );
                 json.member( "ammo_qty" );
@@ -1609,12 +1895,21 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "tools" );
                 json.start_array();
                 for( const item &it : veh.get_tools( *vp ) ) {
                     json.write_as_string( it.typeId().str() );
                 }
                 json.end_array();
+                json.end_object();
+            } else if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                json.start_object();
+                json.member( "part" );
+                print_vp_with_variant( *vp );
+                json.member( "direction", units::to_degrees( vp->direction ) );
                 json.end_object();
             } else {
                 print_vp_with_variant( *vp );
@@ -1687,9 +1982,45 @@ void vehicles::finalize_prototypes()
         vehicle &blueprint = *proto.blueprint;
         blueprint.type = proto.id;
         blueprint.name = proto.name.translated();
+        blueprint.grid_scale = proto.grid_scale;
 
+        int front_axle = std::numeric_limits<int>::min();
+        int rear_axle = std::numeric_limits<int>::max();
+        int wheel_count = 0;
+        std::set<int> wheel_tracks;
+        for( const vehicle_prototype::part_def &pt : proto.parts ) {
+            if( pt.mount_level == 0 && pt.part.is_valid() && pt.part->has_flag( VPFLAG_WHEEL ) ) {
+                front_axle = std::max( front_axle, pt.pos.x() );
+                rear_axle = std::min( rear_axle, pt.pos.x() );
+                ++wheel_count;
+                wheel_tracks.insert( pt.pos.y() );
+            }
+        }
+        const double axle_middle = ( static_cast<double>( front_axle ) + rear_axle ) / 2.0;
         blueprint.suspend_refresh();
-        for( vehicle_prototype::part_def &pt : proto.parts ) {
+        for( vehicle_prototype::part_def &authored : proto.parts ) {
+            std::optional<vehicle_prototype::part_def> fitted;
+            if( wheel_count == 2 && wheel_tracks.size() == 1 && authored.part == vpart_id( "muffler" ) ) {
+                fitted = authored;
+                fitted->part = vpart_id( "muffler_motorcycle" );
+            }
+            if( ( !proto.front_tire.empty() || !proto.rear_tire.empty() ) &&
+                authored.part.is_valid() && authored.part->has_flag( VPFLAG_WHEEL ) ) {
+                fitted = authored;
+            }
+            vehicle_prototype::part_def &pt = fitted ? *fitted : authored;
+            if( pt.mount_level == 0 && pt.part.is_valid() && pt.part->has_flag( VPFLAG_WHEEL ) ) {
+                const std::string &fitment = pt.pos.x() > axle_middle ? proto.front_tire : proto.rear_tire;
+                if( !fitment.empty() ) {
+                    const vpart_id tire( fitment );
+                    if( !tire.is_valid() || !tire->has_flag( VPFLAG_WHEEL ) ) {
+                        debugmsg( "Vehicle prototype %s has invalid tire fitment %s", proto.id.str(), fitment );
+                    } else if( pt.part != tire ) {
+                        pt.part = tire;
+                        pt.variant.clear();
+                    }
+                }
+            }
             if( const vpart_migration *migration = vpart_migration::find_migration( pt.part ) ) {
                 debugmsg( "veh prototype '%s' needs fixing, part '%s' is migrated to '%s'",
                           proto.name, pt.part.str(), migration->part_id_new.str() );
@@ -1718,6 +2049,7 @@ void vehicles::finalize_prototypes()
             } else {
                 vehicle_part &vp = blueprint.part( part_idx );
                 const vpart_info &vpi = vp.info();
+                vp.direction = units::from_degrees( pt.direction );
 
                 // try variant, if variant invalid default to first one
                 cata_assert( !vpi.variants.empty() );
@@ -1801,6 +2133,12 @@ void vehicles::finalize_prototypes()
             }
         }
         blueprint.enable_refresh();
+        if( !proto.drive_layout.empty() ) {
+            blueprint.configure_driveline( here, proto.drive_layout, proto.engine_orientation,
+                                           proto.gear_selector );
+        }
+        blueprint.configure_exhaust( here );
+        blueprint.init_chassis_ballast( proto.target_curb_mass );
 
         for( vehicle_item_spawn &i : proto.item_spawns ) {
             if( cargo_spots.count( tripoint_rel_ms( i.pos, i.mount_level ) ) == 0 ) {

@@ -90,3 +90,34 @@ python tools/generate_north_america_transport.py /path/ne_10m_roads.zip /path/ne
 ```
 
 Both commands accept `--check`.
+
+
+## Rural ramp outlets and elevated crossings
+
+Ramp outlets search the dry ordinary-road network on their own side of the
+freeway, including city streets where enabled. The bounded search avoids
+wide highway cells and water and draws a continuous connector to the chosen
+road. Rural motorway interchanges also provide local access ramps where an
+ordinary-road connection can be found; the motorway-to-motorway links remain.
+
+Ordinary road links beneath an elevated freeway retain their ground-level
+terrain and connectivity. Narrow mapped roads keep a separate direction mask
+so diagonal freeway rasterization cannot erase shared ordinary-road arms.
+Generated city streets also retain their own direction mask. Both bridge support
+tiles and preserved ordinary-road tiles identify the raised deck above them when
+ground routes are collected.
+The raised deck stays on the level above. Ground
+map generation includes the placed ordinary-road arms, including arms that
+were added by specials rather than the atlas raster. These generation changes
+affect newly generated terrain; existing saved map tiles are not rewritten.
+
+At a local-road interchange, both ramp pairs connect through the crossing road.
+Searching for an additional same-side street can extend that road, but failure
+to find one does not remove half of an otherwise connected interchange.
+
+In atlas worlds, the Church Community's display name uses the state, province
+or territory of an available faction member. With no locatable member it uses
+`Regional Church Community`. The faction ID stays `gods_community`; ordinary
+worlds retain the original faction name. Dialogue uses the generic Church
+Community name rather than referring to New England everywhere. Region names
+come from atlas jurisdictions and cities, without generating remote maps.

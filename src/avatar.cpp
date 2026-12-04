@@ -341,9 +341,9 @@ void avatar::memorize_terrain( const tripoint_abs_ms &p, std::string_view id,
 }
 
 void avatar::memorize_decoration( const tripoint_abs_ms &p, std::string_view id,
-                                  int subtile, int rotation )
+                                  int subtile, int rotation, const std::vector<vehicle_part_sprite> &parts )
 {
-    player_map_memory->set_tile_decoration( p, id, subtile, rotation );
+    player_map_memory->set_tile_decoration( p, id, subtile, rotation, parts );
 }
 
 void avatar::memorize_symbol( const tripoint_abs_ms &p, char32_t symbol )

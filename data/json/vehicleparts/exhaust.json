@@ -1,0 +1,43 @@
+[
+  {
+    "id": "exhaust_pipe",
+    "type": "vehicle_part",
+    "name": { "str": "exhaust pipe" },
+    "description": "A flexible exhaust section joining adjacent chassis mounts.  Install a continuous run from each combustion engine to a muffler and tailpipe.  A broken or missing section leaks exhaust under the vehicle and bypasses the disconnected silencer.",
+    "item": "exhaust_pipe",
+    "looks_like": "muffler",
+    "location": "exhaust_pipe",
+    "categories": [ "other" ],
+    "color": "light_gray",
+    "broken_color": "dark_gray",
+    "durability": 80,
+    "sub_size": [ 6, 1 ],
+    "hardness": 18,
+    "flags": [ "EXHAUST_PIPE", "SELECTABLE_ORIENTATION" ],
+    "variants": [ { "symbols": "|", "symbols_broken": "#" } ],
+    "requirements": {
+      "install": { "skills": [ [ "mechanics", 1 ] ], "time": "10 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
+      "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "repair_welding_standard", 1 ] ] }
+    },
+    "breaks_into": [ { "item": "scrap", "count": [ 1, 3 ] } ]
+  },
+  {
+    "id": "exhaust_pipe_short",
+    "copy-from": "exhaust_pipe",
+    "type": "vehicle_part",
+    "name": { "str": "short exhaust pipe" },
+    "item": "exhaust_pipe_short",
+    "sub_size": [ 4, 1 ]
+  },
+  {
+    "id": "muffler_motorcycle",
+    "copy-from": "muffler",
+    "type": "vehicle_part",
+    "name": { "str": "motorcycle muffler" },
+    "description": "A compact silencer and tailpipe assembly.  It only suppresses engine noise when working pipes connect it to the engine.",
+    "item": "muffler_motorcycle",
+    "looks_like": "muffler",
+    "sub_size": [ 4, 1 ]
+  }
+]

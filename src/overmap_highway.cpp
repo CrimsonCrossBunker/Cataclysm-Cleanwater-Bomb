@@ -25,6 +25,7 @@
 #include "omdata.h"
 #include "options.h"
 #include "north_america.h"
+#include "north_america_ecology.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
@@ -1155,21 +1156,39 @@ void overmap::place_highway_supported_special( const overmap_special_id &special
 void overmap::place_highway_interchanges( std::vector<Highway_path> &highway_path )
 {
     const region_settings_highway &highway_settings = settings->get_settings_highway();
-    // slightly higher than it should realistically be for convenience's sake
-    const int HIGHWAY_INTERCHANGE_SPACING = OMAPX / 4;
+    // Place only 1-4 outer-city interchanges per city, strictly outside urban blocks.
+    const point_abs_omt origin = project_to<coords::omt>( pos() );
+    std::unordered_map<point, int> city_interchange_counts;
+    const int HIGHWAY_INTERCHANGE_SPACING = OMAPX / 2;
     const int HIGHWAY_INTERCHANGE_VARIANCE = HIGHWAY_INTERCHANGE_SPACING / 10;
     for( Highway_path &path : highway_path ) {
         int node_count = HIGHWAY_INTERCHANGE_SPACING + rng( -HIGHWAY_INTERCHANGE_VARIANCE,
             HIGHWAY_INTERCHANGE_VARIANCE );
         for( intrahighway_node &node : path ) {
             if( node.is_segment && node_count == 0 ) {
-                const overmap_special_id interchange = highway_settings.interchanges.pick();
                 const tripoint_om_omt &node_pos = node.path_node.pos;
-                const om_direction::type node_dir = node.get_effective_dir();
-                if( can_place_special( *interchange, node_pos, node_dir, false ) ) {
-                    place_special( *interchange, node_pos, node_dir, get_nearest_city( node_pos ), false, true );
-                    node.is_interchange = true;
-                    node_count = HIGHWAY_INTERCHANGE_SPACING;
+                const city &nearest = get_nearest_city( node_pos );
+                const int city_dist = nearest ? square_dist( node_pos.xy(), nearest.pos ) : INT_MAX;
+                const bool in_atlas_urban = north_america::active() &&
+                                            north_america::in_urban_footprint( origin + node_pos.xy().raw(), 3 );
+                const bool in_city_core = in_atlas_urban || ( nearest && city_dist <= nearest.size + 4 );
+                if( !in_city_core ) {
+                    const int max_exits = nearest && nearest.size >= 16 ? 4 :
+                                          nearest && nearest.size >= 8 ? 3 : 2;
+                    const point city_key = nearest ? nearest.pos.raw() : point::zero;
+                    int &city_exits = city_interchange_counts[city_key];
+                    if( !nearest || city_dist > nearest.size + 24 || city_exits < max_exits ) {
+                        const overmap_special_id interchange = highway_settings.interchanges.pick();
+                        const om_direction::type node_dir = node.get_effective_dir();
+                        if( can_place_special( *interchange, node_pos, node_dir, false ) ) {
+                            place_special( *interchange, node_pos, node_dir, nearest, false, true );
+                            node.is_interchange = true;
+                            if( nearest && city_dist <= nearest.size + 24 ) {
+                                ++city_exits;
+                            }
+                            node_count = HIGHWAY_INTERCHANGE_SPACING;
+                        }
+                    }
                 }
             }
             if( node_count > 0 ) {

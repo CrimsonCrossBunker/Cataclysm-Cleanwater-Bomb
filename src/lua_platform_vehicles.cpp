@@ -398,6 +398,14 @@ sol::table snapshot_motion(
         entry.safe_velocity( here );
     result["acceleration"] =
         entry.acceleration( here );
+    result["transmission_gear"] = entry.transmission_gear;
+    result["transmission_type"] = entry.transmission().type;
+    result["engine_load"] = entry.engine_load;
+    result["drive_layout"] = entry.drive_layout();
+    result["shaft_power_watts"] = units::to_watt( entry.total_power( here ) );
+    result["wheel_power_watts"] = units::to_watt( entry.wheel_power( here ) );
+    result["driveline_efficiency"] = entry.driveline_efficiency() *
+                                     ( entry.uses_road_transmission() ? entry.transmission().efficiency : 1.0 );
     result["moving"] = entry.is_moving();
     result["skidding"] = entry.skidding;
     result["facing"] = script_unit_value::from(
@@ -671,6 +679,7 @@ sol::table snapshot_live_part(
             coords::scale::map_square,
             position.raw() );
     result["variant"] = part.variant;
+    result["direction_degrees"] = units::to_degrees( part.direction );
     result["hp"] = part.hp();
     result["durability"] =
         definition.durability;
@@ -700,6 +709,63 @@ sol::table snapshot_live_part(
     features["seat"] = part.is_seat();
     features["wheel"] = part.is_wheel();
     result["features"] = std::move( features );
+    if( definition.wheel_info && definition.wheel_info->tire ) {
+        const vpslot_tire &spec = *definition.wheel_info->tire;
+        sol::table tire = lua.create_table();
+        tire["width_mm"] = spec.width_mm;
+        tire["aspect_ratio"] = spec.aspect_ratio;
+        tire["rim_diameter_in"] = spec.rim_diameter_in;
+        tire["type"] = spec.type;
+        tire["overall_diameter_m"] = spec.diameter_m();
+        tire["rolling_coefficient"] = spec.rolling_coefficient;
+        tire["dry_grip"] = spec.dry_grip;
+        tire["wet_grip"] = spec.wet_grip;
+        tire["offroad_grip"] = spec.offroad_grip;
+        tire["ice_grip"] = spec.ice_grip;
+        result["tire"] = std::move( tire );
+    }
+    if( definition.engine_info ) {
+        const vpslot_engine &spec = *definition.engine_info;
+        sol::table engine = lua.create_table();
+        engine["rated_shaft_power_watts"] = units::to_watt( definition.power );
+        engine["displacement_ml"] = spec.displacement_ml;
+        engine["rated_rpm"] = spec.rated_rpm;
+        engine["idle_rpm"] = spec.idle_rpm;
+        engine["redline_rpm"] = spec.redline_rpm;
+        engine["continuous_rpm"] = spec.continuous_rpm;
+        engine["peak_torque_nm"] = spec.peak_torque_nm;
+        engine["peak_torque_rpm"] = spec.peak_torque_rpm;
+        engine["rpm"] = entry.engine_rpm( part );
+        if( spec.typical_acceleration ) {
+            const engine_acceleration_reference &ref = *spec.typical_acceleration;
+            sol::table reference = lua.create_table();
+            reference["mass_kg"] = ref.mass_kg;
+            reference["zero_to_100_kmh_seconds"] = ref.zero_to_100_kmh_seconds;
+            reference["vehicle"] = ref.vehicle;
+            reference["transmission"] = ref.transmission;
+            reference["source"] = ref.source;
+            engine["typical_acceleration"] = std::move( reference );
+        }
+        result["engine"] = std::move( engine );
+    }
+    if( definition.transmission_info ) {
+        const vpslot_transmission &box = *definition.transmission_info;
+        sol::table gearbox = lua.create_table();
+        gearbox["type"] = box.type;
+        sol::table ratios = lua.create_table();
+        for( size_t i = 0; i < box.ratios.size(); ++i ) {
+            ratios[i + 1] = box.ratios[i];
+        }
+        gearbox["ratios"] = std::move( ratios );
+        gearbox["final_drive"] = box.final_drive;
+        gearbox["reverse_ratio"] = box.reverse_ratio;
+        gearbox["efficiency"] = box.efficiency;
+        gearbox["shift_seconds"] = box.shift_seconds;
+        gearbox["cvt_min_ratio"] = box.cvt_min_ratio;
+        gearbox["cvt_max_ratio"] = box.cvt_max_ratio;
+        result["transmission"] = std::move( gearbox );
+    }
+
     const itype_id ammo = part.ammo_current();
     if( ammo.is_null() ) {
         result["ammo"] = sol::nil;

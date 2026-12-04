@@ -1185,14 +1185,14 @@ void game::draw_line( const tripoint_bub_ms &/*p*/, const std::vector<tripoint_b
 #endif
 
 #if defined(TILES)
-void game::draw_cursor( const tripoint_bub_ms &p ) const
+void game::draw_cursor( const tripoint_bub_ms &p, const std::optional<point> subtile ) const
 {
     const tripoint_rel_ms rp = relative_view_pos( *this, p );
     mvwputch_inv( w_terrain, rp.xy().raw(), c_light_green, 'X' );
-    tilecontext->init_draw_cursor( p );
+    tilecontext->init_draw_cursor( p, subtile );
 }
 #else
-void game::draw_cursor( const tripoint_bub_ms &p ) const
+void game::draw_cursor( const tripoint_bub_ms &p, const std::optional<point> ) const
 {
     const tripoint_rel_ms rp = relative_view_pos( *this, p );
     mvwputch_inv( w_terrain, rp.xy().raw(), c_light_green, 'X' );

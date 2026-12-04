@@ -231,6 +231,8 @@ enum action_id : int {
     ACTION_VEHICLE_TURNING_ASSIST,
     /** Toggle the driving trajectory and next-turn position estimate. */
     ACTION_VEHICLE_GUIDANCE,
+    ACTION_VEHICLE_SHIFT_DOWN,
+    ACTION_VEHICLE_SHIFT_UP,
     /** Turn auto travel mode on/off */
     ACTION_TOGGLE_AUTO_TRAVEL_MODE,
     /** Turn safemode on/off, while leaving autosafemode intact */

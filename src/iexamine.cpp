@@ -1990,6 +1990,43 @@ void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 /**
  * Checks whether PC has a crowbar then calls iuse.crowbar.
  */
+static void pry_locked_vehicle_part( Character &you, item &best_prying, const tripoint_bub_ms &examp,
+                                     vehicle &veh, int locked_part )
+{
+    if( locked_part < 0 || locked_part >= veh.part_count() ) {
+        return;
+    }
+    vehicle_part &vp = veh.part( locked_part );
+    const std::string part_name = vp.name();
+    const std::string &pid = vp.info().id.str();
+    const int pry_req = ( pid.rfind( "hd", 0 ) == 0 || pid.rfind( "xl", 0 ) == 0 ) ? 3 : 2;
+    const int pry_has = best_prying.get_quality( qual_PRY );
+    if( pry_has < pry_req ) {
+        you.add_msg_if_player( m_info,
+                               _( "You can't get sufficient leverage to pry open the %1$s with your %2$s." ),
+                               part_name, best_prying.tname() );
+        you.mod_moves( -50 );
+        return;
+    }
+    if( !veh.handle_potential_theft( you ) ) {
+        return;
+    }
+    map &here = get_map();
+    you.add_msg_if_player( m_bad, _( "You violently pry open the %1$s using your %2$s!" ),
+                           part_name, best_prying.tname() );
+    if( veh.has_security_working( here ) ) {
+        veh.is_alarm_on = true;
+    }
+    sounds::sound( examp, 20, sounds::sound_t::combat, _( "CRACK-SCRAPE!" ) );
+    const int dmg = rng( 35, 85 );
+    veh.damage_direct( here, vp, dmg, damage_type_id( "bash" ) );
+    if( locked_part < veh.part_count() && !vp.removed && !vp.is_broken() ) {
+        vp.locked = false;
+        veh.open( here, locked_part );
+    }
+    you.mod_moves( -to_moves<int>( 10_seconds ) );
+}
+
 void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
@@ -1997,14 +2034,87 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     item &best_lockpick = you.best_item_with_quality( qual_LOCKPICK );
     optional_vpart_position veh = here.veh_at( examp );
     int locked_part = -1;
+    int pickable_part = -1;
 
     // Check if the locked thing is a lockable door part.
     if( veh ) {
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                     &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
-        if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
-                              veh->vehicle().index_of_part( parts_at_target.front() ) );
+        for( vehicle_part *vp_cand : parts_at_target ) {
+            if( !vp_cand->open && vp_cand->locked ) {
+                const int idx = veh->vehicle().index_of_part( vp_cand );
+                if( locked_part < 0 ) {
+                    locked_part = idx;
+                }
+                const int unlock_idx = veh->vehicle().next_part_to_unlock( idx );
+                if( unlock_idx >= 0 && pickable_part < 0 ) {
+                    pickable_part = unlock_idx;
+                }
+            }
+        }
+        if( locked_part >= 0 ) {
+            vehicle &v = veh->vehicle();
+            if( v.try_unlock_with_key( you, &examp ) ) {
+                return;
+            }
+            const bool is_elock = v.has_locked_electronic_part_at( here, examp );
+            const std::string target_name = v.part( locked_part ).name();
+            const bool has_prying = !best_prying.is_null();
+            const bool can_pick = !is_elock && pickable_part >= 0 &&
+                                  ( !best_lockpick.is_null() || you.has_bionic( bio_lockpick ) );
+            item &best_hack = you.best_item_with_quality( qual_HACK );
+            const bool can_hack_veh = is_elock && !you.has_trait( trait_ILLITERATE ) &&
+                                      !best_hack.is_null() &&
+                                      item_location{ you, &best_hack }->ammo_sufficient( &you );
+
+            enum veh_act {
+                veh_hack = 0,
+                veh_pick = 1,
+                veh_pry = 2,
+                veh_none = 3
+            };
+            int vaction = veh_none;
+            std::vector<std::pair<int, std::string>> opts;
+            if( can_hack_veh ) {
+                opts.emplace_back( veh_hack, _( "Hack the electronic lock" ) );
+            }
+            if( can_pick ) {
+                opts.emplace_back( veh_pick, _( "Pick the lock" ) );
+            }
+            if( has_prying ) {
+                opts.emplace_back( veh_pry, _( "Pry open (destructive)" ) );
+            }
+            if( opts.size() > 1 ) {
+                uilist amenu;
+                amenu.text = string_format( _( "What to do with the %s?" ), target_name );
+                for( const auto &opt : opts ) {
+                    const int hotkey = opt.first == veh_hack ? 'h' : opt.first == veh_pick ? 'l' : 'p';
+                    amenu.addentry( opt.first, true, hotkey, opt.second );
+                }
+                amenu.query();
+                if( amenu.ret < 0 || amenu.ret >= veh_none ) {
+                    return;
+                }
+                vaction = amenu.ret;
+            } else if( opts.size() == 1 ) {
+                vaction = opts.front().first;
+            }
+
+            if( vaction == veh_hack ) {
+                try_start_hacking( you, examp );
+            } else if( vaction == veh_pick ) {
+                locked_object_pickable( you, examp );
+            } else if( vaction == veh_pry ) {
+                pry_locked_vehicle_part( you, best_prying, examp, v, locked_part );
+            } else if( is_elock ) {
+                add_msg( m_info,
+                         _( "The %s is electronically locked.  You need its paired car key fob, an electrohack, or a heavy prying tool…" ),
+                         target_name );
+            } else {
+                add_msg( m_info, _( "The %s is locked.  You could pry it open with the right tool…" ),
+                         target_name );
+            }
+            return;
         }
     }
 
@@ -2075,9 +2185,23 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
     if( veh ) {
         const std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
                     &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
-        if( !parts_at_target.empty() ) {
-            locked_part = veh->vehicle().next_part_to_unlock(
-                              veh->vehicle().index_of_part( parts_at_target.front() ) );
+        const vehicle_part *locked_vp = nullptr;
+        for( vehicle_part *vp_cand : parts_at_target ) {
+            if( !vp_cand->open && vp_cand->locked ) {
+                locked_vp = vp_cand;
+                const int unlock_idx = veh->vehicle().next_part_to_unlock(
+                                           veh->vehicle().index_of_part( vp_cand ) );
+                if( unlock_idx >= 0 ) {
+                    locked_part = unlock_idx;
+                    break;
+                }
+            }
+        }
+        if( locked_part < 0 && locked_vp != nullptr &&
+            veh->vehicle().has_locked_electronic_part_at( here, examp ) ) {
+            add_msg( m_info, _( "The %s has an electronic lock and cannot be mechanically picked." ),
+                     locked_vp->name() );
+            return;
         }
     }
 
@@ -2827,7 +2951,7 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
  * @ref islot_seed::byproducts) are included.
  */
 std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_count,
-        const int seed_count, const bool byproducts )
+        const int seed_count, const bool byproducts, const itype_id &fruit )
 {
     std::list<item> result;
     if( !type.seed ) {
@@ -2849,7 +2973,7 @@ std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_
         add( seed_type, seed_count );
     }
 
-    add( seed_data.fruit_id, plant_count );
+    add( fruit.is_null() ? seed_data.fruit_id : fruit, plant_count );
 
     if( byproducts ) {
         for( const itype_id &b : seed_data.byproducts ) {
@@ -2866,6 +2990,30 @@ bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &pos
 {
     return !cata_mp::is_client_mode() && !who.is_dead_state() && here.inbounds( position ) &&
            position.z() == who.pos_bub().z() && rl_dist( who.pos_bub(), position ) <= 1;
+}
+
+bool clear_crop_and_release_relay( map &here, const tripoint_bub_ms &p, const furn_str_id &base )
+{
+    item *relay = relay_crop_at( here, p );
+    if( !relay ) {
+        here.i_clear( p );
+        here.furn_set( p, base );
+        return false;
+    }
+    const item *previous = iexamine::get_seed_at( here, p );
+    const double moisture = previous ? previous->get_var( "crop_soil_moisture_mm", 0.0 ) : 0.0;
+    map_stack items = here.i_at( p );
+    for( auto iter = items.begin(); iter != items.end(); ) {
+        if( &*iter == relay ) {
+            ++iter;
+        } else {
+            iter = here.i_rem( p, iter );
+        }
+    }
+    static const furn_str_id seed_furniture( "f_plant_seed" );
+    here.furn_set( p, seed_furniture );
+    release_relay_crop( here, p, *relay, moisture );
+    return true;
 }
 } // namespace
 
@@ -2890,13 +3038,13 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const furn_str_id base = here.furn( examp )->plant->base;
-    here.i_clear( examp );
-    here.furn_set( examp, base );
+    const bool relayed = clear_crop_and_release_relay( here, examp, base );
     player_activity act( ACT_HARVEST, to_moves<int>( 60_seconds ) );
     act.set_execution( activity_execution::authoritative );
     you.assign_activity( act );
     if( lifetime && context ) {
-        you.add_msg_if_player( m_neutral,
+        you.add_msg_if_player( m_neutral, relayed ?
+                               _( "You clear the dead wheat and leave the corn growing." ) :
                                _( "You pull up what's left of the planted crop and trample the rest." ) );
     }
 }
@@ -2923,10 +3071,12 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
     }
 }
 
-void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool from_activity )
+void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool from_activity,
+                              bool edamame )
 {
     map &here = get_map();
-    if( !reachable_crop( you, here, examp ) || !here.furn( examp )->plant ) {
+    if( !reachable_crop( you, here, examp ) || !here.furn( examp )->plant ||
+        ( edamame && !can_harvest_edamame( here, examp ) ) ) {
         return;
     }
     item *seed = get_seed_at( here, examp );
@@ -2991,18 +3141,19 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     const auto &fp = here.furn( examp )->plant;
     plant_count *= fp->harvest_multiplier * ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
+    plant_count = crop_harvest_count( seed_snapshot, plant_count );
     const int seed_count = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
     const int stage_idx = get_plant_current_stage_idx_from_effective( here, examp );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
     const furn_str_id base = fp->base;
-    here.i_clear( examp );
-    here.furn_set( examp, base );
+    const bool relayed = clear_crop_and_release_relay( here, examp, base );
 
     // Materialize the entire native yield before any callback. A callback that
     // removes the farmer or changes their activity cannot lose the remaining yield.
     std::vector<item_location> products;
-    for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true ) ) {
+    const itype_id fruit = edamame ? itype_id( "raw_edamame" ) : itype_id::NULL_ID();
+    for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true, fruit ) ) {
         if( from_activity ) {
             activity_handlers::mark_activity_item( value, you );
         }
@@ -3022,6 +3173,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }
     const std::uint64_t generation = you.activity.identity_generation();
     you.add_msg_if_player( m_neutral, _( "You harvest the plant." ) );
+    if( relayed ) {
+        you.add_msg_if_player( _( "The relay-planted corn can now grow in full sun." ) );
+    }
     get_event_bus().send<event_type::character_harvests_plant>(
         you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
     if( !lifetime || !context ) {
@@ -3129,10 +3283,12 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     }
     const std::string pname = seed->get_plant_name();
     const bool can_harvest = is_plant_harvestable( here, examp );
+    const bool can_pick_green = can_harvest_edamame( here, examp );
     const bool can_fertilize = !is_plant_mature( here, examp ) &&
                                !is_plant_harvestable( here, examp ) &&
                                !is_plant_overgrown( here, examp ) && !is_plant_fertilized( *seed );
     const bool can_water = get_plant_max_water( here.furn( examp ).obj() ) > 0;
+    const bool can_relay = can_relay_plant_corn( here, examp );
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
                              farming_action::harvest );
     uilist menu;
@@ -3140,11 +3296,17 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     if( can_harvest ) {
         menu.addentry( 0, true, 'h', _( "Harvest" ) );
     }
+    if( can_pick_green ) {
+        menu.addentry( 5, true, 'e', _( "Harvest green edamame (ends this crop)" ) );
+    }
     if( can_fertilize ) {
         menu.addentry( 1, true, 'f', _( "Fertilize" ) );
     }
     if( can_water ) {
         menu.addentry( 2, true, 'w', _( "Pour water" ) );
+    }
+    if( can_relay ) {
+        menu.addentry( 4, true, 'c', _( "Relay-plant corn between the wheat" ) );
     }
     menu.addentry( 3, true, 'q', _( "Cancel" ) );
     menu.query();
@@ -3153,6 +3315,9 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     }
     if( menu.ret == 0 && can_harvest ) {
         choice.action = farming_action::harvest;
+    } else if( menu.ret == 5 && can_pick_green ) {
+        choice.action = farming_action::harvest;
+        choice.material = itype_id( "raw_edamame" );
     } else if( menu.ret == 1 && can_fertilize ) {
         choice.action = farming_action::fertilize;
         choice.material = choose_fertilizer( you, pname, true );
@@ -3161,6 +3326,8 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
         }
     } else if( menu.ret == 2 && can_water ) {
         choice.action = farming_action::water;
+    } else if( menu.ret == 4 && can_relay ) {
+        choice.action = farming_action::relay_plant_corn;
     } else {
         return;
     }
@@ -3206,7 +3373,7 @@ item *iexamine::get_seed_at( map &here, const tripoint_bub_ms &p )
 {
     map_stack items = here.i_at( p );
     for( item &it : items ) {
-        if( it.is_seed() ) {
+        if( is_primary_crop_seed( it ) ) {
             return &it;
         }
     }
@@ -3465,14 +3632,24 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
             }
             desc += '\n' + string_format( _( "Growing degree days: %.1f / %.1f" ),
                                           seed->get_var( "crop_degree_days", 0.0 ), seed->type->seed->climate->degree_days );
+            if( seed->type->seed->climate->vernalization_days > 0 ) {
+                desc += '\n' + string_format( _( "Cold exposure: %.1f / %d days" ),
+                                              seed->get_var( "crop_vernalization_days", 0.0 ),
+                                              seed->type->seed->climate->vernalization_days );
+            }
             desc += '\n' + string_format( _( "Recorded rain: %.1f mm" ),
                                           seed->get_var( "crop_sampled_rain_mm", 0.0 ) );
+            if( relay_crop_at( here, p ) ) {
+                desc += _( "\nCorn has been relay-planted under the wheat." );
+            }
             if( status.soil_moisture_mm + status.irrigation_mm < status.daily_need_mm ) {
                 desc += _( "\n<color_yellow>Water supply is below one day's demand.</color>" );
             } else {
                 desc += _( "\n<color_green>Water supply covers one day's demand.</color>" );
             }
-            if( status.temperature_limited ) {
+            if( status.dormant ) {
+                desc += _( "\n<color_yellow>The crop is dormant in the cold.</color>" );
+            } else if( status.temperature_limited ) {
                 desc += _( "\n<color_yellow>Temperature limits growth.</color>" );
             }
             desc += is_plant_fertilized( *seed ) ? _( "\n<color_green>Fertilized.</color>" ) :
@@ -3600,6 +3777,28 @@ int iexamine::get_plant_current_stage_idx_from_effective( map &here, const tripo
     const time_duration effective_time = get_plant_effective_growth_time( *seed,
                                          furn.plant->growth_multiplier );
     return get_plant_stage_idx_from_effective_time( *seed->type->seed, effective_time );
+}
+
+bool iexamine::can_harvest_edamame( map &here, const tripoint_bub_ms &p )
+{
+    const item *seed = get_seed_at( here, p );
+    if( !seed || !seed->type->seed || !here.furn( p )->plant ||
+        ( seed->typeId() != itype_id( "soybean_seed" ) && seed->typeId() != itype_id( "soybean" ) &&
+          seed->typeId() != itype_id( "dry_soybean" ) ) ) {
+        return false;
+    }
+    const islot_seed &slot = *seed->type->seed;
+    const int mature = slot.get_mature_stage_idx();
+    const int harvest = slot.get_harvest_stage_idx();
+    if( mature <= 0 || harvest <= mature ) {
+        return false;
+    }
+    const auto &thresholds = slot.get_cumulative_stage_thresholds();
+    const time_duration start = thresholds[mature - 1];
+    const time_duration end = thresholds[harvest - 1];
+    const time_duration effective = get_plant_effective_growth_time( *seed,
+                                    here.furn( p )->plant->growth_multiplier );
+    return effective >= start + ( end - start ) * 0.75 && effective < end;
 }
 
 bool iexamine::is_plant_harvestable( map &here, const tripoint_bub_ms &p )
