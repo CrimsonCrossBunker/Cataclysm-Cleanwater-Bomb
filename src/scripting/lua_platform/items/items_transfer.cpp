@@ -247,7 +247,8 @@ std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
 sol::table build_transfer_result_table(
     sol::state_view state, const std::int64_t quantity, const bool full_transfer,
     const game_handle &new_handle, const item_holder_descriptor &source_descriptor,
-    const item_holder_descriptor &actual_destination, const item &inserted_entry )
+    const item_holder_descriptor &actual_destination, const item &inserted_entry,
+    const ccb::sim::WorldRuntime *world )
 {
     sol::table value = state.create_table();
     value["accepted"] = true;
@@ -258,7 +259,7 @@ sol::table build_transfer_result_table(
     value["handle"] = new_handle;
     value["source_holder"] = item_holder_to_lua( state, source_descriptor );
     value["holder"] = item_holder_to_lua( state, actual_destination );
-    value["item"] = snapshot_item( state, inserted_entry, 16 );
+    value["item"] = snapshot_item( state, inserted_entry, 16, world );
     return value;
 }
 
@@ -485,7 +486,8 @@ sol::table transfer_item(
     }
     sol::table value = build_transfer_result_table(
                            state, quantity, full_transfer, new_handle,
-                           source.descriptor, actual_destination, *inserted.value );
+                           source.descriptor, actual_destination, *inserted.value,
+                           runtime_generation.world_runtime() );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }

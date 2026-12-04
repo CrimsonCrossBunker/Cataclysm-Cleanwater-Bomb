@@ -143,7 +143,8 @@ std::vector<candidate_class> build_candidate_classes(
 std::vector<size_t> classes_for_request( const std::vector<candidate_class> &classes,
         size_t request_index );
 uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
-                           const std::vector<provider_candidate> &available, Character *who );
+                           const std::vector<provider_candidate> &available, Character *who,
+                           map &here );
 selection_result assign_from( selection_context &ctx, size_t depth, int remaining,
                               search_state &state );
 

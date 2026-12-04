@@ -222,7 +222,7 @@ bool place_trap_actor::is_allowed( Character &p, const tripoint_bub_ms &pos,
         } else {
             //~ %s - trap name
             p.add_msg_if_player( m_bad, _( "You trigger a %s!" ), existing_trap.name() );
-            existing_trap.trigger( pos, p );
+            existing_trap.trigger( here, pos, p );
         }
         return false;
     }

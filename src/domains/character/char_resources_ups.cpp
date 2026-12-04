@@ -522,23 +522,23 @@ void ccb::domains::character::echo_pulse( Character &char_self )
     // Sound travels farther underwater
     if( char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() ) {
         pulse_range = 16;
-        sounds::sound( char_self.pos_bub(), 5, sounds::sound_t::movement, _( "boop." ), true,
+        sounds::sound( here.world(), char_self.pos_bub(), 5, sounds::sound_t::movement, _( "boop." ), true,
                        "none", "none" );
     } else if( !char_self.has_effect( effect_subaquatic_sonar ) && char_self.is_underwater() ) {
         char_self.add_msg_if_player( m_warning, _( "You can't echolocate underwater!" ) );
         return;
     } else {
-        sounds::sound( char_self.pos_bub(), 5, sounds::sound_t::movement, _( "chirp." ), true,
-                       "none", "none" );
+        sounds::sound( here.world(), char_self.pos_bub(), 5, sounds::sound_t::movement, _( "chirp." ),
+                       true, "none", "none" );
     }
     for( tripoint_bub_ms origin : points_in_radius( char_self.pos_bub(), pulse_range ) ) {
         if( here.move_cost( origin ) == 0 && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
-            sounds::sound( origin, 5, sounds::sound_t::sensory, _( "clack." ), true,
+            sounds::sound( here.world(), origin, 5, sounds::sound_t::sensory, _( "clack." ), true,
                            "none", "none" );
             // This only counts obstacles which can be moved through, so the echo is pretty quiet.
         } else if( ccb::internal::character_split::is_obstacle( here, origin ) &&
                    here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
-            sounds::sound( origin, 1, sounds::sound_t::sensory, _( "click." ), true,
+            sounds::sound( here.world(), origin, 1, sounds::sound_t::sensory, _( "click." ), true,
                            "none", "none" );
         }
         const trap &tr = here.tr_at( origin );
@@ -650,8 +650,8 @@ void ccb::domains::character::echo_pulse( Character &char_self )
                 critter->has_flag( json_flag_CANNOT_MOVE ) ) {
                 echo_string = _( "click." );
             }
-            sounds::sound( origin, echo_volume, sounds::sound_t::sensory, _( echo_string ), false,
-                           "none", "none" );
+            sounds::sound( here.world(), origin, echo_volume, sounds::sound_t::sensory,
+                           _( echo_string ), false, "none", "none" );
         }
     }
 }

@@ -305,7 +305,10 @@ bool validate_disassembly_preparation( Character &who, const disassembly_selecti
 bool start_owned_disassembly( Character &who, const std::vector<disassembly_selection> &selected,
                               bool recursive )
 {
-    if( cata_mp::is_client_mode() || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    const bool client_mode = wr != nullptr && wr->multiplayer_session() != nullptr &&
+                             cata_mp::is_client_mode( *wr->multiplayer_session() );
+    if( client_mode || who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
     }

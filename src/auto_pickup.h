@@ -21,6 +21,14 @@ class item_location;
 class options_manager;
 struct itype;
 
+namespace ccb
+{
+namespace sim
+{
+class WorldRuntime;
+} // namespace sim
+} // namespace ccb
+
 namespace auto_pickup
 {
 std::list<std::pair<item_location, int>> select_items(
@@ -121,8 +129,8 @@ class base_settings
 class player_settings : public base_settings
 {
     private:
-        void load( bool bCharacter );
-        bool save( bool bCharacter );
+        void load( const ccb::sim::WorldRuntime *world, bool bCharacter );
+        bool save( const ccb::sim::WorldRuntime *world, bool bCharacter );
 
         rule_list global_rules;
         rule_list character_rules;
@@ -141,9 +149,11 @@ class player_settings : public base_settings
         void clear_character_rules();
 
         void show();
-        bool save_character();
+        bool save_character( const ccb::sim::WorldRuntime *world );
+        bool save_character(); // WAVE2-CROSS-SHARD
         bool save_global();
-        void load_character();
+        void load_character( const ccb::sim::WorldRuntime *world );
+        void load_character(); // WAVE2-CROSS-SHARD
         void load_global();
 
         bool empty() const;

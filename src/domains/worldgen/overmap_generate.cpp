@@ -62,7 +62,7 @@ void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
         }
     }
 
-    const bool atlas = north_america::active();
+    const bool atlas = north_america::active( world() );
     std::vector<north_america::terrain> atlas_water;
     if( atlas && !place_north_american_water( atlas_water ) ) {
         return;

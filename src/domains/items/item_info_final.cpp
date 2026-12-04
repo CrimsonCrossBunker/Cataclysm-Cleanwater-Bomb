@@ -348,13 +348,6 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
 } // namespace
 
 void ccb::domains::items::final_info( const item &item_self, std::vector<iteminfo> &info,
-                                      const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::final_info( item_self, info, parts, batch, debug,
-                                     g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-void ccb::domains::items::final_info( const item &item_self, std::vector<iteminfo> &info,
                                       const iteminfo_query *parts, int batch, bool /* debug */,
                                       const ccb::sim::WorldRuntime *world )
 {

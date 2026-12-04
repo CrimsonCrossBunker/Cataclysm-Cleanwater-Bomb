@@ -7,7 +7,6 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "clzones.h"
 #include "messages.h"
 
@@ -704,7 +703,7 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
         candidates = choose_vehicle_part_batch_sources_prompt(
                          here.world(), sources, mounts.size() );
     } else if( const std::optional<vehicle_part_install_candidate> candidate =
-                   choose_vehicle_part_source_prompt( sources, install_time ) ) {
+                   choose_vehicle_part_source_prompt( here.world(), sources, install_time ) ) {
         candidates.push_back( *candidate );
     }
     if( candidates.empty() ) {
@@ -740,7 +739,8 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
         return;
     }
     const int total_cost = static_cast<int>( sum_cost );
-    const std::optional<std::string> variant = choose_vehicle_part_variant_prompt( part );
+    const std::optional<std::string> variant =
+        choose_vehicle_part_variant_prompt( here.world(), part );
     if( !variant ) {
         return;
     }

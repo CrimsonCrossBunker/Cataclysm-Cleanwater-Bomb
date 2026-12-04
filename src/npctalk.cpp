@@ -8,12 +8,12 @@ using namespace ccb::internal::dialogue_split;
 
 namespace
 {
-map &target_map( const Character &who )
+map &target_map( ccb::sim::WorldRuntime *const wr, const Character &who )
 {
-    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-           ? who.world()->current_map()
-           // WAVE2-CROSS-SHARD
-           : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const map_wr =
+        ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+        ? who.world() : wr;
+    return map_wr->current_map();
 }
 
 void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::string &/*source*/,
@@ -27,11 +27,8 @@ std::optional<int> query_indexed_option( ccb::sim::WorldRuntime *const wr,
         const std::string &prompt, std::vector<ccb::protocol::ChoiceOption> options,
         const bool allow_cancel = true )
 {
-    ccb::sim::WorldRuntime *const world_rt = wr != nullptr ? wr :
-        // WAVE2-CROSS-SHARD
-        ( g != nullptr ? &g->runtime() : nullptr );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            world_rt,
+            wr,
             ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ),
                 allow_cancel ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
@@ -40,12 +37,19 @@ std::optional<int> query_indexed_option( ccb::sim::WorldRuntime *const wr,
     return *ans->selected_index;
 }
 
-std::vector<item_location> collect_map_item_candidates( const Character &guy,
+std::vector<item_location> collect_map_item_candidates( ccb::sim::WorldRuntime *const wr,
+        const Character &guy,
         const tripoint_bub_ms &center,
         const int min_radius, const int max_radius, const bool accessible,
         const item_location_filter &filter )
 {
-    map &here = target_map( guy );
+    ccb::sim::WorldRuntime *const map_wr =
+        ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr )
+        ? guy.world() : wr;
+    if( map_wr == nullptr || map_wr->active_map_context() == nullptr ) {
+        return {};
+    }
+    map &here = map_wr->current_map();
     std::vector<item_location> out;
     for( const tripoint_bub_ms &pos : here.points_in_radius( center, max_radius ) ) {
         if( rl_dist( center, pos ) < min_radius ) {
@@ -126,14 +130,6 @@ static int creature_select_menu( ccb::sim::WorldRuntime *const wr,
         return -1;
     }
     return *idx;
-}
-
-std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
-                                   const std::string &prompt, const std::vector<bool> &enabled )
-{
-    // WAVE2-CROSS-SHARD
-    return ccb::internal::dialogue_split::npcs_select_menu(
-               g != nullptr ? &g->runtime() : nullptr, names, prompt, enabled );
 }
 
 static std::string training_select_menu( const Character &c, const std::string &prompt )
@@ -396,22 +392,15 @@ int prompt_pick_bodypart( ccb::sim::WorldRuntime *const world, const std::string
     return *idx;
 }
 
-// WAVE2-CROSS-SHARD
-int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
-                          bool allow_cancel )
-{
-    return prompt_pick_bodypart( g != nullptr ? &g->runtime() : nullptr, title, final_bp, allow_cancel );
-}
-
 std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *const wr, bool is_avatar,
         const std::string &type, tripoint_bub_ms center, const std::string &message, int range,
         bool /*z_level*/ )
 {
-    if( !is_avatar || wr == nullptr ) {
+    if( !is_avatar || wr == nullptr || wr->active_map_context() == nullptr ) {
         return std::nullopt;
     }
     const Character &avatar_char = wr->u();
-    map &here = target_map( avatar_char );
+    map &here = target_map( wr, avatar_char );
     if( type == "anywhere" ) {
         const tripoint_abs_ms abs_center = here.get_abs( center );
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
@@ -446,14 +435,6 @@ std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *const 
     return std::nullopt;
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
-        tripoint_bub_ms center, const std::string &message, int range, bool z_level )
-{
-    return prompt_query_tile( g != nullptr ? &g->runtime() : nullptr, is_avatar, type, center,
-                              message, range, z_level );
-}
-
 std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *const wr, bool is_avatar,
         const std::string &message, const tripoint_abs_omt &target_pos, int /*distance*/ )
 {
@@ -473,14 +454,6 @@ std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *const 
     return std::nullopt;
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
-        const tripoint_abs_omt &target_pos, int distance )
-{
-    return prompt_query_omt( g != nullptr ? &g->runtime() : nullptr, is_avatar, message, target_pos,
-                             distance );
-}
-
 std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *const wr,
         const string_var_input_params &params )
 {
@@ -493,19 +466,15 @@ std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *const 
     return ans->text_value;
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<std::string> prompt_set_string_var( const string_var_input_params &params )
-{
-    return prompt_set_string_var( g != nullptr ? &g->runtime() : nullptr, params );
-}
-
-item_location prompt_inv_pick_map_item( Character &guy, const std::string &title,
+item_location prompt_inv_pick_map_item( ccb::sim::WorldRuntime *const world,
+                                        Character &guy, const std::string &title,
                                         const tripoint_bub_ms &center, int min_radius,
                                         int max_radius, bool accessible,
                                         const item_location_filter &filter )
 {
+    ccb::sim::WorldRuntime *const wr = guy.world() != nullptr ? guy.world() : world;
     std::vector<item_location> candidates =
-        collect_map_item_candidates( guy, center, min_radius, max_radius, accessible, filter );
+        collect_map_item_candidates( wr, guy, center, min_radius, max_radius, accessible, filter );
     if( candidates.empty() ) {
         return item_location{};
     }
@@ -515,7 +484,7 @@ item_location prompt_inv_pick_map_item( Character &guy, const std::string &title
         options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
     }
     const std::optional<int> idx = query_indexed_option(
-                                       guy.world(), "npctalk::pick_map_item", "pick_map_item", title,
+                                       wr, "npctalk::pick_map_item", "pick_map_item", title,
                                        std::move( options ) );
     if( !idx || static_cast<std::size_t>( *idx ) >= candidates.size() ) {
         return item_location{};
@@ -523,14 +492,16 @@ item_location prompt_inv_pick_map_item( Character &guy, const std::string &title
     return candidates[*idx];
 }
 
-drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string &title,
+drop_locations prompt_inv_multipick_map_items( ccb::sim::WorldRuntime *const world,
+        Character &guy, const std::string &title,
         const tripoint_bub_ms &center, int min_radius,
         int max_radius, bool accessible,
         const item_location_filter &filter )
 {
     drop_locations selected;
+    ccb::sim::WorldRuntime *const wr = guy.world() != nullptr ? guy.world() : world;
     std::vector<item_location> candidates =
-        collect_map_item_candidates( guy, center, min_radius, max_radius, accessible, filter );
+        collect_map_item_candidates( wr, guy, center, min_radius, max_radius, accessible, filter );
     if( candidates.empty() ) {
         return selected;
     }
@@ -539,9 +510,6 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
     for( std::size_t i = 0; i < candidates.size(); ++i ) {
         options.push_back( { std::to_string( i ), candidates[i]->tname(), true } );
     }
-    ccb::sim::WorldRuntime *const wr = guy.world() != nullptr ? guy.world() :
-                                       // WAVE2-CROSS-SHARD
-                                       ( g != nullptr ? &g->runtime() : nullptr );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
             wr,
             ccb::protocol::ChoiceSpec::select_many(

@@ -340,7 +340,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
                                target_name, best_prying.tname() );
         if( you.world() != nullptr && &you == &you.world()->player() &&
             cata_mp::client_examine_pry(
-                item_location( you, &best_prying ), here.get_abs( examp ) ) ) {
+                *you.world(), item_location( you, &best_prying ), here.get_abs( examp ) ) ) {
             return;
         }
         iuse::crowbar( &you, &best_prying, examp );
@@ -430,7 +430,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
             std::string method = "PICK_LOCK";
             if( you.world() != nullptr && &you == &you.world()->player() &&
                 cata_mp::client_activate_item(
-                    item_location( you, it ), method, here.get_abs( examp ) ) ) {
+                    *you.world(), item_location( you, it ), method, here.get_abs( examp ) ) ) {
                 return;
             }
             iuse_fn->call( &you, *it, examp );
@@ -473,9 +473,12 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                                                      temp_camp->camp_name() );
                 if( ccb::sim::prompts::confirm_iexamine_yn(
                         "iexamine::bulletin_board_claim", claim_prompt ) ) {
+                    const std::string owner_name =
+                        temp_camp->fac() != nullptr ? temp_camp->fac()->get_name() :
+                        temp_camp->get_owner().str();
                     const std::string plunder_prompt = string_format(
                                                            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
-                                                           temp_camp->get_owner()->get_name() );
+                                                           owner_name );
                     const bool plunder = ccb::sim::prompts::confirm_iexamine_yn(
                                              "iexamine::bulletin_board_plunder", plunder_prompt );
                     temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
@@ -493,6 +496,7 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
 
         const std::string title = "Base Missions";
         mission_data mission_key;
+        mission_key.bind_world( here.world() != nullptr ? here.world() : you.world() );
         temp_camp->set_by_radio( false );
         temp_camp->get_available_missions( mission_key, here );
         const tripoint_abs_omt camp_omt = temp_camp->camp_omt_pos();

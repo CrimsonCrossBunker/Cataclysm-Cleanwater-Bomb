@@ -172,8 +172,8 @@ void monster::process_turn()
     if( has_flag( mon_flag_ELECTRIC_FIELD ) && !is_hallucination() ) {
         if( has_effect( effect_emp ) ) {
             if( calendar::once_every( world() != nullptr ? world() : here.world(), 10_turns ) ) {
-                sounds::sound( pos_bub(), 5, sounds::sound_t::combat, _( "hummmmm." ), false, "humming",
-                               "electric" );
+                sounds::sound( here.world(), pos_bub(), 5, sounds::sound_t::combat, _( "hummmmm." ),
+                               false, "humming", "electric" );
             }
         } else {
             cata_assert( rt->weather() != nullptr );
@@ -183,7 +183,8 @@ void monster::process_turn()
                 for( const item &item : items ) {
                     if( item.made_of( phase_id::LIQUID ) && ccb::domains::items::flammable( item ) ) { // start a fire!
                         here.add_field( zap, fd_fire, 2, 1_minutes );
-                        sounds::sound( pos_bub(), 30, sounds::sound_t::combat,  _( "fwoosh!" ), false, "fire", "ignition" );
+                        sounds::sound( here.world(), pos_bub(), 30, sounds::sound_t::combat, _( "fwoosh!" ),
+                                       false, "fire", "ignition" );
                         break;
                     }
                 }
@@ -193,12 +194,13 @@ void monster::process_turn()
                 const ter_id &t = here.ter( zap );
                 if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
                     if( ccb::sim::random::chance( here.world(),  4 ) ) {
-                        explosion_handler::explosion( this, pos_bub(), 40, 0.8, true );
-                        add_msg_if_player_sees( zap, m_warning, _( "The %s explodes in a fiery inferno!" ),
-                                                here.tername( zap ) );
+                        explosion_handler::explosion( this, &here, pos_bub(), 40, 0.8, true );
+                        add_msg_if_player_sees( here.world(), zap, m_warning,
+                                                _( "The %s explodes in a fiery inferno!" ), here.tername( zap ) );
                     } else {
-                        add_msg_if_player_sees( zap, m_warning, _( "Lightning from %1$s engulfs the %2$s!" ),
-                                                name(), here.tername( zap ) );
+                        add_msg_if_player_sees( here.world(), zap, m_warning,
+                                                _( "Lightning from %1$s engulfs the %2$s!" ), name(),
+                                                here.tername( zap ) );
                         here.add_field( zap, fd_fire, 1, 2_turns );
                     }
                 }
@@ -206,11 +208,10 @@ void monster::process_turn()
             if( weather.lightning_active && !has_effect( effect_supercharged ) &&
                 here.is_outside( pos_bub() ) ) {
                 weather.lightning_active = false; // only one supercharge per strike
-                sounds::sound( pos_bub(), 300, sounds::sound_t::combat, _( "BOOOOOOOM!!!" ), false, "environment",
-                               "thunder_near" );
-                sounds::sound( pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ), false,
-                               "explosion",
-                               "default" );
+                sounds::sound( rt, pos_bub(), 300, sounds::sound_t::combat, _( "BOOOOOOOM!!!" ),
+                               false, "environment", "thunder_near" );
+                sounds::sound( rt, pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ),
+                               false, "explosion", "default" );
                 cata_assert( rt->primary_character() != nullptr );
                 Character &player_character = rt->player();
                 if( player_character.sees( here, pos_bub( here ) ) ) {
@@ -223,8 +224,8 @@ void monster::process_turn()
                 add_effect( effect_supercharged, 12_hours );
             } else if( has_effect( effect_supercharged ) &&
                        calendar::once_every( world() != nullptr ? world() : here.world(), 5_turns ) ) {
-                sounds::sound( pos_bub(), 20, sounds::sound_t::combat, _( "VMMMMMMMMM!" ), false, "humming",
-                               "electric" );
+                sounds::sound( here.world(), pos_bub(), 20, sounds::sound_t::combat, _( "VMMMMMMMMM!" ),
+                               false, "humming", "electric" );
             }
         }
     }

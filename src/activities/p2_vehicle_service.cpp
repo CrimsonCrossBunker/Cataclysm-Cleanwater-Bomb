@@ -440,6 +440,7 @@ namespace
 class vehicle_service_remove_handler : public DefaultRemovePartHandler
 {
     public:
+        using DefaultRemovePartHandler::DefaultRemovePartHandler;
         void add_item_or_charges( map *, const tripoint_bub_ms &, item, bool ) override {
             // Outputs are captured before removal and placed on the service counter afterwards.
         }
@@ -605,7 +606,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
                 false,
                 info.location == vpart_location_structure,
                 info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );
-        vehicle_service_remove_handler handler;
+        vehicle_service_remove_handler handler( here );
         ccb::domains::vehicles::topology::remove_part( *(target),  part, handler );
         ccb::domains::vehicles::topology::part_removal_cleanup( *(target),  here );
         if( disable_flyable ) {

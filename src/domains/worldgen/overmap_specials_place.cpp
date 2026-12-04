@@ -74,10 +74,11 @@ bool overmap::contains_unique_special( const overmap_special_id &id ) const
     } ) != overmap_special_placements.end();
 }
 
-static bool allows_atlas_military_base( const overmap_special &special )
+static bool allows_atlas_military_base( const ccb::sim::WorldRuntime *world,
+        const overmap_special &special )
 {
     static const overmap_special_id military_base( "mil_base" );
-    return north_america::active() && special.id == military_base;
+    return north_america::active( world ) && special.id == military_base;
 }
 
 bool overmap::can_place_special( const overmap_special &special, const tripoint_om_omt &p,
@@ -89,7 +90,7 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
         return false;
     }
     overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
-    if( ( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( special ) &&
+    if( ( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( world(), special ) &&
           omb != nullptr && omb->contains_unique_special( special.id ) ) ||
         ( special.has_flag( "OVERMAP_UNIQUE" ) && contains_unique_special( special.id ) ) ) {
         return false;
@@ -179,7 +180,7 @@ std::vector<tripoint_om_omt> overmap::place_special(
         cata_assert( can_place_special( special, p, dir, must_be_unexplored ) );
     }
 
-    if( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( special ) ) {
+    if( special.has_flag( "GLOBALLY_UNIQUE" ) && !allows_atlas_military_base( world(), special ) ) {
         if( world() != nullptr && world()->overmaps() != nullptr ) {
             world()->overmaps()->add_unique_special( special.id );
         }
@@ -319,7 +320,7 @@ bool overmap::place_special_attempt(
                 continue;
             }
             // City check is the fastest => it goes first.
-            if( allows_atlas_military_base( special ) ?
+            if( allows_atlas_military_base( world(), special ) ?
                 approx_distance_to_city( p, 5 ).has_value() :
                 !special.can_belong_to_city( p, nearest_city, *this ) ) {
                 continue;
@@ -334,7 +335,7 @@ bool overmap::place_special_attempt(
 
             // Only this call site participates in deck accounting.
             if( ( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) &&
-                !allows_atlas_military_base( special ) ) {
+                !allows_atlas_military_base( world(), special ) ) {
                 if( world() != nullptr && world()->overmaps() != nullptr ) {
                     world()->overmaps()->consume_deck_placement( special.id );
                 }
@@ -410,7 +411,7 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
             continue;
         }
 
-        if( allows_atlas_military_base( *iter->special_details ) ) {
+        if( allows_atlas_military_base( om.world(), *iter->special_details ) ) {
             const int maximum = iter->special_details->get_constraints().occurrences.max;
             const bool eligible = north_america::military_base_region( om.pos(),
                                   om.world() != nullptr ? ccb::domains::game::get_seed( *om.world() ) : 0U );
@@ -568,7 +569,7 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
     om_special_sectors sectors = get_sectors( OMSPEC_FREQ, world() );
 
     place_specials_pass( enabled_specials, sectors, false, false );
-    if( north_america::active() ) {
+    if( north_america::active( world() ) ) {
         place_specials_pass( enabled_specials, sectors, true, false );
         return;
     }

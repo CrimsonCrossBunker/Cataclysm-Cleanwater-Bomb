@@ -217,10 +217,7 @@ bool sleep_uses_private_property( const Character &who, const map &here )
 bool start_sleep( Character &who, map &here, const sleep_selection &choice,
                   activity_execution execution )
 {
-    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
-                                       ( who.world() != nullptr ? who.world() :
-                                         // WAVE2-CROSS-SHARD
-                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : who.world();
     if( wr == nullptr ) {
         return false;
     }
@@ -344,10 +341,8 @@ const comfort_data &comfort_data::human()
     return human_comfort;
 }
 
-int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
+int comfort_data::human_comfort_at( const map &here, const tripoint_bub_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    const map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const furn_id &furn = here.furn( p );
     const trap &trap = here.tr_at( p );
@@ -364,10 +359,8 @@ int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
     }
 }
 
-bool comfort_data::try_get_sleep_aid_at( const tripoint_bub_ms &p, item &result )
+bool comfort_data::try_get_sleep_aid_at( map &here, const tripoint_bub_ms &p, item &result )
 {
-    // WAVE2-CROSS-SHARD
-    map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const map_stack items = here.i_at( p );
     item_stack::const_iterator begin = items.begin();
@@ -433,38 +426,48 @@ bool comfort_data::condition::is_condition_true( const Character &guy,
         const tripoint_bub_ms &p ) const
 {
     bool result = false;
-    const map &here = ( guy.world() != nullptr &&
-                        guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                      // WAVE2-CROSS-SHARD
-                      g->runtime().current_map();
-    const optional_vpart_position vp = here.veh_at( p );
-    const trap &trap = here.tr_at( p );
+    const map *const here_ptr = ( guy.world() != nullptr &&
+                                  guy.world()->active_map_context() != nullptr ) ?
+                                &guy.world()->current_map() : nullptr;
     switch( ccategory ) {
         case category::terrain:
+            if( here_ptr == nullptr ) {
+                break;
+            }
             if( !id.empty() ) {
-                result = ter_id( id ) == here.ter( p );
+                result = ter_id( id ) == here_ptr->ter( p );
             } else if( !flag.empty() ) {
-                result = here.has_flag_ter( flag, p );
+                result = here_ptr->has_flag_ter( flag, p );
             }
             break;
         case category::furniture:
+            if( here_ptr == nullptr ) {
+                break;
+            }
             if( !id.empty() ) {
-                result = furn_id( id ) == here.furn( p );
+                result = furn_id( id ) == here_ptr->furn( p );
             } else if( !flag.empty() ) {
-                result = here.has_flag_furn( flag, p );
+                result = here_ptr->has_flag_furn( flag, p );
             }
             break;
         case category::trap:
-            result = trap_id( id ) == trap.id;
+            if( here_ptr != nullptr ) {
+                result = trap_id( id ) == here_ptr->tr_at( p ).id;
+            }
             break;
         case category::field:
-            result = here.get_field_intensity( p, field_type_id( id ) ) >= intensity;
+            if( here_ptr != nullptr ) {
+                result = here_ptr->get_field_intensity( p, field_type_id( id ) ) >= intensity;
+            }
             break;
         case category::vehicle:
-            if( vp && !flag.empty() ) {
-                result = !!vp.part_with_feature( flag, true );
-            } else {
-                result = !!vp;
+            if( here_ptr != nullptr ) {
+                const optional_vpart_position vp = here_ptr->veh_at( p );
+                if( vp && !flag.empty() ) {
+                    result = !!vp.part_with_feature( flag, true );
+                } else {
+                    result = !!vp;
+                }
             }
             break;
         case category::character:
@@ -540,11 +543,14 @@ void comfort_data::response::add_try_msgs( const Character &guy ) const
 
     if( comfort > COMFORT_NEUTRAL ) {
         guy.add_msg_if_player( m_good, _( "This is a comfortable place to sleep." ) );
+    } else if( guy.world() == nullptr || guy.world()->active_map_context() == nullptr ) {
+        if( comfort >= -2 ) {
+            guy.add_msg_if_player( m_bad, _( "It's a little hard to get to sleep here." ) );
+        } else {
+            guy.add_msg_if_player( m_bad, _( "It's hard to get to sleep here." ) );
+        }
     } else {
-        const map &here = ( guy.world() != nullptr &&
-                            guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                          // WAVE2-CROSS-SHARD
-                          g->runtime().current_map();
+        const map &here = guy.world()->current_map();
         if( const optional_vpart_position &vp = here.veh_at( last_position ) ) {
             if( const std::optional<vpart_reference> aisle = vp.part_with_feature( "AISLE", true ) ) {
                 //~ %1$s: vehicle name, %2$s: vehicle part name
@@ -604,26 +610,47 @@ bool comfort_data::are_conditions_true( const Character &guy, const tripoint_bub
     return !conditions_or;
 }
 
-comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p,
+comfort_data::response comfort_data::get_comfort_at( const Character &guy, const tripoint_bub_ms &p,
+        const time_point &now ) const
+{
+    if( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) {
+        return get_comfort_at( guy.world()->current_map(), p, now );
+    }
+    response result;
+    result.data = this;
+    result.comfort = base_comfort;
+    result.last_position = p;
+    result.last_time = now;
+    return result;
+}
+
+comfort_data::response comfort_data::get_comfort_at( map &here, const tripoint_bub_ms &p,
         const time_point &now ) const
 {
     response result;
     result.data = this;
     result.comfort = base_comfort;
-    const int hc = human_comfort_at( p );
+    const int hc = human_comfort_at( here, p );
     if( use_better_comfort && hc > base_comfort ) {
         result.comfort = hc;
     } else if( add_human_comfort ) {
         result.comfort += hc;
     }
     item sleep_aid;
-    if( add_sleep_aids && try_get_sleep_aid_at( p, sleep_aid ) ) {
+    if( add_sleep_aids && try_get_sleep_aid_at( here, p, sleep_aid ) ) {
         result.comfort += COMFORT_SLEEP_AID;
         result.sleep_aid = sleep_aid.tname();
     }
     result.last_position = p;
     result.last_time = now;
     return result;
+}
+
+comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p,
+        const time_point &now ) const
+{
+    // WAVE2-CROSS-SHARD
+    return get_comfort_at( g->runtime().current_map(), p, now );
 }
 
 void comfort_data::deserialize( const JsonObject &jo )

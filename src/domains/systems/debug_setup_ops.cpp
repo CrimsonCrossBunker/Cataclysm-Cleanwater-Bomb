@@ -215,7 +215,7 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
     tripoint_abs_om const om = project_to<coords::om>( u.pos_abs() );
     tripoint_range<tripoint> const oms = points_in_radius( tripoint{ om.raw().xy(), 0 }, 1 );
 
-    std::filesystem::path const save_root( PATH_INFO::world_base_save_path() );
+    std::filesystem::path const save_root( PATH_INFO::world_base_save_path( rt ) );
     std::string const ofile = save_root.string() + "-trimmed.tar.gz";
 
     tgz_archiver tgz( ofile );
@@ -231,15 +231,16 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
         return;
     }
 
-    std::filesystem::path mmr_dict = ( PATH_INFO::world_base_save_path() /
+    std::filesystem::path mmr_dict = ( PATH_INFO::world_base_save_path( rt ) /
                                        "mmr.dict" ).get_unrelative_path();
     if( file_exist( mmr_dict ) ) {
         for( const std::filesystem::directory_entry &entry : std::filesystem::directory_iterator(
-                 PATH_INFO::world_base_save_path().get_unrelative_path() ) ) {
+                 PATH_INFO::world_base_save_path( rt ).get_unrelative_path() ) ) {
             const std::filesystem::path entry_filename = entry.path().filename();
             if( entry_filename.extension() == ".mm1" ) { // NOLINT(cata-u8-path)
-                std::shared_ptr<zzip_stack> mmr_stack = zzip_stack::load( ( PATH_INFO::world_base_save_path() /
-                                                        entry_filename ).get_unrelative_path(), mmr_dict );
+                std::shared_ptr<zzip_stack> mmr_stack = zzip_stack::load( ( PATH_INFO::world_base_save_path(
+                            rt ) /
+                        entry_filename ).get_unrelative_path(), mmr_dict );
                 std::vector<std::filesystem::path> trimmed_mmr_entries;
                 for( const std::filesystem::path &mmr_entry : mmr_stack->get_entries() ) {
                     if( regs.is_point_inside( tripoint{ _from_map_string( mmr_entry.stem().string() ).xy(), 0 } ) ) {
@@ -248,7 +249,7 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
                 }
                 const std::filesystem::path min_mmr_save_rel = ( std::filesystem::path{ entry_filename } / // NOLINT(cata-u8-path)
                         entry_filename ).concat( ".cold" + std::string( zzip_suffix ) ); // NOLINT(cata-u8-path)
-                const std::filesystem::path min_mmr_temp_zzip_path = ( PATH_INFO::world_base_save_path() /
+                const std::filesystem::path min_mmr_temp_zzip_path = ( PATH_INFO::world_base_save_path( rt ) /
                         min_mmr_save_rel +
                         ".temp" ).get_unrelative_path();
                 {
@@ -350,16 +351,27 @@ void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
 } // namespace ops
 } // namespace
 
+bool is_debug_character( const ccb::sim::WorldRuntime *const rt )
+{
+    return ops::is_debug_character( rt );
+}
+
 bool is_debug_character()
 {
-    // WAVE2-CROSS-SHARD: debug_menu.h is_debug_character lacks WorldRuntime*
-    return ops::is_debug_character( g != nullptr ? &g->runtime() : nullptr );
+    // WAVE2-CROSS-SHARD: game_world_gen.cpp:442 + legacy_frontends/debug_menu.cpp
+    return is_debug_character( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
+                 const std::optional<tripoint_abs_omt> &p )
+{
+    ops::map_reveal( rt, reveal_level_int, p );
 }
 
 void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): debug_menu.h map_reveal lacks WorldRuntime*
-    ops::map_reveal( g != nullptr ? &g->runtime() : nullptr, reveal_level_int, p );
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp map_reveal lacks WorldRuntime*
+    map_reveal( g != nullptr ? &g->runtime() : nullptr, reveal_level_int, p );
 }
 
 void normalize_body( Character &u )
@@ -386,9 +398,9 @@ void normalize_body( Character &u )
     u.set_thirst( 0 );
 }
 
-void show_game_report()
+void show_game_report( const ccb::sim::WorldRuntime *const rt )
 {
-    const std::string report = game_info::game_report();
+    const std::string report = game_info::game_report( rt );
     DebugLog( DL_ALL, DC_ALL ) << " GAME REPORT:\n" << report;
     std::string popup_msg = _( "Report written to debug.log" );
     if( ccb::sim::session::is_tileset_build_enabled() ) {
@@ -404,6 +416,12 @@ void show_game_report()
         }
     }
     ccb::sim::prompts::notify_gameplay_popup( "debug_menu::game_report", popup_msg );
+}
+
+void show_game_report()
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp show_game_report lacks WorldRuntime*
+    show_game_report( g != nullptr ? &g->runtime() : nullptr );
 }
 
 namespace
@@ -423,7 +441,7 @@ void export_save_archive_and_game_report( ccb::sim::WorldRuntime *const rt )
     ccb::sim::session::refresh_display();
 
     write_min_archive( rt );
-    show_game_report();
+    show_game_report( rt );
 }
 
 void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
@@ -449,16 +467,26 @@ void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
 } // namespace ops
 } // namespace
 
+void export_save_archive_and_game_report( ccb::sim::WorldRuntime *const rt )
+{
+    ops::export_save_archive_and_game_report( rt );
+}
+
 void export_save_archive_and_game_report()
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): debug_menu.h export_save_archive_and_game_report lacks WorldRuntime*
-    ops::export_save_archive_and_game_report( g != nullptr ? &g->runtime() : nullptr );
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp + action_toggles.cpp
+    export_save_archive_and_game_report( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
+{
+    ops::do_debug_quick_setup( rt );
 }
 
 void do_debug_quick_setup()
 {
-    // WAVE2-CROSS-SHARD: debug_menu.h do_debug_quick_setup lacks WorldRuntime*
-    ops::do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
+    // WAVE2-CROSS-SHARD: game_world_gen.cpp:443 + legacy_frontends/debug_menu.cpp
+    do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace debug_menu

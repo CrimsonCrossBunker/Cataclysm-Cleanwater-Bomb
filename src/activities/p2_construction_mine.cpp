@@ -12,7 +12,6 @@
 #include "construction.h"
 #include "creature.h"
 #include "enums.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -305,12 +304,6 @@ std::string build_construction_activity_actor::get_progress_message( const playe
         return string_format( "%d%%", percentage );
     }
     return "";
-}
-
-std::string build_construction_activity_actor::get_progress_message(
-    const player_activity &act ) const // WAVE2-CROSS-SHARD
-{
-    return get_progress_message( act, g->runtime().player() ); // WAVE2-CROSS-SHARD
 }
 
 void build_construction_activity_actor::serialize( JsonOut &jsout ) const

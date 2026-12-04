@@ -20,7 +20,17 @@ static const itype_id itype_disassembly( "disassembly" );
 
 void ccb::domains::items::basic_info( const item &item_self,  std::vector<iteminfo> &info,
                                       const iteminfo_query *parts, int batch,
-                                      bool /* debug */ )
+                                      bool debug )
+{
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    ccb::domains::items::basic_info( item_self, info, parts, batch, debug, world );
+}
+
+void ccb::domains::items::basic_info( const item &item_self,  std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int batch,
+                                      bool /* debug */, const ccb::sim::WorldRuntime *world )
 {
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) &&
@@ -59,7 +69,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
     }
     if( parts->test( iteminfo_parts::BASE_OWNER ) && !item_self.runtime_state().owner.is_null() ) {
         info.emplace_back( "BASE", string_format( _( "Owner: %s" ),
-                ccb::domains::items::get_owner_name( item_self ) ) );
+                ccb::domains::items::get_owner_name( item_self, world ) ) );
     }
     if( parts->test( iteminfo_parts::BASE_CATEGORY ) ) {
         info.emplace_back( "BASE", _( "Category: " ),
@@ -76,9 +86,8 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             info.emplace_back( "DESCRIPTION", snippet.value().translated() );
 
             // only ever do the effect for a snippet the first time you see it
-            // WAVE2-CROSS-SHARD
-            if( ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr ) {
-                avatar &player_character = rt->u();
+            if( world != nullptr && world->primary_avatar() != nullptr ) {
+                avatar &player_character = world->u();
                 if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
                     // Lua-first snippets dispatch their named policy directly and
                     // never store an EOC.  Legacy snippets retain their old path.
@@ -129,18 +138,20 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
     if( parts->test( iteminfo_parts::BASE_REQUIREMENTS ) ) {
         // Display any minimal stat or skill requirements for the item
         std::vector<std::string> req;
-        if( ccb::domains::items::get_min_str( item_self ) > 0 ) {
+        const int req_str = ( world != nullptr && world->primary_avatar() != nullptr )
+                            ? ccb::domains::items::get_min_str( item_self, world->player() )
+                            : ccb::domains::items::get_min_str( item_self );
+        if( req_str > 0 ) {
             int min_str = 0;
             for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
                 min_str += mod->type->gunmod->min_str_required_mod_if_prone;
             }
-            // WAVE2-CROSS-SHARD
-            const ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
-            if( min_str != 0 && rt != nullptr && !rt->player().is_prone() ) {
-                req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), ccb::domains::items::get_min_str( item_self ),
-                                              ccb::domains::items::get_min_str( item_self ) + min_str, _( "if prone" ) ) );
+            if( min_str != 0 && world != nullptr && world->primary_avatar() != nullptr &&
+                !world->player().is_prone() ) {
+                req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), req_str,
+                                              req_str + min_str, _( "if prone" ) ) );
             } else {
-                req.push_back( string_format( "%s %d", _( "strength" ), ccb::domains::items::get_min_str( item_self ) ) );
+                req.push_back( string_format( "%s %d", _( "strength" ), req_str ) );
             }
         }
         if( item_self.type->min_dex > 0 ) {
@@ -168,18 +179,26 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
     }
 }
 
-void ccb::domains::items::debug_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+void ccb::domains::items::debug_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                        bool debug )
 {
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    ccb::domains::items::debug_info( item_self, info, parts, batch, debug, world );
+}
+
+void ccb::domains::items::debug_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+                       bool debug, const ccb::sim::WorldRuntime *world )
+{
     if( debug && parts->test( iteminfo_parts::BASE_DEBUG ) ) {
-        // WAVE2-CROSS-SHARD
-        if( g != nullptr ) {
-            const time_point now = calendar::now( g->runtime() );
+        if( world != nullptr ) {
+            const time_point now = calendar::now( *world );
             info.emplace_back( "BASE", string_format( "itype_id: %s",
                     item_self.typeId().str() ) );
             if( !item_self.runtime_state().old_owner.is_null() ) {
                 info.emplace_back( "BASE", string_format( _( "Old owner: %s" ),
-                        ccb::domains::items::get_old_owner_name( item_self ) ) );
+                        ccb::domains::items::get_old_owner_name( item_self, world ) ) );
             }
             info.emplace_back( "BASE", _( "age (hours): " ), "", iteminfo::lower_is_better,
                                to_hours<int>( ccb::domains::items::age( item_self, now ) ) );
@@ -301,24 +320,46 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  boo
     return ccb::domains::items::get_info( item_self,  showtext, 1 );
 }
 
+std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  bool showtext,
+        const ccb::sim::WorldRuntime *world )
+{
+    return ccb::domains::items::get_info( item_self, showtext, 1, world );
+}
+
 std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  bool showtext, int batch )
 {
     return ccb::domains::items::get_info( item_self,  showtext ? &iteminfo_query::all : &iteminfo_query::notext, batch );
 }
 
+std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  bool showtext, int batch,
+        const ccb::sim::WorldRuntime *world )
+{
+    return ccb::domains::items::get_info( item_self,
+                                          showtext ? &iteminfo_query::all : &iteminfo_query::notext,
+                                          batch, world );
+}
+
 std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  const iteminfo_query *parts, int batch )
 {
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::get_info( item_self, parts, batch, world );
+}
+
+std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  const iteminfo_query *parts, int batch,
+        const ccb::sim::WorldRuntime *world )
+{
     std::vector<iteminfo> info = {};
-    // WAVE2-CROSS-SHARD
-    const bool debug = g != nullptr && debug_mode;
+    const bool debug = world != nullptr && debug_mode;
 
     if( parts == nullptr ) {
         parts = &iteminfo_query::all;
     }
 
     if( !item_self.is_null() ) {
-        ccb::domains::items::basic_info( item_self,  info, parts, batch, debug );
-        ccb::domains::items::debug_info( item_self,  info, parts, batch, debug );
+        ccb::domains::items::basic_info( item_self,  info, parts, batch, debug, world );
+        ccb::domains::items::debug_info( item_self,  info, parts, batch, debug, world );
     }
 
     // Different items might want to present the info blocks in different order, depending on what
@@ -339,22 +380,25 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
         }
     }
 
+    const Character *const viewer = ( world != nullptr && world->primary_avatar() != nullptr )
+                                    ? &world->player() : nullptr;
+
     for( const auto &blockname : info_block_ordered ) {
         if( blockname == "melee_combat_info" ) {
 
-            ccb::domains::items::melee_combat_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::melee_combat_info( item_self,  info, parts, batch, debug, world );
 
         } else if( blockname == "big_block_of_stuff" ) {
 
             if( item_self.is_medication() ) {
-                ccb::domains::items::med_info( item_self,  (&item_self), info, parts, batch, debug );
+                ccb::domains::items::med_info( item_self,  (&item_self), info, parts, batch, debug, world );
             }
 
             if( item_self.is_food() ) {
-                ccb::domains::items::food_info( item_self,  (&item_self), info, parts, batch, debug );
+                ccb::domains::items::food_info( item_self,  (&item_self), info, parts, batch, debug, world );
             }
 
-            ccb::domains::items::magazine_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::magazine_info( item_self,  info, parts, batch, debug, world );
             ccb::domains::items::ammo_info( item_self,  info, parts, batch, debug );
 
             const item *gun = nullptr;
@@ -371,33 +415,33 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
                 }
             }
             if( gun != nullptr ) {
-                ccb::domains::items::gun_info( item_self,  gun, info, parts, batch, debug );
+                ccb::domains::items::gun_info( item_self,  gun, info, parts, batch, debug, world );
             }
 
             ccb::domains::items::gunmod_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::armor_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::armor_info( item_self,  info, parts, batch, debug, world );
             ccb::domains::items::animal_armor_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::book_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::book_info( item_self,  info, parts, batch, debug, world );
             ccb::domains::items::battery_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::tool_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::tool_info( item_self,  info, parts, batch, debug, world );
             ccb::domains::items::actions_info( item_self,  info, parts, batch, debug );
             ccb::domains::items::throwing_info( item_self,  info, parts, batch, debug );
             ccb::domains::items::component_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::qualities_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::qualities_info( item_self,  info, parts, batch, debug, world );
 
             // Uses for item (bandaging quality, holster capacity, grenade activation)
             if( parts->test( iteminfo_parts::DESCRIPTION_USE_METHODS ) ) {
                 for( const std::pair<const std::string, use_function> &method : item_self.type->use_methods ) {
                     insert_separation_line( info );
-                    method.second.dump_info( item_self, info );
+                    method.second.dump_info( item_self, info, viewer );
                 }
             }
 
             ccb::domains::items::repair_info( item_self,  info, parts, batch, debug );
             ccb::domains::items::enchantment_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::disassembly_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::properties_info( item_self,  info, parts, batch, debug );
-            ccb::domains::items::bionic_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::disassembly_info( item_self,  info, parts, batch, debug, world );
+            ccb::domains::items::properties_info( item_self,  info, parts, batch, debug, world );
+            ccb::domains::items::bionic_info( item_self,  info, parts, batch, debug, world );
 
         } else if( blockname == "contents" ) {
 
@@ -414,12 +458,12 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
                                        vacancies );
                 }
             }
-            item_self.get_contents().info( info, parts );
-            ccb::domains::items::contents_info( item_self,  info, parts, batch, debug );
+            item_self.get_contents().info( info, parts, viewer );
+            ccb::domains::items::contents_info( item_self,  info, parts, batch, debug, world );
 
         } else if( blockname == "footer" ) {
 
-            ccb::domains::items::final_info( item_self,  info, parts, batch, debug );
+            ccb::domains::items::final_info( item_self,  info, parts, batch, debug, world );
 
             if( parts->test( iteminfo_parts::DESCRIPTION_ASCII_ART ) &&
                 options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
@@ -445,9 +489,22 @@ std::string ccb::domains::items::info( const item &item_self,  bool showtext )
     return ccb::domains::items::info( item_self,  showtext, dummy );
 }
 
+std::string ccb::domains::items::info( const item &item_self,  bool showtext,
+                                       const ccb::sim::WorldRuntime *world )
+{
+    std::vector<iteminfo> dummy;
+    return ccb::domains::items::info( item_self, showtext, dummy, world );
+}
+
 std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo )
 {
     return ccb::domains::items::info( item_self,  showtext, iteminfo, 1 );
+}
+
+std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo,
+                                       const ccb::sim::WorldRuntime *world )
+{
+    return ccb::domains::items::info( item_self, showtext, iteminfo, 1, world );
 }
 
 std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo, int batch )
@@ -455,9 +512,25 @@ std::string ccb::domains::items::info( const item &item_self,  bool showtext, st
     return ccb::domains::items::info( item_self,  iteminfo, showtext ? &iteminfo_query::all : &iteminfo_query::notext, batch );
 }
 
+std::string ccb::domains::items::info( const item &item_self,  bool showtext, std::vector<iteminfo> &iteminfo,
+                                       int batch, const ccb::sim::WorldRuntime *world )
+{
+    return ccb::domains::items::info( item_self, iteminfo,
+                                      showtext ? &iteminfo_query::all : &iteminfo_query::notext,
+                                      batch, world );
+}
+
 std::string ccb::domains::items::info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch )
 {
     info = ccb::domains::items::get_info( item_self,  parts, batch );
+    return format_item_info( info, {} );
+}
+
+std::string ccb::domains::items::info( const item &item_self,  std::vector<iteminfo> &info,
+                                       const iteminfo_query *parts, int batch,
+                                       const ccb::sim::WorldRuntime *world )
+{
+    info = ccb::domains::items::get_info( item_self, parts, batch, world );
     return format_item_info( info, {} );
 }
 

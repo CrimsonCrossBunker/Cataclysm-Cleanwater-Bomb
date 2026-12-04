@@ -221,7 +221,8 @@ struct equipment_transaction_state {
 
 sol::table snapshot_item(
     sol::state_view lua, const item &entry,
-    int relation_limit );
+    int relation_limit,
+    const ccb::sim::WorldRuntime *world = nullptr );
 
 std::int64_t integer_option(
     const sol::object &value, const std::string &name,

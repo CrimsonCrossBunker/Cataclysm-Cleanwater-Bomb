@@ -26,6 +26,11 @@ class avatar;
 struct const_dialogue;
 template <typename E> struct enum_traits;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 // These are the supported data variables for widgets, defined as enum widget_var.
 // widget_var names may be given as the "var" field in widget JSON.
 enum class widget_var : int {
@@ -226,9 +231,14 @@ struct widget_clause {
         // Whether parse tags in this clause
         bool should_parse_tags = false;
         std::function<bool( const_dialogue const & )> condition;
+        bool meets_condition( ccb::sim::WorldRuntime *rt, const std::string &opt_var = "" ) const;
         bool meets_condition( const std::string &opt_var = "" ) const;
+        bool meets_condition( ccb::sim::WorldRuntime *rt, const std::set<bodypart_id> &bps ) const;
         bool meets_condition( const std::set<bodypart_id> &bps ) const;
 
+        static const widget_clause *get_clause_for_id( ccb::sim::WorldRuntime *rt,
+                const std::string &clause_id, const widget_id &wgt,
+                int thresh_val = INT_MIN, bool skip_condition = false );
         static const widget_clause *get_clause_for_id( const std::string &clause_id, const widget_id &wgt,
                 int thresh_val = INT_MIN, bool skip_condition = false );
 
@@ -254,12 +264,20 @@ struct widget_clause {
          * If a clause also has a "condition" field, that condition must also return true in order
          * for that clause to be usable.
          */
+        static int get_val_for_id( ccb::sim::WorldRuntime *rt, const std::string &clause_id,
+                                   const widget_id &wgt, bool skip_condition = false );
         static int get_val_for_id( const std::string &clause_id,
                                    const widget_id &wgt, bool skip_condition = false );
+        static const translation &get_text_for_id( ccb::sim::WorldRuntime *rt,
+                const std::string &clause_id, const widget_id &wgt, bool skip_condition = false );
         static const translation &get_text_for_id( const std::string &clause_id,
                 const widget_id &wgt, bool skip_condition = false );
+        static const std::string &get_sym_for_id( ccb::sim::WorldRuntime *rt,
+                const std::string &clause_id, const widget_id &wgt, bool skip_condition = false );
         static const std::string &get_sym_for_id( const std::string &clause_id,
                 const widget_id &wgt, bool skip_condition = false );
+        static nc_color get_color_for_id( ccb::sim::WorldRuntime *rt, const std::string &clause_id,
+                                          const widget_id &wgt, bool skip_condition = false );
         static nc_color get_color_for_id( const std::string &clause_id,
                                           const widget_id &wgt, bool skip_condition = false );
 };

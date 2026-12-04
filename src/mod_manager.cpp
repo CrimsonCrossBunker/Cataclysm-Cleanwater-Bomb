@@ -105,18 +105,19 @@ bool is_unexpected_builtin_mod( const MOD_INFORMATION &mod )
                            PATH_INFO::moddir().get_unrelative_path() );
 }
 
-std::string get_mod_error_source( std::string_view src )
+std::string get_mod_error_source( std::string_view src, const mod_manager *const mman )
 {
-    if( src == "core" || src == "custom" ) {
+    if( src == "core" || src == "custom" || mman == nullptr ) {
         return {};
     }
 
     const mod_id base_mod = get_mod_base_id_from_src( mod_id( std::string( src ) ) );
-    if( !base_mod.is_valid() ) {
+    const MOD_INFORMATION *const mod_ptr = mman->has_mod( base_mod ) ? mman->find_mod( base_mod ) : nullptr;
+    if( mod_ptr == nullptr ) {
         return {};
     }
 
-    const MOD_INFORMATION &mod = base_mod.obj();
+    const MOD_INFORMATION &mod = *mod_ptr;
     std::string result = string_format( _( "Mod source: %s [%s]" ), mod.name(), mod.ident.str() );
     if( !builtin_mod_manifest_available ) {
         return result;
@@ -137,6 +138,13 @@ std::string get_mod_error_source( std::string_view src )
     return result;
 }
 
+std::string get_mod_error_source( std::string_view src )
+{
+    // WAVE2-CROSS-SHARD: init.cpp error_source lacks mod_manager*
+    worldfactory *const wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    return get_mod_error_source( src, wf != nullptr ? &wf->get_mod_manager() : nullptr );
+}
+
 mod_id get_mod_base_id_from_src( mod_id src )
 {
     mod_id base_mod_id;
@@ -148,7 +156,18 @@ mod_id get_mod_base_id_from_src( mod_id src )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+const MOD_INFORMATION *mod_manager::find_mod( const mod_id &id ) const
+{
+    const auto iter = mod_map.find( get_mod_base_id_from_src( id ) );
+    return iter != mod_map.end() ? &iter->second : nullptr;
+}
+
+bool mod_manager::has_mod( const mod_id &id ) const
+{
+    return mod_map.count( canonical_mod_id( id ) ) > 0;
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_tonic_lifecycle_test.cpp, lua_platform_bindings_values, legacy_frontends
 template<>
 const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
 {
@@ -158,22 +177,20 @@ const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
         debugmsg( "Invalid mod %s requested", str() );
         return dummy;
     }
-    const auto &map = wf->get_mod_manager().mod_map;
-    const auto iter = map.find( get_mod_base_id_from_src( *this ) );
-    if( iter == map.end() ) {
+    const MOD_INFORMATION *const found = wf->get_mod_manager().find_mod( *this );
+    if( found == nullptr ) {
         debugmsg( "Invalid mod %s requested", str() );
         return dummy;
     }
-    return iter->second;
+    return *found;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_tonic_lifecycle_test.cpp, lua_platform_bindings_values, legacy_frontends
 template<>
 bool string_id<MOD_INFORMATION>::is_valid() const
 {
     worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    return wf != nullptr &&
-           wf->get_mod_manager().mod_map.count( canonical_mod_id( *this ) ) > 0;
+    return wf != nullptr && wf->get_mod_manager().has_mod( *this );
 }
 
 std::string MOD_INFORMATION::name() const
@@ -929,7 +946,12 @@ bool mod_manager::copy_mod_contents( const t_mod_list &mods_to_copy,
     }
 
     for( size_t i = 0; i < mods_to_copy.size(); ++i ) {
-        const MOD_INFORMATION &mod = *mods_to_copy[i];
+        const MOD_INFORMATION *const mod_ptr = find_mod( mods_to_copy[i] );
+        if( mod_ptr == nullptr ) {
+            debugmsg( "Invalid mod %s requested", mods_to_copy[i].str() );
+            continue;
+        }
+        const MOD_INFORMATION &mod = *mod_ptr;
         cata_path mod_base_path = mod.mod_root_path.empty() ? mod.path : mod.mod_root_path;
 
         // Gather both legacy data and Lua-first source files.
@@ -1065,7 +1087,8 @@ bool mod_manager::check_mods_list( WORLD *world ) const
     std::set<std::string> mods_to_remove;
     std::vector<mod_id> incorrectly_installed_mods;
     for( const mod_id &mod : amo ) {
-        if( !is_virtual_mod( mod ) && mod.is_valid() && is_unexpected_builtin_mod( mod.obj() ) ) {
+        const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
+        if( !is_virtual_mod( mod ) && info != nullptr && is_unexpected_builtin_mod( *info ) ) {
             mods_to_remove.emplace( mod.str() );
             incorrectly_installed_mods.emplace_back( mod );
         }
@@ -1076,10 +1099,11 @@ bool mod_manager::check_mods_list( WORLD *world ) const
         do {
             added_dependent = false;
             for( const mod_id &mod : amo ) {
-                if( is_virtual_mod( mod ) || !mod.is_valid() || mods_to_remove.count( mod.str() ) > 0 ) {
+                const MOD_INFORMATION *const info = has_mod( mod ) ? find_mod( mod ) : nullptr;
+                if( is_virtual_mod( mod ) || info == nullptr || mods_to_remove.count( mod.str() ) > 0 ) {
                     continue;
                 }
-                for( const mod_id &dependency : mod->dependencies ) {
+                for( const mod_id &dependency : info->dependencies ) {
                     if( mods_to_remove.count( get_mod_base_id_from_src( dependency ).str() ) > 0 ) {
                         mods_to_remove.emplace( mod.str() );
                         added_dependent = true;
@@ -1093,11 +1117,15 @@ bool mod_manager::check_mods_list( WORLD *world ) const
         std::vector<std::string> descriptions;
         descriptions.reserve( incorrectly_installed_mods.size() );
         for( const mod_id &mod : incorrectly_installed_mods ) {
-            std::string description = string_format( "%s [%s]", mod->name(), mod.str() );
-            if( !mod->version.empty() ) {
-                description += string_format( " (%s)", mod->version );
+            const MOD_INFORMATION *const info = find_mod( mod );
+            if( info == nullptr ) {
+                continue;
             }
-            description += string_format( "\n%s", mod->path.generic_u8string() );
+            std::string description = string_format( "%s [%s]", info->name(), mod.str() );
+            if( !info->version.empty() ) {
+                description += string_format( " (%s)", info->version );
+            }
+            description += string_format( "\n%s", info->path.generic_u8string() );
             descriptions.emplace_back( std::move( description ) );
         }
         const std::string warning = string_format(
@@ -1120,19 +1148,23 @@ bool mod_manager::check_mods_list( WORLD *world ) const
         save_mods_list( world );
 #else
         for( const mod_id &mod : incorrectly_installed_mods ) {
+            const MOD_INFORMATION *const info = find_mod( mod );
+            if( info == nullptr ) {
+                continue;
+            }
             DebugLog( D_WARNING, D_MAIN ) << "Third-party mod '" << mod.str()
                                           << "' is installed in the built-in mod directory: "
-                                          << mod->path.generic_u8string();
+                                          << info->path.generic_u8string();
         }
 #endif
     }
 
     for( auto check_it = amo.begin(); check_it != amo.end(); ) {
-        if( !check_it->is_valid() ) {
+        if( !has_mod( *check_it ) ) {
             if( const auto replace_it = migrated_mods.find( *check_it );
                 replace_it != migrated_mods.end() ) {
                 const mod_id &new_id = replace_it->second;
-                if( !new_id.is_valid() ) {
+                if( !has_mod( new_id ) ) {
                     debugmsg( "mod_migration from '%s' specifies invalid new_id '%s'", check_it->c_str(),
                               new_id.c_str() );
                 } else if( std::find( amo.begin(), amo.end(), new_id ) != amo.end() ) {
@@ -1226,24 +1258,42 @@ void mod_manager::set_usable_mods()
     usable_mods = ordered_mods;
 }
 
-std::optional<mod_id> mod_manager::find_mod_conflict( const mod_id &checked_mod,
-        const std::vector<mod_id> &active_list )
+std::optional<mod_id> mod_manager::find_mod_conflict( const mod_manager &mman,
+        const mod_id &checked_mod, const std::vector<mod_id> &active_list )
 {
     for( const mod_id &some_active_mod : active_list ) {
-        for( const mod_id &conflict_mod_id : some_active_mod->conflicts ) {
+        const MOD_INFORMATION *const active_info = mman.find_mod( some_active_mod );
+        if( active_info == nullptr ) {
+            continue;
+        }
+        for( const mod_id &conflict_mod_id : active_info->conflicts ) {
             if( conflict_mod_id == checked_mod ) {
                 return some_active_mod;
             }
         }
     }
-    if( checked_mod.is_valid() ) {
-        for( const mod_id &conflict_mod_id : checked_mod->conflicts ) {
-            const std::vector<mod_id>::const_iterator it = std::find( active_list.begin(),
-                    active_list.end(), conflict_mod_id );
-            if( it != active_list.end() ) {
-                return *it;
+    if( mman.has_mod( checked_mod ) ) {
+        const MOD_INFORMATION *const checked_info = mman.find_mod( checked_mod );
+        if( checked_info != nullptr ) {
+            for( const mod_id &conflict_mod_id : checked_info->conflicts ) {
+                const std::vector<mod_id>::const_iterator it = std::find( active_list.begin(),
+                        active_list.end(), conflict_mod_id );
+                if( it != active_list.end() ) {
+                    return *it;
+                }
             }
         }
     }
     return std::nullopt;
+}
+
+std::optional<mod_id> mod_manager::find_mod_conflict( const mod_id &checked_mod,
+        const std::vector<mod_id> &active_list )
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): mod_ui + worldfactory_ops (pending peer)
+    worldfactory *const wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    if( wf == nullptr ) {
+        return std::nullopt;
+    }
+    return find_mod_conflict( wf->get_mod_manager(), checked_mod, active_list );
 }

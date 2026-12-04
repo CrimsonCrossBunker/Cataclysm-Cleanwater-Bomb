@@ -205,7 +205,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     wp.weapon = &round;
     wp.is_thrown = true;
     dealt_projectile_attack result;
-    projectile_attack( result, proj, who.pos_bub(), *target, dispersion_sources( dispersion ),
+    projectile_attack( result, proj, &here, who.pos_bub(), *target, dispersion_sources( dispersion ),
                        &who, nullptr, wp );
     for( const auto &hit : result.targets_hit ) {
         if( hit.second.first == 0 ) {
@@ -243,17 +243,20 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
 
 void aim_sling( avatar &who )
 {
-    if( cata_mp::is_client_mode() &&
-        cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::aiming ) {
-        cata_mp::client_start_firearm_activity();
-        cata_mp::client_request_firearm( who.pos_bub(), "prepare" );
+    ccb::sim::WorldRuntime *const wr = who.world();
+    const cata_mp::world_session *const session = wr != nullptr ? wr->multiplayer_session() : nullptr;
+    const bool client_mode = session != nullptr && cata_mp::is_client_mode( *session );
+    if( client_mode &&
+        cata_mp::client_firearm_phase( *session ) != cata_mp::firearm_view_phase::aiming ) {
+        cata_mp::client_start_firearm_activity( *wr );
+        cata_mp::client_request_firearm( *wr, who.pos_bub(), "prepare" );
         return;
     }
     const on_out_of_scope cancel_preparation( [&]() {
-        if( cata_mp::is_client_mode() &&
-            cata_mp::client_firearm_phase() == cata_mp::firearm_view_phase::aiming ) {
-            cata_mp::client_cancel_firearm_activity( false );
-            cata_mp::client_finish_firearm_activity();
+        if( client_mode &&
+            cata_mp::client_firearm_phase( *session ) == cata_mp::firearm_view_phase::aiming ) {
+            cata_mp::client_cancel_firearm_activity( *wr, false );
+            cata_mp::client_finish_firearm_activity( *wr );
         }
     } );
     std::vector<item_location> candidates;
@@ -294,14 +297,13 @@ void aim_sling( avatar &who )
     ccb::sim::session::temp_exit_fullscreen();
     const target_handler::trajectory trajectory = target_handler::mode_sling( who, round,
             sling_launch_moves( who, ammo ) );
-    if( cata_mp::is_client_mode() ) {
+    if( client_mode ) {
         if( !trajectory.empty() ) {
-            const ccb::sim::WorldRuntime *const wr = who.world();
             cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
             const map &here = wr->current_map();
             intent.target = here.get_abs( trajectory.back() );
-            cata_mp::client_request_throw( intent );
-            cata_mp::client_finish_firearm_activity();
+            cata_mp::client_request_throw( *wr, intent );
+            cata_mp::client_finish_firearm_activity( *wr );
         }
     } else {
         launch_sling( who, ammo, trajectory.empty() ? std::nullopt :

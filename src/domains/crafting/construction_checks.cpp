@@ -430,7 +430,7 @@ void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
     }
     if( !ccb::domains::character::knows_trap( who, p ) && who.world() != nullptr &&
         who.world()->active_map_context() ) {
-        const map &here = who.world()->current_map();
+        map &here = who.world()->current_map();
         ccb::domains::maps::maybe_trigger_trap( here, p, who, true );
     }
 }

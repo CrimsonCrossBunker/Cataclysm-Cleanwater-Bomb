@@ -169,7 +169,7 @@ void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice )
 {
     if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_terrain_examine( choice ) ) {
+        !cata_mp::client_terrain_examine( *who.world(), choice ) ) {
         execute_terrain_examine( who, here, choice );
     }
 }
@@ -177,7 +177,7 @@ void submit_terrain_examine( Character &who, map &here,
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice )
 {
     if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_safe_interaction( choice ) ) {
+        !cata_mp::client_safe_interaction( *who.world(), choice ) ) {
         execute_safe_interaction( who, here, choice, activity_execution::local );
     }
 }
@@ -185,7 +185,7 @@ void submit_safe_interaction( Character &who, map &here, const safe_interaction 
 void submit_farming_choice( Character &who, const farming_command &command )
 {
     if( who.world() != nullptr && &who == &who.world()->player() &&
-        cata_mp::client_farming_command( command ) ) {
+        cata_mp::client_farming_command( *who.world(), command ) ) {
         return;
     }
     execute_farming_command( who, command );
@@ -239,7 +239,7 @@ void submit_smoking_rack_choice( Character &who, map &here,
                                  const smoking_rack::command &command )
 {
     if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_smoking_rack_command( command ) ) {
+        !cata_mp::client_smoking_rack_command( *who.world(), command ) ) {
         smoking_rack::execute( who, here, command );
     }
 }
@@ -314,8 +314,10 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
             if( can_use.success() ) {
                 std::string method = "firestarter";
                 if( you.world() != nullptr && &you == &you.world()->player() &&
-                    cata_mp::is_client_mode() ) {
-                    cata_mp::client_activate_item( locate_cutting_tool( you, *it ), method, observed.position );
+                    you.world()->multiplayer_session() != nullptr &&
+                    cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+                    cata_mp::client_activate_item( *you.world(), locate_cutting_tool( you, *it ),
+                                                   method, observed.position );
                     return;
                 }
                 you.invoke_item( it, method, examp, you.get_moves() );
@@ -328,7 +330,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         const auto command = charcoal_kiln::capture( you, here, examp,
             charcoal_kiln::operation::fire_bionic );
         if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-            !cata_mp::client_kiln_command( command ) ) {
+            !cata_mp::client_kiln_command( *you.world(), command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
     } else {

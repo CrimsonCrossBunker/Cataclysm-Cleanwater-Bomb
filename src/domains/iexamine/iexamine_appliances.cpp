@@ -175,7 +175,7 @@ void iexamine::kiln_full( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
         cata_mp::client_kiln_command(
-            charcoal_kiln::capture( you, here, examp, charcoal_kiln::operation::inspect ) ) ) {
+            *you.world(), charcoal_kiln::capture( you, here, examp, charcoal_kiln::operation::inspect ) ) ) {
         return;
     }
     charcoal_kiln::inspect( you, here, examp );
@@ -268,7 +268,7 @@ void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )
     arc_furnace::completion choice;
     if( arc_furnace::inspect( you, here, examp, choice ) &&
         ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-          !cata_mp::client_finish_arc_furnace( choice ) ) ) {
+          !cata_mp::client_finish_arc_furnace( *you.world(), choice ) ) ) {
         arc_furnace::finish( you, here, choice );
     }
 }
@@ -291,7 +291,7 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
     }
     if( lifetime && context && who.pos_abs() == choice->origin &&
         ( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-          !cata_mp::client_stook_command( *choice ) ) ) {
+          !cata_mp::client_stook_command( *who.world(), *choice ) ) ) {
         stook::execute( who, here, *choice );
     }
 }
@@ -318,7 +318,7 @@ static void examine_autoclave( Character &who, const tripoint_bub_ms &tile,
         return;
     }
     if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_autoclave_command( *choice ) ) {
+        !cata_mp::client_autoclave_command( *who.world(), *choice ) ) {
         autoclave::execute( who, here, *choice );
     }
 }
@@ -410,7 +410,7 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
                     choice.target.furniture, burning_now };
             if( lifetime && context && can_take_down_deployed_furniture( you, here, teardown ) &&
                 ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-                  !cata_mp::client_take_down_furniture( teardown ) ) ) {
+                  !cata_mp::client_take_down_furniture( *you.world(), teardown ) ) ) {
                 take_down_deployed_furniture( you, here, teardown );
             }
             return;
@@ -423,7 +423,7 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
             return;
     }
     if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-        !cata_mp::client_fireplace_selection( choice ) ) {
+        !cata_mp::client_fireplace_selection( *you.world(), choice ) ) {
         execute_fireplace_selection( you, here, choice, activity_execution::local );
     }
 }

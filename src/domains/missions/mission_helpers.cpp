@@ -478,7 +478,7 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
 {
     const ccb::sim::WorldRuntime *const wr =
         world() != nullptr ? world() :
-        // WAVE2-CROSS-SHARD: callers construct/add missions before bind_world() (e.g. mission_comp_outpost.cpp).
+        // WAVE2-CROSS-SHARD: callers construct/add missions before bind_world() (e.g. iexamine_terrain_traps.cpp, tests).
         ( g != nullptr ? &g->runtime() : nullptr );
     add( wr, id, name_display, text, priority, possible );
 }

@@ -354,7 +354,7 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                 ccb::domains::game::fling_creature( *wr, poor_soul, units::from_degrees( collision_angle - 180 ),
                                                     40,
                                                     false, true );
-                explosion_handler::explosion( &critter, target, 10 );
+                explosion_handler::explosion( &critter, &here, target, 10 );
                 for( const effect &grab : poor_soul->get_effects_with_flag( json_flag_GRAB ) ) {
                     poor_soul->remove_effect( grab.get_id() );
                 }

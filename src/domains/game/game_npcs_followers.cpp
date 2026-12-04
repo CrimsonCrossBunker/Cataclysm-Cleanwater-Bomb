@@ -519,11 +519,13 @@ faction *forbidden_local_faction( const game &gm, Character &who, bool public_go
         return nullptr;
     }
     basecamp &base = **camp;
-    if( ( base.get_owner()->limited_area_claim && who.pos_abs_omt() != base.camp_omt_pos() ) ||
-        base.allowed_access_by( who, public_goods ) || base.get_owner()->likes_u < -10 ) {
+    faction *owner = gm.sim_world().faction_manager_ptr->get( base.get_owner() );
+    if( owner == nullptr ||
+        ( owner->limited_area_claim && who.pos_abs_omt() != base.camp_omt_pos() ) ||
+        base.allowed_access_by( who, public_goods ) || owner->likes_u < -10 ) {
         return nullptr;
     }
-    return gm.sim_world().faction_manager_ptr->get( base.get_owner() );
+    return owner;
 }
 } // namespace
 

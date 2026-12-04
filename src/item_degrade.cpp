@@ -1597,8 +1597,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
         // Toilets and vending machines will try to get the heat radiation and convection during mapgen and segfault.
         if( wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
             !wr->sim_world()->swapping_dimensions ) {
-            temp_mod = get_heat_radiation( pos );
-            temp_mod += get_convection_temperature( pos );
+            temp_mod = get_heat_radiation( *wr, pos );
+            temp_mod += get_convection_temperature( *wr, pos );
             temp_mod += ccb::domains::maps::get_temperature_mod( here,  pos );
         } else {
             temp_mod = units::from_kelvin_delta( 0 );

@@ -672,7 +672,8 @@ void craft_activity_actor::canceled( player_activity &/*act*/, Character &/*who*
     }
 }
 
-std::string craft_activity_actor::get_progress_message( const player_activity & ) const
+std::string craft_activity_actor::get_progress_message( const player_activity &,
+        const Character & ) const
 {
     if( view_only ) {
         return view_progress;

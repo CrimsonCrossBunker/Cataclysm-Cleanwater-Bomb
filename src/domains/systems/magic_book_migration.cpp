@@ -337,7 +337,7 @@ spell fake_spell::get_spell( const Creature &caster, int min_level_override ) co
         debugmsg( "ERROR: fake spell %s has higher min_level than max_level", id.c_str() );
         return sp;
     }
-    sp.set_exp( sp.exp_for_level( level_of_spell ) );
+    sp.set_exp( sp.exp_for_level( level_of_spell, caster.world() ) );
 
     return sp;
 }

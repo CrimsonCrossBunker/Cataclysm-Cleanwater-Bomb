@@ -57,6 +57,7 @@ bool affects_fall( const item &item_self );
 int fall_damage_reduction( const item &item_self );
 bool use_relic( item &item_self, Character &guy, const tripoint_bub_ms &pos );
 bool getlight( const item &item_self, float &luminance, units::angle &width, units::angle &direction );
+bool getlight( const item &item_self, const map &here, float &luminance, units::angle &width, units::angle &direction );
 int getlight_emit( const item &item_self );
 int getlight_emit( const item &item_self, const map &here );
 std::string get_plant_name( const item &item_self );

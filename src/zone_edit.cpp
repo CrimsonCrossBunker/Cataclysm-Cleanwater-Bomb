@@ -706,10 +706,10 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
                                           changed_identities );
     for( zone_data &old : erase_display ) {
         old.is_displayed = false;
-        old.refresh_display();
+        old.refresh_display( here.world() );
     }
     for( const zone_data &zone : redraw ) {
-        zone.refresh_display();
+        zone.refresh_display( here.world() );
     }
     return true;
 }

@@ -55,12 +55,16 @@ struct vfx_emit {
 // tested directly. Tiles are deduplicated.
 std::vector<tripoint_bub_ms> vfx_shape_tiles( const vfx_emit &e );
 
+class map;
+
 namespace explosion_handler
 {
 // Rasterise `e` and play the modern light overlay over it, picking the right
 // propagation origin and enabling the shockwave ring only for radial shapes
 // (disc/point). No-op in tests / curses. The one-line channel for non-spell
 // callers.
+void play_vfx( const vfx_emit &e, const map &here );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp + cross-shard iuse_actor_misc.cpp
 void play_vfx( const vfx_emit &e );
 } // namespace explosion_handler
 

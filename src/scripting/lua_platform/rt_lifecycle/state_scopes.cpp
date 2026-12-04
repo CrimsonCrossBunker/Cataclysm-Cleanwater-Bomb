@@ -73,11 +73,6 @@
 
 namespace cata::lua_platform::rt_lifecycle_detail
 {
-cata_path character_state_path()
-{
-    return PATH_INFO::player_base_save_path() + ".lua_platform.json";
-}
-
 namespace
 {
 ccb::sim::WorldRuntime *active_world_runtime()
@@ -91,12 +86,22 @@ ccb::sim::WorldRuntime *active_world_runtime()
 }
 } // namespace
 
-std::optional<cata_path> world_state_path()
+cata_path character_state_path( const ccb::sim::WorldRuntime *world )
 {
-    ccb::sim::WorldRuntime *rt = active_world_runtime();
-    WORLD *cur_world = rt ? rt->current_world() : nullptr;
-    if( cur_world == nullptr && rt != nullptr && rt->worlds() != nullptr ) {
-        cur_world = rt->worlds()->current_world;
+    if( world == nullptr ) {
+        world = active_world_runtime();
+    }
+    return PATH_INFO::player_base_save_path( world ) + ".lua_platform.json";
+}
+
+std::optional<cata_path> world_state_path( const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr ) {
+        world = active_world_runtime();
+    }
+    WORLD *cur_world = world ? world->current_world() : nullptr;
+    if( cur_world == nullptr && world != nullptr && world->worlds() != nullptr ) {
+        cur_world = world->worlds()->current_world;
     }
     if( cur_world == nullptr ) {
         return std::nullopt;

@@ -349,35 +349,54 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
     optional( jo, false, "widgets", widgets, string_id_reader<::widget> {} );
 }
 
-bool widget_clause::meets_condition( const std::string &opt_var ) const
+bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
+                                     const std::string &opt_var ) const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget.h meets_condition lacks WorldRuntime*
-    dialogue d( talker::create( g->runtime().u() ), nullptr );
-    d.bind_world( g != nullptr ? &g->runtime() : nullptr );
+    if( !has_condition ) {
+        return true;
+    }
+    if( rt == nullptr ) {
+        return false;
+    }
+    dialogue d( talker::create( rt->u() ), nullptr );
+    d.bind_world( rt );
     d.reason = opt_var;
     write_var_value( var_type::context, "widget", &d, opt_var );
-    return !has_condition || condition( d );
+    return condition( d );
 }
 
-bool widget_clause::meets_condition( const std::set<bodypart_id> &bps ) const
+bool widget_clause::meets_condition( const std::string &opt_var ) const
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/widget.cpp meets_condition lacks WorldRuntime*
+    return meets_condition( g != nullptr ? &g->runtime() : nullptr, opt_var );
+}
+
+bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
+                                     const std::set<bodypart_id> &bps ) const
 {
     if( bps.empty() ) {
-        return meets_condition();
+        return meets_condition( rt );
     }
     for( const bodypart_id &bid : bps ) {
-        if( meets_condition( bid.id().str() ) ) {
+        if( meets_condition( rt, bid.id().str() ) ) {
             return true;
         }
     }
     return false;
 }
 
-const widget_clause *widget_clause::get_clause_for_id( const std::string &clause_id,
-        const widget_id &wgt, int thresh_val, bool skip_condition )
+bool widget_clause::meets_condition( const std::set<bodypart_id> &bps ) const
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/widget.cpp meets_condition lacks WorldRuntime*
+    return meets_condition( g != nullptr ? &g->runtime() : nullptr, bps );
+}
+
+const widget_clause *widget_clause::get_clause_for_id( ccb::sim::WorldRuntime *const rt,
+        const std::string &clause_id, const widget_id &wgt, int thresh_val, bool skip_condition )
 {
     std::map<int, const widget_clause *> vals;
     for( const widget_clause &wp : wgt->_clauses ) {
-        if( clause_id != wp.id || ( !skip_condition && !wp.meets_condition( wgt->_bps ) ) ) {
+        if( clause_id != wp.id || ( !skip_condition && !wp.meets_condition( rt, wgt->_bps ) ) ) {
             continue;
         }
         if( thresh_val == INT_MIN || !skip_condition ) {
@@ -401,38 +420,74 @@ const widget_clause *widget_clause::get_clause_for_id( const std::string &clause
     return key == INT_MIN ? nullptr : vals[key];
 }
 
+const widget_clause *widget_clause::get_clause_for_id( const std::string &clause_id,
+        const widget_id &wgt, int thresh_val, bool skip_condition )
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_clause_for_id lacks WorldRuntime*
+    return get_clause_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, thresh_val,
+                              skip_condition );
+}
+
+int widget_clause::get_val_for_id( ccb::sim::WorldRuntime *const rt, const std::string &clause_id,
+                                   const widget_id &wgt, bool skip_condition )
+{
+    const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
+                              skip_condition );
+    return wp == nullptr ? INT_MIN : wp->value;
+}
+
 int widget_clause::get_val_for_id( const std::string &clause_id, const widget_id &wgt,
                                    bool skip_condition )
 {
-    const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_val_for_id lacks WorldRuntime*
+    return get_val_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
+}
+
+const translation &widget_clause::get_text_for_id( ccb::sim::WorldRuntime *const rt,
+        const std::string &clause_id, const widget_id &wgt, bool skip_condition )
+{
+    static const translation none;
+    const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
                               skip_condition );
-    return wp == nullptr ? INT_MIN : wp->value;
+    return wp == nullptr ? none : wp->text;
 }
 
 const translation &widget_clause::get_text_for_id( const std::string &clause_id,
         const widget_id &wgt, bool skip_condition )
 {
-    static const translation none;
-    const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_text_for_id lacks WorldRuntime*
+    return get_text_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
+}
+
+const std::string &widget_clause::get_sym_for_id( ccb::sim::WorldRuntime *const rt,
+        const std::string &clause_id, const widget_id &wgt, bool skip_condition )
+{
+    static const std::string none;
+    const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
                               skip_condition );
-    return wp == nullptr ? none : wp->text;
+    return wp == nullptr ? none : wp->sym;
 }
 
 const std::string &widget_clause::get_sym_for_id( const std::string &clause_id,
         const widget_id &wgt, bool skip_condition )
 {
-    static const std::string none;
-    const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_sym_for_id lacks WorldRuntime*
+    return get_sym_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
+}
+
+nc_color widget_clause::get_color_for_id( ccb::sim::WorldRuntime *const rt,
+        const std::string &clause_id, const widget_id &wgt, bool skip_condition )
+{
+    const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
                               skip_condition );
-    return wp == nullptr ? none : wp->sym;
+    return wp == nullptr ? c_white : wp->color;
 }
 
 nc_color widget_clause::get_color_for_id( const std::string &clause_id, const widget_id &wgt,
         bool skip_condition )
 {
-    const widget_clause *wp = widget_clause::get_clause_for_id( clause_id, wgt, INT_MIN,
-                              skip_condition );
-    return wp == nullptr ? c_white : wp->color;
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_color_for_id lacks WorldRuntime*
+    return get_color_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
 }
 
 void widget_custom_var::deserialize( const JsonObject &jo )

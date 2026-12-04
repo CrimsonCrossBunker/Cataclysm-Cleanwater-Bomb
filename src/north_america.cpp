@@ -413,11 +413,18 @@ bool available()
            get_atlas().loaded;
 }
 
+bool active( const ccb::sim::WorldRuntime *world )
+{
+    static const dimension_id earth( "default" );
+    return world != nullptr && world->sim_world() != nullptr &&
+           world->sim_world()->north_america_world &&
+           world->sim_world()->dimension_prefix == earth;
+}
+
 // WAVE2-CROSS-SHARD
 bool active()
 {
-    static const dimension_id earth( "default" );
-    return g && g->sim_world().north_america_world && g->get_dimension_prefix() == earth;
+    return active( g != nullptr ? &g->runtime() : nullptr );
 }
 
 std::string_view jurisdiction_at( point_abs_ms position )
@@ -502,12 +509,18 @@ mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
            variant : type;
 }
 
-// WAVE2-CROSS-SHARD
+bool offer_starting_city( const ccb::sim::WorldRuntime *world )
+{
+    const WORLD *cur = world != nullptr ? world->current_world() : nullptr;
+    const cata_mp::world_session *mp_session = world != nullptr ? world->multiplayer_session() : nullptr;
+    return ( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) && cur != nullptr &&
+           cur->world_saves.empty() && available();
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool offer_starting_city()
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    return !cata_mp::is_client_mode() && cur != nullptr &&
-           cur->world_saves.empty() && available();
+    return offer_starting_city( g != nullptr ? &g->runtime() : nullptr );
 }
 
 const std::vector<place> &cities()

@@ -319,7 +319,7 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
     if( du.type == damage_bullet || du.type->edged ) {
         time_duration bleed_dur = 1_minutes * ccb::sim::random::range( world(),  0, adjusted_damage );
         if( du.type == damage_cut ) {
-            if( const Creature *src_creature = source.resolve_creature() ) {
+            if( const Creature *src_creature = source.resolve_creature( world() ) ) {
                 const int bonus_pct = src_creature->cut_bleed_bonus_percent();
                 if( bonus_pct > 0 ) {
                     bleed_dur = bleed_dur * ( 100 + bonus_pct ) / 100;
@@ -610,7 +610,7 @@ void avatar::on_monster_melee_outcome( const monster &attacker, const Character 
         }
     } else if( dealt_any ) {
         if( u_see_spot ) {
-            sfx::play_variant_sound( "melee_attack", "monster_melee_hit",
+            sfx::play_variant_sound( world(), "melee_attack", "monster_melee_hit",
                                      sfx::get_heard_volume( world(), pos_bub() ) );
             if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
                 play_hurt_sfx( false );

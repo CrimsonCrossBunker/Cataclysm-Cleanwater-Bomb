@@ -548,6 +548,9 @@ void basecamp::add_available_recipes( mission_data &mission_key, mission_kind ki
 
 void basecamp::get_available_missions_by_dir( mission_data &mission_key, const point_rel_omt &dir )
 {
+    if( mission_key.world() == nullptr && world() != nullptr ) {
+        mission_key.bind_world( world() );
+    }
     std::string entry;
     const std::string dir_abbr = base_camps::all_directions.at( dir ).bracket_abbr.translated();
 
@@ -621,6 +624,9 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
 
 void basecamp::get_available_missions( mission_data &mission_key, map &here )
 {
+    if( mission_key.world() == nullptr ) {
+        mission_key.bind_world( world() != nullptr ? world() : here.world() );
+    }
     const point_rel_omt &base_dir = base_camps::base_dir;
     reset_camp_resources( here );
 

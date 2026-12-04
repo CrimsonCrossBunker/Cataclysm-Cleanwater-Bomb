@@ -130,6 +130,9 @@ struct map_common_deconstruct_info {
     public:
         virtual ~map_common_deconstruct_info() = default;
         // todo: move it to map_data_common_t
+        std::string potential_deconstruct_items( const map_data_common_t &ter_furn,
+                const Character *who ) const;
+        // WAVE2-CROSS-SHARD
         std::string potential_deconstruct_items( const map_data_common_t &ter_furn ) const;
 };
 struct map_ter_deconstruct_info : map_common_deconstruct_info {
@@ -596,6 +599,8 @@ struct map_data_common_t {
         */
         std::array<int, NUM_SEASONS> symbol_;
 
+        bool can_examine( const map &here, const tripoint_bub_ms &examp ) const;
+        // WAVE2-CROSS-SHARD
         bool can_examine( const tripoint_bub_ms &examp ) const;
         // checks if it has corresponding examine_func
         bool has_examine( iexamine_examine_function func ) const;
@@ -710,6 +715,9 @@ struct map_data_common_t {
          */
         const std::set<std::string> &get_harvest_names( const time_point &now ) const;
 
+        virtual std::vector<std::string> extended_description( const time_point &now,
+                const Character *who ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         virtual std::vector<std::string> extended_description( const time_point &now ) const;
 
         bool was_loaded = false;
@@ -789,6 +797,9 @@ struct ter_t : map_data_common_t {
     bool is_null() const;
     bool is_terrain() const override;
 
+    std::vector<std::string> extended_description( const time_point &now,
+            const Character *who ) const override;
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 
@@ -852,6 +863,9 @@ struct furn_t : map_data_common_t {
 
     bool is_movable() const;
 
+    std::vector<std::string> extended_description( const time_point &now,
+            const Character *who ) const override;
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 

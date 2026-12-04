@@ -144,8 +144,8 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
                                       _( "You don't seem to be damaging the %s." ), type->get_name() );
             ret.did_smash = true;
         } else if( damage > 0 && ccb::sim::random::ratio( char_self.world(),  damage, bash_info->hp() ) ) {
-            sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
-                           "smash", "field" );
+            sounds::sound( here.world(), smashp, bash_info->sound_vol, sounds::sound_t::combat,
+                           bash_info->sound, true, "smash", "field" );
             here.remove_field( smashp, type );
             here.spawn_items( smashp, item_group::items_from( bash_info->drop_group,
                               calendar::now( here.world() ), spawn_flags::none, here.world() ) );
@@ -158,8 +158,8 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
             ret.did_smash = true;
             ret.success = true;
         } else {
-            sounds::sound( smashp, bash_info->sound_fail_vol, sounds::sound_t::combat, bash_info->sound_fail,
-                           true, "smash", "field" );
+            sounds::sound( here.world(), smashp, bash_info->sound_fail_vol, sounds::sound_t::combat,
+                           bash_info->sound_fail, true, "smash", "field" );
             ret.can_smash = damage > 0;
             ret.did_smash = true;
         }
@@ -186,8 +186,8 @@ static void handle_glass_weapon_shatter( Character &char_self, map &here,
     if( glass_portion && ccb::sim::random::range( char_self.world(),  0, vol + 3 ) < vol ) {
         ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s shatters!" ), weapon->tname() );
         ccb::domains::items::spill_contents( *weapon, char_self.pos_bub() );
-        sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
-                       "glass" );
+        sounds::sound( here.world(), char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true,
+                       "smash", "glass" );
         char_self.deal_damage( nullptr, bodypart_id( "hand_r" ),
                                damage_instance( damage_cut, ccb::sim::random::range( char_self.world(),  0, vol ) ) );
         if( vol > 20 ) {

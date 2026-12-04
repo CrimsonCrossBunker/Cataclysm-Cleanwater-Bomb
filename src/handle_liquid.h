@@ -74,7 +74,8 @@ void handle_all_or_npc_liquid( Character &p, item &newit, int radius = 0,
  * declined all options to handle the liquid and no charges of the liquid have been transferred.
  * `true` indicates some charges have been transferred (but not necessarily all of them).
  */
-bool consume_liquid( item &liquid, int radius = 0, const item *avoid = nullptr );
+bool consume_liquid( Character &who, item &liquid, int radius = 0, const item *avoid = nullptr );
+bool consume_liquid( item &liquid, int radius = 0, const item *avoid = nullptr ); // WAVE2-CROSS-SHARD
 
 /**
  * Handle liquids from inside a container item. The function also handles consuming move points.
@@ -108,24 +109,33 @@ bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *world 
  * Basically `false` indicates the user does not *want* to handle the liquid, `true`
  * indicates they want to handle it.
  */
+bool handle_liquid( Character &who, item &liquid, liquid_dest_opt &liquid_target,
+                    const item *source = nullptr, int radius = 0,
+                    const tripoint_bub_ms *source_pos = nullptr,
+                    const vehicle *source_veh = nullptr, int part_num = -1,
+                    const monster *source_mon = nullptr, bool silent = true );
 bool handle_liquid( item &liquid, liquid_dest_opt &liquid_target, const item *source = nullptr,
                     int radius = 0,
                     const tripoint_bub_ms *source_pos = nullptr,
                     const vehicle *source_veh = nullptr, int part_num = -1,
-                    const monster *source_mon = nullptr, bool silent = true );
+                    const monster *source_mon = nullptr, bool silent = true ); // WAVE2-CROSS-SHARD
 bool handle_liquid( item_location &liquid, const item *source = nullptr, int radius = 0 );
 
 /* Not to be used directly. Use liquid_handler::handle_liquid instead. */
+bool perform_liquid_transfer( ccb::sim::WorldRuntime &wr, item &liquid,
+                              const tripoint_bub_ms *source_pos, const vehicle *source_veh,
+                              int part_num, liquid_dest_opt &target, bool silent );
 bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *source_pos,
                               const vehicle *source_veh, int part_num,
-                              const monster * /*source_mon*/, liquid_dest_opt &target, bool silent );
+                              const monster * /*source_mon*/, liquid_dest_opt &target, bool silent ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target );
 
 // Select destination to use, but don't actually do anything with it. Does not allow for spilling.
-liquid_dest_opt select_liquid_target( item &liquid, int radius );
+liquid_dest_opt select_liquid_target( Character &who, item &liquid, int radius );
+liquid_dest_opt select_liquid_target( item &liquid, int radius ); // WAVE2-CROSS-SHARD
 // Destination selection only, including ground and vehicle choices. No transfer or activity.
-liquid_dest_opt query_liquid_target( item &liquid, const item *source, int radius,
-                                     bool allow_consume = true );
+liquid_dest_opt query_liquid_target( const Character &who, item &liquid, const item *source,
+                                     int radius, bool allow_consume = true );
 
 } // namespace liquid_handler
 

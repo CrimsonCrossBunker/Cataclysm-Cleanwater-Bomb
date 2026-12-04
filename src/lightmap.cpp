@@ -691,8 +691,10 @@ void apply_monster_and_mp_lights( map &map_self )
         }
     }
 
-    for( const cata_mp::player_light &light : cata_mp::player_lights() ) {
-        ccb::domains::maps::apply_light_source( map_self, light.position, light.luminance );
+    if( map_self.world() != nullptr ) {
+        for( const cata_mp::player_light &light : cata_mp::player_lights( *map_self.world() ) ) {
+            ccb::domains::maps::apply_light_source( map_self, light.position, light.luminance );
+        }
     }
 }
 
@@ -1135,14 +1137,22 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 
 } // namespace
 
-ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper(  const level_cache &map_cache,
+ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const map &here,
+        const level_cache &map_cache, const tripoint_bub_ms &p )
+{
+    const avatar &observer_char = here.world() != nullptr ? here.world()->u() :
+                                  // STEP3-LEGACY-WRAPPER (LF-ONLY)
+                                  g->runtime().u();
+    const light_observer observer( here, observer_char );
+    return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const level_cache &map_cache,
         const tripoint_bub_ms &p )
 {
-    // WAVE2-CROSS-SHARD
     const map &here = g->runtime().current_map();
-    const light_observer observer( here, here.world() != nullptr ? here.world()->u() :
-                                   g->runtime().u() );
-    return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
+    return ccb::domains::maps::apparent_light_helper( here, map_cache, p );
 }
 
 lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tripoint_bub_ms &p,
@@ -1447,9 +1457,12 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
     const int workers = options_manager::get_option<int>( ( map_self.world() != nullptr ?
         map_self.world()->options() : DynamicDataLoader::get_instance().options() ),
         "VISION_PREPARATION_WORKERS" );
+    const cata_mp::world_session *mp_session =
+        map_self.world() != nullptr ? map_self.world()->multiplayer_session() : nullptr;
     if( workers > 0 && vision_preparation::should_prepare(
             MAX_VIEW_DISTANCE - penalty, map_self.cache_state().vision_horizontal_cost_ms_,
-            static_cast<unsigned>( workers ), !cata_mp::is_session_active() ) ) {
+            static_cast<unsigned>( workers ),
+            mp_session == nullptr || !cata_mp::is_session_active( *mp_session ) ) ) {
         try {
             if( !map_self.cache_state().vision_preparation_ ) {
                 map_self.cache_state().vision_preparation_ = std::make_unique<vision_preparation::frame>( workers );

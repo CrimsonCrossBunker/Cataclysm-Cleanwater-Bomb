@@ -1201,7 +1201,7 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
 
         const bool eat_verb  = food.has_flag( flag_USE_EAT_VERB );
         std::string food_tame = food.tname();
-        const nc_color food_color = ccb::domains::items::color_in_inventory( food );
+        const nc_color food_color = ccb::domains::items::color_in_inventory( food, &char_self );
         if( eat_verb || comest->comesttype == comesttype_FOOD ) {
             req += string_format( _( "Eat your %s anyway?" ), colorize( food_tame, food_color ) );
         } else if( !eat_verb && comest->comesttype == comesttype_DRINK ) {
@@ -2096,7 +2096,7 @@ bool query_consumption_ownership( const item &target, Character &p )
                     return false; // NEVER
                 }
                 // ALWAYS
-            } else if( !Pickup::query_thief( target ) ) {
+            } else if( !Pickup::query_thief( wr, target ) ) {
                 return false;
             }
         }
@@ -2127,7 +2127,11 @@ static bool consume_med( item &target, Character &you )
 
     int amount_used = 1;
     if( target.type->has_use() ) {
-        amount_used = target.type->invoke( &you, target, you.pos_bub() ).value_or( 0 );
+        map *const here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                          &you.world()->current_map() : nullptr;
+        amount_used = ( here != nullptr ?
+                        target.type->invoke( &you, target, here, you.pos_bub() ) :
+                        target.type->invoke( &you, target, you.pos_bub() ) ).value_or( 0 );
         if( amount_used <= 0 ) {
             // Casting use actions register ACT_SPELLCASTING and return 0 to defer
             // consumption.  Returning false here would leave the medication

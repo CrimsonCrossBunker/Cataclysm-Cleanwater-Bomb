@@ -119,7 +119,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -632,27 +631,34 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
     return healed;
 }
 
-void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
+void heal_actor::info( const item &it, std::vector<iteminfo> &dump ) const
+{
+    const Character *const who = ( it.runtime_state().world != nullptr &&
+                                   it.runtime_state().world->primary_avatar() != nullptr )
+                                 ? &it.runtime_state().world->u() : nullptr;
+    info_for_character( it, dump, who );
+}
+
+void heal_actor::info_for_character( const item &, std::vector<iteminfo> &dump,
+                                     const Character *who ) const
 {
     if( head_power > 0 || torso_power > 0 || limb_power > 0 || bandages_power > 0 ||
         disinfectant_power > 0 || bleed > 0 || bite > 0.0f || infect > 0.0f ) {
         dump.emplace_back( "HEAL", _( "<bold>Healing effects</bold> " ) );
     }
 
-    // iuse_actor::info receives no Character*/WorldRuntime* yet.
-    Character &player_character = g->runtime().player(); // WAVE2-CROSS-SHARD
     if( head_power > 0 || torso_power > 0 || limb_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base healing: " ) );
         dump.emplace_back( "HEAL_BASE", _( "Head: " ), "", iteminfo::no_newline, head_power );
         dump.emplace_back( "HEAL_BASE", _( "  Torso: " ), "", iteminfo::no_newline, torso_power );
         dump.emplace_back( "HEAL_BASE", _( "  Limbs: " ), limb_power );
-        if( g != nullptr ) { // WAVE2-CROSS-SHARD
+        if( who != nullptr ) {
             dump.emplace_back( "HEAL", _( "Actual healing: " ) );
             dump.emplace_back( "HEAL_ACT", _( "Head: " ), "", iteminfo::no_newline,
-                               get_heal_value( player_character, bodypart_id( "head" ) ) );
+                               get_heal_value( *who, bodypart_id( "head" ) ) );
             dump.emplace_back( "HEAL_ACT", _( "  Torso: " ), "", iteminfo::no_newline,
-                               get_heal_value( player_character, bodypart_id( "torso" ) ) );
-            dump.emplace_back( "HEAL_ACT", _( "  Limbs: " ), get_heal_value( player_character,
+                               get_heal_value( *who, bodypart_id( "torso" ) ) );
+            dump.emplace_back( "HEAL_ACT", _( "  Limbs: " ), get_heal_value( *who,
                     bodypart_id( "arm_l" ) ) );
         }
     }
@@ -660,25 +666,25 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
     if( bandages_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base bandaging quality: " ),
                            texitify_base_healing_power( bandages_power ) );
-        if( g != nullptr ) { // WAVE2-CROSS-SHARD
+        if( who != nullptr ) {
             dump.emplace_back( "HEAL", _( "Actual bandaging quality: " ),
-                               texitify_healing_power( get_bandaged_level( player_character ) ) );
+                               texitify_healing_power( get_bandaged_level( *who ) ) );
         }
     }
 
     if( disinfectant_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base disinfecting quality: " ),
                            texitify_base_healing_power( disinfectant_power ) );
-        if( g != nullptr ) { // WAVE2-CROSS-SHARD
+        if( who != nullptr ) {
             dump.emplace_back( "HEAL", _( "Actual disinfecting quality: " ),
-                               texitify_healing_power( get_disinfected_level( player_character ) ) );
+                               texitify_healing_power( get_disinfected_level( *who ) ) );
         }
     }
     if( bleed > 0 ) {
         dump.emplace_back( "HEAL", _( "Effect on bleeding: " ), texitify_bandage_power( bleed ) );
-        if( g != nullptr ) { // WAVE2-CROSS-SHARD
+        if( who != nullptr ) {
             dump.emplace_back( "HEAL", _( "Actual effect on bleeding: " ),
-                               texitify_healing_power( get_stopbleed_level( player_character ) ) );
+                               texitify_healing_power( get_stopbleed_level( *who ) ) );
         }
     }
     if( bite > 0.0f || infect > 0.0f ) {

@@ -146,7 +146,7 @@ void pocket_traits_and_multipliers_info( const item_pocket &pocket, const pocket
 }
 
 void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodypart_id> &no_rigid,
-                               std::vector<iteminfo> &info )
+                               std::vector<iteminfo> &info, const Character *viewer )
 {
     if( !data.get_flag_restrictions().empty() ) {
         info.emplace_back( "DESCRIPTION", _( "<bold>Restrictions</bold>:" ) );
@@ -163,11 +163,10 @@ void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodyp
             }
         }
     }
-    if( !no_rigid.empty() ) {
+    if( !no_rigid.empty() && viewer != nullptr ) {
         std::vector<sub_bodypart_id> no_rigid_vec( no_rigid.begin(), no_rigid.end() );
-        const Character &viewer = g->runtime().player(); // WAVE2-CROSS-SHARD
         body_part_set viewer_parts;
-        viewer_parts.fill( viewer.get_all_body_parts() );
+        viewer_parts.fill( viewer->get_all_body_parts() );
         erase_if( no_rigid_vec, [&viewer_parts]( const sub_bodypart_id & sbp ) {
             return !viewer_parts.test( sbp->parent );
         } );
@@ -188,6 +187,14 @@ void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodyp
 
 void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
                                 bool disp_pocket_number ) const
+{
+    const Character *const viewer = ( g != nullptr && g->runtime().primary_avatar() != nullptr )
+                                    ? &g->runtime().player() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    general_info( info, pocket_number, disp_pocket_number, viewer );
+}
+
+void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
+                                bool disp_pocket_number, const Character *viewer ) const
 {
     if( disp_pocket_number ) {
         const std::string pocket_num = string_format( _( "Pocket %d:" ), pocket_number );
@@ -211,11 +218,19 @@ void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
     pocket_capacity_and_dimensions_info( *this, *data, info, pocket_number, cont_type_str,
                                          base_type_str );
     pocket_traits_and_multipliers_info( *this, *data, info );
-    pocket_restrictions_info( *data, no_rigid, info );
+    pocket_restrictions_info( *data, no_rigid, info, viewer );
 }
 
 void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                  bool disp_pocket_number ) const
+{
+    const Character *const viewer = ( g != nullptr && g->runtime().primary_avatar() != nullptr )
+                                    ? &g->runtime().player() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    contents_info( info, pocket_number, disp_pocket_number, viewer );
+}
+
+void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
+                                 bool disp_pocket_number, const Character *viewer ) const
 {
     if( is_forbidden() ) {
         return;
@@ -255,19 +270,33 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
             const item &ablative_armor = contents.front();
             info.emplace_back( arm_type_str, string_format( "%s%s", _( "Coverage:" ), space ), "",
                                iteminfo::no_newline,
-                               ccb::domains::items::get_avg_coverage( ablative_armor ) );
+                               viewer != nullptr
+                               ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer )
+                               : ccb::domains::items::get_avg_coverage( ablative_armor ) );
             //~ (M)elee coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(M):" ), space ), "",
                                iteminfo::no_newline,
-                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_MELEE ) );
+                               viewer != nullptr
+                               ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
+                                       item::cover_type::COVER_MELEE )
+                               : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       item::cover_type::COVER_MELEE ) );
             //~ (R)anged coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(R):" ), space ), "",
                                iteminfo::no_newline,
-                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_RANGED ) );
+                               viewer != nullptr
+                               ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
+                                       item::cover_type::COVER_RANGED )
+                               : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       item::cover_type::COVER_RANGED ) );
             //~ (V)itals coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(V):" ), space ), "",
                                iteminfo::no_flags,
-                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_VITALS ) );
+                               viewer != nullptr
+                               ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
+                                       item::cover_type::COVER_VITALS )
+                               : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       item::cover_type::COVER_VITALS ) );
 
             info.back().bNewLine = true;
 
@@ -329,16 +358,18 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
 
             if( contents_item->made_of_from_type( phase_id::LIQUID ) ) {
                 info.emplace_back( "DESCRIPTION",
-                                   colorize( space + contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
+                                   colorize( space + contents_item->display_name(),
+                                             ccb::domains::items::color_in_inventory( *( contents_item ), viewer ) ) );
                 info.emplace_back( vol_to_info( cont_type_str, desc + space, contents_item->volume() ) );
             } else {
                 if( count > 1 ) {
                     info.emplace_back( "DESCRIPTION",
                                        space + std::to_string( count ) + " " + colorize( contents_item->display_name(
-                                                   count ), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
+                                                   count ), ccb::domains::items::color_in_inventory( *( contents_item ), viewer ) ) );
                 } else {
                     info.emplace_back( "DESCRIPTION",
-                                       space + colorize( contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
+                                       space + colorize( contents_item->display_name(),
+                                                         ccb::domains::items::color_in_inventory( *( contents_item ), viewer ) ) );
                 }
             }
         }
@@ -347,7 +378,13 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
 
 void item_pocket::favorite_info( std::vector<iteminfo> &info ) const
 {
-    settings.info( info );
+    const ccb::sim::WorldRuntime *const world = g != nullptr ? &g->runtime() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    favorite_info( info, world );
+}
+
+void item_pocket::favorite_info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const
+{
+    settings.info( info, world );
 }
 
 // for soft containers check all content items to see if they all would fit

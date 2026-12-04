@@ -217,7 +217,7 @@ static sol::table clear_saved_dimension(
     }
 
     const cata_path path =
-        PATH_INFO::dimensions_save_path() / requested_dimension;
+        PATH_INFO::dimensions_save_path( world ) / requested_dimension;
     const std::filesystem::path native = path.get_unrelative_path();
     std::error_code error;
     const bool existed = std::filesystem::is_directory( native, error );
@@ -259,7 +259,8 @@ static sol::table relocate_local(
     if( destination == player.pos_bub( here ) ) {
         return relocation_snapshot( state, world, false );
     }
-    if( cata_mp::is_mp_mode() ) {
+    if( world != nullptr && world->multiplayer_session() != nullptr &&
+        cata_mp::is_mp_mode( *world->multiplayer_session() ) ) {
         return make_game_error_result(
         state, {
             "multiplayer",

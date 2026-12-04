@@ -46,7 +46,6 @@ struct mission_selection_identity {
 
 mission_selection_identity identify_mission( const mission *miss );
 
-mission *resolve_live_mission( const mission_selection_identity &identity );
 mission *resolve_live_mission( const ccb::sim::WorldRuntime *world,
                                const mission_selection_identity &identity );
 bool is_live_mission( const mission *miss );

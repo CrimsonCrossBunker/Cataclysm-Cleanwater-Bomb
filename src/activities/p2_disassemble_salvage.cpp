@@ -374,7 +374,8 @@ float disassemble_activity_actor::exertion_level() const
     return activity_override;
 }
 
-std::string disassemble_activity_actor::get_progress_message( const player_activity & ) const
+std::string disassemble_activity_actor::get_progress_message( const player_activity &,
+        const Character & ) const
 {
     if( !target ) {
         // The next owned turn validates or cancels the missing workpiece.

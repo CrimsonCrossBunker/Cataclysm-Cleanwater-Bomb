@@ -55,8 +55,6 @@ std::string name_mission_tabs( const ccb::sim::WorldRuntime *world,
 
 /// Returns the OM tiles surrounding the camp, @ref purge removes all tiles that aren't expansions
 std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
-    const tripoint_abs_omt &omt_pos, int range, bool purge = false );
-std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
     const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &omt_pos, int range, bool purge = false );
 /// Returns the x and y coordinates of ( omt_tar - omt_pos ), clamped to [-1, 1]

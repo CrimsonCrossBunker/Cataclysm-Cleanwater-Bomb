@@ -614,15 +614,17 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
         char_self.add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );
     }
 
-    sounds::sound( char_self.pos_bub(), noise, order ? sounds::sound_t::order : sounds::sound_t::alert, msg,
-                   false,
-                   "shout", shout );
+    sounds::sound( char_self.world(), char_self.pos_bub(), noise,
+                   order ? sounds::sound_t::order : sounds::sound_t::alert, msg, false, "shout",
+                   shout );
 }
 
 void ccb::domains::character::signal_nemesis( Character &char_self )
 {
 #ifdef MP_ENABLED
-    if( cata_mp::is_client_mode() ) {
+    if( ccb::sim::WorldRuntime *const wr = char_self.world();
+        wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) ) {
         return;
     }
 #endif

@@ -681,7 +681,6 @@ class Character : public Creature, public visitable
         std::function < bool( const tripoint_bub_ms & ) > get_path_avoid() const override;
         int get_mutation_visibility_cap( const Character *observed ) const;
         static units::temperature_delta floor_bedding_warmth( const tripoint_bub_ms &pos );
-        static units::temperature_delta floor_item_warmth( const tripoint_bub_ms &pos );
         bool in_sleep_state() const override;
         int vitamin_get( const vitamin_id &vit ) const;
         int get_daily_vitamin( const vitamin_id &vit, bool actual = true ) const;
@@ -798,5 +797,4 @@ class Character : public Creature, public visitable
         bionic_fuels bionic_fuel_check( bionic &bio, bool start );
         void burn_fuel( bionic &bio );
 };
-
 #endif // CATA_SRC_CHARACTER_H

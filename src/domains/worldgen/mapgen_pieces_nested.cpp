@@ -321,7 +321,7 @@ class jmapgen_nested : public jmapgen_piece
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &context ) const override {
             const mapgen_value<nested_mapgen_id> *val = get_entries( dat ).pick( ccb::sim::random::bits(
-                        dat.m.world() ) );
+                        dat.m.world() ), dat.m.world() );
             if( val == nullptr ) {
                 return;
             }

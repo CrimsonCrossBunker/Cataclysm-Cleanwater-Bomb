@@ -257,9 +257,7 @@ bool client_peek_over_ledge( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
 bool client_peek_over_ledge( const tripoint_abs_ms &origin, const tripoint_abs_ms &ledge );
 bool client_peek( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &origin,
                   const tripoint_abs_ms &target, int direction = 0 );
-bool client_peek( const tripoint_abs_ms &origin, const tripoint_abs_ms &target, int direction = 0 );
 bool client_query_peek( ccb::sim::WorldRuntime &rt, int direction );
-bool client_query_peek( int direction );
 std::optional<peek_authorization> client_peek_authorization( const ccb::sim::WorldRuntime &rt );
 std::optional<peek_authorization> client_peek_authorization();
 bool client_query_vertical_move( ccb::sim::WorldRuntime &rt, int direction,
@@ -311,11 +309,7 @@ bool client_start_read( const item_location &book, const item_location &ereader,
 void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selected,
                           const item_location &target, const item_location &ammo, int quantity,
                           int pocket, bool allow_theft, bool allow_hammer );
-void client_start_reload( const item_location &selected, const item_location &target,
-                          const item_location &ammo, int quantity, int pocket,
-                          bool allow_theft, bool allow_hammer );
 void client_start_unload( ccb::sim::WorldRuntime &rt, const unload_intent &intent );
-void client_start_unload( const unload_intent &intent );
 void client_start_insert( ccb::sim::WorldRuntime &rt, const insert_selection &selection );
 void client_start_insert( const insert_selection &selection );
 void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &source,
@@ -360,7 +354,6 @@ bool client_vehicle_control( const vehicle_control_selection &choice );
 bool client_drive_radio_car( ccb::sim::WorldRuntime &rt, const point_rel_ms &direction );
 bool client_drive_radio_car( const point_rel_ms &direction );
 bool client_zone_sort( ccb::sim::WorldRuntime &rt, zone_scope scope );
-bool client_zone_sort( zone_scope scope );
 bool client_query_zones( ccb::sim::WorldRuntime &rt, bool actions = false );
 bool client_query_zones( bool actions = false );
 bool client_start_zone_work( ccb::sim::WorldRuntime &rt, const std::string &action );
@@ -414,9 +407,6 @@ void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &sourc
 void client_resume_craft( const item_location &source );
 std::optional<bool> client_start_dialogue( ccb::sim::WorldRuntime &rt, const talker &target,
         bool radio_contact = false, bool is_computer = false, bool is_not_conversation = false,
-        const std::string &remote_name = {} );
-std::optional<bool> client_start_dialogue( const talker &target, bool radio_contact = false,
-        bool is_computer = false, bool is_not_conversation = false,
         const std::string &remote_name = {} );
 bool client_start_radio_dialogue( ccb::sim::WorldRuntime &rt, character_id target );
 bool client_start_radio_dialogue( character_id target );

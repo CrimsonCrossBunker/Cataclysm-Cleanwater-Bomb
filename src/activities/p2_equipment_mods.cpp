@@ -223,7 +223,7 @@ static bool check_stealing( Character &who, item &it )
                     return false; // NEVER
                 }
                 // ALWAYS
-            } else if( !Pickup::query_thief( it ) ) {
+            } else if( !Pickup::query_thief( who.world(), it ) ) {
                 return false;
             }
         }

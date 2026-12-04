@@ -114,14 +114,16 @@ int spell::field_intensity( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
     return std::min( static_cast<int>( type->max_field_intensity.evaluate( d ) ),
-                     static_cast<int>( type->min_field_intensity.evaluate( d ) + std::round( get_effective_level() *
-                             type->field_intensity_increment.evaluate( d ) ) ) );
+                     static_cast<int>( type->min_field_intensity.evaluate( d ) + std::round(
+                                           get_effective_level( caster.world() ) *
+                                           type->field_intensity_increment.evaluate( d ) ) ) );
 }
 
 double spell::bash_scaling( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    const double leveled_scaling = type->min_bash_scaling.evaluate( d ) +  get_effective_level() *
+    const double leveled_scaling = type->min_bash_scaling.evaluate( d ) +
+                                   get_effective_level( caster.world() ) *
                                    type->bash_scaling_increment.evaluate( d );
     if( has_flag( spell_flag::RANDOM_DAMAGE ) ) {
         return ccb::sim::random::range( caster.world(),  std::min( leveled_scaling,
@@ -145,7 +147,7 @@ float spell::get_eoc_damage_multiplier() const
 int spell::min_leveled_damage( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->min_damage.evaluate( d ) + std::round( get_effective_level() *
+    return type->min_damage.evaluate( d ) + std::round( get_effective_level( caster.world() ) *
             type->damage_increment.evaluate(
                 d ) );
 }
@@ -187,7 +189,7 @@ int spell::damage( const Creature &caster ) const
 int spell::min_leveled_accuracy( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->min_accuracy.evaluate( d ) + std::round( get_effective_level() *
+    return type->min_accuracy.evaluate( d ) + std::round( get_effective_level( caster.world() ) *
             type->accuracy_increment.evaluate( d ) );
 }
 
@@ -206,7 +208,7 @@ int spell::accuracy( Creature &caster ) const
 double spell::min_leveled_dot( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->min_dot.evaluate( d ) + std::round( get_effective_level() *
+    return type->min_dot.evaluate( d ) + std::round( get_effective_level( caster.world() ) *
             type->dot_increment.evaluate( d ) );
 }
 
@@ -257,7 +259,7 @@ std::string spell::damage_string( const Character &caster ) const
 int spell::min_leveled_aoe( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->min_aoe.evaluate( d ) + std::round( get_effective_level() *
+    return type->min_aoe.evaluate( d ) + std::round( get_effective_level( caster.world() ) *
             type->aoe_increment.evaluate( d ) );
 }
 
@@ -281,6 +283,24 @@ int spell::aoe( const Creature &caster ) const
     return return_value * temp_aoe_multiplyer;
 }
 
+std::set<tripoint_bub_ms> spell::effect_area( const map *const here,
+        const spell_effect::override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const
+{
+    if( here != nullptr ) {
+        if( type->spell_area == spell_shape::blast ) {
+            return spell_effect::spell_effect_blast( *here, params, source, target );
+        } else if( type->spell_area == spell_shape::line ) {
+            return spell_effect::spell_effect_line( params.ignore_walls ? nullptr : here, params,
+                    source, target );
+        } else if( type->spell_area == spell_shape::cone ) {
+            return spell_effect::spell_effect_cone( params.ignore_walls ? nullptr : here, params,
+                    source, target );
+        }
+    }
+    return type->spell_area_function( params, source, target );
+}
+
 std::set<tripoint_bub_ms> spell::effect_area( const spell_effect::override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const
 {
@@ -290,7 +310,10 @@ std::set<tripoint_bub_ms> spell::effect_area( const spell_effect::override_param
 std::set<tripoint_bub_ms> spell::effect_area( const tripoint_bub_ms &source,
         const tripoint_bub_ms &target, const Creature &caster ) const
 {
-    return effect_area( spell_effect::override_parameters( *this, caster ), source, target );
+    const map *const here =
+        ( caster.world() != nullptr && caster.world()->active_map_context() != nullptr ) ?
+        &caster.world()->current_map() : nullptr;
+    return effect_area( here, spell_effect::override_parameters( *this, caster ), source, target );
 }
 
 bool spell::in_aoe( const tripoint_bub_ms &source, const tripoint_bub_ms &target,
@@ -318,8 +341,9 @@ std::string spell::aoe_string( const Creature &caster ) const
 int spell::range( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    const int leveled_range = type->min_range.evaluate( d ) + std::round( get_effective_level() *
-        type->range_increment.evaluate( d ) );
+    const int leveled_range = type->min_range.evaluate( d ) +
+                              std::round( get_effective_level( caster.world() ) *
+                                          type->range_increment.evaluate( d ) );
     float range;
     if( type->max_range.evaluate( d ) >= type->min_range.evaluate( d ) ) {
         range = std::min( leveled_range, static_cast<int>( type->max_range.evaluate( d ) ) );
@@ -374,7 +398,7 @@ std::vector<tripoint_bub_ms> spell::targetable_locations( const Character &sourc
 int spell::min_leveled_duration( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return type->min_duration.evaluate( d ) + std::round( get_effective_level() *
+    return type->min_duration.evaluate( d ) + std::round( get_effective_level( caster.world() ) *
             type->duration_increment.evaluate( d ) );
 }
 
@@ -421,7 +445,7 @@ time_duration spell::duration_turns( const Creature &caster ) const
 
 void spell::gain_level( const Character &guy )
 {
-    gain_exp( guy, exp_to_next_level() );
+    gain_exp( guy, exp_to_next_level( guy.world() ) );
 }
 
 void spell::gain_levels( const Character &guy, int gains )
@@ -443,7 +467,7 @@ void spell::set_level( const Character &guy, int nlevel )
 bool spell::is_max_level( const Creature &caster ) const
 {
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    return get_level() >= type->max_level.evaluate( d );
+    return get_level( caster.world() ) >= type->max_level.evaluate( d );
 }
 
 bool spell::can_learn( const Character &guy ) const
@@ -467,11 +491,13 @@ int spell::energy_cost( const Character &guy ) const
     if( type->base_energy_cost.evaluate( d ) < type->final_energy_cost.evaluate( d ) ) {
         cost = std::min( static_cast<int>( type->final_energy_cost.evaluate( d ) ),
                          static_cast<int>( std::round( type->base_energy_cost.evaluate( d ) +
-                             type->energy_increment.evaluate( d ) * get_effective_level() ) ) );
+                             type->energy_increment.evaluate( d ) *
+                             get_effective_level( guy.world() ) ) ) );
     } else if( type->base_energy_cost.evaluate( d ) > type->final_energy_cost.evaluate( d ) ) {
         cost = std::max( static_cast<int>( type->final_energy_cost.evaluate( d ) ),
                          static_cast<int>( std::round( type->base_energy_cost.evaluate( d ) +
-                             type->energy_increment.evaluate( d ) * get_effective_level() ) ) );
+                             type->energy_increment.evaluate( d ) *
+                             get_effective_level( guy.world() ) ) ) );
     } else {
         cost = type->base_energy_cost.evaluate( d );
     }
@@ -637,12 +663,12 @@ int spell::casting_time( const Character &guy, bool ignore_encumb ) const
         casting_time = std::min( static_cast<int>( type->final_casting_time.evaluate( d ) ),
                                  static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
                                      type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level() ) ) );
+                                     get_effective_level( guy.world() ) ) ) );
     } else if( type->base_casting_time.evaluate( d ) > type->final_casting_time.evaluate( d ) ) {
         casting_time = std::max( static_cast<int>( type->final_casting_time.evaluate( d ) ),
                                  static_cast<int>( std::round( type->base_casting_time.evaluate( d ) +
                                      type->casting_time_increment.evaluate( d ) *
-                                     get_effective_level() ) ) );
+                                     get_effective_level( guy.world() ) ) ) );
     } else {
         casting_time = type->base_casting_time.evaluate( d );
     }

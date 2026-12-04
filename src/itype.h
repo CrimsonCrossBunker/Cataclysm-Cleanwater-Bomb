@@ -1917,7 +1917,7 @@ struct itype {
         std::optional<int> invoke( Character *p, item &it, map *here, const tripoint_bub_ms &pos,
                                    const std::string &iuse_name,
                                    const item_activation_choices *choices = nullptr ) const;
-        int tick( Character *p, item &it, const tripoint_bub_ms &pos ) const;
+        int tick( Character *p, item &it, map *here, const tripoint_bub_ms &pos ) const;
 
         virtual ~itype() = default;
 

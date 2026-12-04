@@ -61,10 +61,14 @@ void set_client_mode( world_session &session, bool enabled );
 // Connect to server and validate version/password immediately.
 // Returns true on success (welcome received).  On false, call
 // client_connect_error() to get the human-readable rejection reason.
+bool client_connect( world_session &session, const std::string &host, uint16_t port,
+                     const std::string &name, const std::string &password = "",
+                     const std::string &version = "" );
 bool client_connect( const std::string &host, uint16_t port,
                      const std::string &name, const std::string &password = "",
                      const std::string &version = "" );
 // Error text from the last failed client_connect() call.
+std::string client_connect_error( const world_session &session );
 std::string client_connect_error();
 // Canonical endpoint derived from the local connection request, not host data.
 std::string client_identity_scope();

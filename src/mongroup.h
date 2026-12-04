@@ -176,7 +176,11 @@ struct mongroup {
     // Persistent quest identity also survives materializing into a monster.
     // -1 denotes old/unbound groups, which retain local-player behavior.
     int nemesis_mission_id = -1;
+    bool nemesis_targets( character_id who, const ccb::sim::WorldRuntime *world ) const;
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/mission_test.cpp (+ pending peer overmap_hordes.cpp)
     bool nemesis_targets( character_id who ) const;
+    bool nemesis_orphaned( const ccb::sim::WorldRuntime *world ) const;
+    // WAVE2-CROSS-SHARD: pending peer migration (overmap_hordes.cpp, map_spawns.cpp)
     bool nemesis_orphaned() const;
     /** interest to target in percents. Used to determine movement speed(overmap::move_hordes), or reaction to signal sources(overmap::signal_hordes), etc.*/
     int interest = 0;

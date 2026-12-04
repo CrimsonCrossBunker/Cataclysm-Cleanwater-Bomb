@@ -265,8 +265,10 @@ bool ccb::domains::items::is_old_owner( const item &item_self,  const Character 
 
 std::string ccb::domains::items::get_old_owner_name( const item &item_self )
 {
-    return ccb::domains::items::get_old_owner_name( item_self,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::get_old_owner_name( item_self, world );
 }
 
 std::string ccb::domains::items::get_old_owner_name( const item &item_self,
@@ -282,8 +284,10 @@ std::string ccb::domains::items::get_old_owner_name( const item &item_self,
 
 std::string ccb::domains::items::get_owner_name( const item &item_self )
 {
-    return ccb::domains::items::get_owner_name( item_self,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::get_owner_name( item_self, world );
 }
 
 std::string ccb::domains::items::get_owner_name( const item &item_self,
@@ -594,7 +598,12 @@ std::optional<nc_color> color_for_book_item(
 
 nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const Character *const ch )
 {
-    const Character &player_character = ch ? *ch : g->runtime().player(); // WAVE2-CROSS-SHARD
+    const Character *resolved_ch = ch;
+    if( resolved_ch == nullptr && item_self.runtime_state().world != nullptr &&
+        item_self.runtime_state().world->primary_avatar() != nullptr ) {
+        resolved_ch = &item_self.runtime_state().world->player();
+    }
+    const Character &player_character = resolved_ch ? *resolved_ch : g->runtime().player(); // WAVE2-CROSS-SHARD
 
     // Only item not otherwise colored gets colored as favorite
     const nc_color base = item_self.is_favorite ? c_white : c_light_gray;

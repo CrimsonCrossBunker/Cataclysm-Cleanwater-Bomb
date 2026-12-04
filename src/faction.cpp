@@ -19,7 +19,7 @@
 #include "character.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
+#include "game.h" // WAVE2-CROSS-SHARD
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "lua_platform_content.h"
@@ -178,14 +178,23 @@ bool faction::check_relations( const std::vector<faction_power_spec> &faction_po
     if( faction_power_specs.empty() ) {
         return true;
     }
+    ccb::sim::WorldRuntime *const wr = world();
+    faction_manager *const mgr = wr != nullptr ? wr->factions() : nullptr;
+    if( mgr == nullptr ) {
+        return false;
+    }
     for( const faction_power_spec &spec : faction_power_specs ) {
+        const faction *const other = mgr->get( spec.faction, false );
+        if( other == nullptr ) {
+            return false;
+        }
         if( spec.power_min.has_value() ) {
-            if( spec.faction->power < spec.power_min.value() ) {
+            if( other->power < spec.power_min.value() ) {
                 return false;
             }
         }
         if( spec.power_max.has_value() ) {
-            if( spec.faction->power >= spec.power_max.value() ) {
+            if( other->power >= spec.power_max.value() ) {
                 return false;
             }
         }
@@ -499,10 +508,27 @@ std::string fac_combat_ability_text( int val )
     return pgettext( "Faction combat lvl", "Worthless" );
 }
 
+void npc_factions::finalize( ccb::sim::WorldRuntime &world )
+{
+    if( world.factions() != nullptr ) {
+        world.factions()->create_if_needed();
+    }
+}
+
 // WAVE2-CROSS-SHARD
 void npc_factions::finalize()
 {
-    g->sim_world().faction_manager_ptr->create_if_needed();
+    if( g != nullptr ) {
+        g->sim_world().faction_manager_ptr->create_if_needed();
+    }
+}
+
+bool npc_factions::is_valid( const faction_id &id )
+{
+    return std::any_of( all_templates.begin(), all_templates.end(),
+    [&id]( const faction_template & fac ) {
+        return fac.id == id;
+    } );
 }
 
 void faction_manager::clear()
@@ -586,11 +612,11 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
     for( const faction_template &elem : npc_factions::all_templates ) {
         // id isn't already in factions map, so load in the template.
         if( elem.id == id ) {
-            factions[elem.id] = faction( elem );
-            if( !factions.empty() ) {
-                factions[elem.id].validated = true;
-            }
-            return &factions[elem.id];
+            faction &inserted = factions[elem.id];
+            inserted = faction( elem );
+            inserted.bind_world( world() );
+            inserted.validated = true;
+            return &inserted;
         }
     }
     // Sometimes we add new IDs to the map, sometimes we want to check if its already there.
@@ -600,9 +626,14 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
     return nullptr;
 }
 
+bool faction_manager::is_valid( const faction_id &id )
+{
+    return get( id, false ) != nullptr;
+}
+
 // WAVE2-CROSS-SHARD
 template<>
 bool string_id<faction>::is_valid() const
 {
-    return g->sim_world().faction_manager_ptr->get( *this, false ) != nullptr;
+    return g != nullptr && g->sim_world().faction_manager_ptr->is_valid( *this );
 }

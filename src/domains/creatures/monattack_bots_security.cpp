@@ -156,15 +156,17 @@ bool mattack::photograph( monster *z )
     } else {
         msg = _( "a robotic voice boom, \"Citizen… database connection lost!\"" );
     }
-    sounds::sound( z->pos_bub(), 15, sounds::sound_t::alert, msg, false, "speech", z->type->id.str() );
+    sounds::sound( z->world(), z->pos_bub(), 15, sounds::sound_t::alert, msg, false, "speech",
+                   z->type->id.str() );
 
     if( player_character.is_armed() ) {
         std::string msg = string_format( _( "\"Drop your %s!  Now!\"" ),
                                          weapon->is_gun() ? _( "gun" ) : _( "weapon" ) );
-        sounds::sound( z->pos_bub(), 15, sounds::sound_t::alert, msg );
+        sounds::sound( z->world(), z->pos_bub(), 15, sounds::sound_t::alert, msg );
     }
     const SpeechBubble &speech = get_speech( z->type->id.str(), player_character.world() );
-    sounds::sound( z->pos_bub(), speech.volume, sounds::sound_t::alert, speech.text.translated() );
+    sounds::sound( z->world(), z->pos_bub(), speech.volume, sounds::sound_t::alert,
+                   speech.text.translated() );
 
     const effect &depleted = z->get_effect( effect_eyebot_depleted );
     const effect &assisted = z->get_effect( effect_eyebot_assisted );
@@ -446,18 +448,21 @@ bool mattack::copbot( monster *z )
         if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  3 ) ) {
             if( sees_u ) {
                 if( foe->unarmed_attack() ) {
-                    sounds::sound( z->pos_bub(), 18, sounds::sound_t::alert,
-                                   _( "a robotic voice boom, \"Citizen, Halt!\"" ), false, "speech", z->type->id.str() );
+                    sounds::sound( here.world(), z->pos_bub(), 18, sounds::sound_t::alert,
+                                   _( "a robotic voice boom, \"Citizen, Halt!\"" ), false, "speech",
+                                   z->type->id.str() );
                 } else if( !cuffed ) {
-                    sounds::sound( z->pos_bub(), 18, sounds::sound_t::alert,
-                                   _( "a robotic voice boom, \"Please put down your weapon.\"" ), false, "speech", z->type->id.str() );
+                    sounds::sound( here.world(), z->pos_bub(), 18, sounds::sound_t::alert,
+                                   _( "a robotic voice boom, \"Please put down your weapon.\"" ), false, "speech",
+                                   z->type->id.str() );
                 }
             } else {
-                sounds::sound( z->pos_bub(), 18, sounds::sound_t::alert,
-                               _( "a robotic voice boom, \"Come out with your hands up!\"" ), false, "speech", z->type->id.str() );
+                sounds::sound( here.world(), z->pos_bub(), 18, sounds::sound_t::alert,
+                               _( "a robotic voice boom, \"Come out with your hands up!\"" ), false, "speech",
+                               z->type->id.str() );
             }
         } else {
-            sounds::sound( z->pos_bub(), 18, sounds::sound_t::alarm,
+            sounds::sound( here.world(), z->pos_bub(), 18, sounds::sound_t::alarm,
                            _( "a police siren, whoop WHOOP" ), false, "environment", "police_siren" );
         }
         return true;
@@ -476,7 +481,7 @@ bool mattack::copbot( monster *z )
 
 bool mattack::generator( monster *z )
 {
-    sounds::sound( z->pos_bub(), 100, sounds::sound_t::activity, "hmmmm" );
+    sounds::sound( z->world(), z->pos_bub(), 100, sounds::sound_t::activity, "hmmmm" );
     if( calendar::once_every( z->world(), 1_minutes ) && z->get_hp() < z->get_hp_max() ) {
         z->heal( 1 );
     }

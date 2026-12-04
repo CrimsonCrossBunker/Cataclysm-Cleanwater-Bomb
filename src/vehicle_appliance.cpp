@@ -433,7 +433,9 @@ void use_vehicle_appliance( Character &who, map &here, vehicle &target, int part
     const auto request = query_vehicle_appliance( who, here, target,
                          target.abs_part_pos( target.part( part ) ),
                          target.part( part ).get_base().uid().get_value() );
-    if( request && !cata_mp::client_vehicle_control( *request ) ) {
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() :
+                                 ( target.world() != nullptr ? target.world() : here.world() );
+    if( request && !( wr != nullptr && cata_mp::client_vehicle_control( *wr, *request ) ) ) {
         execute_vehicle_control( who, here, *request );
     }
 }
@@ -479,8 +481,7 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                 }
                 Character &who = wr->player();
                 const auto request = query_vehicle_appliance( who, here, *current, position, part_id );
-                if( request && !cata_mp::client_vehicle_control( *request ) )
-                {
+                if( request && !cata_mp::client_vehicle_control( *wr, *request ) ) {
                     execute_vehicle_control( who, here, *request );
                 }
             } );

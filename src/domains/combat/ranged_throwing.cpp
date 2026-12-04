@@ -593,7 +593,9 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     wp_attack.weapon = &to_throw;
     wp_attack.is_thrown = true;
     dealt_projectile_attack dealt_attack;
-    projectile_attack( dealt_attack, proj, throw_from, target, dispersion,
+    map *const here = world() != nullptr && world()->active_map_context() != nullptr ?
+                      &world()->current_map() : nullptr;
+    projectile_attack( dealt_attack, proj, here, throw_from, target, dispersion,
                        this, nullptr, wp_attack );
     for( std::pair<Creature *const, std::pair<int, int>> &hit_entry : dealt_attack.targets_hit ) {
         if( hit_entry.second.first == 0 ) {
@@ -672,7 +674,7 @@ static void mod_stamina_archery( Character &you, const item &relevant )
 {
     // Set activity level to 10 * str_ratio, with 10 being max (EXTRA_EXERCISE)
     // This ratio should never be below 0 and above 1
-    const float str_ratio = static_cast<float>( ccb::domains::items::get_min_str( relevant ) ) / you.get_str();
+    const float str_ratio = static_cast<float>( ccb::domains::items::get_min_str( relevant, you ) ) / you.get_str();
     ccb::domains::character::set_activity_level( you,  10 * str_ratio );
 
     // Calculate stamina drain based on archery, athletics skill, and effective bow strength ratio
@@ -719,7 +721,7 @@ void do_aim( Character &you, const item &relevant, const Target_attributes &targ
 void aim_gun_for_moves( Character &you, const item &weapon,
                         const tripoint_bub_ms &target_pos, int moves )
 {
-    const Target_attributes target( you.pos_bub(), target_pos );
+    const Target_attributes target( you.world(), you.pos_bub(), target_pos );
     const double minimum = calculate_aim_cap( you, target_pos );
     for( int i = 0; i < moves; ++i ) {
         do_aim( you, weapon, target, minimum );

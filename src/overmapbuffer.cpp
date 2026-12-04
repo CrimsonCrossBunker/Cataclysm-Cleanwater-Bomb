@@ -101,10 +101,11 @@ std::string overmapbuffer::terrain_filename( const point_abs_om &p )
     return string_format( "o.%d.%d", p.x(), p.y() );
 }
 
-cata_path overmapbuffer::player_filename( const point_abs_om &p )
+cata_path overmapbuffer::player_filename( const ccb::sim::WorldRuntime *world,
+        const point_abs_om &p )
 {
-    return PATH_INFO::current_dimension_player_save_path() + string_format( ".seen.%d.%d", p.x(),
-            p.y() );
+    return PATH_INFO::current_dimension_player_save_path( world ) +
+           string_format( ".seen.%d.%d", p.x(), p.y() );
 }
 
 overmap &overmapbuffer::get( const point_abs_om &p )
@@ -134,7 +135,7 @@ overmap &overmapbuffer::get( const point_abs_om &p )
             return *( last_requested_overmap = it->second.get() );
         }
 
-        overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( p ) );
+        overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
         new_om.bind_world( world() );
         global_state.overmap_count++;
         new_om_ptr = &new_om;
@@ -155,7 +156,7 @@ void overmapbuffer::create_custom_overmap( const point_abs_om &p, overmap_specia
             last_requested_overmap = nullptr;
         }
     }
-    overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( p ) );
+    overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
     new_om.bind_world( world() );
     global_state.overmap_count++;
     new_om.populate( specials );
@@ -377,13 +378,13 @@ overmap *overmapbuffer::get_existing( const point_abs_om &p )
     ccb::sim::WorldRuntime *const rt = world();
     const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
     if( cur_world != nullptr && cur_world->has_compression_enabled() ) {
-        assure_dir_exist( PATH_INFO::current_dimension_save_path() / zzip_overmap_directory );
-        path = PATH_INFO::current_dimension_save_path() / zzip_overmap_directory / terfilename_path
+        assure_dir_exist( PATH_INFO::current_dimension_save_path( rt ) / zzip_overmap_directory );
+        path = PATH_INFO::current_dimension_save_path( rt ) / zzip_overmap_directory / terfilename_path
                +
                zzip_suffix;
     } else {
-        assure_dir_exist( PATH_INFO::current_dimension_save_path() );
-        path = PATH_INFO::current_dimension_save_path() / terfilename_path;
+        assure_dir_exist( PATH_INFO::current_dimension_save_path( rt ) );
+        path = PATH_INFO::current_dimension_save_path( rt ) / terfilename_path;
     }
 
     if( file_exist( path ) ) {
@@ -2278,7 +2279,7 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     std::string ter_name = colorize( oter->get_name( vision ), ter_color );
     if( oter->blends_adjacent( vision ) ) {
         const oter_vision::blended_omt info =
-            oter_vision::get_blended_omt_info( project_to<coords::omt>( where ), vision );
+            oter_vision::get_blended_omt_info( *this, project_to<coords::omt>( where ), vision );
         ter_name = colorize( info.name, info.color );
     }
 

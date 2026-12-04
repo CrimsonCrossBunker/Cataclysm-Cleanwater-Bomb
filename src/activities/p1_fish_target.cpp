@@ -695,7 +695,8 @@ void target_practice_activity_actor::canceled( player_activity &act, Character &
     finish( act, who );
 }
 
-std::string target_practice_activity_actor::get_progress_message( const player_activity & ) const
+std::string target_practice_activity_actor::get_progress_message( const player_activity &,
+        const Character & ) const
 {
     if( rounds_planned >= 0 ) {
         return string_format( _( "%d / %d rounds" ), rounds_fired, rounds_planned );

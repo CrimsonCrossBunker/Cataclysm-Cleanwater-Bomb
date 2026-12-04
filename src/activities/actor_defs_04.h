@@ -255,7 +255,7 @@ class target_practice_activity_actor : public activity_actor
             return std::make_unique<target_practice_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &, const Character & ) const override;
 
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
@@ -299,7 +299,7 @@ class migration_cancel_activity_actor : public activity_actor
             return std::make_unique<migration_cancel_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 
@@ -585,7 +585,7 @@ class try_sleep_activity_actor : public activity_actor
             return std::make_unique<try_sleep_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 

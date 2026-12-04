@@ -101,12 +101,9 @@ namespace
 {
 ::map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr &&
-        who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    // WAVE2-CROSS-SHARD
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -309,10 +306,17 @@ static std::set<tripoint_bub_ms> spell_effect_blast_on_map( const map &here,
     return targets;
 }
 
+std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const class map &here,
+        const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
+{
+    return spell_effect_blast_on_map( here, params, source, target );
+}
+
 std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
-    // WAVE2-CROSS-SHARD
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
     return spell_effect_blast_on_map( g->runtime().current_map(), params, source, target );
 }
 
@@ -354,11 +358,19 @@ static std::set<tripoint_bub_ms> spell_effect_cone_range_override(
     return targets;
 }
 
+std::set<tripoint_bub_ms> spell_effect::spell_effect_cone( const class map *here,
+        const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
+{
+    return spell_effect_cone_range_override( params.ignore_walls ? nullptr : here,
+            params, source, target );
+}
+
 std::set<tripoint_bub_ms> spell_effect::spell_effect_cone( const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
     // cones go all the way to end (if they don't hit an obstacle)
-    // WAVE2-CROSS-SHARD
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
     return spell_effect_cone_range_override(
                params.ignore_walls ? nullptr : &g->runtime().current_map(),
                params, source, target );
@@ -496,10 +508,18 @@ static std::set<tripoint_bub_ms> spell_effect_line_on_map( const map *here,
     return result;
 }
 
+std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const class map *here,
+        const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
+{
+    return spell_effect_line_on_map( params.ignore_walls ? nullptr : here,
+                                     params, source, target );
+}
+
 std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
-    // WAVE2-CROSS-SHARD
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
     return spell_effect_line_on_map(
                params.ignore_walls ? nullptr : &g->runtime().current_map(),
                params, source, target );
@@ -1657,7 +1677,7 @@ void spell_effect::transform_blast( const spell &sp, Creature &caster,
 
 void spell_effect::noise( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    sp.make_sound( target, sp.damage( caster ) );
+    sp.make_sound( caster.world(), target, sp.damage( caster ) );
 }
 
 void spell_effect::vomit( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
@@ -1911,7 +1931,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         // this is when the player stops caring altogether.
         const int max_kills = sp.damage( caster );
         // this determines how strong the morale penalty will be
-        const int guilt_mult = sp.get_effective_level();
+        const int guilt_mult = sp.get_effective_level( caster.world() );
 
         // different message as we kill more of the same monster
         std::string msg;
@@ -2016,8 +2036,9 @@ void spell_effect::fungalize( const spell &sp, Creature &caster, const tripoint_
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     fungal_effects fe;
+    ::map &here = target_map( &caster );
     for( const tripoint_bub_ms &aoe : area ) {
-        fe.fungalize( aoe, &caster, sp.damage( caster ) / 10000.0 );
+        fe.fungalize( here, aoe, &caster, sp.damage( caster ) / 10000.0 );
     }
 }
 

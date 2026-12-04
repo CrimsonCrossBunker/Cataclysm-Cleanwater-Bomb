@@ -357,10 +357,11 @@ void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &
     if( !ter.has_flag( ter_furn_flag::TFLAG_HARVESTED ) ) {
         return; // Already harvestable. Do nothing.
     }
-    if( ter.fruit_climate && has_local_fruit_climate( map_self.get_abs( p ) ) ) {
-        const auto ripe = local_fruit_ripe_day( *ter.fruit_climate, map_self.get_abs( p ) );
+    if( ter.fruit_climate && has_local_fruit_climate( map_self.world(), map_self.get_abs( p ) ) ) {
+        const auto ripe = local_fruit_ripe_day( map_self.world(), *ter.fruit_climate,
+                                                map_self.get_abs( p ) );
         if( ripe &&
-            local_fruit_is_ripe( *ter.fruit_climate, map_self.get_abs( p ),
+            local_fruit_is_ripe( map_self.world(), *ter.fruit_climate, map_self.get_abs( p ),
                                  calendar::now( map_self.world() ) ) ) {
             const time_duration year = calendar::year_length();
             const double days = regional_climate::model_year_days;

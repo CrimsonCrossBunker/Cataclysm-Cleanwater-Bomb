@@ -33,7 +33,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -742,11 +741,6 @@ std::string read_activity_actor::get_progress_message( const player_activity &,
     }
 
     return std::string();
-}
-
-std::string read_activity_actor::get_progress_message( const player_activity &act ) const // WAVE2-CROSS-SHARD
-{
-    return get_progress_message( act, g->runtime().player() ); // WAVE2-CROSS-SHARD
 }
 
 void read_activity_actor::serialize( JsonOut &jsout ) const

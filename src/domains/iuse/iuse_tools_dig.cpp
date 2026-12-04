@@ -517,7 +517,7 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
     item liquid( tank.part().get_base().only_item() );
     const int liq_charges = liquid.charges;
     liquid_dest_opt liquid_target;
-    if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, v,
+    if( liquid_handler::handle_liquid( *p, liquid, liquid_target, nullptr, 1, nullptr, v,
                                        tank.part_index() ) ) {
         ccb::domains::vehicles::fuel::drain( *v, here, tank.part_index(), liq_charges - liquid.charges );
         ccb::domains::vehicles::kinematics::invalidate_mass( *v );

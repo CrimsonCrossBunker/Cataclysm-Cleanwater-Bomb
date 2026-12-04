@@ -391,7 +391,6 @@ class item_contents
         /** Heat the contents if it has temperature. */
         void heat_up();
         /** Return the amount of ammo consumed. */
-        int ammo_consume( int qty, const tripoint_bub_ms &pos, float fuel_efficiency = -1.0 );
         int ammo_consume( int qty, map *here, const tripoint_bub_ms &pos, float fuel_efficiency = -1.0 );
         /** Drain `qty` ammo charges from the pocket whose `pocket_data.id`
          *  matches `id`. MAGAZINE_WELL: drains the contained magazine's ammo.
@@ -461,7 +460,8 @@ class item_contents
         void remove_internal( const std::function<bool( item & )> &filter,
                               int &count, std::list<item> &res );
 
-        void info( std::vector<iteminfo> &info, const iteminfo_query *parts ) const;
+        void info( std::vector<iteminfo> &info, const iteminfo_query *parts,
+                   const Character *viewer = nullptr ) const;
 
         /**
          * Read and remove the items in the MOD pocket.  This is destructive so loaded item

@@ -311,7 +311,8 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
     }
     waiting_for_direction = true;
     if( wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player() &&
-        !cata_mp::is_client_mode() ) {
+        ( wr->multiplayer_session() == nullptr ||
+          !cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
         const character_action_guard lifetime( who );
         const auto context = here.get_context_reference();
         const auto generation = act.identity_generation();

@@ -94,7 +94,7 @@ talk_effect_fun_t::func f_set_string_var( const JsonObject &jo, std::string_view
             params.identifier = input_params.value().identifier ?
                                 input_params.value().identifier->evaluate( d ) : "";
             params.width = input_params.value().width + static_cast<int>( params.label.size() );
-            if( const std::optional<std::string> res = prompt_set_string_var( params ) ) {
+            if( const std::optional<std::string> res = prompt_set_string_var( d.world(), params ) ) {
                 str = *res;
             }
         }

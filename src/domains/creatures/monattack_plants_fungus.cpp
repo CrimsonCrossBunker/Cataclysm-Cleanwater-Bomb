@@ -247,7 +247,7 @@ bool mattack::vine( monster *z )
 
 bool mattack::spit_sap( monster *z )
 {
-    const map &here = target_map( z );
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -269,15 +269,15 @@ bool mattack::spit_sap( monster *z )
     proj.impact.add_damage( damage_acid,
                             ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  5, 10 ) );
     dealt_projectile_attack atk;
-    projectile_attack( atk, proj, z->pos_bub(), target->pos_bub(), dispersion_sources{ 150 }, z );
+    projectile_attack( atk, proj, &here, z->pos_bub(), target->pos_bub(), dispersion_sources{ 150 }, z );
 
     return true;
 }
 
 bool mattack::triffid_heartbeat( monster *z )
 {
-    sounds::sound( z->pos_bub(), 14, sounds::sound_t::movement, _( "thu-THUMP." ), true, "misc",
-                   "heartbeat" );
+    sounds::sound( z->world(), z->pos_bub(), 14, sounds::sound_t::movement, _( "thu-THUMP." ),
+                   true, "misc", "heartbeat" );
     z->mod_moves( -to_moves<int>( 3_seconds ) );
     if( z->friendly != 0 ) {
         return true;
@@ -357,7 +357,8 @@ bool mattack::fungus( monster *z )
     z->mod_moves( -to_moves<int>( 2_seconds ) );
 
     //~ the sound of a fungus releasing spores
-    sounds::sound( z->pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
+    sounds::sound( z->world(), z->pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false,
+                   "misc", "puff" );
     add_msg_if_player_sees( *z, m_warning, _( "Spores are released from the %s!" ), z->name() );
 
     // Use less laggy methods of reproduction when there is a lot of mons around
@@ -400,7 +401,7 @@ bool mattack::fungus( monster *z )
             continue;
         }
 
-        fe.fungalize( sporep, z, spore_chance );
+        fe.fungalize( here, sporep, z, spore_chance );
     }
 
     return true;
@@ -411,7 +412,8 @@ bool mattack::fungus_corporate( monster *z )
     map &here = target_map( z );
 
     if( ccb::sim::random::ratio( here.world(),  1, 20 ) ) {
-        sounds::sound( z->pos_bub(), 10, sounds::sound_t::speech, _( "\"Buy SpOreos™ now!\"" ) );
+        sounds::sound( here.world(), z->pos_bub(), 10, sounds::sound_t::speech,
+                       _( "\"Buy SpOreos™ now!\"" ) );
         const ccb::sim::WorldRuntime *const rt = z->world();
         cata_assert( rt != nullptr && rt->player_view() != nullptr );
         const viewer &player_view = *rt->player_view();
@@ -429,7 +431,8 @@ bool mattack::fungus_corporate( monster *z )
 bool mattack::fungus_haze( monster *z )
 {
     //~ That spore sound again
-    sounds::sound( z->pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), true, "misc", "puff" );
+    sounds::sound( z->world(), z->pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), true,
+                   "misc", "puff" );
     add_msg_if_player_sees( *z, m_info, _( "The %s pulses, and fresh fungal material bursts forth!" ),
                             z->name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
@@ -468,19 +471,22 @@ bool mattack::fungus_big_blossom( monster *z )
             ccb::sim::messages::push( here.world(),  m_warning, _( "The %s suddenly inhales!" ), z->name() );
         }
         //~Sound of a giant fungal blossom inhaling
-        sounds::sound( z->pos_bub(), 20, sounds::sound_t::combat, _( "WOOOSH!" ), true, "misc", "inhale" );
+        sounds::sound( here.world(), z->pos_bub(), 20, sounds::sound_t::combat, _( "WOOOSH!" ),
+                       true, "misc", "inhale" );
         if( u_see ) {
             ccb::sim::messages::push( here.world(),  m_bad,
                                       _( "The %s discharges an immense flow of spores, smothering the flames!" ),
                                       z->name() );
         }
         //~Sound of a giant fungal blossom blowing out the dangerous fire!
-        sounds::sound( z->pos_bub(), 20, sounds::sound_t::combat, _( "POUFF!" ), true, "misc", "exhale" );
+        sounds::sound( here.world(), z->pos_bub(), 20, sounds::sound_t::combat, _( "POUFF!" ),
+                       true, "misc", "exhale" );
         return true;
     } else {
         // No fire detected, routine haze-emission
         //~ That spore sound, much louder
-        sounds::sound( z->pos_bub(), 15, sounds::sound_t::combat, _( "POUF." ), true, "misc", "puff" );
+        sounds::sound( here.world(), z->pos_bub(), 15, sounds::sound_t::combat, _( "POUF." ), true,
+                       "misc", "puff" );
         if( u_see ) {
             ccb::sim::messages::push( here.world(),  m_info,
                                       _( "The %s pulses, and fresh fungal material bursts forth!" ), z->name() );
@@ -669,7 +675,7 @@ bool mattack::fungus_sprout( monster *z )
 bool mattack::fungal_trail( monster *z )
 {
     fungal_effects fe;
-    fe.spread_fungus( z->pos_bub() );
+    fe.spread_fungus( target_map( z ), z->pos_bub() );
     return false;
 }
 
@@ -680,7 +686,7 @@ bool mattack::plant( monster *z )
     const tripoint_bub_ms monster_position = z->pos_bub();
     const bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, monster_position );
     // Spores taking seed and growing into a fungaloid
-    fe.spread_fungus( monster_position );
+    fe.spread_fungus( here, monster_position );
     const ccb::sim::WorldRuntime *const rt = z->world();
     cata_assert( rt != nullptr && rt->creatures() != nullptr );
     if( is_fungi && ccb::sim::random::chance( rt, 10 + rt->creatures()->num_creatures() / 5 ) ) {
@@ -694,7 +700,7 @@ bool mattack::plant( monster *z )
         add_msg_if_player_sees( *z, _( "The %s falls to the ground and bursts!" ), z->name() );
         z->set_hp( 0 );
         // Try fungifying once again
-        fe.spread_fungus( monster_position );
+        fe.spread_fungus( here, monster_position );
         return true;
     }
 }

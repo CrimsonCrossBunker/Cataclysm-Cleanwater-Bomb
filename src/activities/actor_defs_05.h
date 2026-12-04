@@ -194,7 +194,7 @@ class craft_activity_actor : public activity_actor
             return std::make_unique<craft_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &, const Character & ) const override;
 
         float exertion_level() const override;
 
@@ -235,7 +235,7 @@ class workout_activity_actor : public activity_actor
             return std::make_unique<workout_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 
@@ -294,7 +294,7 @@ class drop_activity_actor : public activity_actor
             return std::make_unique<drop_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 
@@ -331,7 +331,7 @@ class stash_activity_actor: public activity_actor
             return std::make_unique<stash_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 
@@ -351,7 +351,7 @@ class harvest_activity_actor : public activity_actor
         explicit harvest_activity_actor( const map &here, const tripoint_bub_ms &position,
                                          bool automatic = false );
         explicit harvest_activity_actor( const tripoint_bub_ms &position,
-                                         bool automatic = false ); // WAVE2-CROSS-SHARD
+                                         bool automatic = false ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 
         const activity_id &get_type() const override {
             static const activity_id ACT_HARVEST( "ACT_HARVEST" );

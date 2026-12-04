@@ -190,7 +190,7 @@ void overmap::place_forests()
     const point_abs_omt origin = global_base_point();
     const om_noise::om_noise_layer_forest f( origin,
         world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
-    const bool geographic_forest = north_america::active();
+    const bool geographic_forest = north_america::active( world() );
 
     if( !geographic_forest ) {
         std::vector<uint8_t> forest_tier( OMAPX * OMAPY, 0 );
@@ -249,9 +249,9 @@ void overmap::place_forests()
 namespace
 {
 
-bool omt_lake_noise_threshold( const ccb::sim::WorldRuntime *const rt,
-                               const point_abs_omt &origin, const point_om_omt &offset,
-                               const double noise_threshold )
+bool is_omt_lake_noise( const ccb::sim::WorldRuntime *const rt,
+                        const point_abs_omt &origin, const point_om_omt &offset,
+                        const double noise_threshold )
 {
     const om_noise::om_noise_layer_lake noise_func( origin,
         rt != nullptr ? ccb::domains::game::get_seed( *rt ) : 0U );
@@ -264,16 +264,25 @@ bool omt_lake_noise_threshold( const ccb::sim::WorldRuntime *const rt,
     return noise_func.noise_at( offset ) > noise_threshold;
 }
 
-bool guess_has_lake( const ccb::sim::WorldRuntime *const rt,
-                     const point_abs_om &p, const double noise_threshold,
-                     int max_tile_count )
+} // namespace
+
+bool overmap::omt_lake_noise_threshold( const ccb::sim::WorldRuntime *const rt,
+                                        const point_abs_omt &origin, const point_om_omt &offset,
+                                        const double noise_threshold )
+{
+    return is_omt_lake_noise( rt, origin, offset, noise_threshold );
+}
+
+bool overmap::guess_has_lake( const ccb::sim::WorldRuntime *const rt,
+                              const point_abs_om &p, const double noise_threshold,
+                              int max_tile_count )
 {
     const point_abs_omt origin = project_to<coords::omt>( p );
     int lake_tiles = 0;
     for( int i = 0; i < OMAPX && lake_tiles < max_tile_count; i++ ) {
         for( int j = 0; j < OMAPY; j++ ) {
             const point_om_omt seed_point( i, j );
-            if( omt_lake_noise_threshold( rt, origin, seed_point, noise_threshold ) ) {
+            if( is_omt_lake_noise( rt, origin, seed_point, noise_threshold ) ) {
                 lake_tiles++;
                 if( lake_tiles >= max_tile_count ) {
                     break;
@@ -282,24 +291,6 @@ bool guess_has_lake( const ccb::sim::WorldRuntime *const rt,
         }
     }
     return lake_tiles >= max_tile_count;
-}
-
-} // namespace
-
-// WAVE2-CROSS-SHARD: overmap.h static omt_lake_noise_threshold lacks WorldRuntime*
-bool overmap::omt_lake_noise_threshold( const point_abs_omt &origin, const point_om_omt &offset,
-                                        const double noise_threshold )
-{
-    return ::omt_lake_noise_threshold( g != nullptr ? &g->runtime() : nullptr,
-                                       origin, offset, noise_threshold );
-}
-
-// WAVE2-CROSS-SHARD: overmap.h static guess_has_lake lacks WorldRuntime*
-bool overmap::guess_has_lake( const point_abs_om &p, const double noise_threshold,
-                              int max_tile_count )
-{
-    return ::guess_has_lake( g != nullptr ? &g->runtime() : nullptr,
-                             p, noise_threshold, max_tile_count );
 }
 
 void overmap::place_swamps()

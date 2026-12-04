@@ -42,6 +42,7 @@
 
 class mapgendata;
 class overmap_land_use_code;
+class overmapbuffer;
 struct MonsterGroup;
 struct city;
 struct mutable_overmap_terrain_join;
@@ -411,6 +412,9 @@ class oter_vision
         void load( const JsonObject &jo, std::string_view src );
         void check() const;
 
+        static blended_omt get_blended_omt_info( overmapbuffer &omb, const tripoint_abs_omt &omp,
+                om_vision_level vision );
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         static blended_omt get_blended_omt_info( const tripoint_abs_omt &omp, om_vision_level vision );
 
     private:

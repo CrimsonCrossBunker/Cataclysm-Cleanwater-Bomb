@@ -16,8 +16,6 @@
 #include "debug.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
-#include "domains/game/sim_world.h"
 #include "generic_factory.h"
 #include "init.h"
 #include "item.h"
@@ -582,13 +580,12 @@ void profession::check_definition() const
 
 bool profession::has_initialized()
 {
-    // WAVE2-CROSS-SHARD: checked before Character::world() exists; keep global guard until Wave 2.
-    if( !g || g->sim_world().new_game ) {
+    const DynamicDataLoader &loader = DynamicDataLoader::get_instance();
+    if( !loader.is_data_finalized() || loader.options() == nullptr ) {
         return false;
     }
     const string_id<profession> generic_profession_id(
-        options_manager::get_option<std::string>( DynamicDataLoader::get_instance().options(),
-                "GENERIC_PROFESSION_ID" ) );
+        options_manager::get_option<std::string>( loader.options(), "GENERIC_PROFESSION_ID" ) );
     return generic_profession_id.is_valid();
 }
 
@@ -872,7 +869,7 @@ void profession::learn_spells( Character &you ) const
     for( const auto &[spell_id, level] : spells() ) {
         you.progression().magic->learn_spell( spell_id, you, true );
         spell &sp = you.progression().magic->get_spell( spell_id );
-        while( sp.get_level() < level && !sp.is_max_level( you ) ) {
+        while( sp.get_level( you.world() ) < level && !sp.is_max_level( you ) ) {
             sp.gain_level( you );
         }
     }

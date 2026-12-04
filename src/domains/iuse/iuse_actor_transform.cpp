@@ -123,7 +123,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "character.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_fire( "fire" );
@@ -253,11 +252,6 @@ bool iuse_transform::query_activation_choices( ccb::sim::WorldRuntime *rt,
     }
     choices.timer_seconds = *ans->int_value;
     return valid_activation_choices( choices, calendar::now( rt ) );
-}
-
-bool iuse_transform::query_activation_choices( item_activation_choices &choices ) const // WAVE2-CROSS-SHARD
-{
-    return query_activation_choices( g != nullptr ? &g->runtime() : nullptr, choices ); // WAVE2-CROSS-SHARD
 }
 
 bool iuse_transform::valid_activation_choices( const item_activation_choices &choices,

@@ -66,19 +66,15 @@ std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &here, i
         bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos,
         const vertical_move_choices *choices );
 bool vertical_shift( ccb::sim::WorldRuntime &wr, int dest_z );
-bool vertical_shift( int dest_z );
 void update_map( Character &who, bool z_level_changed );
 bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr );
-bool check_safe_mode_allowed();
 bool is_tileset_isometric();
 void draw_hit_mon( const tripoint_bub_ms &dest_loc, const monster &critter, bool dead,
                    int dam_dealt, Character *attacker );
 void open_npc_menu( npc &np );
 void moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_loc );
 bool has_no_seen_monsters( ccb::sim::WorldRuntime &wr );
-bool has_no_seen_monsters();
 bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc );
-bool disable_robot( const tripoint_bub_ms &dest_loc );
 autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
         const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &old_abs_pos );
 

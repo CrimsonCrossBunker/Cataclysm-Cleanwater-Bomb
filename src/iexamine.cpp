@@ -154,17 +154,32 @@ void iexamine::none( Character &p, const tripoint_bub_ms &examp )
     }
 }
 
+bool iexamine::always_false( const map &/*here*/, const tripoint_bub_ms &/*examp*/ )
+{
+    return false;
+}
+
 bool iexamine::always_false( const tripoint_bub_ms &/*examp*/ )
 {
     return false;
 }
 
+bool iexamine::false_and_debugmsg( const map &here, const tripoint_bub_ms &examp )
+{
+    debugmsg( "Called false_and_debugmsg on %s - was a terrain with an actor configured incorrectly?",
+              here.tername( examp ) );
+    return false;
+}
+
+// WAVE2-CROSS-SHARD
 bool iexamine::false_and_debugmsg( const tripoint_bub_ms &examp )
 {
-    // WAVE2-CROSS-SHARD
-    debugmsg( "Called false_and_debugmsg on %s - was a terrain with an actor configured incorrectly?",
-              g->runtime().current_map().tername( examp ) );
-    return false;
+    return false_and_debugmsg( g->runtime().current_map(), examp );
+}
+
+bool iexamine::always_true( const map &/*here*/, const tripoint_bub_ms &/*examp*/ )
+{
+    return true;
 }
 
 bool iexamine::always_true( const tripoint_bub_ms &/*examp*/ )
@@ -181,9 +196,14 @@ bool harvestable_now_at( const map &here, const tripoint_bub_ms &examp )
 }
 } // namespace
 
+bool iexamine::harvestable_now( const map &here, const tripoint_bub_ms &examp )
+{
+    return harvestable_now_at( here, examp );
+}
+
+// WAVE2-CROSS-SHARD
 bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
 {
-    // WAVE2-CROSS-SHARD
     return harvestable_now_at( g->runtime().current_map(), examp );
 }
 
@@ -309,13 +329,13 @@ std::optional<iexamine_functions> find_iexamine_functions( const std::string &fu
     if( iter != function_map.end() ) {
         function_data func = iter->second;
         if( function_name == "none" ) {
-            return iexamine_functions{&iexamine::always_false, func.function, func.name};
+            return iexamine_functions{&iexamine::always_false, func.function, func.name, &iexamine::always_false};
         } else if( function_name == "invalid" ) {
-            return iexamine_functions{&iexamine::false_and_debugmsg, func.function, func.name};
+            return iexamine_functions{&iexamine::false_and_debugmsg, func.function, func.name, &iexamine::false_and_debugmsg};
         } else if( harvestable_functions.find( function_name ) != harvestable_functions.end() ) {
-            return iexamine_functions{&iexamine::harvestable_now, func.function, func.name};
+            return iexamine_functions{&iexamine::harvestable_now, func.function, func.name, &iexamine::harvestable_now};
         } else {
-            return iexamine_functions{&iexamine::always_true, func.function, func.name};
+            return iexamine_functions{&iexamine::always_true, func.function, func.name, &iexamine::always_true};
         }
     }
 
@@ -328,5 +348,5 @@ iexamine_functions iexamine_functions_from_string( const std::string &function_n
         return *functions;
     }
     debugmsg( "Could not find an iexamine function matching '%s'!", function_name );
-    return iexamine_functions{&iexamine::always_false, &iexamine::none, no_translation( "invalid" ) };
+    return iexamine_functions{&iexamine::always_false, &iexamine::none, no_translation( "invalid" ), &iexamine::always_false };
 }

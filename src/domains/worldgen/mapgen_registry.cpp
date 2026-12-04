@@ -135,7 +135,7 @@ class mapgen_factory
                 }
             }
             const std::vector<std::string> candidates( result.begin(), result.end() );
-            // STEP3-LEGACY-WRAPPER: check_mapgen_definitions() in mapgen.h lacks WorldRuntime*
+            // WAVE2-CROSS-SHARD: init.cpp:1357 takes &check_mapgen_definitions
             const std::vector<std::string> script_usages =
                 ccb::sim::scripting::domain_script_port( g != nullptr ? &g->runtime() : nullptr )
                 .collect_native_mapgen_factory_usages( candidates );

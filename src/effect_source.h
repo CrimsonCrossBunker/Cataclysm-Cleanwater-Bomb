@@ -14,6 +14,11 @@ class JsonOut;
 class faction;
 class monster;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 // This class stores the source of an effect; e.g. if something
 // has bleed effect on it then this can try and tell you who/what caused it
 class effect_source
@@ -36,6 +41,8 @@ class effect_source
         // This attempts to resolve the creature that caused the effect
         // Currently only supports resolving player and NPC characters
         // TODO: figure out if monsters should be resolve-able
+        Creature *resolve_creature( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{effect_test,vehicle_collision_source_test}.cpp (+ pending peer martialarts.cpp)
         Creature *resolve_creature() const;
 
         void serialize( JsonOut & ) const;

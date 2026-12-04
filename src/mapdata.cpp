@@ -644,11 +644,17 @@ std::string potential_deconstruct_items_for( const map_common_deconstruct_info &
 } // namespace
 
 std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
+        &ter_furn, const Character *who ) const
+{
+    return potential_deconstruct_items_for( *this, ter_furn, who );
+}
+
+// WAVE2-CROSS-SHARD
+std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
         &ter_furn ) const
 {
-    // WAVE2-CROSS-SHARD
     const Character *const who = g != nullptr ? &g->runtime().u() : nullptr;
-    return potential_deconstruct_items_for( *this, ter_furn, who );
+    return potential_deconstruct_items( ter_furn, who );
 }
 
 bool map_shoot_info::load( const JsonObject &jsobj, std::string_view member, bool was_loaded )
@@ -831,6 +837,24 @@ std::string map_data_common_t::name() const
     return name_.translated();
 }
 
+bool map_data_common_t::can_examine( const map &here, const tripoint_bub_ms &examp ) const
+{
+    if( !examine_actor.empty() ) {
+        return true;
+    }
+
+    for( const iexamine_functions &func : examine_func ) {
+        const bool ok = func.can_examine_on_map != nullptr ?
+                        func.can_examine_on_map( here, examp ) :
+                        func.can_examine( examp );
+        if( ok ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// WAVE2-CROSS-SHARD
 bool map_data_common_t::can_examine( const tripoint_bub_ms &examp ) const
 {
     if( !examine_actor.empty() ) {
@@ -906,10 +930,15 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
     std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
     menu_opts.reserve( examine_func.size() + examine_actor.size() );
 
+    const map *const here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                            &you.world()->current_map() : nullptr;
     for( const iexamine_functions &func : examine_func ) {
+        const bool allowed = ( here != nullptr && func.can_examine_on_map != nullptr ) ?
+                             func.can_examine_on_map( *here, examp ) :
+                             func.can_examine( examp );
         menu_opts.push_back( {
             static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
-            func.get_name(), func.can_examine( examp ), -1
+            func.get_name(), allowed, -1
         } );
     }
 
@@ -993,7 +1022,22 @@ const std::set<std::string> &map_data_common_t::get_harvest_names( const time_po
     return hid.is_null() ? null_names : hid->names();
 }
 
+namespace
+{
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+const Character *legacy_extended_desc_player()
+{
+    return g != nullptr ? &g->runtime().player() : nullptr;
+}
+} // namespace
+
 std::vector<std::string> ter_t::extended_description( const time_point &now ) const
+{
+    return extended_description( now, legacy_extended_desc_player() );
+}
+
+std::vector<std::string> ter_t::extended_description( const time_point &now,
+        const Character *who ) const
 {
     std::vector<std::string> ret;
 
@@ -1003,12 +1047,12 @@ std::vector<std::string> ter_t::extended_description( const time_point &now ) co
         ret.emplace_back( "--" );
     }
 
-    std::vector<std::string> tmp = map_data_common_t::extended_description( now );
+    std::vector<std::string> tmp = map_data_common_t::extended_description( now, who );
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
 
     if( deconstruct.has_value() ) {
         ret.emplace_back( "--" );
-        ret.emplace_back( deconstruct->potential_deconstruct_items( *this ) );
+        ret.emplace_back( deconstruct->potential_deconstruct_items( *this, who ) );
     } else if( !base_item.is_null() ) {
         ret.emplace_back( "--" );
         ret.emplace_back( string_format(
@@ -1026,6 +1070,12 @@ std::vector<std::string> ter_t::extended_description( const time_point &now ) co
 
 std::vector<std::string> furn_t::extended_description( const time_point &now ) const
 {
+    return extended_description( now, legacy_extended_desc_player() );
+}
+
+std::vector<std::string> furn_t::extended_description( const time_point &now,
+        const Character *who ) const
+{
     std::vector<std::string> ret;
 
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
@@ -1034,7 +1084,7 @@ std::vector<std::string> furn_t::extended_description( const time_point &now ) c
         ret.emplace_back( "--" );
     }
 
-    std::vector<std::string> tmp = map_data_common_t::extended_description( now );
+    std::vector<std::string> tmp = map_data_common_t::extended_description( now, who );
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
 
     // If this furniture has a crafting pseudo item, check for tool qualities and print them
@@ -1057,7 +1107,7 @@ std::vector<std::string> furn_t::extended_description( const time_point &now ) c
 
     if( deconstruct.has_value() ) {
         ret.emplace_back( "--" );
-        ret.emplace_back( deconstruct->potential_deconstruct_items( *this ) );
+        ret.emplace_back( deconstruct->potential_deconstruct_items( *this, who ) );
     } else if( !base_item.is_null() ) {
         ret.emplace_back( "--" );
         ret.emplace_back( string_format(
@@ -1126,15 +1176,19 @@ void append_harvest_description( const HarvestArray &harvest_by_season, const ti
 
 std::vector<std::string> map_data_common_t::extended_description( const time_point &now ) const
 {
+    return extended_description( now, legacy_extended_desc_player() );
+}
+
+std::vector<std::string> map_data_common_t::extended_description( const time_point &now,
+        const Character *who ) const
+{
     std::vector<std::string> tmp;
 
     tmp.emplace_back( string_format( _( "<header>That is a %s.</header>" ), name() ) );
     tmp.emplace_back( description.translated() );
 
     if( has_any_harvest( harvest_by_season ) ) {
-        // WAVE2-CROSS-SHARD
-        const Character *const player = g != nullptr ? &g->runtime().player() : nullptr;
-        append_harvest_description( harvest_by_season, now, player, tmp );
+        append_harvest_description( harvest_by_season, now, who, tmp );
     }
 
     tmp.emplace_back( "--" );

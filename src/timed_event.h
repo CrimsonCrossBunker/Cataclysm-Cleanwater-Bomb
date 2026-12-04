@@ -79,11 +79,6 @@ struct timed_event {
     // is horrible if you need to expand it
     timed_event( timed_event_type e_t, const time_point &w, const tripoint_abs_ms &p,
                  explosion_data explos_data );
-
-    // When the time runs out
-    void actualize();
-    // Every turn
-    void per_turn();
 };
 
 class timed_event_manager
@@ -123,7 +118,9 @@ class timed_event_manager
         /// Process all queued events, potentially altering the game state and
         /// modifying the event queue.
         void process();
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         static void serialize_all( JsonOut &jsout );
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         static void unserialize_all( const JsonArray &ja );
 
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
@@ -137,6 +134,8 @@ class timed_event_manager
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
+bool you_know_where_you_are( const ccb::sim::WorldRuntime *world );
+// WAVE2-CROSS-SHARD
 bool you_know_where_you_are();
 
 #endif // CATA_SRC_TIMED_EVENT_H

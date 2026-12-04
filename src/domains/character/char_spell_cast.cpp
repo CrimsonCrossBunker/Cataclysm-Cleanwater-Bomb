@@ -35,8 +35,9 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
         const map &here = active_map();
         abs_target = here.get_abs( *target );
     }
-    if( !fake_spell && world() != nullptr && world()->primary_avatar() == this ) {
-        const auto handled = cata_mp::client_cast_spell( sp.id(), abs_target );
+    if( ccb::sim::WorldRuntime *const wr = world();
+        !fake_spell && wr != nullptr && wr->primary_avatar() == this ) {
+        const auto handled = cata_mp::client_cast_spell( *wr, sp.id(), abs_target );
         if( handled ) {
             return *handled;
         }
@@ -93,7 +94,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 
     std::optional<int> fake_spell_level;
     if( fake_spell ) {
-        fake_spell_level = sp.get_level();
+        fake_spell_level = sp.get_level( world() );
     }
 
     assign_activity( spellcasting_activity_actor(

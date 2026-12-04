@@ -197,25 +197,32 @@ void safemode::clear_character_rules()
     character_rules.clear();
 }
 
+bool safemode::save_character( const ccb::sim::WorldRuntime *const world )
+{
+    return save( true, world );
+}
+
 bool safemode::save_character()
 {
-    return save( true );
+    return save( true, nullptr );
 }
 
 bool safemode::save_global()
 {
-    return save( false );
+    return save( false, nullptr );
 }
 
-bool safemode::save( const bool is_character_in )
+bool safemode::save( const bool is_character_in, const ccb::sim::WorldRuntime *const world )
 {
     is_character = is_character_in;
     cata_path file = PATH_INFO::safemode();
 
     if( is_character ) {
-        file = PATH_INFO::player_base_save_path() + ".sfm.json";
-        if( !file_exist( PATH_INFO::player_base_save_path() + ".sav" ) ||
-            !file_exist( PATH_INFO::player_base_save_path() + ".sav" + zzip_suffix ) ) {
+        const cata_path base = world != nullptr ? PATH_INFO::player_base_save_path( world ) :
+                               PATH_INFO::player_base_save_path();
+        file = base + ".sfm.json";
+        if( !file_exist( base + ".sav" ) ||
+            !file_exist( base + ".sav" + zzip_suffix ) ) {
             return true; //Character not saved yet.
         }
     }
@@ -230,24 +237,36 @@ bool safemode::save( const bool is_character_in )
     }, _( "safe mode configuration" ) );
 }
 
+bool safemode::save( const bool is_character_in )
+{
+    return save( is_character_in, nullptr );
+}
+
+void safemode::load_character( const ccb::sim::WorldRuntime *const world )
+{
+    load( true, world );
+}
+
 void safemode::load_character()
 {
-    load( true );
+    load( true, nullptr );
 }
 
 void safemode::load_global()
 {
-    load( false );
+    load( false, nullptr );
 }
 
-void safemode::load( const bool is_character_in )
+void safemode::load( const bool is_character_in, const ccb::sim::WorldRuntime *const world )
 {
     is_character = is_character_in;
 
     std::ifstream fin;
     cata_path file = PATH_INFO::safemode();
     if( is_character ) {
-        file = PATH_INFO::player_base_save_path() + ".sfm.json";
+        const cata_path base = world != nullptr ? PATH_INFO::player_base_save_path( world ) :
+                               PATH_INFO::player_base_save_path();
+        file = base + ".sfm.json";
     }
 
     std::filesystem::path file_path = file.get_unrelative_path();

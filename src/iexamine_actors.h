@@ -80,7 +80,6 @@ class cardreader_examine_actor : public iexamine_actor
 
         void consume_card( const std::vector<item_location> &cards ) const;
         std::vector<item_location> get_cards( Character &you, const tripoint_bub_ms &examp ) const;
-        bool apply( const tripoint_bub_ms &examp ) const;
 
     public:
         explicit cardreader_examine_actor( const std::string &type = "cardreader" )

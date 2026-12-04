@@ -252,6 +252,9 @@ std::optional<game_handle_error> execute_assign_mission_action(
     // Assignment is the only potentially rejecting native operation.  It
     // runs before the no-throw vector publication, so a rejected or
     // throwing assignment leaves the provider collections unchanged.
+    const ccb::sim::WorldRuntime *const wr =
+        ctx.provider.world() != nullptr ? ctx.provider.world()
+        : ( ctx.owner.world() != nullptr ? ctx.owner.world() : ctx.runtime_generation.world_runtime() );
     const auto identity = mission_dialogue::identify_mission( selected );
     try {
         selected->assign( ctx.owner );
@@ -261,7 +264,7 @@ std::optional<game_handle_error> execute_assign_mission_action(
         // leave that collection dangling, and mission::assign has no
         // inverse for its start callback.  Report the boundary honestly
         // if the native finalizer ever throws after changing state.
-        if( !ctx.live() || mission_dialogue::resolve_live_mission( identity ) != selected ) {
+        if( !ctx.live() || mission_dialogue::resolve_live_mission( wr, identity ) != selected ) {
             return stale_mission_participants_error();
         }
         const bool rolled_back = !selected->is_assigned();
@@ -271,7 +274,7 @@ std::optional<game_handle_error> execute_assign_mission_action(
             "NPC mission assignment failed and rollback failed"
         };
     }
-    if( !ctx.live() || mission_dialogue::resolve_live_mission( identity ) != selected ) {
+    if( !ctx.live() || mission_dialogue::resolve_live_mission( wr, identity ) != selected ) {
         return stale_mission_participants_error();
     }
     if( !selected->is_assigned() ||

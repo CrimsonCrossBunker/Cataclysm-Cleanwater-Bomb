@@ -280,7 +280,7 @@ bool ready_ranged_ammo( Character &who, item &gun, const item_location &ammo )
     }
     who.mod_moves( -moves );
     ccb::domains::character::burn_energy_arms( who,
-            -ccb::domains::items::get_min_str( gun ) * static_cast < int >( 0.006f *
+            -ccb::domains::items::get_min_str( gun, who ) * static_cast < int >( 0.006f *
                     options_manager::get_option<int>( ( who.world() != nullptr ? who.world()->options() : nullptr ),
                             "PLAYER_MAX_STAMINA_BASE" ) ) );
     return true;
@@ -345,7 +345,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
 
             // TODO: Refine critera to handle overlapping maps.
             if( here->is_reality_bubble() ) {
-                sfx::play_variant_sound( "fire_gun", "brass_eject",
+                sfx::play_variant_sound( here->world(), "fire_gun", "brass_eject",
                                          sfx::get_heard_volume( here->world(), eject ),
                                          sfx::get_heard_angle( here->world(), eject ) );
             }
@@ -371,7 +371,7 @@ void make_gun_sound_effect( const Character &p, bool burst, item *weapon )
 {
     const item::sound_data data = ccb::domains::items::gun_noise( *(weapon),  burst );
     if( data.volume > 0 ) {
-        sounds::sound( p.pos_bub(), data.volume, sounds::sound_t::combat,
+        sounds::sound( p.world(), p.pos_bub(), data.volume, sounds::sound_t::combat,
                        data.sound.empty() ? _( "Bang!" ) : data.sound );
     }
     tname::segment_bitset segs( tname::unprefixed_tname );
@@ -427,7 +427,7 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
         }
     }
     e.target = e.origin;
-    explosion_handler::play_vfx( e );
+    explosion_handler::play_vfx( e, here );
 }
 } // namespace ccb::internal::combat_split
 
@@ -542,7 +542,7 @@ static double dispersion_from_skill( double skill, double weapon_dispersion )
 // utility functions for projectile_attack
 dispersion_sources ccb::domains::character::get_weapon_dispersion( const Character &char_self,  const item &obj )
 {
-    int weapon_dispersion = ccb::domains::items::gun_dispersion( obj );
+    int weapon_dispersion = ccb::domains::items::gun_dispersion( obj, char_self.world(), true, true );
     dispersion_sources dispersion( weapon_dispersion );
     dispersion.add_range( ccb::domains::character::ranged_dex_mod( char_self ) );
 

@@ -248,9 +248,10 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
             if( !local_input ) {
                 return false;
             }
-            if( cata_mp::is_client_mode() ) {
+            if( m.world() != nullptr && m.world()->multiplayer_session() != nullptr &&
+                cata_mp::is_client_mode( *m.world()->multiplayer_session() ) ) {
                 if( avatar_action::confirm_non_hostile_melee_attack( you, critter ) ) {
-                    cata_mp::client_request_melee( dest_loc, cata_mp::melee_action::strike );
+                    cata_mp::client_request_melee( *m.world(), dest_loc, cata_mp::melee_action::strike );
                 }
                 return false;
             }
@@ -293,8 +294,9 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
             ccb::internal::game_split::open_npc_menu( np );
             return false;
         }
-        if( cata_mp::is_client_mode() ) {
-            cata_mp::client_request_melee( dest_loc, cata_mp::melee_action::strike );
+        if( m.world() != nullptr && m.world()->multiplayer_session() != nullptr &&
+            cata_mp::is_client_mode( *m.world()->multiplayer_session() ) ) {
+            cata_mp::client_request_melee( *m.world(), dest_loc, cata_mp::melee_action::strike );
             return false;
         }
         you.melee_attack( np, true );
@@ -599,7 +601,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                 "AUTO_MINING" ) ) {
         const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
         if( !method.empty() ) {
-            if( cata_mp::client_auto_mine( m.get_abs( dest_loc ) ) ) {
+            if( m.world() != nullptr && cata_mp::client_auto_mine( *m.world(), m.get_abs( dest_loc ) ) ) {
                 return true;
             }
             you.invoke_item( &*you.get_wielded_item(), method, dest_loc );

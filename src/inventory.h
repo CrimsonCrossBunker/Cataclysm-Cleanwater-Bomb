@@ -231,6 +231,7 @@ class inventory : public visitable
         item *most_appropriate_painkiller( int pain );
 
         void rust_iron_items();
+        void rust_iron_items( Character &player_character );
 
         units::mass weight() const;
         units::mass weight_without( const std::map<const item *, int> & ) const;
@@ -301,7 +302,6 @@ class inventory : public visitable
     private:
         ccb::sim::WorldBinding world_;
         invlet_favorites invlet_cache;
-        char find_usable_cached_invlet( const itype_id &item_type );
 
         invstack items;
 

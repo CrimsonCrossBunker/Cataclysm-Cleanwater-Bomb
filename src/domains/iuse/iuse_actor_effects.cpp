@@ -118,7 +118,6 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
@@ -182,12 +181,20 @@ void consume_drug_iuse::load( const JsonObject &obj, const std::string & )
     optional( obj, false, "vitamins", vitamins, drug_vitamin_reader{} );
 }
 
-void consume_drug_iuse::info( const item &, std::vector<iteminfo> &dump ) const
+void consume_drug_iuse::info( const item &it, std::vector<iteminfo> &dump ) const
+{
+    const Character *const who = ( it.runtime_state().world != nullptr &&
+                                   it.runtime_state().world->primary_avatar() != nullptr )
+                                 ? &it.runtime_state().world->u() : nullptr;
+    info_for_character( it, dump, who );
+}
+
+void consume_drug_iuse::info_for_character( const item &, std::vector<iteminfo> &dump,
+        const Character *who ) const
 {
     const std::string vits = enumerate_as_string( vitamins.begin(), vitamins.end(),
-    []( const decltype( vitamins )::value_type & v ) {
-        // iuse_actor::info receives no Character*/WorldRuntime* yet.
-        const time_duration rate = g->runtime().player().vitamin_rate( v.first ); // WAVE2-CROSS-SHARD
+    [who]( const decltype( vitamins )::value_type & v ) {
+        const time_duration rate = who != nullptr ? who->vitamin_rate( v.first ) : v.first->rate();
         if( rate <= 0_turns ) {
             return std::string();
         }

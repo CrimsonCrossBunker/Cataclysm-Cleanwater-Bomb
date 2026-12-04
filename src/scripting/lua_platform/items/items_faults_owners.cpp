@@ -208,7 +208,8 @@ sol::table activate_item(
     value["stale"] = !after;
     value["method"] = method;
     if( after ) {
-        value["item"] = snapshot_item( state, *after.value, 16 );
+        value["item"] = snapshot_item( state, *after.value, 16,
+                                       runtime_generation.world_runtime() );
         game_handle_locator replacement_locator = item_handle.locator();
         value["handle"] = game_handle::from_item(
                               *after.value, std::move( replacement_locator ),

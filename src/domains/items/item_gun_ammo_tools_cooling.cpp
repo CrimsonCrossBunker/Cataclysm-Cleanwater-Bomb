@@ -91,35 +91,13 @@
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
-namespace
-{
-map &target_map( const Character *carrier )
-{
-    if( carrier != nullptr && carrier->world() != nullptr &&
-        carrier->world()->active_map_context() != nullptr ) {
-        return carrier->world()->current_map();
-    }
-    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
-}
-
-map &target_map( const vehicle &veh )
-{
-    if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
-        return veh.world()->current_map();
-    }
-    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
-}
-} // namespace
-
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
 static const itype_id itype_battery( "battery" );
 static const skill_id skill_archery( "archery" );
 
-int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &linked_veh, int turns_elapsed )
+int ccb::domains::items::charge_linked_batteries( item &item_self,  map &here, vehicle &linked_veh, int turns_elapsed )
 {
-    map &here = target_map( linked_veh );
-
     if( !ccb::domains::items::has_link_data( item_self ) || ccb::domains::items::link( item_self ).charge_rate == 0 || ccb::domains::items::link( item_self ).charge_interval < 1 ) {
         return 0;
     }
@@ -128,7 +106,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
     // the battery well is meaningful here.
     item *parent_mag = nullptr;
     for( item *mag : ccb::domains::items::magazines_current( item_self ) ) {
-        if( mag && ccb::domains::items::ammo_capacity( *(mag),  ammo_battery ) > 0 ) {
+        if( mag && ccb::domains::items::ammo_capacity( *( mag ), ammo_battery, true, here.world() ) > 0 ) {
             parent_mag = mag;
             break;
         }
@@ -141,8 +119,8 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
 
     const int battery_charges = parent_mag ? parent_mag->ammo_remaining() : item_self.ammo_remaining();
     const int battery_capacity = parent_mag
-                                 ? ccb::domains::items::ammo_capacity( *(parent_mag),  ammo_battery )
-                                 : ccb::domains::items::ammo_capacity( item_self,  ammo_battery );
+                                 ? ccb::domains::items::ammo_capacity( *( parent_mag ), ammo_battery, true, here.world() )
+                                 : ccb::domains::items::ammo_capacity( item_self, ammo_battery, true, here.world() );
     const bool power_in = ccb::domains::items::link( item_self ).charge_rate > 0;
     if( power_in ? battery_charges >= battery_capacity : battery_charges <= 0 ) {
         return 0;
@@ -360,10 +338,8 @@ units::energy ccb::domains::items::energy_per_second( const item &item_self )
     return energy_to_burn;
 }
 
-bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, const tripoint_bub_ms &pos )
+bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
 {
-    map &here = target_map( carrier );
-
     // FIXME: remove this once power armors don't need to be TOOL_ARMOR anymore
     if( ccb::domains::items::is_power_armor( item_self ) && carrier && ccb::domains::character::can_interface_armor( *(carrier) ) && ccb::domains::character::has_power( *(carrier) ) ) {
         return false;
@@ -386,7 +362,7 @@ bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, co
                                          carrier->world() != nullptr ? carrier->world() : here.world() ) ) % interval == 0 ) {
             ccb::domains::items::consume_tool_uses( item_self,  1, here, pos, carrier );
         }
-        const int charges_used = item_self.type->tick( carrier, item_self, pos );
+        const int charges_used = item_self.type->tick( carrier, item_self, &here, pos );
         const bool destroy = item_self.has_flag( flag_DESTROY_ON_CHARGE_USE );
         if( !destroy && charges_used > 0 ) {
             debugmsg( "Item %s consumes charges via tick_action, but should not", item_self.tname() );
@@ -433,7 +409,7 @@ bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, co
     // FIXME: some iuse functions return 1+ expecting to be destroyed (molotovs), others
     // to use charges, and others just because?
     // allow some items to opt into requesting destruction
-    const int charges_used = item_self.type->tick( carrier, item_self, pos );
+    const int charges_used = item_self.type->tick( carrier, item_self, &here, pos );
     const bool destroy = item_self.has_flag( flag_DESTROY_ON_CHARGE_USE );
     if( !destroy && charges_used > 0 ) {
         debugmsg( "Item %s consumes charges via tick_action, but should not", item_self.tname() );
@@ -579,7 +555,23 @@ int ccb::domains::items::get_to_hit( const item &item_self )
 
 int ccb::domains::items::get_min_str( const item &item_self )
 {
-    return ccb::domains::items::get_min_str( item_self, g->runtime().player() ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    if( world != nullptr && world->primary_avatar() != nullptr ) {
+        return ccb::domains::items::get_min_str( item_self, world->player() );
+    }
+    if( item_self.type->gun ) {
+        if( item_self.has_flag( flag_VEHICLE ) ) {
+            return 0;
+        }
+        int min_str = item_self.type->min_str;
+        for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
+            min_str += mod->type->gunmod->min_str_required_mod;
+        }
+        return min_str > 0 ? min_str : 0;
+    }
+    return item_self.type->min_str;
 }
 
 int ccb::domains::items::get_min_str( const item &item_self, const Character &p )

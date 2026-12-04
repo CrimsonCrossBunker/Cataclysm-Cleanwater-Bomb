@@ -314,7 +314,7 @@ void install_environment_dimensions( sol::table &environment,
                 "services.gameplay.environment.clear_saved_dimension cannot clear the active dimension" );
         }
         const cata_path target =
-            PATH_INFO::dimensions_save_path() / dimension;
+            PATH_INFO::dimensions_save_path( rt ) / dimension;
         const std::filesystem::path native_target =
             target.get_unrelative_path();
         const bool existed =

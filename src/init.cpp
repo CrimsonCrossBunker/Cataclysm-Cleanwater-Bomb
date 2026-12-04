@@ -391,7 +391,9 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
         const size_t n = data.size();
         auto it = data.begin();
         for( size_t idx = 0; idx != n; ++idx ) {
-            scoped_debug_error_source error_source( get_mod_error_source( it->second ) );
+            scoped_debug_error_source error_source(
+                mod_manager_ != nullptr ? get_mod_error_source( it->second, mod_manager_ ) :
+                get_mod_error_source( it->second ) );
             try {
                 const JsonObject &jo = it->first;
                 load_object( jo, it->second );
@@ -407,7 +409,9 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
                 return;
             }
             for( const auto &elem : data ) {
-                scoped_debug_error_source error_source( get_mod_error_source( elem.second ) );
+                scoped_debug_error_source error_source(
+                    mod_manager_ != nullptr ? get_mod_error_source( elem.second, mod_manager_ ) :
+                    get_mod_error_source( elem.second ) );
                 try {
                     elem.first.throw_error( "JSON contains circular dependency, this object is discarded" );
                 } catch( const JsonError &err ) {
@@ -765,7 +769,9 @@ void DynamicDataLoader::load_data_files( const cata_path &path, const std::strin
 
     // iterate over each file
     for( const cata_path &file : files ) {
-        scoped_debug_error_source error_source( get_mod_error_source( src ) );
+        scoped_debug_error_source error_source(
+            mod_manager_ != nullptr ? get_mod_error_source( src, mod_manager_ ) :
+            get_mod_error_source( src ) );
         try {
             if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
                 load_ordered_lua( src, file );
@@ -787,18 +793,18 @@ void DynamicDataLoader::load_data_files( const cata_path &path, const std::strin
     }
 }
 
-void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &path,
-        const std::string &src, const mod_interaction_world_options &options,
-        const lua_data_loader &load_lua,
-        const lua_data_loader &load_ordered_lua )
+void DynamicDataLoader::load_mod_interaction_files_from_path(
+    const std::vector<mod_id> &loaded_mods,
+    options_manager *const opts,
+    const mod_manager *const mman,
+    const cata_path &path,
+    const std::string &src, const mod_interaction_world_options &options,
+    const lua_data_loader &load_lua,
+    const lua_data_loader &load_ordered_lua )
 {
     cata_assert( !finalized &&
                  "Can't load additional data after finalization.  Must be unloaded first." );
 
-    // WAVE2-CROSS-SHARD: tests/lua_platform_test_02_loader.cpp passes active_mod_order via g->runtime().
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    static const std::vector<mod_id> empty_mods;
-    const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
     struct interaction_lua_entry {
         cata_path path;
         bool ordered;
@@ -841,11 +847,14 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
             entries.emplace( associated_mod, &overrides );
         }
     }
+    const mod_manager *const effective_mman = mman != nullptr ? mman : mod_manager_;
     // Lua options follow the JSON for the same companion, before the next one.
     for( const auto &[companion, entry] : entries ) {
         const std::string interaction_src = string_format( "%s#%s", src, companion.str() );
         MonsterGroupManager::RecordPlatformMonsterGroupSource( interaction_src );
-        scoped_debug_error_source error_source( get_mod_error_source( interaction_src ) );
+        scoped_debug_error_source error_source(
+            effective_mman != nullptr ? get_mod_error_source( interaction_src, effective_mman ) :
+            get_mod_error_source( interaction_src ) );
         try {
             if( const cata_path *file = std::get_if<cata_path>( &entry ) ) {
                 const std::filesystem::path disk_path = native_file_path( file->get_unrelative_path() );
@@ -866,9 +875,6 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
                         record_loaded_content_token( "mod_opt_val", oss.str() );
                     }, opt_val );
                 }
-                // WAVE2-CROSS-SHARD: tests/lua_platform_test_02_loader.cpp constructs loader without bind_options.
-                options_manager *const opts = options_ != nullptr ? options_ :
-                                              ( g != nullptr ? g->runtime().options() : nullptr );
                 if( opts != nullptr ) {
                     opts->apply_mod_world_options( interaction_src, **overrides );
                 }
@@ -885,6 +891,22 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
             throw std::runtime_error( add_debug_error_source( err.what() ) );
         }
     }
+}
+
+void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &path,
+        const std::string &src, const mod_interaction_world_options &options,
+        const lua_data_loader &load_lua,
+        const lua_data_loader &load_ordered_lua )
+{
+    // WAVE2-CROSS-SHARD: game_io.cpp:405,862 + tests/lua_platform_test_02_loader.cpp lack explicit args.
+    const WORLD *cur = bound_world_ != nullptr ? bound_world_ :
+                       ( g != nullptr ? g->runtime().current_world() : nullptr );
+    static const std::vector<mod_id> empty_mods;
+    const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
+    options_manager *const opts = options_ != nullptr ? options_ :
+                                  ( g != nullptr ? g->runtime().options() : nullptr );
+    load_mod_interaction_files_from_path( loaded_mods, opts, mod_manager_, path, src, options,
+                                          load_lua, load_ordered_lua );
 }
 
 void DynamicDataLoader::load_all_from_json( const JsonValue &jsin, const std::string &src,
@@ -1128,6 +1150,11 @@ void DynamicDataLoader::unload_data()
 
 void DynamicDataLoader::finalize_loaded_data()
 {
+    finalize_loaded_data( nullptr );
+}
+
+void DynamicDataLoader::finalize_loaded_data( const WORLD *const world )
+{
     cata_assert( !finalized && "Can't finalize the data twice." );
     cata_assert( !stream_cache && "Expected stream cache to be null before finalization" );
 
@@ -1215,7 +1242,12 @@ void DynamicDataLoader::finalize_loaded_data()
             },
             { _( "Monster groups" ), &MonsterGroupManager::FinalizeMonsterGroups },
             { _( "Monster factions" ), &monfactions::finalize },
-            { _( "Factions" ), &npc_factions::finalize },
+            {
+                _( "Factions" ), []()
+                {
+                    npc_factions::finalize();
+                }
+            },
             { _( "Move modes" ), &move_mode::finalize_all },
             { _( "Constructions" ), &finalize_constructions },
             { _( "Crafting recipes" ), &recipe_dictionary::finalize },
@@ -1274,12 +1306,19 @@ void DynamicDataLoader::finalize_loaded_data()
     if( !skip_verification ) {
         std::uint64_t sig_h1 = fingerprint_h1;
         std::uint64_t sig_h2 = fingerprint_h2;
-        // WAVE2-CROSS-SHARD: init.h/options.h do not yet expose WORLD_OPTIONS without current_world().
-        if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
+        // WAVE2-CROSS-SHARD: init.h/options.h world options passed implicitly until game_io/tests bind world.
+        const options_manager::options_container *world_opts =
+            opts != nullptr ? opts->get_world_options() : nullptr;
+        if( world_opts == nullptr ) {
+            const WORLD *const cur = world != nullptr ? world :
+                                     ( bound_world_ != nullptr ? bound_world_ :
+                                       ( g != nullptr ? g->runtime().current_world() : nullptr ) );
+            world_opts = cur != nullptr ? &cur->WORLD_OPTIONS : nullptr;
+        }
+        if( world_opts != nullptr ) {
             std::vector<std::string> opt_keys;
-            const auto &world_opts = cur->WORLD_OPTIONS;
-            opt_keys.reserve( world_opts.size() );
-            for( const auto &[opt_name, opt_val] : world_opts ) {
+            opt_keys.reserve( world_opts->size() );
+            for( const auto &[opt_name, opt_val] : *world_opts ) {
                 ( void )opt_val;
                 opt_keys.push_back( opt_name );
             }

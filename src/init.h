@@ -23,7 +23,9 @@
 
 class JsonObject;
 class JsonValue;
+class mod_manager;
 class options_manager;
+struct WORLD;
 
 /**
  * This class is used to load (and unload) the dynamic
@@ -178,6 +180,14 @@ class DynamicDataLoader
          * @throws std::exception on all kind of errors.
          */
         /*@{*/
+        void load_mod_interaction_files_from_path(
+            const std::vector<mod_id> &loaded_mods,
+            options_manager *opts,
+            const mod_manager *mman,
+            const cata_path &path, const std::string &src,
+            const mod_interaction_world_options &options = {},
+            const lua_data_loader &load_lua = {},
+            const lua_data_loader &load_ordered_lua = {} );
         void load_mod_interaction_files_from_path( const cata_path &path, const std::string &src,
                 const mod_interaction_world_options &options = {},
                 const lua_data_loader &load_lua = {},
@@ -199,11 +209,18 @@ class DynamicDataLoader
          * game should *not* proceed in that case.
          */
         /*@{*/
+        void finalize_loaded_data( const WORLD *world );
         void finalize_loaded_data();
         /*@}*/
 
         void bind_options( options_manager *opts ) noexcept {
             options_ = opts;
+        }
+        void bind_mod_manager( const mod_manager *mman ) noexcept {
+            mod_manager_ = mman;
+        }
+        void bind_world( const WORLD *world ) noexcept {
+            bound_world_ = world;
         }
         options_manager *options() const noexcept {
             return options_;
@@ -248,6 +265,8 @@ class DynamicDataLoader
 
     private:
         options_manager *options_ = nullptr;
+        const mod_manager *mod_manager_ = nullptr;
+        const WORLD *bound_world_ = nullptr;
 };
 
 #endif // CATA_SRC_INIT_H

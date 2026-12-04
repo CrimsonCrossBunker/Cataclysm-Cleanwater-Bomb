@@ -468,7 +468,8 @@ std::pair<item_location, item_pocket *> item_contents::best_pocket( const item &
         if( !ignore_settings && ( !pocket.settings.accepts_item( it ) ||
                                   ( carrier && ( carrier->world() != nullptr &&
                                           carrier->world()->controls() != nullptr ? carrier->world()->controls()->controlled(
-                                              *carrier ) : carrier->has_native_player_control() ) && pocket.settings.is_disabled() ) ) ) {
+                                              *carrier ) : carrier->has_native_player_control() ) &&
+                                    pocket.settings.is_disabled( carrier->world() ) ) ) ) {
             // Item forbidden by whitelist / blacklist
             continue;
         }

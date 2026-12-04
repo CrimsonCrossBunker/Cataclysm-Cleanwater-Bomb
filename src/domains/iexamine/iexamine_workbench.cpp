@@ -179,7 +179,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
 
     map &here = target_map( you );
     if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-        cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
+        cata_mp::client_query_ledge_move( *you.world(), here.get_abs( examp ) ) ) {
         return;
     }
     const character_action_guard lifetime( you );

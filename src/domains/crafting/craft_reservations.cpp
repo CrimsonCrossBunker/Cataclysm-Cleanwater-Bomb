@@ -491,7 +491,7 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
     for( const craft_reservation::binding &b : state.selected ) {
         state.next_abstract_slot = std::max( state.next_abstract_slot, b.occurrence_slot + 1 );
     }
-    const uint64_t fingerprint = pool_fingerprint( classes, available, src.present_char );
+    const uint64_t fingerprint = pool_fingerprint( classes, available, src.present_char, here );
     if( ccb::domains::items::get_reservation_search_attempts( craft ) >= craft_reservation::search_escalation_cap ) {
         if( ccb::domains::items::get_reservation_pool_fingerprint( craft ) == fingerprint ) {
             return acquire_outcome::deferred;
@@ -604,8 +604,7 @@ void craft_relocated( const item_location &landed )
         return;
     }
 
-    ccb::sim::WorldRuntime *const rt_ptr = landed.world() != nullptr ? landed.world() :
-                                           ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime *const rt_ptr = landed.world();
     if( rt_ptr == nullptr ) {
         return;
     }

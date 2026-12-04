@@ -70,12 +70,12 @@ bool resolve_furniture_destination( Character &who, map &here, const item &liqui
         ( ( choice.kind == LD_GROUND || choice.kind == LD_KEG ) &&
           ( choice.position == source || !here.inbounds( choice.position ) ||
             !here.has_loaded_submap( here.get_bub( choice.position ) ) ) ) ||
-        ( choice.kind == LD_KEG && !iexamine::has_keg( here.get_bub( choice.position ) ) ) ||
+        ( choice.kind == LD_KEG && !iexamine::has_keg( here, here.get_bub( choice.position ) ) ) ||
         !resolve_liquid_destination( who, choice, liquid, destination, tank ) ) {
         return false;
     }
     if( choice.kind == LD_GROUND ) {
-        return !iexamine::has_keg( destination.pos ) && here.can_put_items_ter_furn( destination.pos );
+        return !iexamine::has_keg( here, destination.pos ) && here.can_put_items_ter_furn( destination.pos );
     }
     return choice.kind != LD_ITEM ||
            ( destination.item_loc->is_owned_by( who, true ) &&
@@ -329,12 +329,12 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
         case LD_KEG:
         case LD_GROUND: {
             if( !here.inbounds( target.pos ) ||
-                ( target.dest_opt == LD_KEG && !iexamine::has_keg( target.pos ) ) ||
+                ( target.dest_opt == LD_KEG && !iexamine::has_keg( here, target.pos ) ) ||
                 ( target.dest_opt == LD_GROUND && !here.can_put_items_ter_furn( target.pos ) ) ) {
                 return false;
             }
             if( target.dest_opt == LD_KEG ) {
-                iexamine::pour_into_keg( target.pos, liquid, silent );
+                iexamine::pour_into_keg( here, target.pos, liquid, silent );
             } else if( finite_water::can_pour_into( here.get_abs( target.pos ) ) ) {
                 finite_water::pour_into_finite_water( here.get_abs( target.pos ), liquid );
             } else {

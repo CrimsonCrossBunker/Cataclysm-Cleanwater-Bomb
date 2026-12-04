@@ -217,16 +217,16 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
             guy != nullptr && guy->world() != nullptr ? guy->world() : d.world();
         cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
         guy = guy ? guy : &rt->player();
-        const auto f = [d, guy, title, center, min_radius,
+        const auto f = [d, rt, guy, title, center, min_radius,
         max_radius, accessible]( const item_location_filter & filter ) {
             return prompt_inv_pick_map_item(
-                       *guy, title.evaluate( d ).translated(), center, min_radius, max_radius,
+                       rt, *guy, title.evaluate( d ).translated(), center, min_radius, max_radius,
                        accessible, filter );
         };
-        const item_menu_mul f_mul = [d, guy, title, center, min_radius,
+        const item_menu_mul f_mul = [d, rt, guy, title, center, min_radius,
         max_radius, accessible]( const item_location_filter & filter ) {
             return prompt_inv_multipick_map_items(
-                       *guy, title.evaluate( d ).translated(), center, min_radius, max_radius,
+                       rt, *guy, title.evaluate( d ).translated(), center, min_radius, max_radius,
                        accessible, filter );
         };
         run_item_eocs( d, is_npc, items, option.evaluate( d ), true_eocs, false_eocs, data,

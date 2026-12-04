@@ -20,6 +20,7 @@
 
 class JsonObject;
 class JsonOut;
+class map;
 class translation;
 namespace ccb::sim
 {
@@ -147,6 +148,10 @@ units::temperature_delta get_local_windchill( units::temperature temperature, do
 int get_local_humidity( double humidity, const weather_type_id &weather, bool sheltered = false );
 
 // Returns windspeed (mph) after being modified by local cover
+int get_local_windpower( const map *here, int windpower, const oter_id &omter,
+                         const tripoint_abs_ms &location, const int &winddirection,
+                         bool sheltered = false );
+// WAVE2-CROSS-SHARD
 int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs_ms &location,
                          const int &winddirection,
                          bool sheltered = false );
@@ -182,15 +187,11 @@ nc_color get_wind_color( double );
 ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoint_bub_ms &pos,
                                     const itype_id &it );
 
-bool is_wind_blocker( const tripoint_bub_ms &location );
-
 weather_type_id current_weather( const weather_manager &weather,
                                  const tripoint_abs_ms &location );
 weather_type_id current_weather( const weather_manager &weather,
                                  const tripoint_abs_ms &location,
                                  const time_point &t );
-
-void glare( const weather_type_id &w );
 /**
  * Amount of sunlight incident at the ground, taking weather and time of day
  * into account.
@@ -204,8 +205,6 @@ float incident_moonlight( const weather_type_id &wtype,
 /* Amount of irradiance (W/m2) at ground after weather modifications */
 float incident_sun_irradiance( const weather_type_id &wtype,
                                const time_point &t );
-
-void weather_sound( const translation &sound_message, std::string_view sound_effect );
 
 struct omt_snow_state {
     double depth_mm = 0;
@@ -285,8 +284,6 @@ class weather_manager
         */
         units::temperature get_area_temperature( const tripoint_abs_omt &location ) const;
         void clear_temp_cache();
-        static void serialize_all( JsonOut &json );
-        static void unserialize_all( const JsonObject &w );
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
         }

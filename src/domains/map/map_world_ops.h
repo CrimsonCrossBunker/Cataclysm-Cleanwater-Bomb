@@ -63,14 +63,14 @@ void get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile
 void get_furn_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, furn_id> &furn_override = {} );
 void get_terrain_orientation( const map &here, const tripoint_bub_ms &p, int &rota, int &subtile, const std::map<tripoint_bub_ms, ter_id> &ter_override, const std::array<bool, 5> &invisible, const std::bitset<NUM_TERCONN> &rotate_group );
 void get_tile_values_with_ter( const map &here, const tripoint_bub_ms &p, int t, const std::array<int, 4> &tn, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &rotate_to_group );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void get_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &ter_override = {} );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void get_furn_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, furn_id> &furn_override = {} );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void get_terrain_orientation( const tripoint_bub_ms &p, int &rota, int &subtile, const std::map<tripoint_bub_ms, ter_id> &ter_override, const std::array<bool, 5> &invisible, const std::bitset<NUM_TERCONN> &rotate_group );
 void get_tile_values( int t, const std::array<int, 4> &tn, int &subtile, int &rotation, char rotation_targets );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void get_tile_values_with_ter( const tripoint_bub_ms &p, int t, const std::array<int, 4> &tn, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &rotate_to_group );
 const harvest_id &get_harvest( const map &map_self, const tripoint_bub_ms &p );
 const std::set<std::string> &get_harvest_names( const map &map_self, const tripoint_bub_ms &p );
@@ -113,9 +113,9 @@ void partial_con_remove_no_vision_for_testing( map &map_self, const tripoint_bub
 partial_con *partial_con_at( map &map_self, const tripoint_bub_ms &p );
 void partial_con_remove_impl( map &map_self, const tripoint_bub_ms &p );
 const std::vector<tripoint_bub_ms> &trap_locations( const map &map_self, const trap_id &type );
-void maybe_trigger_trap( const map &map_self, const tripoint_bub_ms &pos, Creature &c, bool may_avoid );
-void maybe_trigger_prox_trap( const map &map_self, const tripoint_bub_ms &pos, Creature &c, bool may_avoid );
-void creature_on_trap( const map &map_self, Creature &critter, bool may_avoid = true );
+void maybe_trigger_trap( map &map_self, const tripoint_bub_ms &pos, Creature &c, bool may_avoid );
+void maybe_trigger_prox_trap( map &map_self, const tripoint_bub_ms &pos, Creature &c, bool may_avoid );
+void creature_on_trap( map &map_self, Creature &critter, bool may_avoid = true );
 void refresh_furniture_cache( map &map_self, const tripoint_bub_ms &p, const furn_t &old_f, const furn_t &new_f );
 void refresh_terrain_cache( map &map_self, const tripoint_bub_ms &p, const ter_t &old_t, const ter_t &new_t, const trap_id &placed_trap );
 void refresh_trap_cache( map &map_self, const tripoint_bub_ms &p, const trap_id &old_trap, const trap_id &new_trap );

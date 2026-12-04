@@ -96,8 +96,7 @@ class iuse_transform : public iuse_actor
         /** Asks you to set a timer for a countdown */
         bool set_timer = false;
         bool query_activation_choices( ccb::sim::WorldRuntime *world,
-                                         item_activation_choices &choices ) const;
-        bool query_activation_choices( item_activation_choices & ) const override;
+                                         item_activation_choices &choices ) const override;
         bool valid_activation_choices( const item_activation_choices &,
                                        const time_point &now = calendar::turn_zero ) const override;
         std::optional<int> use_with_choices( Character *, item &, map *,
@@ -341,6 +340,8 @@ class consume_drug_iuse : public iuse_actor
         bool is_immediate_consumption() const override;
         std::unique_ptr<iuse_actor> clone() const override;
         void info( const item &, std::vector<iteminfo> & ) const override;
+        void info_for_character( const item &, std::vector<iteminfo> &,
+                                 const Character *who ) const override;
         const std::map<itype_id, int> *drug_tools_needed() const override {
             return &tools_needed;
         }

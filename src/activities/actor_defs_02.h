@@ -73,7 +73,7 @@ class aim_activity_actor : public activity_actor
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<aim_activity_actor>( *this );
         }
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
         void serialize( JsonOut &jsout ) const override;
@@ -320,7 +320,7 @@ class hacking_activity_actor : public activity_actor
             return std::make_unique<hacking_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
         void serialize( JsonOut &jsout ) const override;

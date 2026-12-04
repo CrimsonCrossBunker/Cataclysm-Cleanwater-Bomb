@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "core/world_services_fwd.h"
 #include "mutation.h"
 #include "type_id.h"
 #include "units.h"
@@ -115,24 +116,42 @@ class diary
         std::vector<std::string> change_list; // NOLINT(cata-serialize)
         /*maps description to position in change list*/
         std::map<int, std::string> desc_map; // NOLINT(cata-serialize)
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 
         //methods
     public:
-        diary();
+        explicit diary( ccb::sim::WorldRuntime *world = nullptr );
         virtual ~diary() = default;
+        void bind_world( ccb::sim::WorldRuntime *world );
+        ccb::sim::WorldRuntime *world() const {
+            return world_.get();
+        }
         /*static method to open a diary ui*/
         static void show_diary_ui( diary *c_diary );
         /*last entry in the diary, will be called after character death */
-        void death_entry();
+        void death_entry( ccb::sim::WorldRuntime *world );
+        void death_entry() {
+            death_entry( world_.get() );
+        }
 
         /*serialize and deserialize*/
-        bool store() const;
-        void load();
+        bool store( const ccb::sim::WorldRuntime *world ) const;
+        bool store() const {
+            return store( nullptr );
+        }
+        void load( ccb::sim::WorldRuntime *world );
+        void load() {
+            load( nullptr );
+        }
         void serialize( std::ostream &fout ) const;
         void deserialize( const JsonValue &jsin );
         void serialize( JsonOut &jsout ) const;
 
     private:
+        const ccb::sim::WorldRuntime *resolve_world(
+            const ccb::sim::WorldRuntime *explicit_world = nullptr ) const {
+            return explicit_world != nullptr ? explicit_world : world_.get();
+        }
         void add_summary_page();
         void open_summary_page();
         time_accuracy time_acc() const;
@@ -188,7 +207,10 @@ class diary
         void spell_changes();
 
         /*exports the diary to a readable .txt file. If it's the lastexport, it's exported to memorial otherwise it's exported to the world folder*/
-        void export_to_txt( bool lastexport = false );
+        void export_to_txt( const ccb::sim::WorldRuntime *world, bool lastexport = false );
+        void export_to_txt( bool lastexport = false ) {
+            export_to_txt( nullptr, lastexport );
+        }
         /* add a change to the change list, with optional description. returns the index of the new entry.*/
         size_t add_to_change_list( const std::string &entry, const std::string &desc = "" );
         /* update a change in the change list, with optional description. returns the index of the new entry.*/

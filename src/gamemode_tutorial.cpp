@@ -139,22 +139,24 @@ std::string enum_to_string<tut_lesson>( tut_lesson data )
 }
 } // namespace io
 
-bool tutorial_game::init()
+bool tutorial_game::init( ccb::sim::WorldRuntime *const rt )
 {
+    if( rt == nullptr ) {
+        return false;
+    }
+    bind_world( rt );
     ccb::sim::session::loading_ui_done();
     // TODO: clean up old tutorial
 
     // Start at noon at the end of the spring and set a fixed temperature of 20 degrees to prevent freezing
-    // STEP3-LEGACY-WRAPPER
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    calendar::set_now( rt, calendar::start_of_cataclysm + 8_weeks + 12_hours );
-    rt.weather()->forced_temperature = units::from_celsius( 20 );
+    calendar::set_now( *rt, calendar::start_of_cataclysm + 8_weeks + 12_hours );
+    rt->weather()->forced_temperature = units::from_celsius( 20 );
 
     tutorials_seen.clear();
-    rt.scent()->reset();
+    rt->scent()->reset();
     // We use a Z-factor of 10 so that we don't plop down tutorial rooms in the
     // middle of the "real" game world
-    avatar &player_character = rt.u();
+    avatar &player_character = rt->u();
     player_character.normalize();
 
     player_character.set_all_parts_hp_to_max();
@@ -178,7 +180,7 @@ bool tutorial_game::init()
     const tripoint_om_omt lp( 50, 50, 0 );
     // Assume overmap zero
     const tripoint_abs_omt lp_abs = project_combine( point_abs_om(), lp );
-    overmapbuffer &omb = *rt.overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     overmap &starting_om = omb.get( point_abs_om() );
     starting_om.place_special_forced( overmap_special_tutorial, lp, om_direction::type::north );
     starting_om.clear_mon_groups();
@@ -192,53 +194,63 @@ bool tutorial_game::init()
     player_character.set_skill_level( skill_gun, 5 );
     player_character.set_skill_level( skill_melee, 5 );
     player_character.set_skill_level( skill_throwing, 5 );
-    ccb::domains::game::load_map( rt, project_to<coords::sm>( lp_abs ) );
+    ccb::domains::game::load_map( *rt, project_to<coords::sm>( lp_abs ) );
     player_character.move_to( project_to<coords::ms>( lp_abs ) + point( 2, 2 ) );
 
     // This shifts the view to center the players pos
-    ccb::domains::game::update_map( rt, player_character );
+    ccb::domains::game::update_map( *rt, player_character );
     return true;
 }
 
-void tutorial_game::per_turn()
+bool tutorial_game::init()
 {
-    // STEP3-LEGACY-WRAPPER
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    map &here = rt.current_map();
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/main_menu.cpp tutorial_game::init lacks WorldRuntime*
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    return init( rt );
+}
+
+void tutorial_game::per_turn( ccb::sim::WorldRuntime *const rt )
+{
+    if( rt == nullptr ) {
+        return;
+    }
+    bind_world( rt );
+    map &here = rt->current_map();
 
     // note that add_message does nothing if the message was already shown
-    add_message( tut_lesson::LESSON_INTRO );
-    add_message( tut_lesson::LESSON_MOVE );
+    add_message( rt, tut_lesson::LESSON_INTRO );
+    add_message( rt, tut_lesson::LESSON_MOVE );
 
-    Character &player_character = rt.player();
+    Character &player_character = rt->player();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
 
-    if( ccb::domains::game::light_level( rt, pos.z() ) == 1 ) {
+    if( ccb::domains::game::light_level( *rt, pos.z() ) == 1 ) {
         if( player_character.has_amount( itype_flashlight, 1 ) ||
             player_character.has_amount( itype_flashlight_on, 1 ) ) {
-            add_message( tut_lesson::LESSON_DARK );
+            add_message( rt, tut_lesson::LESSON_DARK );
         } else {
-            add_message( tut_lesson::LESSON_DARK_NO_FLASH );
+            add_message( rt, tut_lesson::LESSON_DARK_NO_FLASH );
         }
     }
 
     if( player_character.get_wielded_item() &&
         player_character.get_wielded_item()->ammo_remaining( &player_character ) > 0 ) {
-        add_message( tut_lesson::LESSON_GUN_FIRE );
+        add_message( rt, tut_lesson::LESSON_GUN_FIRE );
     }
 
     if( player_character.get_pain() > 0 ) {
-        add_message( tut_lesson::LESSON_PAIN );
+        add_message( rt, tut_lesson::LESSON_PAIN );
     }
 
     if( player_character.get_stamina() <= 8000 ) {
-        add_message( tut_lesson::LESSON_RESTORE_STAMINA );
+        add_message( rt, tut_lesson::LESSON_RESTORE_STAMINA );
     }
 
     if( !tutorials_seen[tut_lesson::LESSON_BUTCHER] ) {
         for( const item &it : here.i_at( pos.xy() ) ) {
             if( it.is_corpse() ) {
-                add_message( tut_lesson::LESSON_BUTCHER );
+                add_message( rt, tut_lesson::LESSON_BUTCHER );
                 break;
             }
         }
@@ -247,34 +259,34 @@ void tutorial_game::per_turn()
     for( const tripoint_bub_ms &p : here.points_in_radius( pos, 1 ) ) {
         const ter_id &t = here.ter( p );
         if( t == ter_t_door_c ) {
-            add_message( tut_lesson::LESSON_OPEN );
+            add_message( rt, tut_lesson::LESSON_OPEN );
             break;
         } else if( t == ter_t_door_o ) {
-            add_message( tut_lesson::LESSON_CLOSE );
+            add_message( rt, tut_lesson::LESSON_CLOSE );
             break;
         } else if( t == ter_t_door_locked_interior ) {
-            add_message( tut_lesson::LESSON_LOCKED_DOOR );
+            add_message( rt, tut_lesson::LESSON_LOCKED_DOOR );
             break;
         } else if( t == ter_t_window ) {
-            add_message( tut_lesson::LESSON_WINDOW );
+            add_message( rt, tut_lesson::LESSON_WINDOW );
             break;
         } else if( here.furn( p ) == furn_f_rack ) {
-            add_message( tut_lesson::LESSON_EXAMINE );
+            add_message( rt, tut_lesson::LESSON_EXAMINE );
             break;
         } else if( t == ter_t_stairs_down ) {
-            add_message( tut_lesson::LESSON_STAIRS );
+            add_message( rt, tut_lesson::LESSON_STAIRS );
             break;
         } else if( t == ter_t_water_dispenser ) {
-            add_message( tut_lesson::LESSON_PICKUP_WATER );
+            add_message( rt, tut_lesson::LESSON_PICKUP_WATER );
             break;
         } else if( here.tr_at( p ).id == tr_bubblewrap ) {
-            add_message( tut_lesson::LESSON_ACT_BUBBLEWRAP );
+            add_message( rt, tut_lesson::LESSON_ACT_BUBBLEWRAP );
             break;
         }
     }
 
     if( !here.i_at( pos.xy() ).empty() ) {
-        add_message( tut_lesson::LESSON_PICKUP );
+        add_message( rt, tut_lesson::LESSON_PICKUP );
     }
 
     const trap &tr = here.tr_at( pos );
@@ -284,6 +296,20 @@ void tutorial_game::per_turn()
     } else if( tr == tr_tutorial_13 ) {
         player_character.set_pain( 20 );
     }
+}
+
+void tutorial_game::per_turn()
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): tutorial_game::per_turn fallback for unbound caller
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    per_turn( rt );
+}
+
+void tutorial_game::pre_action( action_id &act, ccb::sim::WorldRuntime *const rt )
+{
+    bind_world( rt );
+    pre_action( act );
 }
 
 void tutorial_game::pre_action( action_id &act )
@@ -302,56 +328,58 @@ void tutorial_game::pre_action( action_id &act )
     }
 }
 
-void tutorial_game::post_action( action_id act )
+void tutorial_game::post_action( action_id act, ccb::sim::WorldRuntime *const rt )
 {
-    // STEP3-LEGACY-WRAPPER
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    Character &player_character = rt.player();
+    if( rt == nullptr ) {
+        return;
+    }
+    bind_world( rt );
+    Character &player_character = rt->player();
     switch( act ) {
         case ACTION_OPEN:
-            add_message( tut_lesson::LESSON_CLOSE );
+            add_message( rt, tut_lesson::LESSON_CLOSE );
             break;
 
         case ACTION_FIRE:
             if( player_character.get_wielded_item() && player_character.get_wielded_item()->is_gun() ) {
-                add_message( tut_lesson::LESSON_RECOIL );
+                add_message( rt, tut_lesson::LESSON_RECOIL );
             }
             break;
 
         case ACTION_CLOSE:
-            add_message( tut_lesson::LESSON_SMASH );
+            add_message( rt, tut_lesson::LESSON_SMASH );
             break;
 
         case ACTION_USE: {
             if( player_character.has_amount( itype_grenade_act, 1 ) ) {
-                add_message( tut_lesson::LESSON_ACT_GRENADE );
+                add_message( rt, tut_lesson::LESSON_ACT_GRENADE );
             }
 
             if( player_character.inventory_state().last_item == itype_codeine ) {
-                add_message( tut_lesson::LESSON_TOOK_PAINKILLER );
+                add_message( rt, tut_lesson::LESSON_TOOK_PAINKILLER );
             }
         }
         break;
 
         case ACTION_EAT:
             if( player_character.inventory_state().last_item == itype_cig ) {
-                add_message( tut_lesson::LESSON_TOOK_CIG );
+                add_message( rt, tut_lesson::LESSON_TOOK_CIG );
             } else if( player_character.inventory_state().last_item == itype_water_clean ) {
-                add_message( tut_lesson::LESSON_DRANK_WATER );
+                add_message( rt, tut_lesson::LESSON_DRANK_WATER );
             }
             break;
 
         case ACTION_WEAR: {
             item it( player_character.inventory_state().last_item, calendar::turn_zero );
             if( ccb::domains::items::is_holster( it ) ) {
-                add_message( tut_lesson::LESSON_HOLSTERS_ACTIVATE );
+                add_message( rt, tut_lesson::LESSON_HOLSTERS_ACTIVATE );
             } else if( ccb::domains::items::has_pocket_type( it,  pocket_type::CONTAINER ) ) {
-                add_message( tut_lesson::LESSON_WORE_STORAGE );
+                add_message( rt, tut_lesson::LESSON_WORE_STORAGE );
             } else if( it.is_armor() ) {
                 if( ccb::domains::items::get_env_resist( it ) >= 2 ) {
-                    add_message( tut_lesson::LESSON_WORE_MASK );
+                    add_message( rt, tut_lesson::LESSON_WORE_MASK );
                 } else if( ccb::domains::items::get_avg_coverage( it ) >= 2 || ccb::domains::items::get_thickness( it ) >= 2 ) {
-                    add_message( tut_lesson::LESSON_WORE_ARMOR );
+                    add_message( rt, tut_lesson::LESSON_WORE_ARMOR );
                 }
 
             }
@@ -374,7 +402,7 @@ void tutorial_game::post_action( action_id act )
             } };
             for( const tutorial_item_rule &rule : pickup_lessons ) {
                 if( rule.matches( it ) ) {
-                    add_message( rule.lesson );
+                    add_message( rt, rule.lesson );
                     break;
                 }
             }
@@ -382,7 +410,7 @@ void tutorial_game::post_action( action_id act )
         break;
 
         case ACTION_SAVE:
-            rt.weather()->forced_temperature.reset();
+            rt->weather()->forced_temperature.reset();
             break;
 
         default:
@@ -392,17 +420,24 @@ void tutorial_game::post_action( action_id act )
     }
 }
 
-void tutorial_game::add_message( tut_lesson lesson )
+void tutorial_game::post_action( action_id act )
 {
-    if( tutorials_seen[lesson] ) {
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/input/handle_action.cpp post_action lacks WorldRuntime*
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    post_action( act, rt );
+}
+
+void tutorial_game::add_message( ccb::sim::WorldRuntime *const rt, tut_lesson lesson )
+{
+    if( rt == nullptr || tutorials_seen[lesson] ) {
         return;
     }
     tutorials_seen[lesson] = true;
     ccb::sim::session::invalidate_main_ui();
     std::string translated_lesson = SNIPPET.get_snippet_by_id( snippet_id(
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
-    // STEP3-LEGACY-WRAPPER
-    Character &player_character = g->runtime().player();
+    Character &player_character = rt->player();
     parse_tags( translated_lesson, player_character, player_character );
     ccb::sim::prompts::notify_gameplay_popup_ontop(
         "gamemode_tutorial::lesson", translated_lesson );

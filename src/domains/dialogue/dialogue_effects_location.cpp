@@ -330,9 +330,10 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
         }
 
 
-        const ccb::sim::WorldRuntime *const rt =
+        ccb::sim::WorldRuntime *const rt =
             ( ch != nullptr && ch->world() != nullptr ) ? ch->world() : d.world();
         loc = prompt_query_tile(
+                  rt,
                   ch != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
                   ch == &rt->player(),
                   type, center, message, range.evaluate( d ), z_level );
@@ -370,9 +371,10 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
             target_pos = project_to<coords::omt>( abs_ms );
         }
         const int distance = distance_limit.evaluate( d );
-        const ccb::sim::WorldRuntime *const rt =
+        ccb::sim::WorldRuntime *const rt =
             ( ch != nullptr && ch->world() != nullptr ) ? ch->world() : d.world();
         const std::optional<tripoint_abs_omt> pick = prompt_query_omt(
+                rt,
                 ch != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
                 ch == &rt->player(),
                 message.evaluate( d ).translated(), target_pos, distance );

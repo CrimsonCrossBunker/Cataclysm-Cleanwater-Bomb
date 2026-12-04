@@ -320,7 +320,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
                 item_location child( location, inside );
                 sounds::sound( p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true, "misc", "beep" );
                 if( inside->has_flag( flag_RADIO_INVOKE_PROC ) ) {
-                    inside->type->invoke( &p, *inside, point );
+                    inside->type->invoke( &p, *inside, &here, point );
                     if( !lifetime ) {
                         return;
                     }

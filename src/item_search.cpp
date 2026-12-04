@@ -72,6 +72,12 @@ static std::function< bool( const item & )> can_contain_filter( std::string_view
 
 std::function<bool( const item & )> basic_item_filter( std::string filter )
 {
+    return basic_item_filter( std::move( filter ), nullptr );
+}
+
+std::function<bool( const item & )> basic_item_filter( std::string filter,
+        const ccb::sim::WorldRuntime *world )
+{
     size_t colon;
     char flag = '\0';
     if( ( colon = filter.find( ':' ) ) != std::string::npos ) {
@@ -101,10 +107,10 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
             };
         // both
         case 'b':
-            return [filter]( const item & i ) {
+            return [filter, world]( const item & i ) {
                 auto pair = get_both( filter );
-                return item_filter_from_string( pair.first )( i )
-                       && item_filter_from_string( pair.second )( i );
+                return item_filter_from_string( pair.first, world )( i )
+                       && item_filter_from_string( pair.second, world )( i );
             };
         // disassembled components
         case 'd':
@@ -137,9 +143,13 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
             };
         // by book skill
         case 's':
-            return [filter]( const item & i ) {
-                // WAVE2-CROSS-SHARD
-                if( g->runtime().u().has_identified( i.typeId() ) ) {
+            return [filter, world]( const item & i ) {
+                const ccb::sim::WorldRuntime *const resolved = world != nullptr
+                        ? world
+                        : ( i.runtime_state().world != nullptr ? i.runtime_state().world
+                            : ( g != nullptr ? &g->runtime() : nullptr ) ); // WAVE2-CROSS-SHARD
+                if( resolved != nullptr && resolved->primary_avatar() != nullptr &&
+                    resolved->u().has_identified( i.typeId() ) ) {
                     return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
                 }
                 return false;
@@ -223,7 +233,15 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
 
 std::function<bool( const item & )> item_filter_from_string( const std::string &filter )
 {
-    return filter_from_string<item>( filter, basic_item_filter );
+    return item_filter_from_string( filter, nullptr );
+}
+
+std::function<bool( const item & )> item_filter_from_string( const std::string &filter,
+        const ccb::sim::WorldRuntime *world )
+{
+    return filter_from_string<item>( filter, [world]( const std::string & f ) {
+        return basic_item_filter( f, world );
+    } );
 }
 
 std::pair<std::string, std::string> get_both( std::string_view a )

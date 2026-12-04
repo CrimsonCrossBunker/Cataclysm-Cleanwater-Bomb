@@ -91,5 +91,7 @@ int roll_butchery_dissect( int skill_level, int dex, int tool_quality,
 // Returns real blood stacks awaiting the operator's destination choice.
 std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you );
 
+std::optional<butcher_type> butcher_submenu( avatar &player_character,
+        const std::vector<map_stack::iterator> &corpses, int index = -1 );
 std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
-        int index = -1 );
+        int index = -1 ); // WAVE2-CROSS-SHARD

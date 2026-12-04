@@ -1,5 +1,7 @@
 #include "map_internal.h"
+#include "mp_client_conn.h"
 #include "mp_gamestate.h"
+#include "sim/world/world_runtime.h"
 #include "calendar.h"
 #include "output.h"
 #include "profile.h"
@@ -31,7 +33,10 @@ void update_tile_index( std::vector<tripoint_bub_ms> &locations,
 
 bool is_replica_window( const map &terrain )
 {
-    return cata_mp::is_client_mode() && terrain.is_reality_bubble();
+    const cata_mp::world_session *mp_session =
+        terrain.world() != nullptr ? terrain.world()->multiplayer_session() : nullptr;
+    return mp_session != nullptr && cata_mp::is_client_mode( *mp_session ) &&
+           terrain.is_reality_bubble();
 }
 
 // Sim-side replicas of the per-tile memorise side effects that used to live in
@@ -59,11 +64,11 @@ void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
     int rotation = 0;
     const std::bitset<NUM_TERCONN> &rotate_group = t.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        ccb::domains::maps::get_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_connect_values( here, p, subtile, rotation, connect_group, rotate_group, {} );
         // re-memorize previously seen terrain in case new connections have been seen
         ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, true );
     } else {
-        ccb::domains::maps::get_terrain_orientation( p, rotation, subtile, {}, invisible, rotate_group );
+        ccb::domains::maps::get_terrain_orientation( here, p, rotation, subtile, {}, invisible, rotate_group );
     }
     if( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
         you.memorize_terrain( here.get_abs( p ), tname, subtile, rotation );
@@ -88,9 +93,9 @@ void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const std::bitset<NUM_TERCONN> &connect_group = f.obj().connect_to_groups;
     const std::bitset<NUM_TERCONN> &rotate_group = f.obj().rotate_to_groups;
     if( connect_group.any() ) {
-        ccb::domains::maps::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+        ccb::domains::maps::get_furn_connect_values( here, p, subtile, rotation, connect_group, rotate_group, {} );
     } else {
-        ccb::domains::maps::get_tile_values_with_ter( p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
+        ccb::domains::maps::get_tile_values_with_ter( here, p, f.to_i(), neighborhood, subtile, rotation, rotate_group );
     }
     const std::string &fname = f.id().str();
     if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.body_state().grab_point )

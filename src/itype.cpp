@@ -272,11 +272,11 @@ const use_function *itype::get_tick( const std::string &iuse_name ) const
     return iter != tick_action.end() ? &iter->second : nullptr;
 }
 
-int itype::tick( Character *p, item &it, const tripoint_bub_ms &pos ) const
+int itype::tick( Character *p, item &it, map *here, const tripoint_bub_ms &pos ) const
 {
     int charges_to_use = 0;
     for( const auto &method : tick_action ) {
-        charges_to_use += method.second.call( p, it, pos ).value_or( 0 );
+        charges_to_use += method.second.call( p, it, here, pos ).value_or( 0 );
     }
 
     return charges_to_use;
@@ -287,8 +287,11 @@ std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms 
     map &here = ( p != nullptr && p->world() != nullptr &&
                   p->world()->active_map_context() != nullptr ) ?
                 p->world()->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
+                ( ( it.runtime_state().world != nullptr &&
+                    it.runtime_state().world->active_map_context() != nullptr ) ?
+                  it.runtime_state().world->current_map() :
+                  // WAVE2-CROSS-SHARD
+                  g->runtime().current_map() );
     return itype::invoke( p, it, &here, pos );
 }
 
@@ -328,8 +331,11 @@ std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms 
     map &here = ( p != nullptr && p->world() != nullptr &&
                   p->world()->active_map_context() != nullptr ) ?
                 p->world()->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
+                ( ( it.runtime_state().world != nullptr &&
+                    it.runtime_state().world->active_map_context() != nullptr ) ?
+                  it.runtime_state().world->current_map() :
+                  // WAVE2-CROSS-SHARD
+                  g->runtime().current_map() );
     return itype::invoke( p, it, &here, pos, iuse_name );
 }
 

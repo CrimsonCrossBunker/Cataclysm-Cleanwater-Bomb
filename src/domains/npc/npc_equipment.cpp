@@ -159,8 +159,8 @@ void npc::starting_weapon( const npc_class_id &type )
             }
             //You should be able to wield your starting weapon
             if( !ccb::domains::character::meets_stat_requirements( *this,  *weapon ) ) {
-                if( ccb::domains::items::get_min_str( *(weapon) ) > get_str() ) {
-                    set_str_base( ccb::domains::items::get_min_str( *(weapon) ) );
+                if( ccb::domains::items::get_min_str( *weapon, *this ) > get_str() ) {
+                    set_str_base( ccb::domains::items::get_min_str( *weapon, *this ) );
                 }
                 if( weapon->type->min_dex > get_dex() ) {
                     set_dex_base( weapon->type->min_dex );

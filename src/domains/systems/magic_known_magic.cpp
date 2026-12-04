@@ -323,15 +323,15 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
     } else {
         if( new_exp >= 0 ) {
             spell &temp_sp = get_spell( sp );
-            int old_level = temp_sp.get_level();
+            int old_level = temp_sp.get_level( guy->world() );
             temp_sp.set_exp( new_exp );
             const bool controlled = guy->world() != nullptr && guy->world()->controls() != nullptr ?
                                     guy->world()->controls()->controlled( *guy ) :
                                     guy->has_native_player_control();
-            if( controlled && old_level != temp_sp.get_level() &&
+            if( controlled && old_level != temp_sp.get_level( guy->world() ) &&
                 guy->world() != nullptr && guy->world()->events() != nullptr ) {
                 guy->world()->events()->send<event_type::player_levels_spell>( guy->getID(), sp->id,
-                        temp_sp.get_level(),
+                        temp_sp.get_level( guy->world() ),
                         sp->spell_class );
             }
         } else {
@@ -469,7 +469,8 @@ void known_magic::channel_magic( Character &guy )
         return;
     }
     spell channel_spell( channel_spell_id );
-    channel_spell.set_level( guy, guy.progression().magic->get_spell( sp_id ).get_effective_level() );
+    channel_spell.set_level( guy, guy.progression().magic->get_spell( sp_id ).get_effective_level(
+                                 guy.world() ) );
 
     if( sp_id->channel_uses_energy ) {
         if( channel_spell.can_cast( guy ) ) {
@@ -501,7 +502,8 @@ void known_magic::break_channeling( Character &guy )
             guy.add_msg_if_player( m_bad, _( "The disruption causes %s to go off!" ),
                                    spell_id( sp_id->channel_interrupt_spell )->name );
             spell interrupt_spell( spell_id( sp_id->channel_interrupt_spell ) );
-            interrupt_spell.set_level( guy, guy.progression().magic->get_spell( sp_id ).get_effective_level() );
+            interrupt_spell.set_level( guy,
+                                       guy.progression().magic->get_spell( sp_id ).get_effective_level( guy.world() ) );
             if( guy.world() == nullptr || guy.world()->active_map_context() == nullptr ) {
                 return;
             }
@@ -567,9 +569,10 @@ void known_magic::evaluate_opens_spellbook_data( const Character &caster )
         if( spell_it != caster_level_adjustment_by_spell.end() ) {
             raw_level_adjust += spell_it->second;
         }
-        int final_level = clamp( sp->get_level() + static_cast<int>( raw_level_adjust ), 0,
+        int final_level = clamp( sp->get_level( caster.world() ) +
+                                 static_cast<int>( raw_level_adjust ), 0,
                                  sp->get_max_level( caster ) );
-        sp->set_temp_level_adjustment( final_level - sp->get_level() );
+        sp->set_temp_level_adjustment( final_level - sp->get_level( caster.world() ) );
     }
 }
 
@@ -628,7 +631,7 @@ void known_magic::on_mutation_loss( const trait_id &mid, Character &guy )
 {
     for( const std::pair<const spell_id, int> &sp : mid->spells_learned ) {
         spell &temp_sp = get_spell( sp.first );
-        int new_level = temp_sp.get_level() - sp.second;
+        int new_level = temp_sp.get_level( guy.world() ) - sp.second;
         if( new_level > 0 ) {
             temp_sp.set_level( guy, new_level );
         } else {

@@ -295,7 +295,6 @@ inline units::mass lifting_quality_to_mass( int quality_level )
 }
 item &null_item_reference();
 bool is_crafting_component( const item &component );
-bool is_preferred_component( const item &component );
 bool is_preferred_component( const item &component, const Character &crafter );
 std::vector<std::pair<const item *, int>> get_item_duplicate_counts( const std::list<const item *> &items );
 

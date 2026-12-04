@@ -349,8 +349,11 @@ bool ccb::domains::items::is_worn_only_with( const item &item_self,  const item 
 }
 bool ccb::domains::items::is_worn_by_player( const item &item_self )
 {
-    // WAVE2-CROSS-SHARD
-    return g->runtime().player().is_worn( item_self );
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    return world != nullptr && world->primary_avatar() != nullptr &&
+           world->player().is_worn( item_self );
 }
 
 item::sizing ccb::domains::items::get_sizing( const item &item_self,  const Character &p )
@@ -466,8 +469,8 @@ void ccb::domains::items::on_wear( item &item_self,  Character &p )
     }
 
     // if game is loaded - don't want ownership assigned during char creation
-    // WAVE2-CROSS-SHARD
-    if( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).getID().is_valid() ) {
+    if( p.world() != nullptr && p.world()->primary_avatar() != nullptr &&
+        p.world()->player().getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
     ccb::domains::character::on_item_acquire( p,  item_self );
@@ -778,11 +781,21 @@ item::cover_type ccb::domains::items::get_cover_type(  const damage_type_id &typ
 
 int ccb::domains::items::get_avg_coverage( const item &item_self,  const item::cover_type &type )
 {
-    // WAVE2-CROSS-SHARD
-    const Character &viewer = g->runtime().player();
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return 0;
+    }
+    return ccb::domains::items::get_avg_coverage( item_self, world->player(), type );
+}
+
+int ccb::domains::items::get_avg_coverage( const item &item_self, const Character &viewer,
+        const item::cover_type &type )
+{
     body_part_set viewer_parts;
     viewer_parts.fill( viewer.get_all_body_parts() );
-    return ccb::domains::items::get_avg_coverage( item_self,  viewer_parts, type );
+    return ccb::domains::items::get_avg_coverage( item_self, viewer_parts, type );
 }
 
 int ccb::domains::items::get_avg_coverage( const item &item_self,  const body_part_set &relevant_parts,

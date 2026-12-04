@@ -967,7 +967,7 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
     map &here = target_map( *this );
 
     if( is_aquatic_danger( at_pos ) && ccb::sim::random::chance( here.world(),  chance ) ) {
-        add_msg_if_player_sees( at_pos, _( "The %s drowns!" ), name() );
+        add_msg_if_player_sees( here.world(), at_pos, _( "The %s drowns!" ), name() );
         die( &here, nullptr );
         return true;
     }
@@ -1467,7 +1467,7 @@ void monster::nursebot_operate( Character *dragged_foe )
             ccb::sim::messages::push( here.world(),  m_bad,
                                       _( "The %s produces a syringe full of some translucent liquid." ), name() );
         } else if( creatures.creature_at( get_dest() ) != nullptr && has_effect( effect_dragging ) ) {
-            sounds::sound( pos_bub(), 8, sounds::sound_t::electronic_speech,
+            sounds::sound( here.world(), pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Please step away from the Autodoc, this patient needs immediate care.\"" ) ) );
             // TODO: Make it able to push NPC/player
@@ -1556,7 +1556,7 @@ void monster::footsteps( const tripoint_bub_ms &p )
     const ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     int dist = rl_dist( p, rt->player().pos_bub() );
-    sounds::add_footstep( p, volume, dist, this, type->get_footsteps() );
+    sounds::add_footstep( rt, p, volume, dist, this, type->get_footsteps() );
 }
 
 tripoint_bub_ms monster::scent_move()
@@ -2728,7 +2728,8 @@ void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
             }
             if( shove_velocity > 0 ) {
                 //~ %1$s - monster name, %2$s - vehicle name
-                add_msg_if_player_sees( this->pos_bub(), m_bad, _( "%1$s shoves %2$s out of their way!" ),
+                add_msg_if_player_sees( world(), this->pos_bub(), m_bad,
+                                        _( "%1$s shoves %2$s out of their way!" ),
                                         this->disp_name(),
                                         veh.disp_name() );
                 int shove_moves = shove_veh_mass_moves_factor * veh_mass / 10_kilogram;

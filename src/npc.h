@@ -1917,7 +1917,4 @@ class npc_template
 };
 
 std::ostream &operator<< ( std::ostream &os, const npc_need &need );
-
-/** Opens a menu and allows player to select a friendly NPC. */
-npc *pick_follower();
 #endif // CATA_SRC_NPC_H

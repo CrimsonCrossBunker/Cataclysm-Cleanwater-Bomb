@@ -453,13 +453,6 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     submit_farming_choice( you, choice );
 }
 
-void trap::examine( const tripoint_bub_ms &examp ) const
-{
-    if( g != nullptr ) { // WAVE2-CROSS-SHARD
-        examine( g->runtime().u(), examp );
-    }
-}
-
 void trap::examine( Character &you, const tripoint_bub_ms &examp ) const
 {
     map &here = target_map( you );

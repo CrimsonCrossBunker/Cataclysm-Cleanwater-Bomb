@@ -21,11 +21,19 @@ int activity_tracker::weariness() const
 
 // Called every 5 minutes, when activity level is logged
 void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
-        float sleepiness_regen_mod, const time_point &now )
+        float sleepiness_regen_mod, const time_point &now ) // WAVE2-CROSS-SHARD
 {
-    // WAVE2-CROSS-SHARD
-    const float recovery_mult = options_manager::get_option<float>( ( g != nullptr ?
-        g->runtime().options() : nullptr ),  "WEARY_RECOVERY_MULT" );
+    try_reduce_weariness( bmr, sleepiness_mod, sleepiness_regen_mod, now,
+                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
+        float sleepiness_regen_mod, const time_point &now,
+        const ccb::sim::WorldRuntime *world )
+{
+    const float recovery_mult = options_manager::get_option<float>(
+                                    world != nullptr ? world->options() : nullptr,
+                                    "WEARY_RECOVERY_MULT" );
     // As sleepiness_mod approaches zero, low_activity_ticks and reduction approach infinity which in turn make tracker approach - infinity before being capped at 0.
     // Cap at effective 99% sleepiness mod reduction since mod interactions can reduce sleepiness gain to 0
     if( sleepiness_mod <= 0.0f ) {

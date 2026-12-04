@@ -16,6 +16,11 @@
 class Character;
 class item;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 enum class VisitResponse : int {
     ABORT, // Stop processing after this node
     NEXT,  // Descend vertically to any child nodes and then horizontally to next sibling
@@ -111,6 +116,10 @@ class read_only_visitable
         virtual int charges_of( const itype_id &what, int limit = INT_MAX,
                                 const std::function<bool( const item & )> &filter = return_true<item>,
                                 const std::function<void( int )> &visitor = nullptr, bool in_tools = false ) const;
+        int charges_of_in_world( const ccb::sim::WorldRuntime *world, const itype_id &what,
+                                 int limit = INT_MAX,
+                                 const std::function<bool( const item & )> &filter = return_true<item>,
+                                 const std::function<void( int )> &visitor = nullptr, bool in_tools = false ) const;
 
         /**
          * Count items matching id including both this instance and any contained items

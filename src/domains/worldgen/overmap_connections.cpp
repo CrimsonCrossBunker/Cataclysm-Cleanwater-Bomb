@@ -136,7 +136,7 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
         settings->overmap_connection.inter_city_road_connection;
     std::vector<tripoint_om_omt> &roads_out = connections_out[overmap_connection_inter_city_road];
 
-    if( north_america::active() ) {
+    if( north_america::active( world() ) ) {
         const overmap_connection &network = *overmap_connection_inter_city_road;
         std::vector<point_om_omt> roads;
         for( int y = 0; y < OMAPY; ++y ) {
@@ -171,7 +171,7 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
     }
 
     // At least 3 exit points, to guarantee road continuity across overmaps
-    if( !north_america::active() && roads_out.size() < 3 ) {
+    if( !north_america::active( world() ) && roads_out.size() < 3 ) {
         for( const om_direction::type dir : om_direction::all ) {
             // only potentially add a new random connection toward ungenerated overmaps
             if( neighbor_overmaps[static_cast<int>( dir )] == nullptr ) {

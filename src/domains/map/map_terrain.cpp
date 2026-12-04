@@ -209,9 +209,10 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
         return furn_harvest;
     }
     const ter_t &ground = map_self.ter( pos ).obj();
-    if( ground.fruit_climate && has_local_fruit_climate( map_self.get_abs( pos ) ) ) {
+    if( ground.fruit_climate &&
+        has_local_fruit_climate( map_self.world(), map_self.get_abs( pos ) ) ) {
         if( !ground.has_flag( ter_furn_flag::TFLAG_HARVESTED ) &&
-            local_fruit_is_ripe( *ground.fruit_climate, map_self.get_abs( pos ),
+            local_fruit_is_ripe( map_self.world(), *ground.fruit_climate, map_self.get_abs( pos ),
                                  calendar::now( map_self.world() ) ) ) {
             return ground.fruit_climate->harvest;
         }
@@ -224,7 +225,7 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
 const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &map_self,  const tripoint_bub_ms &pos )
 {
     const furn_id &furn_here = map_self.furn( pos );
-    if( furn_here->can_examine( pos ) ) {
+    if( furn_here->can_examine( map_self, pos ) ) {
         return furn_here->get_harvest_names( calendar::now( map_self.world() ) );
     }
     if( map_self.ter( pos )->fruit_climate ) {
@@ -252,7 +253,7 @@ ter_id ccb::domains::maps::get_ter_transforms_into( const map &map_self,  const 
 void ccb::domains::maps::examine( const map &map_self,  Character &you, const tripoint_bub_ms &pos )
 {
     const furn_t furn_here = map_self.furn( pos ).obj();
-    if( furn_here.can_examine( pos ) ) {
+    if( furn_here.can_examine( map_self, pos ) ) {
         furn_here.examine( you, pos );
     } else {
         map_self.ter( pos ).obj().examine( you, pos );

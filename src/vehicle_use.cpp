@@ -190,7 +190,7 @@ void run_electronics_menu( map &here, vehicle &target, const std::string &submen
         }
         const auto selection = query_vehicle_electronics( who, here, *current, *position,
             remote_source, submenu );
-        if( !selection || cata_mp::client_vehicle_control( *selection ) ||
+        if( !selection || cata_mp::client_vehicle_control( *wr, *selection ) ||
             !execute_vehicle_control( who, here, *selection, remote_source ) ) {
             return;
         }
@@ -222,7 +222,7 @@ void submit_electronic_switch( map &here, int64_t vehicle_id,
                                             remote_source );
     if( selection ) {
         selection->electronics = choice;
-        if( !cata_mp::client_vehicle_control( *selection ) ) {
+        if( !cata_mp::client_vehicle_control( *wr, *selection ) ) {
             execute_vehicle_control( who, here, *selection, remote_source );
         }
     }
@@ -290,7 +290,7 @@ void ccb::domains::vehicles::interaction::control_engines( vehicle &veh_self,  m
     }
     Character &who = wr->player();
     const auto selection = query_vehicle_engines( who, here, veh_self, who.pos_abs() );
-    if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
+    if( selection && !cata_mp::client_vehicle_control( *wr, *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
 }
@@ -303,7 +303,7 @@ void ccb::domains::vehicles::collision::smash_security_system( vehicle &veh_self
     }
     Character &who = wr->player();
     const auto selection = query_vehicle_control( who, here, veh_self, who.pos_abs(), "smash_alarm" );
-    if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
+    if( selection && !cata_mp::client_vehicle_control( *wr, *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
 }
@@ -316,7 +316,7 @@ void ccb::domains::vehicles::autopilot::toggle_autopilot( vehicle &veh_self,  ma
     }
     Character &who = wr->player();
     const auto selection = query_vehicle_autopilot( who, here, veh_self, who.pos_abs() );
-    if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
+    if( selection && !cata_mp::client_vehicle_control( *wr, *selection ) ) {
         execute_vehicle_control( who, here, *selection );
     }
 }
@@ -917,7 +917,10 @@ class farm_operation_context
 
 void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  map &here )
 {
-    if( cata_mp::is_client_mode() || veh_self.farming_in_progress ) {
+    const cata_mp::world_session *mp_session =
+        here.world() != nullptr ? here.world()->multiplayer_session() : nullptr;
+    if( ( mp_session != nullptr && cata_mp::is_client_mode( *mp_session ) ) ||
+        veh_self.farming_in_progress ) {
         return;
     }
     const auto lifetime = veh_self.get_safe_reference();
@@ -1048,7 +1051,10 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
 
 void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  map &here )
 {
-    if( cata_mp::is_client_mode() || veh_self.farming_in_progress ) {
+    const cata_mp::world_session *mp_session =
+        here.world() != nullptr ? here.world()->multiplayer_session() : nullptr;
+    if( ( mp_session != nullptr && cata_mp::is_client_mode( *mp_session ) ) ||
+        veh_self.farming_in_progress ) {
         return;
     }
     const auto lifetime = veh_self.get_safe_reference();
@@ -1618,7 +1624,7 @@ void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int p
     Character &who = wr->player();
     if( auto choice = query_vehicle_harness( who, *here, veh_self, here->get_abs( pos ),
         veh_self.parts[part].get_base().uid().get_value() ) ) {
-        if( !cata_mp::client_vehicle_control( *choice ) ) {
+        if( !cata_mp::client_vehicle_control( *wr, *choice ) ) {
             execute_vehicle_control( who, *here, *choice );
         }
     }
@@ -2649,7 +2655,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
     const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
                                &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :
                                false;
-    const auto control_action = [&veh_self, here, vppos, &player_character,
+    const auto control_action = [&veh_self, here, wr, vppos, &player_character,
     remote_source = menu.remote_controller]( const std::string & action ) {
         Character &who = player_character;
         const auto selection = action == "autopilot" ?
@@ -2657,7 +2663,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
                                action == "engines" ? query_vehicle_engines( who, *here, veh_self, here->get_abs( vppos ),
                                    remote_source ) :
                                query_vehicle_control( who, *here, veh_self, here->get_abs( vppos ), action, remote_source );
-        if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
+        if( selection && !cata_mp::client_vehicle_control( *wr, *selection ) ) {
             execute_vehicle_control( who, *here, *selection, remote_source );
         }
     };

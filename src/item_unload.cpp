@@ -210,24 +210,22 @@ void visit_unload_liquids( const unload_selection &selection, const time_point &
     }
 }
 
-unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
-        int64_t identity, bool allow_consume )
+unload_liquid_choice query_liquid_destination( const Character &who, const item &liquid,
+        const item *target, int64_t identity, bool allow_consume )
 {
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime &wr = g->runtime();
-    const Character &avatar_char = wr.u();
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( avatar_char.world() ) );
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( wr ) );
     item preview = liquid;
-    const liquid_dest_opt selected = liquid_handler::query_liquid_target( preview,
+    const liquid_dest_opt selected = liquid_handler::query_liquid_target( who, preview,
                                      target, 1, allow_consume );
     unload_liquid_choice choice;
     choice.source = identity;
     choice.kind = selected.dest_opt;
-    choice.container = capture_item_source( avatar_char, selected.item_loc );
-    map &here = ( avatar_char.world() != nullptr &&
-                  avatar_char.world()->active_map_context() != nullptr )
-                ? avatar_char.world()->current_map()
-                : wr.current_map();
+    choice.container = capture_item_source( who, selected.item_loc );
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return choice;
+    }
+    map &here = wr->current_map();
     if( selected.dest_opt == LD_VEH && selected.veh ) {
         const std::optional<int> tank_idx = ccb::sim::prompts::select_vehicle_part_index(
             here, *selected.veh,
@@ -244,6 +242,13 @@ unload_liquid_choice query_liquid_destination( const item &liquid, const item *t
         choice.position = here.get_abs( selected.pos );
     }
     return choice;
+}
+
+unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
+        int64_t identity, bool allow_consume )
+{
+    // WAVE2-CROSS-SHARD
+    return query_liquid_destination( g->runtime().u(), liquid, target, identity, allow_consume );
 }
 
 void unload_liquid_choice::serialize( JsonOut &out ) const
@@ -275,10 +280,10 @@ bool resolve_liquid_destination( Character &who, const unload_liquid_choice &cho
     destination = {};
     tank.reset();
     destination.dest_opt = choice.kind;
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-                ? who.world()->current_map()
-                // WAVE2-CROSS-SHARD
-                : g->runtime().current_map();
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    map &here = who.world()->current_map();
     if( choice.kind == LD_ITEM ) {
         destination.item_loc = resolve_item_source( who, here, choice.container );
         if( !destination.item_loc || &*destination.item_loc == &source ||

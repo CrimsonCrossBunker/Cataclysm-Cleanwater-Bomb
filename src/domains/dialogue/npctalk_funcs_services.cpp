@@ -286,7 +286,7 @@ void talk_function::bionic_install( npc &p, Character &patient )
 
 void talk_function::bionic_install_allies( npc &p )
 {
-    npc *patient = pick_follower_npc();
+    npc *patient = pick_follower_npc( p.world() );
     if( !patient ) {
         return;
     }

@@ -552,7 +552,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
 
     iexamine::part_con( sim_world().u, examp );
     // trap::iexamine will handle the invisible traps.
-    here.tr_at( examp ).examine( examp );
+    here.tr_at( examp ).examine( sim_world().u, examp );
 
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && !sim_world().u.is_mounted() ) {
         use_computer( examp );
@@ -575,7 +575,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
             xfurn_t.examine( sim_world().u, examp );
         }
     } else {
-        if( xter_t.can_examine( examp ) && !sim_world().u.is_mounted() ) {
+        if( xter_t.can_examine( here, examp ) && !sim_world().u.is_mounted() ) {
             if( !here.has_flag( "FREE_TO_EXAMINE", examp ) &&
                 !warn_player_maybe_anger_local_faction( false, true ) ) {
                 return; // player declined to mess with faction's stuff
@@ -591,7 +591,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     }
 
     bool none = true;
-    if( xter_t.can_examine( examp ) || xfurn_t.can_examine( examp ) ) {
+    if( xter_t.can_examine( here, examp ) || xfurn_t.can_examine( here, examp ) ) {
         none = false;
     }
 

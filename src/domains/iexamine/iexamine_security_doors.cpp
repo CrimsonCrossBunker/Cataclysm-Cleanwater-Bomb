@@ -559,7 +559,7 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
             "iexamine::deployed_furniture", prompt_msg ) || !lifetime ) {
         return;
     }
-    if( !cata_mp::client_take_down_furniture( choice ) ) {
+    if( !cata_mp::client_take_down_furniture( *you.world(), choice ) ) {
         take_down_deployed_furniture( you, here, choice );
     }
 }

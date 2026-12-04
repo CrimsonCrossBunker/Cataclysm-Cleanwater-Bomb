@@ -335,9 +335,8 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
     const bool sheltered = ccb::domains::game::is_sheltered( *wr, p );
     weather_manager &weather = *wr->weather();
     const int winddirection = weather.winddirection;
-    const int windpower = get_local_windpower( weather.windspeed, om_ter, map_self.get_abs( p ),
-                          winddirection,
-                          sheltered );
+    const int windpower = get_local_windpower( &map_self, weather.windspeed, om_ter,
+                          map_self.get_abs( p ), winddirection, sheltered );
 
     if( ccb::sim::random::range( map_self.world(),  1, 100 - windpower ) > percent_spread ) {
         return;
@@ -1298,7 +1297,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     const bool sheltered = ccb::domains::game::is_sheltered( *wr, p );
     weather_manager &weather = *wr->weather();
     const int winddirection = weather.winddirection;
-    const int windpower = get_local_windpower( weather.windspeed, om_ter, here.get_abs( p ),
+    const int windpower = get_local_windpower( &here, weather.windspeed, om_ter, here.get_abs( p ),
                           winddirection, sheltered );
     const ter_t &ter = map_tile.get_ter_t();
     const furn_t &frn = map_tile.get_furn_t();

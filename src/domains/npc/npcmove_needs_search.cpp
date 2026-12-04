@@ -485,7 +485,7 @@ std::vector<npc::need_candidate> npc::find_food_candidates()
     for( const tripoint_abs_omt &camp_pos : pc.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
             std::optional<basecamp *> bcp = omb.find_camp( camp_pos.xy() );
-            if( bcp && ( *bcp )->get_owner()->food_supply().kcal() > 0 &&
+            if( bcp && ( *bcp )->fac() != nullptr && ( *bcp )->fac()->food_supply().kcal() > 0 &&
                 ( *bcp )->allowed_access_by( *this ) ) {
                 candidates.push_back( { need_source::camp_food, tripoint_abs_ms{}, 0.0f } );
                 break;

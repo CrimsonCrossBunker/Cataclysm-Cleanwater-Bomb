@@ -227,7 +227,7 @@ std::vector<spell_id> Character::spells_offered_to( const Character *you ) const
             if( you && you->progression().magic->knows_spell( sp ) ) {
                 const spell &student_spell = you->progression().magic->get_spell( sp );
                 if( student_spell.is_max_level( *you ) ||
-                    student_spell.get_level() >= teacher_spell.get_level() ) {
+                    student_spell.get_level( you->world() ) >= teacher_spell.get_level( world() ) ) {
                     continue;
                 }
             }

@@ -140,7 +140,7 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
                                  const std::string &npc_msg ) const
 {
     const auto owner = cata_mp::queue_player_feedback( *this, params, player_msg );
-    const ccb::sim::WorldRuntime *const rt = world();
+    ccb::sim::WorldRuntime *const rt = world();
     if( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr &&
         rt->player_view()->sees( rt->current_map(), *this ) ) {
         ccb::sim::messages::observer( rt, params, replace_with_npc_name( npc_msg ), owner );
@@ -179,7 +179,7 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
             spec.third_person_template.replace( pos, 9, "{subject}" );
             pos += 9;
         }
-        cata_mp::broadcast_observer_message( spec, get_name(), {}, owner );
+        cata_mp::broadcast_observer_message( *rt, spec, get_name(), {}, owner );
     }
 }
 

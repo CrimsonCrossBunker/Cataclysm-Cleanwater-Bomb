@@ -425,13 +425,6 @@ void sounds::add_footstep( const ccb::sim::WorldRuntime *const world, const trip
                                          sound_t::movement, footstep, false, true, "", "", seas_str} );
 }
 
-// WAVE2-CROSS-SHARD
-void sounds::add_footstep( const tripoint_bub_ms &p, int volume, int distance, monster *source,
-                           const std::string &footstep )
-{
-    add_footstep( g != nullptr ? &g->runtime() : nullptr, p, volume, distance, source, footstep );
-}
-
 template <typename C>
 static void vector_quick_remove( std::vector<C> &source, int index )
 {
@@ -878,7 +871,8 @@ void sounds::process_sound_markers( Character *you )
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
-    const bool client_view = you == &wr->u() && cata_mp::is_client_mode();
+    const bool client_view = you == &wr->u() && wr->multiplayer_session() != nullptr &&
+                             cata_mp::is_client_mode( *wr->multiplayer_session() );
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
         // the replica or expire its alarm before the next authoritative state.
@@ -1575,12 +1569,6 @@ void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
     previous_is_night = night;
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::do_ambient()
-{
-    do_ambient( g != nullptr ? &g->runtime() : nullptr );
-}
-
 // firing is the item that is fired. It may be the wielded gun, but it can also be an attached
 // gunmod. p is the character that is firing, this may be a pseudo-character (used by monattack/
 // vehicle turrets) or an NPC.
@@ -1660,15 +1648,6 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
     }
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::generate_gun_sound( const Character &source_arg, const item &firing, int rpm,
-                              int shot_index, std::chrono::steady_clock::time_point burst_start )
-{
-    const ccb::sim::WorldRuntime *const world = source_arg.world() != nullptr ?
-            source_arg.world() : ( g != nullptr ? &g->runtime() : nullptr );
-    generate_gun_sound( world, source_arg, firing, rpm, shot_index, burst_start );
-}
-
 void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const item &weapon,
                                 const tripoint_bub_ms &source, const tripoint_bub_ms &target,
                                 const bool hit, const bool targ_mon, std::string_view material )
@@ -1723,7 +1702,7 @@ void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const
     queue_melee_sound( std::move( sequence ) );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/melee_sound_queue_test.cpp
 void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
                                 const tripoint_bub_ms &target, bool hit, bool targ_mon,
                                 std::string_view material )
@@ -2183,12 +2162,6 @@ void sfx::do_obstacle( const ccb::sim::WorldRuntime *const world, std::string_vi
     }
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::do_obstacle( std::string_view obst )
-{
-    do_obstacle( g != nullptr ? &g->runtime() : nullptr, obst );
-}
-
 void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
                                std::string_view variant, const int volume )
 {
@@ -2394,8 +2367,6 @@ void sfx::play_activity_sound( std::string_view, std::string_view, int ) { }
 void sfx::end_activity_sounds() { }
 void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *, const Character &, const item &, int,
                               int, std::chrono::steady_clock::time_point ) { }
-void sfx::generate_gun_sound( const Character &, const item &, int, int,
-                              std::chrono::steady_clock::time_point ) { }
 void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *, const item &,
                                 const tripoint_bub_ms &, const tripoint_bub_ms &,
                                 bool, bool, std::string_view ) { }
@@ -2411,7 +2382,6 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_vehicle_engine_sfx() { }
 void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_ambient( const ccb::sim::WorldRuntime * ) { }
-void sfx::do_ambient() { }
 void sfx::fade_audio_group( group, int ) { }
 void sfx::fade_audio_channel( channel, int ) { }
 bool sfx::is_channel_playing( channel )
@@ -2440,7 +2410,6 @@ void sfx::stop_sound_effect_timed( channel, int ) { }
 void sfx::do_player_death_hurt( const Character &, bool ) { }
 void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_obstacle( const ccb::sim::WorldRuntime *, std::string_view ) { }
-void sfx::do_obstacle( std::string_view ) { }
 void sfx::play_variant_sound( std::string_view, std::string_view, std::string_view,
                               const std::optional<bool> &, const std::optional<bool> &, int ) { }
 /*@}*/

@@ -549,7 +549,7 @@ int find_linked_vehicle_part_index( item &item_self, vehicle &t_veh, bool is_eoc
     return -1;
 }
 
-bool apply_linked_item_power_draw( item &item_self, vehicle &t_veh, bool is_cable_item,
+bool apply_linked_item_power_draw( item &item_self, map &here, vehicle &t_veh, bool is_cable_item,
                                    int turns_elapsed )
 {
     if( !is_cable_item ) {
@@ -560,7 +560,7 @@ bool apply_linked_item_power_draw( item &item_self, vehicle &t_veh, bool is_cabl
             return false;
         }
         // Recharge or charge linked batteries
-        power_draw -= ccb::domains::items::charge_linked_batteries( item_self, t_veh, turns_elapsed );
+        power_draw -= ccb::domains::items::charge_linked_batteries( item_self, here, t_veh, turns_elapsed );
 
         // Tool power draw display
         if( item_self.active && item_self.type->tool && item_self.type->tool->power_draw > 0_W ) {
@@ -708,5 +708,5 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
         }
     }
 
-    return apply_linked_item_power_draw( item_self, *t_veh, is_cable_item, turns_elapsed );
+    return apply_linked_item_power_draw( item_self, here, *t_veh, is_cable_item, turns_elapsed );
 }

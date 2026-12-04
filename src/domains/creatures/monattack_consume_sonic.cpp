@@ -332,8 +332,8 @@ bool mattack::shriek( monster *z )
 
     // It takes a while
     z->mod_moves( -to_moves<int>( 1_seconds ) * 2.4 );
-    sounds::sound( z->pos_bub(), 50, sounds::sound_t::alert, _( "a terrible shriek!" ), false, "shout",
-                   "shriek" );
+    sounds::sound( z->world(), z->pos_bub(), 50, sounds::sound_t::alert, _( "a terrible shriek!" ),
+                   false, "shout", "shriek" );
     return true;
 }
 
@@ -353,8 +353,8 @@ bool mattack::shriek_alert( monster *z )
     }
     add_msg_if_player_sees( *z, _( "The %s begins shrieking!" ), z->name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
-    sounds::sound( z->pos_bub(), 120, sounds::sound_t::alert, _( "a piercing wail!" ), false, "shout",
-                   "wail" );
+    sounds::sound( here.world(), z->pos_bub(), 120, sounds::sound_t::alert, _( "a piercing wail!" ),
+                   false, "shout", "wail" );
     z->add_effect( effect_shrieking, 1_minutes );
 
     return true;
@@ -432,8 +432,8 @@ bool mattack::rattle( monster *z )
 
     // It takes a very short while
     z->mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
-    sounds::sound( z->pos_bub(), 10, sounds::sound_t::alarm, _( "a sibilant rattling sound!" ), false,
-                   "misc", "rattling" );
+    sounds::sound( z->world(), z->pos_bub(), 10, sounds::sound_t::alarm,
+                   _( "a sibilant rattling sound!" ), false, "misc", "rattling" );
 
     return true;
 }
@@ -514,8 +514,8 @@ bool mattack::blow_whistle( monster *z )
     }
     add_msg_if_player_sees( *z, m_warning, _( "The %1$s loudly blows their whistle!" ), z->name() );
     // should match the loudness of whistle item
-    sounds::sound( z->pos_bub( here ), 100, sounds::sound_t::alarm, _( "FWEEEET!" ), false, "misc",
-                   "whistle" );
+    sounds::sound( here.world(), z->pos_bub( here ), 100, sounds::sound_t::alarm, _( "FWEEEET!" ),
+                   false, "misc", "whistle" );
 
     return true;
 }
@@ -526,15 +526,16 @@ static void parrot_common( monster *parrot )
     parrot->mod_moves( -to_moves<int>( 1_seconds ) );
     const SpeechBubble &speech = get_speech( parrot->type->id.str(),
                                  ( parrot != nullptr ? parrot->world() : nullptr ) );
-    sounds::sound( parrot->pos_bub(), speech.volume, sounds::sound_t::speech, speech.text.translated(),
-                   false, "speech", parrot->type->id.str() );
+    sounds::sound( parrot != nullptr ? parrot->world() : nullptr, parrot->pos_bub(), speech.volume,
+                   sounds::sound_t::speech, speech.text.translated(), false, "speech",
+                   parrot->type->id.str() );
 }
 
 bool mattack::parrot( monster *z )
 {
     if( z->has_effect( effect_shrieking ) ) {
-        sounds::sound( z->pos_bub(), 120, sounds::sound_t::alert, _( "a piercing wail!" ), false, "shout",
-                       "wail" );
+        sounds::sound( z->world(), z->pos_bub(), 120, sounds::sound_t::alert,
+                       _( "a piercing wail!" ), false, "shout", "wail" );
         z->mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
         return false;
     } else if( ccb::sim::random::chance( ( z != nullptr ? z->world() : nullptr ),  20 ) ) {
@@ -634,20 +635,21 @@ bool mattack::doot( monster *z )
         const int dist = rl_dist( z->pos_bub(), spookyscary );
         if( ( ccb::sim::random::chance( rt, dist + 3 ) ||
               spooks == 0 ) && spooks < 5 ) {
-            add_msg_if_player_sees( spookyscary, _( "A spooky skeleton rises from the ground!" ) );
+            add_msg_if_player_sees( rt, spookyscary, _( "A spooky skeleton rises from the ground!" ) );
             ccb::domains::game::place_critter_at( *rt, mon_zombie_skeltal_minion, spookyscary );
             spooks++;
             continue;
         }
     }
-    sounds::sound( z->pos_bub(), 200, sounds::sound_t::music, _( "DOOT." ), false, "music_instrument",
-                   "trumpet" );
+    sounds::sound( rt, z->pos_bub(), 200, sounds::sound_t::music, _( "DOOT." ), false,
+                   "music_instrument", "trumpet" );
     return true;
 }
 
 bool mattack::speaker( monster *z )
 {
-    sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::order,
+    sounds::sound( z != nullptr ? z->world() : nullptr, z->pos_bub(), MAX_VIEW_DISTANCE,
+                   sounds::sound_t::order,
                    SNIPPET.random_from_category( "speaker_warning",
                            ( z != nullptr ? z->world() : nullptr ) ).value_or( translation() ) );
     return true;

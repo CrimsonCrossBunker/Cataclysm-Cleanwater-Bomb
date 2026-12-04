@@ -274,7 +274,7 @@ weather_type_id current_weather( const weather_manager &weather, const tripoint_
     }
     ccb::sim::WorldRuntime *const wr = weather.world();
     const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
-    return wgen.get_weather_conditions( location, t, seed );
+    return wgen.get_weather_conditions( wr, location, t, seed );
 }
 
 ////// Funnels.
@@ -312,8 +312,8 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
         weather_type_id wtype = forced;
         std::optional<double> climate_rate;
         if( wtype == WEATHER_NULL ) {
-            const w_point sample = generator.sample_weather( location, t, seed );
-            wtype = generator.get_weather_conditions( sample );
+            const w_point sample = generator.sample_weather( location, t, seed, true, nullptr, wr );
+            wtype = generator.get_weather_conditions( wr, sample );
             climate_rate = regional_precipitation_rate( wtype, sample );
         }
         proc_weather_sum( wtype, data, t, tick_size, climate_rate );
@@ -713,9 +713,9 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
         weather_type_id forecast = WEATHER_NULL;
         const weather_generator wgen = weather.get_cur_weather_gen();
         for( time_point i = last_hour + d * 12_hours; i < last_hour + ( d + 1 ) * 12_hours; i += 1_hours ) {
-            w_point w = wgen.sample_weather( abs_ms_pos, i, seed );
+            w_point w = wgen.sample_weather( abs_ms_pos, i, seed, true, nullptr, wr );
             *weather.weather_precise = w;
-            forecast = std::max( forecast, wgen.get_weather_conditions( w ) );
+            forecast = std::max( forecast, wgen.get_weather_conditions( wr, w ) );
             high = std::max( high, w.temperature );
             low = std::min( low, w.temperature );
         }
@@ -933,6 +933,13 @@ int get_local_humidity( double humidity, const weather_type_id &weather, bool sh
     }
 
     return tmphumidity;
+}
+
+int get_local_windpower( const map *here, int windpower, const oter_id &omter,
+                         const tripoint_abs_ms &location, const int &winddirection,
+                         bool sheltered )
+{
+    return local_windpower_on_map( here, windpower, omter, location, winddirection, sheltered );
 }
 
 // WAVE2-CROSS-SHARD
@@ -1160,7 +1167,7 @@ void weather_manager::on_game_start()
 void weather_manager::update_solar_location()
 {
     ccb::sim::WorldRuntime *const wr = world();
-    if( north_america::active() ) {
+    if( north_america::active( wr ) ) {
         if( wr != nullptr && wr->primary_character() != nullptr ) {
             const auto solar_location = north_america::location( wr->player().pos_abs().xy() );
             calendar::set_location( solar_location.latitude, solar_location.longitude );
@@ -1197,7 +1204,7 @@ void weather_manager::update_weather()
         w_point &w = *weather_precise;
         const weather_generator &weather_gen = get_cur_weather_gen();
         regional_climate::set_calendar_location( weather_gen.climate_location(
-                    player_character.pos_abs() ) );
+                    wr, player_character.pos_abs() ) );
         w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( wr ),
                                         ccb::domains::game::get_seed( *wr ), true, nullptr, wr );
         weather_type_id old_weather = weather_id;
@@ -1209,7 +1216,7 @@ void weather_manager::update_weather()
         if( eternal_weather_option != "normal" ) {
             weather_id = static_cast<weather_type_id>( eternal_weather_option );
         } else if( weather_override == WEATHER_NULL ) {
-            weather_id = weather_gen.get_weather_conditions( w );
+            weather_id = weather_gen.get_weather_conditions( wr, w );
             const auto rate = regional_precipitation_rate( weather_id, w );
             if( rate && *rate > 0 ) {
                 climate_precipitation_mm_per_hour = rate;
@@ -1291,7 +1298,7 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     const weather_generator &generator = weather.get_cur_weather_gen();
     const auto position = project_to<coords::ms>( cell + point( snow_cell_width / 2,
         snow_cell_width / 2 ) );
-    const auto climate = generator.climate_at( position );
+    const auto climate = generator.climate_at( wr, position );
     const options_manager *const opts = wr != nullptr ? wr->options() :
                                         DynamicDataLoader::get_instance().options();
     const std::string eternal = options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" );
@@ -1302,9 +1309,9 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     while( start < now ) {
         const time_duration step = std::min( now - start, now - start > 7_days ? 3_hours : 1_hours );
         const w_point sample = generator.sample_weather( position, start + step / 2, seed,
-            false, &climate );
+            false, &climate, wr );
         const weather_type_id type = forced != WEATHER_NULL ? forced :
-                                     generator.get_weather_conditions( sample );
+                                     generator.get_weather_conditions( wr, sample );
         const auto climate_rate = forced == WEATHER_NULL ? regional_precipitation_rate( type, sample ) :
                                   std::nullopt;
         const double rate = climate_rate.value_or( precip_mm_per_hour( type->precip ) );
@@ -1555,7 +1562,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         temp_mod = get_heat_radiation( *wr, location );
         temp_mod += get_convection_temperature( *wr, location );
         temp_mod += ccb::domains::maps::get_temperature_mod( here,  location );
-        if( location.z() >= 0 || !north_america::active() ) {
+        if( location.z() >= 0 || !north_america::active( wr ) ) {
             temp_mod += weather_id->temperature_modifier;
         }
 
@@ -1572,7 +1579,7 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
         return temperature;
     }
     const weather_generator &generator = get_cur_weather_gen();
-    if( !north_america::active() ) {
+    if( !north_america::active( world() ) ) {
         return units::from_celsius( generator.base_temperature );
     }
     auto entry = ground_temperature_cache.find( location );
@@ -1580,7 +1587,7 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
         ccb::sim::WorldRuntime *const wr = world();
         const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
         entry = ground_temperature_cache.emplace( location, generator.get_ground_temperature(
-                    project_to<coords::ms>( location ), calendar::now( wr ), seed ) ).first;
+                    project_to<coords::ms>( location ), calendar::now( wr ), seed, wr ) ).first;
     }
     return entry->second;
 }

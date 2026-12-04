@@ -36,6 +36,7 @@
 #include "coords_fwd.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/items/item_crafting_ops.h"
 #include "dialogue_helpers.h"
 #include "enum_conversions.h"
 #include "enums.h"
@@ -94,9 +95,16 @@ class iuse_function_wrapper : public iuse_actor
             : iuse_actor( type ), cpp_function( f ) { }
 
         ~iuse_function_wrapper() override = default;
-        std::optional<int> use( Character *p, item &it, map */*here*/,
+        std::optional<int> use( Character *p, item &it, map *here,
                                 const tripoint_bub_ms &pos ) const override {
-            // TODO: Change cpp_function to be map aware.
+            if( it.runtime_state().world == nullptr ) {
+                ccb::sim::WorldRuntime *const wr =
+                    ( p != nullptr && p->world() != nullptr ) ? p->world() :
+                    ( here != nullptr ? here->world() : nullptr );
+                if( wr != nullptr ) {
+                    ccb::domains::items::bind_item_world( it, wr );
+                }
+            }
             return cpp_function( p, &it, pos );
         }
         std::unique_ptr<iuse_actor> clone() const override {

@@ -396,7 +396,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
     ccb::sim::WorldRuntime *const world =
         ( p != nullptr && p->world() != nullptr )
         ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+        : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
     if( world == nullptr || world->active_map_context() == nullptr ) {
         throw std::logic_error( "iuse::fish_trap_tick requires active world map" );
     }

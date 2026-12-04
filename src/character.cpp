@@ -377,12 +377,12 @@ void debug_toggle_item_fault( Character &char_self, item_location &obj, bool rem
                            "character::mend_item_debug", cfg, prompt_opts );
     if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() && obj ) {
 #ifdef MP_ENABLED
-        if( remote ) {
+        if( remote && char_self.world() != nullptr ) {
             item_repair::mending_selection selection{ item_repair::capture_target( char_self, obj ),
                     opts[chosen].first, fault_fix_id() };
             selection.debug_toggle = true;
             selection.expected_fault = opts[chosen].second;
-            cata_mp::client_start_mending( obj, std::move( selection ) );
+            cata_mp::client_start_mending( *char_self.world(), obj, std::move( selection ) );
             return;
         }
 #else
@@ -504,7 +504,8 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
     }
 #ifdef MP_ENABLED
     const ccb::sim::WorldRuntime *const wr = char_self.world();
-    const bool remote = cata_mp::is_client_mode() && wr != nullptr &&
+    const bool remote = wr != nullptr && wr->multiplayer_session() != nullptr &&
+                        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
                         wr->primary_avatar() != nullptr && &char_self == &wr->u();
 #else
     const bool remote = false;
@@ -598,10 +599,11 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
 
         const fault_fix &fix = opt.fix;
 #ifdef MP_ENABLED
-        if( remote ) {
-            cata_mp::client_start_mending( obj, { item_repair::capture_target( char_self, obj ),
-                                                  opt.fault, fix.id
-                                                } );
+        if( remote && char_self.world() != nullptr ) {
+            cata_mp::client_start_mending( *char_self.world(), obj,
+                                           { item_repair::capture_target( char_self, obj ),
+                                             opt.fault, fix.id
+                                           } );
             return;
         }
 #endif

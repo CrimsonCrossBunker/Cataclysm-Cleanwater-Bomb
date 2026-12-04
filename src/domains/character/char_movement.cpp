@@ -270,12 +270,12 @@ void ccb::domains::character::make_footstep_noise( const Character &char_self )
         return;
     }
     if( char_self.is_mounted() ) {
-        sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement,
+        sounds::sound( char_self.world(), char_self.pos_bub(), volume, sounds::sound_t::movement,
                        char_self.body_state().mounted_creature.get()->type->get_footsteps(),
                        false, "none", "none" );
     } else {
-        sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement, _( "footsteps" ), true,
-                       "none", "none" );    // Sound of footsteps may awaken nearby monsters
+        sounds::sound( char_self.world(), char_self.pos_bub(), volume, sounds::sound_t::movement,
+                       _( "footsteps" ), true, "none", "none" ); // Sound of footsteps may awaken nearby monsters
     }
     sfx::do_footstep( char_self );
 }
@@ -287,7 +287,8 @@ void ccb::domains::character::make_clatter_sound( const Character &char_self )
     if( volume <= 0 ) {
         return;
     }
-    sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::movement, _( "clattering equipment" ), true,
+    sounds::sound( char_self.world(), char_self.pos_bub(), volume, sounds::sound_t::movement,
+                   _( "clattering equipment" ), true,
                    "none", "none" );   // Sound of footsteps may awaken nearby monsters
 }
 

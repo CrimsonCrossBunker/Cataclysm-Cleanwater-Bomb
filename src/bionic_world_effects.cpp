@@ -31,8 +31,8 @@ bool bionic_resonance( Character &who, map &here )
         return false;
     }
     //~Sound of a bionic sonic-resonator shaking the area
-    sounds::sound( who.pos_bub( here ), 30, sounds::sound_t::combat, _( "VRRRRMP!" ), false,
-                   "bionic", "bio_resonator" );
+    sounds::sound( here.world(), who.pos_bub( here ), 30, sounds::sound_t::combat, _( "VRRRRMP!" ),
+                   false, "bionic", "bio_resonator" );
     // Snapshot positions before destruction can shift the local map.
     std::vector<tripoint_abs_ms> affected;
     for( const tripoint_bub_ms &p : here.points_in_radius( who.pos_bub( here ), 1 ) ) {

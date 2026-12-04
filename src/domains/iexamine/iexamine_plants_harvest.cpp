@@ -437,7 +437,9 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
     if( !here.ter( examp )->terrain_growth ) {
         return;
     }
-    if( !cata_mp::is_client_mode() ) {
+    const cata_mp::world_session *mp_session =
+        you.world() != nullptr ? you.world()->multiplayer_session() : nullptr;
+    if( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) {
         const auto generation = you.mind().activity.identity_generation();
         const ret_val<void> eligible = multi_farm_activity_actor::can_fertilize( you, examp );
         if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {

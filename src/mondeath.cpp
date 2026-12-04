@@ -224,7 +224,7 @@ item_location mdeath::splatter( map *here, monster &z )
 void mdeath::disappear( monster &z )
 {
     if( !z.type->has_flag( mon_flag_SILENT_DISAPPEAR ) ) {
-        add_msg_if_player_sees( z.pos_bub(), m_good, _( "The %s disappears." ), z.name() );
+        add_msg_if_player_sees( z.world(), z.pos_bub(), m_good, _( "The %s disappears." ), z.name() );
     }
 }
 
@@ -306,10 +306,12 @@ void mdeath::broken( map *here, monster &z )
     }
 
     // TODO: make mdeath::splatter work for robots
+    const ccb::sim::WorldRuntime *const msg_wr =
+        here != nullptr && here->world() != nullptr ? here->world() : z.world();
     if( broken_mon.damage() >= broken_mon.max_damage() ) {
-        add_msg_if_player_sees( z.pos_bub(), m_good, _( "The %s is destroyed!" ), z.name() );
+        add_msg_if_player_sees( msg_wr, z.pos_bub(), m_good, _( "The %s is destroyed!" ), z.name() );
     } else {
-        add_msg_if_player_sees( z.pos_bub(), m_good, _( "The %s collapses!" ), z.name() );
+        add_msg_if_player_sees( msg_wr, z.pos_bub(), m_good, _( "The %s collapses!" ), z.name() );
     }
 }
 

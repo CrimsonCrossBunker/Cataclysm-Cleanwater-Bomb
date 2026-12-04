@@ -26,11 +26,6 @@ mod_coop mod_coop_status( const std::string &ident );
 // The co-op note for a mod, or "" when none.  Plain text (no color tags).
 std::string mod_coop_note( const std::string &ident );
 
-// Description-panel suffix: empty unless we're in MP mode and the mod carries
-// a note.  Returns a leading newline + colorized note ready to append to the
-// mod information block.  Called from the SP mod-info renderer.
-std::string mod_coop_info_suffix( const std::string &ident );
-
 } // namespace cata_mp
 
 #endif // CATA_SRC_MP_MOD_COMPAT_H

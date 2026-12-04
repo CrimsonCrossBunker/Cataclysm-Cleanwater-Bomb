@@ -180,13 +180,6 @@ void ccb::domains::items::repair_info( const item &item_self,  std::vector<itemi
 }
 
 void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                                 int batch, bool debug )
-{
-    ccb::domains::items::disassembly_info( item_self, info, parts, batch, debug,
-                                           g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
                                  int /*batch*/, bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( !item_self.components.empty() && parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
@@ -244,8 +237,10 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
 void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                            bool debug )
 {
-    ccb::domains::items::qualities_info( item_self, info, parts, batch, debug,
-                                         g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    ccb::domains::items::qualities_info( item_self, info, parts, batch, debug, world );
 }
 
 void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
@@ -335,13 +330,6 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
             name_quality( q );
         }
     }
-}
-
-void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                        bool debug )
-{
-    ccb::domains::items::bionic_info( item_self, info, parts, batch, debug,
-                                      g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
@@ -571,13 +559,6 @@ void melee_average_damage_info( const item &item_self, Character &player_charact
 }
 
 } // namespace
-
-void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<iteminfo> &info,
-        const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::melee_combat_info( item_self, info, parts, batch, debug,
-                                            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
 
 void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<iteminfo> &info,
         const iteminfo_query *parts, int /*batch*/, bool /*debug*/,

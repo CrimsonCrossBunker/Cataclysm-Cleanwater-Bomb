@@ -255,8 +255,7 @@ void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
             }
             Character &who = submit_wr->player();
             auto choice = select_tool( who, here, *live, position, tool );
-            if( choice && !cata_mp::client_vehicle_control( *choice ) )
-            {
+            if( choice && !cata_mp::client_vehicle_control( *submit_wr, *choice ) ) {
                 execute_vehicle_control( who, here, *choice );
             }
         } );
@@ -392,6 +391,7 @@ bool query_mounted_saw( Character &who, const item &tool, const tripoint_bub_ms 
         return false;
     }
     const auto choice = select_tool( who, here, part->vehicle(), source->position, source->tool );
-    return choice && ( cata_mp::client_vehicle_control( *choice ) ||
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+    return choice && ( ( wr != nullptr && cata_mp::client_vehicle_control( *wr, *choice ) ) ||
                        execute_vehicle_control( who, here, *choice ) );
 }

@@ -558,7 +558,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
     ccb::sim::WorldRuntime *const world =
         ( p != nullptr && p->world() != nullptr )
         ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+        : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
     if( world == nullptr || world->active_map_context() == nullptr || world->weather() == nullptr ) {
         throw std::logic_error( "iuse::multicooker_tick requires active world map and weather" );
     }

@@ -336,9 +336,11 @@ std::pair<float, float> spell_type::calculate_damage_increment() const
     spell spell_1( id );
     spell_1.gain_level( max_guy );
 
-    const float spell_0_leveled = min_damage.evaluate( min_d ) + spell_0.get_effective_level() *
+    const float spell_0_leveled = min_damage.evaluate( min_d ) +
+                                  spell_0.get_effective_level( nullptr ) *
                                   damage_increment.evaluate( min_d );
-    const float spell_1_leveled = min_damage.evaluate( max_d ) + spell_1.get_effective_level() *
+    const float spell_1_leveled = min_damage.evaluate( max_d ) +
+                                  spell_1.get_effective_level( nullptr ) *
                                   damage_increment.evaluate( max_d );
 
     const float min_0 = std::min( static_cast<float>( spell_0_leveled ),

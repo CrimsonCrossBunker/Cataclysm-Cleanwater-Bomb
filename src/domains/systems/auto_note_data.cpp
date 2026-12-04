@@ -17,9 +17,15 @@
 
 namespace auto_notes
 {
+cata_path auto_note_settings::build_save_path( const ccb::sim::WorldRuntime *const world ) const
+{
+    return ( world != nullptr ? PATH_INFO::player_base_save_path( world ) :
+             PATH_INFO::player_base_save_path() ) + ".ano.json";
+}
+
 cata_path auto_note_settings::build_save_path() const
 {
-    return PATH_INFO::player_base_save_path() + ".ano.json";
+    return build_save_path( nullptr );
 }
 
 void auto_note_settings::clear()
@@ -28,14 +34,16 @@ void auto_note_settings::clear()
     discovered.clear();
 }
 
-bool auto_note_settings::save( bool bCharacter )
+bool auto_note_settings::save( bool bCharacter, const ccb::sim::WorldRuntime *const world )
 {
-    if( bCharacter && ( !file_exist( PATH_INFO::player_base_save_path() + ".sav" ) &&
-                        !file_exist( PATH_INFO::player_base_save_path() + ".sav" + zzip_suffix ) ) ) {
+    const cata_path base = bCharacter ? ( world != nullptr ? PATH_INFO::player_base_save_path( world ) :
+                                          PATH_INFO::player_base_save_path() ) : cata_path{};
+    if( bCharacter && ( !file_exist( base + ".sav" ) &&
+                        !file_exist( base + ".sav" + zzip_suffix ) ) ) {
         return true;
     }
     cata_path sGlobalFile = PATH_INFO::autonote();
-    return write_to_file( bCharacter ? build_save_path() : sGlobalFile, [ &,
+    return write_to_file( bCharacter ? build_save_path( world ) : sGlobalFile, [ &,
     bCharacter]( std::ostream & fstr ) {
         JsonOut jout{ fstr, true };
 
@@ -94,7 +102,12 @@ bool auto_note_settings::save( bool bCharacter )
     }, _( "auto notes configuration" ) );
 }
 
-void auto_note_settings::load( bool bCharacter )
+bool auto_note_settings::save( bool bCharacter )
+{
+    return save( bCharacter, nullptr );
+}
+
+void auto_note_settings::load( bool bCharacter, const ccb::sim::WorldRuntime *const world )
 {
     clear();
 
@@ -136,14 +149,19 @@ void auto_note_settings::load( bool bCharacter )
     };
 
     if( bCharacter ) {
-        if( !read_from_file_optional_json( build_save_path(), parseJson ) ) {
+        if( !read_from_file_optional_json( build_save_path( world ), parseJson ) ) {
             default_initialize();
-            save( true );
+            save( true, world );
         }
     } else {
         cata_path sGlobalFile = PATH_INFO::autonote();
         read_from_file_optional_json( sGlobalFile, parseJson );
     }
+}
+
+void auto_note_settings::load( bool bCharacter )
+{
+    load( bCharacter, nullptr );
 }
 
 void auto_note_settings::default_initialize()

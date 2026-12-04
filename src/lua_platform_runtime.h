@@ -172,7 +172,7 @@ std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        sol::state &lua,
                                        const std::filesystem::path &mod_root,
                                        ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        std::size_t generation,
                                        sol::state &lua,
@@ -246,6 +246,7 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
 // WAVE2-CROSS-SHARD
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void runtime_before_save();
+bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error );
 bool runtime_save( std::string &error );
 void runtime_after_save( bool success, std::string_view error );
 void runtime_process_tasks();

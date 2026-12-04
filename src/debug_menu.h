@@ -16,6 +16,11 @@ class Character;
 class Creature;
 struct mongroup;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace debug_menu
 {
 
@@ -43,11 +48,14 @@ void debug();
 void execute_action( debug_menu_index action );
 void open_console();
 
+void export_save_archive_and_game_report( ccb::sim::WorldRuntime *rt );
 void export_save_archive_and_game_report();
+void show_game_report( const ccb::sim::WorldRuntime *rt );
 void show_game_report();
 void normalize_body( Character &u );
 const std::vector<trait_id> &get_setup_traits();
 
+void do_debug_quick_setup( ccb::sim::WorldRuntime *rt );
 void do_debug_quick_setup();
 
 /* Splits a string by @param delimiter and push_back's the elements into _Container */
@@ -71,8 +79,11 @@ Container string_to_iterable( const std::string_view str, const std::string_view
     return res;
 }
 
+bool is_debug_character( const ccb::sim::WorldRuntime *rt );
 bool is_debug_character();
 void prompt_map_reveal( const std::optional<tripoint_abs_omt> &p = std::nullopt );
+void map_reveal( ccb::sim::WorldRuntime *rt, int reveal_level_int,
+                 const std::optional<tripoint_abs_omt> &p = std::nullopt );
 void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p = std::nullopt );
 
 /* Merges iterable elements into std::string with

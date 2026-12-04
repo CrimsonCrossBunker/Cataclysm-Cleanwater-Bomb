@@ -699,21 +699,9 @@ bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr )
     return ccb::domains::game::check_safe_mode_allowed( wr );
 }
 
-// WAVE2-CROSS-SHARD
-bool check_safe_mode_allowed()
-{
-    return g != nullptr ? check_safe_mode_allowed( g->runtime() ) : false;
-}
-
 bool has_no_seen_monsters( ccb::sim::WorldRuntime &wr )
 {
     return wr.sim_world()->mostseen == 0;
-}
-
-// WAVE2-CROSS-SHARD
-bool has_no_seen_monsters()
-{
-    return g != nullptr ? has_no_seen_monsters( g->runtime() ) : true;
 }
 
 bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc )

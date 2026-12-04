@@ -73,7 +73,7 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
             item milk( milked_item->first, calendar::now( who.world() ), units );
             ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
 
-            if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
+            if( liquid_handler::handle_liquid( who, milk, target, nullptr, 1, nullptr, nullptr, -1,
                                                source_mon, true ) ) {
                 milked_item->second--;
                 if( milked_item->second == 0 ) {
@@ -111,7 +111,7 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
     }
     item milk( milked_item->first, calendar::now( who.world() ), milked_item->second );
     ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
-    if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
+    if( liquid_handler::handle_liquid( who, milk, target, nullptr, 1, nullptr, nullptr, -1,
                                        source_mon ) ) {
         milked_item->second = 0;
         if( milk.charges > 0 ) {

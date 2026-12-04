@@ -60,8 +60,6 @@ struct gate_data {
 
     void load( const JsonObject &jo, std::string_view src );
     void check() const;
-
-    bool is_suitable_wall( const tripoint_bub_ms &pos ) const;
 };
 
 namespace gates
@@ -118,8 +116,6 @@ bool check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p );
  * If bash_dmg is greater than 0, items won't stop the door from closing at all.
  * @returns true if the door can successfully be closed
 */
-bool forced_door_closing( const tripoint_bub_ms &p, std::vector<tripoint_bub_ms> affected_tiles,
-                          const ter_id &door_type, int bash_dmg );
 /**
  * Locks a door at "lockp" as "who."
  *

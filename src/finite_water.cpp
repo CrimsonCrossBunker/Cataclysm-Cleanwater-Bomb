@@ -120,7 +120,7 @@ struct tile_location {
     bool in_bubble = false;
 };
 
-bool locate_tile( map &here, const tripoint_abs_ms &p, tile_location &loc )
+bool locate_tile( const map &here, const tripoint_abs_ms &p, tile_location &loc )
 {
     loc.bub = here.get_bub( p );
     tripoint_abs_sm abs_sm;
@@ -133,7 +133,7 @@ bool locate_tile( map &here, const tripoint_abs_ms &p, tile_location &loc )
     return loc.sm != nullptr;
 }
 
-ter_id terrain_at( map &here, const tripoint_abs_ms &p )
+ter_id terrain_at( const map &here, const tripoint_abs_ms &p )
 {
     tile_location loc;
     if( !locate_tile( here, p, loc ) ) {
@@ -363,38 +363,51 @@ bool is_legacy_closed_water( const ter_id &tid )
 
 bool set_terrain_at( map &here, const tripoint_abs_ms &p, const ter_id &tid );
 
-ter_id migrate_legacy_water( map &here, const tripoint_abs_ms &p, const ter_id &tid )
+std::optional<ter_id> legacy_water_target( const map &here, const tripoint_abs_ms &p,
+        const ter_id &tid )
 {
     if( !is_legacy_closed_water( tid ) ) {
-        return tid;
+        return std::nullopt;
     }
     if( here.world() == nullptr || here.world()->overmaps() == nullptr ) {
-        return tid;
+        return std::nullopt;
     }
     overmapbuffer &omb = *here.world()->overmaps();
     const oter_id omt = omb.ter( project_to<coords::omt>( p ) );
     if( is_core_fresh_water( tid ) &&
         ( is_lake_or_river( omt ) || omt->has_flag( oter_flags::stream ) ) ) {
-        return tid;
+        return std::nullopt;
     }
     if( is_core_salt_water( tid ) && is_ocean( omt ) ) {
+        return std::nullopt;
+    }
+    return finite_terrain_for_legacy( tid ).id();
+}
+
+ter_id migrate_legacy_water( map &here, const tripoint_abs_ms &p, const ter_id &tid )
+{
+    const std::optional<ter_id> migrated = legacy_water_target( here, p, tid );
+    if( !migrated ) {
         return tid;
     }
-
-    const ter_id migrated = finite_terrain_for_legacy( tid ).id();
-    if( set_terrain_at( here, p, migrated ) ) {
-        return migrated;
+    if( set_terrain_at( here, p, *migrated ) ) {
+        return *migrated;
     }
     return tid;
 }
 
-tile_water_kind classify_uncached( map &here, const tripoint_abs_ms &p )
+tile_water_kind classify_uncached_impl( map *mutable_here, const map &here,
+        const tripoint_abs_ms &p )
 {
     ter_id tid = terrain_at( here, p );
     if( tid == ter_id() ) {
         return tile_water_kind::not_water;
     }
-    tid = migrate_legacy_water( here, p, tid );
+    if( mutable_here != nullptr ) {
+        tid = migrate_legacy_water( *mutable_here, p, tid );
+    } else if( const std::optional<ter_id> migrated = legacy_water_target( here, p, tid ) ) {
+        tid = *migrated;
+    }
     if( tid == ter_channel_dry ) {
         return tile_water_kind::channel_dry;
     }
@@ -459,21 +472,31 @@ tile_water_kind classify_uncached( map &here, const tripoint_abs_ms &p )
     return tile_water_kind::not_water;
 }
 
+tile_water_kind classify_uncached( map &here, const tripoint_abs_ms &p )
+{
+    return classify_uncached_impl( &here, here, p );
+}
+
+tile_water_kind classify_uncached_readonly( const map &here, const tripoint_abs_ms &p )
+{
+    return classify_uncached_impl( nullptr, here, p );
+}
+
 class tile_classifier
 {
     public:
-        explicit tile_classifier( map &here ) : here( here ) {}
+        explicit tile_classifier( const map &here ) : here( here ) {}
 
         tile_water_kind get( const tripoint_abs_ms &p ) {
             const auto found = cache.find( p );
             if( found != cache.end() ) {
                 return found->second;
             }
-            return cache.emplace( p, classify_uncached( here, p ) ).first->second;
+            return cache.emplace( p, classify_uncached_readonly( here, p ) ).first->second;
         }
 
     private:
-        map &here;
+        const map &here;
         std::map<tripoint_abs_ms, tile_water_kind> cache;
 };
 
@@ -934,7 +957,7 @@ void set_channel_flow_state( map &here, const std::vector<tripoint_abs_ms> &tile
     }
 }
 
-water_source_kind check_connection_on_map( map &here, const tripoint_abs_ms &p,
+water_source_kind check_connection_on_map( const map &here, const tripoint_abs_ms &p,
         bool connect_target )
 {
     tile_classifier tiles( here );
@@ -1180,13 +1203,13 @@ void refresh_adjacent_waterways_on_map( map &here, const tripoint_abs_ms &p )
     }
 }
 
-bool can_pour_into_on_map( map &here, const tripoint_abs_ms &p )
+bool can_pour_into_on_map( const map &here, const tripoint_abs_ms &p )
 {
     const ter_id tid = terrain_at( here, p );
     if( is_channel_ter( tid ) || is_pond_or_pool_ter( tid ) || is_legacy_pool_ter( tid ) ) {
         return true;
     }
-    const tile_water_kind kind = classify_uncached( here, p );
+    const tile_water_kind kind = classify_uncached_readonly( here, p );
     return kind == tile_water_kind::channel_dry || kind == tile_water_kind::channel_fresh ||
            kind == tile_water_kind::channel_salt || kind == tile_water_kind::pond_water ||
            kind == tile_water_kind::pond_dry || kind == tile_water_kind::salt_pond_water ||
@@ -1194,9 +1217,9 @@ bool can_pour_into_on_map( map &here, const tripoint_abs_ms &p )
            kind == tile_water_kind::other_dry;
 }
 
-bool manages_liquid_source_on_map( map &here, const tripoint_abs_ms &p )
+bool manages_liquid_source_on_map( const map &here, const tripoint_abs_ms &p )
 {
-    const tile_water_kind kind = classify_uncached( here, p );
+    const tile_water_kind kind = classify_uncached_readonly( here, p );
     return kind == tile_water_kind::natural_fresh || kind == tile_water_kind::natural_salt ||
            kind == tile_water_kind::channel_fresh || kind == tile_water_kind::channel_salt ||
            kind == tile_water_kind::channel_dry || kind == tile_water_kind::pond_water ||
@@ -1207,62 +1230,111 @@ bool manages_liquid_source_on_map( map &here, const tripoint_abs_ms &p )
 
 } // namespace
 
-water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target )
+water_source_kind check_connection( const map &here, const tripoint_abs_ms &p,
+                                    bool connect_target )
 {
-    // WAVE2-CROSS-SHARD
-    return check_connection_on_map( g->runtime().current_map(), p, connect_target );
+    return check_connection_on_map( here, p, connect_target );
 }
 
+// WAVE2-CROSS-SHARD
+water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target )
+{
+    return check_connection( g->runtime().current_map(), p, connect_target );
+}
+
+item finite_liquid_from( map &here, const tripoint_abs_ms &p,
+                         std::vector<tripoint_abs_ms> *body_tiles )
+{
+    return finite_liquid_from_on_map( here, p, body_tiles );
+}
+
+// WAVE2-CROSS-SHARD
 item finite_liquid_from( const tripoint_abs_ms &p,
                          std::vector<tripoint_abs_ms> *body_tiles )
 {
-    // WAVE2-CROSS-SHARD
-    return finite_liquid_from_on_map( g->runtime().current_map(), p, body_tiles );
+    return finite_liquid_from( g->runtime().current_map(), p, body_tiles );
 }
 
+int withdraw_finite_liquid( map &here, const tripoint_abs_ms &p, int amount,
+                            bool *source_has_liquid,
+                            const std::vector<tripoint_abs_ms> *body_tiles )
+{
+    return withdraw_finite_liquid_on_map( here, p, amount, source_has_liquid, body_tiles );
+}
+
+// WAVE2-CROSS-SHARD
 int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
                             bool *source_has_liquid,
                             const std::vector<tripoint_abs_ms> *body_tiles )
 {
-    // WAVE2-CROSS-SHARD
-    return withdraw_finite_liquid_on_map( g->runtime().current_map(), p, amount,
-                                          source_has_liquid, body_tiles );
+    return withdraw_finite_liquid( g->runtime().current_map(), p, amount,
+                                   source_has_liquid, body_tiles );
 }
 
+int pour_into_finite_water( map &here, const tripoint_abs_ms &p, item &liquid )
+{
+    return pour_into_finite_water_on_map( here, p, liquid );
+}
+
+// WAVE2-CROSS-SHARD
 int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
 {
-    // WAVE2-CROSS-SHARD
-    return pour_into_finite_water_on_map( g->runtime().current_map(), p, liquid );
+    return pour_into_finite_water( g->runtime().current_map(), p, liquid );
 }
 
+void refresh_connected_water( map &here, const tripoint_abs_ms &p )
+{
+    refresh_connected_water_on_map( here, p );
+}
+
+// WAVE2-CROSS-SHARD
 void refresh_connected_water( const tripoint_abs_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    refresh_connected_water_on_map( g->runtime().current_map(), p );
+    refresh_connected_water( g->runtime().current_map(), p );
 }
 
+void fill_channel_at( map &here, const tripoint_abs_ms &p )
+{
+    fill_channel_at_on_map( here, p );
+}
+
+// WAVE2-CROSS-SHARD
 void fill_channel_at( const tripoint_abs_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    fill_channel_at_on_map( g->runtime().current_map(), p );
+    fill_channel_at( g->runtime().current_map(), p );
 }
 
+void refresh_adjacent_waterways( map &here, const tripoint_abs_ms &p )
+{
+    refresh_adjacent_waterways_on_map( here, p );
+}
+
+// WAVE2-CROSS-SHARD
 void refresh_adjacent_waterways( const tripoint_abs_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    refresh_adjacent_waterways_on_map( g->runtime().current_map(), p );
+    refresh_adjacent_waterways( g->runtime().current_map(), p );
 }
 
+bool can_pour_into( const map &here, const tripoint_abs_ms &p )
+{
+    return can_pour_into_on_map( here, p );
+}
+
+// WAVE2-CROSS-SHARD
 bool can_pour_into( const tripoint_abs_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    return can_pour_into_on_map( g->runtime().current_map(), p );
+    return can_pour_into( g->runtime().current_map(), p );
 }
 
+bool manages_liquid_source( const map &here, const tripoint_abs_ms &p )
+{
+    return manages_liquid_source_on_map( here, p );
+}
+
+// WAVE2-CROSS-SHARD
 bool manages_liquid_source( const tripoint_abs_ms &p )
 {
-    // WAVE2-CROSS-SHARD
-    return manages_liquid_source_on_map( g->runtime().current_map(), p );
+    return manages_liquid_source( g->runtime().current_map(), p );
 }
 
 } // namespace finite_water

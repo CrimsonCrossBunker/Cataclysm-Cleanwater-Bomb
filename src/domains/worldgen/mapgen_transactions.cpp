@@ -483,10 +483,19 @@ bool platform_transaction_safe_in(
 } // namespace
 
 bool platform_transaction_safe(
+    const ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &footprint, std::string &error )
 {
-    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return platform_transaction_safe_in(
+               rt, update_mapgen_id, omt_pos, footprint, error );
+}
+
+// WAVE2-CROSS-SHARD
+bool platform_transaction_safe(
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    platform_mapgen_transaction_footprint &footprint, std::string &error )
+{
     return platform_transaction_safe_in(
                g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, footprint, error );
 }
@@ -628,6 +637,7 @@ ret_val<void> run_mapgen_update_func_transactional_in(
 } // namespace
 
 ret_val<void> run_mapgen_update_func_transactional(
+    ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     const mapgen_arguments &args, mission *miss, const bool cancel_on_collision,
     const bool mirror_horizontal, const bool mirror_vertical, const int rotation,
@@ -635,7 +645,21 @@ ret_val<void> run_mapgen_update_func_transactional(
     const std::optional<oter_id> &terrain_publication,
     platform_mapgen_transaction_report *report )
 {
-    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return run_mapgen_update_func_transactional_in(
+               rt, update_mapgen_id, omt_pos, args, miss, cancel_on_collision,
+               mirror_horizontal, mirror_vertical, rotation, expected_terrain,
+               terrain_publication, report );
+}
+
+// WAVE2-CROSS-SHARD
+ret_val<void> run_mapgen_update_func_transactional(
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    const mapgen_arguments &args, mission *miss, const bool cancel_on_collision,
+    const bool mirror_horizontal, const bool mirror_vertical, const int rotation,
+    const std::optional<oter_id> &expected_terrain,
+    const std::optional<oter_id> &terrain_publication,
+    platform_mapgen_transaction_report *report )
+{
     return run_mapgen_update_func_transactional_in(
                g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args, miss,
                cancel_on_collision, mirror_horizontal, mirror_vertical, rotation, expected_terrain,

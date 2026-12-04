@@ -1597,7 +1597,12 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         int index )
 {
     // WAVE2-CROSS-SHARD
-    avatar &player_character = g->runtime().u();
+    return butcher_submenu( g->runtime().u(), corpses, index );
+}
+
+std::optional<butcher_type> butcher_submenu( avatar &player_character,
+        const std::vector<map_stack::iterator> &corpses, int index )
+{
     constexpr int num_butcher_types = static_cast<int>( butcher_type::NUM_TYPES );
 
     std::array<time_duration, num_butcher_types> cut_times;

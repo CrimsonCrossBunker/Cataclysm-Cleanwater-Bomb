@@ -502,7 +502,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         if( !ccb::domains::items::reload( gun, char_self, ammo, 1 ) ) {
             return false;
         }
-        ccb::domains::character::burn_energy_arms( char_self, -ccb::domains::items::get_min_str( gun ) *
+        ccb::domains::character::burn_energy_arms( char_self, -ccb::domains::items::get_min_str( gun, char_self ) *
                 static_cast<int>( 0.006f * options_manager::get_option<int>( ( char_self.world() != nullptr ?
                         char_self.world()->options() : nullptr ),
                         "PLAYER_MAX_STAMINA_BASE" ) ) );
@@ -518,7 +518,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
     if( firing_rpm > 0 && curshot == 0 ) {
         sound_burst_start = std::chrono::steady_clock::now();
     }
-    sfx::generate_gun_sound( char_self, gun, firing_rpm, curshot, sound_burst_start );
+    sfx::generate_gun_sound( here.world(), char_self, gun, firing_rpm, curshot, sound_burst_start );
     make_gun_flash_effect( char_self, aim, gun );
 
     weakpoint_attack wp_attack;
@@ -551,7 +551,8 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         }
         send_ranged_attack_event( char_self, *hit_entry.first, gun_id, projectile_use_ammo_id, false );
         if( shot.proj.multishot ) {
-            multi_projectile_hit_message( hit_entry.first, hit_entry.second.first, hit_entry.second.second,
+            multi_projectile_hit_message( here.world(), hit_entry.first, hit_entry.second.first,
+                                          hit_entry.second.second,
                                           n_gettext( "projectile", "projectiles", hit_entry.second.first ) );
         }
     }

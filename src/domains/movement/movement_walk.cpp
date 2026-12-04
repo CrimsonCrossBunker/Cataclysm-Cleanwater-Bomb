@@ -305,12 +305,12 @@ void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
     if( auto displayed_part = vp.part_displayed() ) {
         who.add_msg_if_player( m_warning, msg, displayed_part->part().name() );
         if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
-            sfx::do_obstacle( displayed_part->part().info().id.str() );
+            sfx::do_obstacle( who.world(), displayed_part->part().info().id.str() );
         }
     } else {
         who.add_msg_if_player( m_warning, msg, here.name( tile ) );
         if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
-            sfx::do_obstacle( here.has_furn( tile ) ? here.furn( tile ).id().str()
+            sfx::do_obstacle( who.world(), here.has_furn( tile ) ? here.furn( tile ).id().str()
                               : here.ter( tile ).id().str() );
         }
     }

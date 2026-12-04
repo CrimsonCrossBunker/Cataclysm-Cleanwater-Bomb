@@ -59,7 +59,7 @@ class disassemble_activity_actor : public activity_actor
 
         float exertion_level() const override;
 
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &, const Character & ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<disassemble_activity_actor>( *this );
@@ -477,8 +477,7 @@ class build_construction_activity_actor : public activity_actor
 
         void complete_construction( player_activity &act, Character &you );
         std::string get_progress_message( const player_activity &act,
-                                          const Character &who ) const;
-        std::string get_progress_message( const player_activity & ) const override; // WAVE2-CROSS-SHARD
+                                          const Character &who ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<build_construction_activity_actor>( *this );

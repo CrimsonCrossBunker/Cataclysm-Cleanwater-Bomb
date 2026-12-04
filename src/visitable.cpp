@@ -1119,18 +1119,23 @@ static tool_stock_entry build_multimag_entry( const item &e )
 }
 
 template <typename T>
-static void scan_tool_charges( const T &self, const ccb::sim::WorldRuntime *const wr,
+static void scan_tool_charges( const T &self, const ccb::sim::WorldRuntime *&wr,
                                const itype_id &id,
                                const std::function<bool( const item & )> &filter,
                                bool in_tools, std::vector<tool_stock_entry> &entries,
                                int &raw_ups_charges )
 {
-    const map *const here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
-                            &wr->current_map() : nullptr;
     self.visit_items( [&]( const item * e, item * ) {
         if( ( id == e->typeId() || ( in_tools && id == e->ammo_current() ) ||
               ( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) ) &&
             filter( *e ) && !e->is_broken() ) {
+            if( wr == nullptr && e->runtime_state().world != nullptr ) {
+                wr = e->runtime_state().world;
+            }
+            const ccb::sim::WorldRuntime *const item_wr =
+                e->runtime_state().world != nullptr ? e->runtime_state().world : wr;
+            const map *const here = ( item_wr != nullptr && item_wr->active_map_context() != nullptr ) ?
+                                    &item_wr->current_map() : nullptr;
             if( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) {
                 const int ups = here != nullptr ?
                                 ccb::domains::items::ammo_remaining_linked( *( e ), *here, nullptr ) :
@@ -1282,7 +1287,7 @@ static int apply_external_pools( const M &main, const ccb::sim::WorldRuntime *co
 }
 
 template <typename T, typename M>
-static int charges_of_internal( const T &self, const M &main, const ccb::sim::WorldRuntime *const wr,
+static int charges_of_internal( const T &self, const M &main, const ccb::sim::WorldRuntime *wr,
                                 const itype_id &id, int limit,
                                 const std::function<bool( const item & )> &filter,
                                 const std::function<void( int )> &visitor, bool in_tools )
@@ -1290,6 +1295,9 @@ static int charges_of_internal( const T &self, const M &main, const ccb::sim::Wo
     std::vector<tool_stock_entry> entries;
     int raw_ups_charges = 0;
     scan_tool_charges( self, wr, id, filter, in_tools, entries, raw_ups_charges );
+    if( wr == nullptr && !entries.empty() && g != nullptr ) {
+        wr = &g->runtime(); // WAVE2-CROSS-SHARD
+    }
     return apply_external_pools( main, wr, entries, limit, visitor, raw_ups_charges );
 }
 
@@ -1336,9 +1344,15 @@ int read_only_visitable::charges_of( const itype_id &what, int limit,
                                      const std::function<bool( const item & )> &filter,
                                      const std::function<void( int )> &visitor, bool in_tools ) const
 {
-    // WAVE2-CROSS-SHARD
-    return charges_of_internal( *this, *this, g != nullptr ? &g->runtime() : nullptr, what, limit,
+    return charges_of_internal( *this, *this, nullptr, what, limit,
                                 filter, visitor, in_tools );
+}
+
+int read_only_visitable::charges_of_in_world( const ccb::sim::WorldRuntime *world,
+        const itype_id &what, int limit, const std::function<bool( const item & )> &filter,
+        const std::function<void( int )> &visitor, bool in_tools ) const
+{
+    return charges_of_internal( *this, *this, world, what, limit, filter, visitor, in_tools );
 }
 
 namespace
@@ -1364,9 +1378,8 @@ int temp_crafting_inventory::charges_of( const itype_id &what, int limit,
     // Ammo-type queries can match tools of other types; keep their full traversal.
     if( !in_tools ) {
         if( const std::vector<item *> *matches = cached_items( what, true ) ) {
-            // WAVE2-CROSS-SHARD
             return charges_of_internal( crafting_index_view{ *matches }, *this,
-                                        g != nullptr ? &g->runtime() : nullptr, what,
+                                        nullptr, what,
                                         limit, filter, visitor, false );
         }
     }
@@ -1391,10 +1404,12 @@ int inventory::charges_of( const itype_id &what, int limit,
     // dedup the shared UPS / bionic pool across tools (legacy and multimag).
     std::vector<tool_stock_entry> entries;
     int raw_ups_charges = 0;
-    // WAVE2-CROSS-SHARD
-    const ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+    const ccb::sim::WorldRuntime *wr = world();
     for( const item *it : iter->second ) {
         scan_tool_charges( *it, wr, what, filter, in_tools, entries, raw_ups_charges );
+    }
+    if( wr == nullptr && !entries.empty() && g != nullptr ) {
+        wr = &g->runtime(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
     }
     return apply_external_pools( *this, wr, entries, limit, visitor, raw_ups_charges );
 }

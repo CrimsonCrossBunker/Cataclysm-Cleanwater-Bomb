@@ -76,6 +76,11 @@ time_duration field_entry::get_field_age() const
     return age;
 }
 
+Creature *field_entry::get_causer( const ccb::sim::WorldRuntime *world ) const
+{
+    return causer.resolve_creature( world );
+}
+
 Creature *field_entry::get_causer() const
 {
     return causer.resolve_creature();

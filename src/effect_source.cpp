@@ -87,21 +87,25 @@ std::optional<mfaction_id> effect_source::get_mfaction_id() const
     return this->mfac;
 }
 
-Creature *effect_source::resolve_creature() const
+Creature *effect_source::resolve_creature( const ccb::sim::WorldRuntime *world ) const
 {
     // if effect has source try figuring out who to credit
     const std::optional<character_id> eff_source = get_character_id();
     Creature *source_creature;
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
-    if( !eff_source || wr == nullptr ) {
+    if( !eff_source || world == nullptr ) {
         source_creature = nullptr;
-    } else if( eff_source.value() == wr->player().getID() ) {
-        source_creature = &wr->player();
+    } else if( eff_source.value() == world->player().getID() ) {
+        source_creature = &world->player();
     } else {
-        source_creature = wr->creatures() != nullptr ?
-                          wr->creatures()->find_npc( eff_source.value() ) : nullptr;
+        source_creature = world->creatures() != nullptr ?
+                          world->creatures()->find_npc( eff_source.value() ) : nullptr;
     }
 
     return source_creature;
+}
+
+Creature *effect_source::resolve_creature() const
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{effect_test,vehicle_collision_source_test}.cpp (+ pending peer martialarts.cpp)
+    return resolve_creature( g != nullptr ? &g->runtime() : nullptr );
 }

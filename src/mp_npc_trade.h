@@ -78,7 +78,6 @@ struct npc_trade_choice {
 
 std::optional<npc_trade_choice> choose_npc_trade( ccb::sim::WorldRuntime *world,
         const npc_trade_prompt &prompt );
-std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt );
 
 // Owned by one authoritative conversation. Basket edits are reversible;
 // confirmation re-resolves every selected location before moving anything.

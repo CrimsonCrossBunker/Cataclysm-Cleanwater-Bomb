@@ -37,6 +37,7 @@ class WorldRuntime;
 class Creature;
 class JsonObject;
 class JsonOut;
+class map;
 class spell;
 class time_duration;
 class vehicle;
@@ -431,8 +432,12 @@ class spell_type
         std::optional<jmath_func_id> overall_exp_for_level_formula_id() const;
 
         // returns the exp required for the given level of the spell.
+        int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): (+ pending peer magic_learning.cpp)
         int exp_for_level( int level ) const;
         // returns the level of this spell type if the spell has the given experience.
+        int get_level( int experience, const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         int get_level( int experience ) const;
         // the maximum level of this spell that can be learned from a book.
         std::optional<int> get_max_book_level() const;
@@ -559,10 +564,16 @@ class spell
 
         double bash_scaling( const Creature &caster ) const;
 
+        int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp (+ pending peers)
         int exp_for_level( int level ) const;
         // how much exp you need for the spell to gain a level
+        int exp_to_next_level( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/magic_spell_test.cpp (+ pending peers)
         int exp_to_next_level() const;
         // progress to the next level, expressed as a percent
+        std::string exp_progress( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/mutation_ui.cpp (+ pending peer)
         std::string exp_progress() const;
         // how much xp you have total
         int xp() const;
@@ -606,6 +617,9 @@ class spell
         std::optional<tripoint_bub_ms> select_target( Creature *source );
         // how big is the spell's radius
         int aoe( const Creature &caster ) const;
+        std::set<tripoint_bub_ms> effect_area( const map *here,
+                                               const spell_effect::override_parameters &params,
+                                               const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const;
         std::set<tripoint_bub_ms> effect_area( const spell_effect::override_parameters &params,
                                                const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const;
         std::set<tripoint_bub_ms> effect_area( const tripoint_bub_ms &source, const tripoint_bub_ms &target,
@@ -708,8 +722,12 @@ class spell
         nc_color damage_type_color() const;
         std::string damage_type_string() const;
         // your level in this spell
+        int get_level( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/ (+ pending peers)
         int get_level() const;
         // your level in this spell adjusted by context
+        int get_effective_level( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/mutation_ui.cpp (+ pending peers)
         int get_effective_level() const;
         // difficulty of the level
         int get_difficulty( const Creature &caster ) const;
@@ -728,20 +746,24 @@ class spell
         int sound_volume( const Creature &caster ) const;
         // makes a spell sound at the location
         void make_sound( const tripoint_bub_ms &target, Creature &caster ) const;
-        void make_sound( const tripoint_bub_ms &target, int loudness ) const;
+        void make_sound( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target,
+                         int loudness ) const;
         // heals the critter at the location, returns amount healed (Character heals each body part)
         int heal( const tripoint_bub_ms &target, Creature &caster ) const;
 
         // casts the spell effect from an item.  less functionality compared to creature casting.
-        void cast_spell_effect( const tripoint_bub_ms &target ) const;
+        void cast_spell_effect( ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target ) const;
         // casts the spell effect. returns true if successful
         void cast_spell_effect( Creature &source, const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
+        void cast_all_effects( ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target ) const;
+        // WAVE2-CROSS-SHARD: pending peer caller iuse_actor_equipment.cpp:545
         void cast_all_effects( const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
         void cast_all_effects( Creature &source, const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
-        void cast_extra_spell_effects( const tripoint_bub_ms &target ) const;
+        void cast_extra_spell_effects( ccb::sim::WorldRuntime *world,
+                                       const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
         void cast_extra_spell_effects( Creature &source, const tripoint_bub_ms &target ) const;
         // uses up the components in @guy's inventory
@@ -754,9 +776,6 @@ class spell
         // is the target valid for this spell?
         bool is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) const;
         bool is_valid_target( spell_target t ) const;
-        bool target_by_monster_id( const tripoint_bub_ms &p ) const;
-        bool target_by_species_id( const tripoint_bub_ms &p ) const;
-        bool ignore_by_species_id( const tripoint_bub_ms &p ) const;
         bool valid_caster_condition( const Creature &caster ) const;
         bool valid_target_condition( const Creature &caster, const Creature &target ) const;
         bool valid_target_condition( const Creature &caster, const vehicle &veh ) const;
@@ -904,6 +923,13 @@ void area_pull( const spell &sp, Creature &caster, const tripoint_bub_ms &center
 void area_push( const spell &sp, Creature &caster, const tripoint_bub_ms &center );
 void directed_push( const spell &sp, Creature &caster, const tripoint_bub_ms &target );
 
+std::set<tripoint_bub_ms> spell_effect_blast( const map &here, const override_parameters &params,
+        const tripoint_bub_ms &, const tripoint_bub_ms &target );
+std::set<tripoint_bub_ms> spell_effect_cone( const map *here, const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target );
+std::set<tripoint_bub_ms> spell_effect_line( const map *here, const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
 std::set<tripoint_bub_ms> spell_effect_blast( const override_parameters &params,
         const tripoint_bub_ms &, const tripoint_bub_ms &target );
 std::set<tripoint_bub_ms> spell_effect_cone( const override_parameters &params,
@@ -954,9 +980,9 @@ void slime_split_on_death( const spell &sp, Creature &, const tripoint_bub_ms &t
 
 inline const std::map<spell_shape, std::function<std::set<tripoint_bub_ms>
 ( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & ) >> shape_map = {
-    { spell_shape::blast, spell_effect_blast },
-    { spell_shape::line, spell_effect_line },
-    { spell_shape::cone, spell_effect_cone }
+    { spell_shape::blast, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_blast ) },
+    { spell_shape::line, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_line ) },
+    { spell_shape::cone, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_cone ) }
 };
 
 inline const
@@ -1049,9 +1075,6 @@ struct area_expander {
 
     // Adds node to a search tree. Returns true if new node is allocated.
     bool enqueue( const tripoint_bub_ms &from, const tripoint_bub_ms &to, float cost );
-
-    // Run wave propagation
-    int run( const tripoint_bub_ms &center );
 
     // Sort nodes by its cost.
     void sort_ascending();

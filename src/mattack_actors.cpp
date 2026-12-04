@@ -899,7 +899,7 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
     if( damage_total > 0 ) {
         actor.on_damage( z, *target, dealt_damage );
     } else {
-        sfx::play_variant_sound( "mon_bite", "bite_miss",
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
                                  sfx::get_heard_volume( z.world(), z.pos_bub() ),
                                  sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, actor.no_dmg_msg_u,
@@ -1140,7 +1140,7 @@ bool melee_actor::call( monster &z ) const
     }
 
     if( uncanny_dodgeable && target->uncanny_dodge() ) {
-        sfx::play_variant_sound( "mon_bite", "bite_miss",
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
                                  sfx::get_heard_volume( z.world(), z.pos_bub() ),
                                  sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
@@ -1150,7 +1150,7 @@ bool melee_actor::call( monster &z ) const
         return true;
     }
     if( dodgeable && hitspread < 0 ) {
-        sfx::play_variant_sound( "mon_bite", "bite_miss",
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_miss",
                                  sfx::get_heard_volume( z.world(), z.pos_bub() ),
                                  sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
@@ -1220,7 +1220,7 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
     const map &here = target_map( z );
 
     if( target.world() != nullptr && &target == target.world()->primary_avatar() ) {
-        sfx::play_variant_sound( "mon_bite", "bite_hit",
+        sfx::play_variant_sound( z.world(), "mon_bite", "bite_hit",
                                  sfx::get_heard_volume( z.world(), z.pos_bub() ),
                                  sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target.play_hurt_sfx( false );
@@ -1421,7 +1421,7 @@ int gun_actor::get_max_range()  const
 bool gun_actor::try_return_fire( monster &z, const tripoint_bub_ms &fire_point,
                                  int distance_to_source, int dispersion ) const
 {
-    sounds::sound( z.pos_bub(), 50, sounds::sound_t::alert,
+    sounds::sound( z.world(), z.pos_bub(), 50, sounds::sound_t::alert,
                    _( "Detected shots from unseen attacker, return fire mode engaged." ) );
     if( get_max_range() < distance_to_source ) {
         return false;
@@ -1522,7 +1522,7 @@ bool gun_actor::try_target( monster &z, Creature &target ) const
 
     if( not_targeted || not_laser_locked ) {
         if( targeting_volume > 0 && !targeting_sound.empty() ) {
-            sounds::sound( z.pos_bub(), targeting_volume, sounds::sound_t::alarm,
+            sounds::sound( z.world(), z.pos_bub(), targeting_volume, sounds::sound_t::alarm,
                            targeting_sound );
         }
         if( not_targeted ) {
@@ -1602,7 +1602,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
 
     if( !ccb::domains::items::ammo_sufficient( gun,  nullptr ) ) {
         if( !no_ammo_sound.empty() ) {
-            sounds::sound( z.pos_bub(), 10, sounds::sound_t::combat, no_ammo_sound );
+            sounds::sound( z.world(), z.pos_bub(), 10, sounds::sound_t::combat, no_ammo_sound );
         }
         return false;
     }

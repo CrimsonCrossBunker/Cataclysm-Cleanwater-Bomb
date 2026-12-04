@@ -40,7 +40,7 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "game.h" // WAVE2-CROSS-SHARD
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "lua_platform_handle.h"
 #include "lua_platform_state.h"
 #include "mapdata.h"
@@ -692,7 +692,7 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     return value->content.validate( *value, check_engine_state, error );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        std::size_t generation,
                                        sol::state &lua,

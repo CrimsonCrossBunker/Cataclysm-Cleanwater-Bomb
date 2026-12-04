@@ -504,7 +504,8 @@ sol::table item_query_entry_to_lua(
     result["handle"] = make_query_item_handle(
                            root, entry, runtime_generation, world_generation );
     result["snapshot"] = snapshot_item(
-                             lua, *entry.value, default_item_relation_limit );
+                             lua, *entry.value, default_item_relation_limit,
+                             runtime_generation.world_runtime() );
     result["holder"] = item_holder_to_lua(
                            lua, query_entry_holder(
                                root, entry, runtime_generation,

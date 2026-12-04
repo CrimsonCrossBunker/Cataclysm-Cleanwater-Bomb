@@ -527,7 +527,8 @@ std::optional<game_handle_error> insert_platform_recipe_outputs(
 
 sol::table recipe_escrow_item_snapshot(
     sol::state_view lua,
-    const basecamp_platform_recipe_escrow_item &escrow )
+    const basecamp_platform_recipe_escrow_item &escrow,
+    const ccb::sim::WorldRuntime *world )
 {
     sol::table result = lua.create_table();
     result["uid"] = escrow.stable_uid;
@@ -544,7 +545,7 @@ sol::table recipe_escrow_item_snapshot(
         return result;
     }
     result["valid"] = true;
-    result["item"] = snapshot_item( lua, value, 16 );
+    result["item"] = snapshot_item( lua, value, 16, world );
     return result;
 }
 

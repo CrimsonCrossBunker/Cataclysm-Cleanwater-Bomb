@@ -259,8 +259,7 @@ void add_vehicle_toolstation_menu( veh_menu &menu, map &here, vehicle &target,
                 }
                 Character &who = wr->player();
                 const auto request = query_vehicle_toolstation( who, here, *current, position, part_id, attach );
-                if( request && !cata_mp::client_vehicle_control( *request ) )
-                {
+                if( request && !cata_mp::client_vehicle_control( *wr, *request ) ) {
                     execute_vehicle_control( who, here, *request );
                 }
             } );

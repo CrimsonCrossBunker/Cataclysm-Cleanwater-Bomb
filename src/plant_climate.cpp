@@ -247,23 +247,27 @@ int fruit_model_day( time_point when )
     return static_cast<int>( ( ( time_past_new_year( when ) + year ) % year ) / year * model_days );
 }
 
-// WAVE2-CROSS-SHARD
-bool has_local_fruit_climate( const tripoint_abs_ms &pos )
+bool has_local_fruit_climate( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &pos )
 {
-    const auto &generator = ( *g->runtime().weather() ).get_cur_weather_gen();
-    if( !generator.climate_location( pos ) ) {
+    if( world == nullptr || world->weather() == nullptr ) {
+        return false;
+    }
+    const auto &generator = world->weather()->get_cur_weather_gen();
+    if( !generator.climate_location( world, pos ) ) {
         return false;
     }
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( pos ) );
     return cell_at( cell, generator ).normals.has_value();
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<int> local_fruit_ripe_day( const fruit_climate_profile &fruit,
-        const tripoint_abs_ms &pos )
+std::optional<int> local_fruit_ripe_day( const ccb::sim::WorldRuntime *world,
+        const fruit_climate_profile &fruit, const tripoint_abs_ms &pos )
 {
+    if( world == nullptr || world->weather() == nullptr ) {
+        return std::nullopt;
+    }
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( pos ) );
-    const auto &generator = ( *g->runtime().weather() ).get_cur_weather_gen();
+    const auto &generator = world->weather()->get_cur_weather_gen();
     crop_weather_cell &cached = cell_at( cell, generator );
     const auto previous = cached.ripening.find( fruit.harvest );
     if( previous != cached.ripening.end() ) {
@@ -307,10 +311,10 @@ std::optional<int> local_fruit_ripe_day( const fruit_climate_profile &fruit,
     return result->second;
 }
 
-bool local_fruit_is_ripe( const fruit_climate_profile &fruit, const tripoint_abs_ms &pos,
-                          time_point when )
+bool local_fruit_is_ripe( const ccb::sim::WorldRuntime *world, const fruit_climate_profile &fruit,
+                          const tripoint_abs_ms &pos, time_point when )
 {
-    const auto ripe = local_fruit_ripe_day( fruit, pos );
+    const auto ripe = local_fruit_ripe_day( world, fruit, pos );
     if( !ripe ) {
         return false;
     }

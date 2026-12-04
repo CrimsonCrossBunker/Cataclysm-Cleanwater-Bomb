@@ -818,10 +818,23 @@ item *inventory::most_appropriate_painkiller( int pain )
 
 void inventory::rust_iron_items()
 {
+    if( world_.get() != nullptr && world_->primary_character() != nullptr ) {
+        rust_iron_items( world_->player() );
+        return;
+    }
     // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime &wr = g->runtime();
-    Character &player_character = wr.player();
-    map &here = wr.current_map();
+    if( g != nullptr ) {
+        rust_iron_items( g->runtime().player() );
+    }
+}
+
+void inventory::rust_iron_items( Character &player_character )
+{
+    if( player_character.world() == nullptr ||
+        player_character.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = player_character.world()->current_map();
     for( auto &elem : items ) {
         for( item &elem_stack_iter : elem ) {
             if( elem_stack_iter.made_of( material_iron ) &&
@@ -1034,29 +1047,33 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
         }
     }
 
-    // WAVE2-CROSS-SHARD
-    Character &player_character = g->runtime().player();
+    const ccb::sim::WorldRuntime *const inv_wr =
+        world_.get() != nullptr ? world_.get() : newit.runtime_state().world;
+    Character *const player_character =
+        ( inv_wr != nullptr && inv_wr->primary_character() != nullptr )
+        ? &inv_wr->player()
+        : ( g != nullptr ? &g->runtime().player() : nullptr ); // WAVE2-CROSS-SHARD
     // Remove letters that have been assigned to other items in the inventory
-    if( newit.invlet ) {
+    if( newit.invlet && player_character != nullptr ) {
         char tmp_invlet = newit.invlet;
         newit.invlet = '\0';
-        item *collidingItem = ccb::domains::character::invlet_to_item( player_character,  tmp_invlet );
+        item *collidingItem = ccb::domains::character::invlet_to_item( *player_character,  tmp_invlet );
 
         if( collidingItem == nullptr || collidingItem == ignore_invlet_collision_with ) {
             newit.invlet = tmp_invlet;
         }
     }
 
-    if( assign_invlet ) {
+    if( assign_invlet && player_character != nullptr ) {
         // Assign a cached letter to the item
         if( !newit.invlet ) {
-            newit.invlet = find_usable_cached_invlet_for( player_character, invlet_cache,
+            newit.invlet = find_usable_cached_invlet_for( *player_character, invlet_cache,
                            assigned_invlet, newit.typeId() );
         }
 
         // Give the item an invlet if it has none
         if( !newit.invlet ) {
-            assign_empty_invlet( newit, player_character );
+            assign_empty_invlet( newit, *player_character );
         }
     }
 }

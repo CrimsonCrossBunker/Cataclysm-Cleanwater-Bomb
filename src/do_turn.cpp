@@ -292,7 +292,7 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
         wr.memorial()->clear();
         handle_world_end_after_death( wr, u );
         if( sw.gamemode ) {
-            sw.gamemode = std::make_unique<special_game>(); // null gamemode or something..
+            sw.gamemode = get_special_game( special_game_type::NONE, &wr ); // null gamemode or something..
         }
     }
 
@@ -1002,7 +1002,7 @@ void game::simulate_turn_prefix()
         sim_world().new_game = false;
         weather.on_game_start();
     } else {
-        sim_world().gamemode->per_turn();
+        sim_world().gamemode->per_turn( &runtime() );
         // Only the authority advances the calendar; clients observe host time.
         if( cata_mp::should_advance_calendar( multiplayer_session() ) ) {
             calendar::advance( runtime(), 1_turns );

@@ -58,6 +58,8 @@ class field_entry
         void mod_field_intensity( int mod );
 
         // Get the creature responsible for this field (if any). May be nullptr.
+        Creature *get_causer( const ccb::sim::WorldRuntime *world ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/game_ui_tile_info.cpp (+ pending peer map_field.cpp)
         Creature *get_causer() const;
 
         void set_causer( effect_source source );

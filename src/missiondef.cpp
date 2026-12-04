@@ -32,7 +32,8 @@ mission_function_map = {{
     }
 };
 
-static const std::map<std::string, std::function<bool( const tripoint_abs_omt & )>>
+static const
+std::map<std::string, std::function<bool( const tripoint_abs_omt &, const ccb::sim::WorldRuntime * )>>
 tripoint_function_map = {{
         { "never", mission_place::never },
         { "always", mission_place::always },
@@ -343,7 +344,7 @@ mission_type_id mission_type::get_random_id( const mission_origin origin,
         if( std::find( t.origins.begin(), t.origins.end(), origin ) == t.origins.end() ) {
             continue;
         }
-        if( t.place( p ) ) {
+        if( t.place( p, world ) ) {
             valid.push_back( t.id );
         }
     }

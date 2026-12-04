@@ -434,7 +434,9 @@ void avatar::delete_point_of_interest( tripoint_abs_omt pos )
 diary *avatar::get_avatar_diary()
 {
     if( a_diary == nullptr ) {
-        a_diary = std::make_unique<diary>();
+        a_diary = std::make_unique<diary>( world() );
+    } else if( world() != nullptr ) {
+        a_diary->bind_world( world() );
     }
     return a_diary.get();
 }

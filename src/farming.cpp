@@ -606,7 +606,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
             if( command.seed || !allowed || who.is_mounted() ) {
                 return false;
             }
-            who.assign_activity( harvest_activity_actor( tile ) );
+            who.assign_activity( harvest_activity_actor( here, tile ) );
             return lifetime && who.mind().activity.id() == activity_id( "ACT_HARVEST" );
         }
         case farming_action::forage:

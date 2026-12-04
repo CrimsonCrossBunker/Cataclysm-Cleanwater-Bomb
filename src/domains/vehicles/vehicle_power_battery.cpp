@@ -262,7 +262,7 @@ units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicl
             continue;
         }
 
-        int windpower = get_local_windpower( weather->windspeed, cur_om_ter, here.get_abs( pos ),
+        int windpower = get_local_windpower( &here, weather->windspeed, cur_om_ter, here.get_abs( pos ),
                                              weather->winddirection, false );
         if( windpower <= ( weather->windspeed / 10.0 ) ) {
             continue;

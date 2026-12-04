@@ -39,6 +39,7 @@
 #include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
+#include "mp_protocol.h"
 #include "mp_server.h"
 #include "mp_world_session.h"
 #include "player_activity.h"
@@ -119,11 +120,9 @@ void mp_client_apply_host_seed( ccb::sim::WorldRuntime &rt )
                 before ) + ")" );
 }
 
-void parse_welcome_fields( ccb::sim::WorldRuntime *rt, const std::string &msg,
-                           bool apply_seed_now )
+void parse_welcome_fields( world_session &session, ccb::sim::WorldRuntime *rt,
+                           const std::string &msg, bool apply_seed_now )
 {
-    // WAVE2-CROSS-SHARD
-    world_session &session = rt != nullptr ? *rt->multiplayer_session() : mp_session();
     try {
         JsonValue jv = json_loader::from_string( msg );
         if( rt != nullptr ) {
@@ -284,10 +283,15 @@ std::string mp_client_host_world_name()
     return mp_session().admission.client_host_world_name;
 }
 
-// WAVE2-CROSS-SHARD
+void mp_set_client_host_world_name( world_session &session, const std::string &name )
+{
+    session.admission.client_host_world_name = name;
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_set_client_host_world_name( const std::string &name )
 {
-    mp_session().admission.client_host_world_name = name;
+    mp_set_client_host_world_name( mp_session(), name );
 }
 
 void mp_set_host_player_name( world_session &session, const std::string &name )
@@ -313,14 +317,18 @@ std::string mp_client_host_player_name()
     return mp_session().admission.client_host_player_name;
 }
 
-// WAVE2-CROSS-SHARD
-void mp_set_client_host_player_name( const std::string &name )
+void mp_set_client_host_player_name( world_session &session, const std::string &name )
 {
-    mp_session().admission.client_host_player_name = name;
+    session.admission.client_host_player_name = name;
 }
 
-// WAVE2-CROSS-SHARD
-void mp_store_pending_welcome( const std::string &msg )
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+void mp_set_client_host_player_name( const std::string &name )
+{
+    mp_set_client_host_player_name( mp_session(), name );
+}
+
+void mp_store_pending_welcome( world_session &session, const std::string &msg )
 {
     // Validate before replacing a previous admission or replication state.
     JsonValue value = json_loader::from_string( msg );
@@ -329,12 +337,42 @@ void mp_store_pending_welcome( const std::string &msg )
     const world_id host_world( welcome.get_string( "world_id" ) );
     // Called once after a successful connection probe, not for each queued
     // welcome. Never import a previous host's wire IDs or delta baselines.
-    mp_session().replication.client = {};
-    mp_session().client_feedback_sequence = 0;
-    mp_session().admission = {};
-    mp_session().admission.host_world = host_world;
-    mp_session().admission.pending_welcome = msg;
-    parse_welcome_fields( nullptr, msg, /*apply_seed_now=*/false );
+    session.replication.client = {};
+    session.client_feedback_sequence = 0;
+    session.admission = {};
+    session.admission.host_world = host_world;
+    session.admission.pending_welcome = msg;
+    parse_welcome_fields( session, nullptr, msg, /*apply_seed_now=*/false );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+void mp_store_pending_welcome( const std::string &msg )
+{
+    mp_store_pending_welcome( mp_session(), msg );
+}
+
+bool client_connect( world_session &session, const std::string &host, uint16_t port,
+                     const std::string &name, const std::string &password,
+                     const std::string &version )
+{
+    if( get_active_server( session ) || !session.client.connect( host, port, name, password, version ) ) {
+        return false;
+    }
+    const std::string welcome = session.client.welcome();
+    std::map<std::string, std::string> fields;
+    read_handshake( welcome, fields );
+    mp_set_client_host_world_name( session, fields["world"] );
+    mp_set_client_host_player_name( session, fields["host_name"] );
+    mp_store_pending_welcome( session, welcome );
+    return true;
+}
+
+std::string client_connect_error( const world_session &session )
+{
+    if( get_active_server( session ) ) {
+        return "Stop hosting before joining another world";
+    }
+    return session.client.error();
 }
 
 // Client: called from game::start_game() right after seed = rng_bits() and
@@ -418,12 +456,10 @@ bool mp_close_host_session()
     return g != nullptr && mp_close_host_session( g->runtime() );
 }
 
-// WAVE2-CROSS-SHARD
-std::string mp_game_report_section()
+std::string mp_game_report_section( const world_session &session )
 {
     std::string s;
     s += "- Co-op Fork: Cataclysm-DDA Multiplayer (busterbogheart/Cataclysm-DDA-multi)\n";
-    const world_session &session = mp_session();
     const char *role = is_client_mode( session ) ? "Client (joined a host)"
                        : ( is_host_mode( session ) ? "Host (running a session)"
                            : "Single-player (not in a co-op session)" );
@@ -434,9 +470,16 @@ std::string mp_game_report_section()
         s += "- Co-op Partner (host): " + ( hp.empty() ? std::string( "<unknown>" ) : hp )
              + ( hw.empty() ? std::string() : "  (world: " + hw + ")" ) + "\n";
     } else if( is_host_mode( session ) ) {
+        std::string partner_name;
+        for( const auto &entry : session.remote_players ) {
+            if( entry.second && entry.second->connected &&
+                !entry.second->observation.partner_name_cached.empty() ) {
+                partner_name = entry.second->observation.partner_name_cached;
+                break;
+            }
+        }
         s += "- Co-op Partner (client): "
-             + ( mp_partner_observation().partner_name_cached.empty() ? std::string( "<none connected>" )
-                 : mp_partner_observation().partner_name_cached ) + "\n";
+             + ( partner_name.empty() ? std::string( "<none connected>" ) : partner_name ) + "\n";
     }
 #if defined(_WIN32)
     s += "- Co-op Logs (attach to bug reports): %USERPROFILE%\\cdda-mp-server.log (host) / "
@@ -448,6 +491,12 @@ std::string mp_game_report_section()
     s += "- Co-op Note: both players must run the SAME Game Version listed above; "
          "mismatched builds are rejected at join.\n";
     return s;
+}
+
+// WAVE2-CROSS-SHARD
+std::string mp_game_report_section()
+{
+    return mp_game_report_section( mp_session() );
 }
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)

@@ -443,10 +443,10 @@ class basecamp
 {
     public:
         basecamp();
+        // WAVE2-CROSS-SHARD
         basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos );
-        basecamp( const std::string &name_, const tripoint_abs_ms &bb_pos_,
-                  const std::vector<point_rel_omt> &directions_,
-                  const std::map<point_rel_omt, expansion_data> &expansions_ );
+        basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_,
+                  ccb::sim::WorldRuntime *world );
         /** Stable identity used by the Lua Platform, persisted with a camp. */
         std::uint64_t platform_id() const noexcept;
         /** Stable generation for the exact camp-core upgrade target. */
@@ -920,6 +920,7 @@ class basecamp
         void unload_camp_map();
         void set_owner( faction_id new_owner );
         faction_id get_owner();
+        faction *fac() const;
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
         }
@@ -938,8 +939,6 @@ class basecamp
 
         // Which faction owns this camp?
         mutable faction_id owner = faction_id::NULL_ID();
-        // Returns the actual faction object which owns this camp
-        faction *fac() const;
         // lazy re-evaluation of available camp resources
         void reset_camp_resources( map &here );
         void add_resource( const itype_id &camp_resource );

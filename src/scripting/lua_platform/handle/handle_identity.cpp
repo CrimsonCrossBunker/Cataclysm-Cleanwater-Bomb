@@ -15,6 +15,8 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "monster.h"
+#include "npc.h"
+#include "sim/world/world_runtime.h"
 #include "vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
@@ -253,7 +255,13 @@ game_handle game_handle::from_creature(
     result.creature_ = value.get_safe_reference();
     if( npc *npc_value = value.as_npc();
         npc_value != nullptr && npc_value->getID().is_valid() ) {
-        if( auto *owner = current_npc_lifetimes() ) {
+        auto *owner = ( npc_value->world() != nullptr && npc_value->world()->npc_lifetimes() != nullptr )
+                      ? npc_value->world()->npc_lifetimes()
+                      : ( runtime.world_runtime() != nullptr &&
+                          runtime.world_runtime()->npc_lifetimes() != nullptr )
+                      ? runtime.world_runtime()->npc_lifetimes()
+                      : current_npc_lifetimes();
+        if( owner != nullptr ) {
             result.npc_identity_ = owner->acquire( *npc_value );
         }
         result.npc_stable_id_ = npc_value->getID().get_value();

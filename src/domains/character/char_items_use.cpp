@@ -235,7 +235,7 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
         }
     };
 
-    check_req( _( "strength" ),     get_str(), ccb::domains::items::get_min_str( it ) );
+    check_req( _( "strength" ),     get_str(), ccb::domains::items::get_min_str( it, *this ) );
     check_req( _( "dexterity" ),    get_dex(), it.type->min_dex );
     check_req( _( "intelligence" ), get_int(), it.type->min_int );
     check_req( _( "perception" ),   get_per(), it.type->min_per );
@@ -251,7 +251,7 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
 
 bool ccb::domains::character::meets_stat_requirements( const Character &char_self,  const item &it )
 {
-    return char_self.get_str() >= ccb::domains::items::get_min_str( it ) &&
+    return char_self.get_str() >= ccb::domains::items::get_min_str( it, char_self ) &&
            char_self.get_dex() >= it.type->min_dex &&
            char_self.get_int() >= it.type->min_int &&
            char_self.get_per() >= it.type->min_per;
@@ -568,11 +568,13 @@ void ccb::domains::character::use_wielded( Character &char_self )
             return;
         }
     }
-    if( cata_mp::is_client_mode() && char_self.world() != nullptr &&
-        char_self.world()->primary_avatar() == &char_self ) {
+    if( ccb::sim::WorldRuntime *const wr = char_self.world();
+        wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() == &char_self ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
-        if( source && cata_mp::client_activate_item( source, method ) ) {
+        if( source && cata_mp::client_activate_item( *wr, source, method ) ) {
             return;
         }
         char_self.use( source, -1, method );
@@ -683,7 +685,10 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
             }
 
             if( is_u ) {
-                if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
+                const ccb::sim::WorldRuntime *const wr = world();
+                const bool client_mode = wr != nullptr && wr->multiplayer_session() != nullptr &&
+                                         cata_mp::is_client_mode( *wr->multiplayer_session() );
+                if( !client_mode && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
                     set_moves( pre_obtain_moves );
                     return;
                 }

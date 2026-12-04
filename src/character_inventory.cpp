@@ -273,14 +273,15 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
 void Character::pick_up( const drop_locations &what )
 {
     ccb::sim::WorldRuntime *const wr = world();
-    if( cata_mp::is_client_mode() && wr != nullptr && wr->primary_avatar() != nullptr &&
-        this == &wr->u() ) {
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && this == &wr->u() ) {
         Pickup::selection selection;
         for( const auto &[location, quantity] : what ) {
             selection.targets.push_back( location );
             selection.quantities.push_back( quantity );
         }
-        cata_mp::client_request_pickup( selection );
+        cata_mp::client_request_pickup( *wr, selection );
         return;
     }
     Pickup::pick_info pick_info = Pickup::pick_info();

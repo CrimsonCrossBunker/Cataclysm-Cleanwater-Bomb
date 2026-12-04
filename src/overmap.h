@@ -456,6 +456,8 @@ class overmap
     public:
         overmap( const overmap & ) = default;
         overmap( overmap && ) = default;
+        explicit overmap( overmapbuffer &omb, const point_abs_om &p );
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         explicit overmap( const point_abs_om &p );
         ~overmap();
 
@@ -474,11 +476,13 @@ class overmap
             return urbanity;
         }
         //will this OMT contain a lake before or after it is generated?
-        static bool omt_lake_noise_threshold( const point_abs_omt &origin, const point_om_omt &offset,
+        static bool omt_lake_noise_threshold( const ccb::sim::WorldRuntime *rt,
+                                              const point_abs_omt &origin, const point_om_omt &offset,
                                               double noise_threshold );
         //does the overmap have at least one lake OMT?
         //TODO: extend pre-determined lake generation so we know instead of guess
-        static bool guess_has_lake( const point_abs_om &p, double noise_threshold, int tile_count );
+        static bool guess_has_lake( const ccb::sim::WorldRuntime *rt, const point_abs_om &p,
+                                    double noise_threshold, int tile_count );
 
         void save() const;
 
@@ -1126,6 +1130,10 @@ struct oter_display_args {
 // Symbol and color to display a overmap tile as - depending on notes, overlays, etc...
 // args are updated per call, opts are generated before a batch of calls.
 // A pointer to lru may be provided for possible speed improvements.
+std::pair < std::string, nc_color > oter_symbol_and_color( ccb::sim::WorldRuntime &rt,
+        const tripoint_abs_omt &omp, oter_display_args &args, const oter_display_options &opts,
+        oter_display_lru *lru = nullptr );
+// WAVE2-CROSS-SHARD
 std::pair < std::string, nc_color > oter_symbol_and_color( const tripoint_abs_omt &omp,
         oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru = nullptr );
 

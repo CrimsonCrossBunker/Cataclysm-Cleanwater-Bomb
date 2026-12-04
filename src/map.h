@@ -201,7 +201,6 @@ class map
         friend class ai_reachability::geometry_view;
         friend bool ai_reachability::capture_geometry( const map &, ai_reachability::snapshot & );
         friend bool ai_reachability::geometry_matches( const map &, const ai_reachability::snapshot & );
-        friend void clear_fields( int zlevel );
 
     protected:
         map( int mapsize, bool zlev );

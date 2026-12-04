@@ -38,7 +38,7 @@ void overmapbuffer::init_region_layout()
         debugmsg( string_format( "no region layout generator defined/loaded for dimension %s",
                                  current_dimension.str() ) );
     } else {
-        region_layout->get_generator()->init();
+        region_layout->get_generator()->init( *this );
     }
 }
 void region_voronoi_point::deserialize( const JsonObject &jo )
@@ -53,13 +53,11 @@ void dimension_region_layout_generator_uniform::generate_dynamic(
     placed_regions.emplace( current_om, uniform_region );
 }
 
-// WAVE2-CROSS-SHARD
 region_settings_id dimension_region_layout_static::get_overmap_region(
-    const tripoint_abs_om &om_point )
+    overmapbuffer &omb, const tripoint_abs_om &om_point )
 {
     // in-bounds (static)
     if( overmap_in_bounds( om_point ) ) {
-        overmapbuffer &omb = *g->runtime().overmaps();
         if( omb.global_state.placed_regions.empty() ) {
             generate_entire_layout( omb.global_state.placed_regions, om_point );
         }
@@ -67,15 +65,13 @@ region_settings_id dimension_region_layout_static::get_overmap_region(
     }
     // out-of-bounds (dynamic)
     else {
-        return layout_out_of_bounds->get_generator()->get_overmap_region( om_point );
+        return layout_out_of_bounds->get_generator()->get_overmap_region( omb, om_point );
     }
 }
 
-// WAVE2-CROSS-SHARD
 region_settings_id dimension_region_layout_dynamic::get_overmap_region(
-    const tripoint_abs_om &om_point )
+    overmapbuffer &omb, const tripoint_abs_om &om_point )
 {
-    overmapbuffer &omb = *g->runtime().overmaps();
     generate_dynamic( omb.global_state.placed_regions, om_point );
     return omb.global_state.placed_regions[om_point];
 }
@@ -89,7 +85,7 @@ region_settings_id overmapbuffer::get_overmap_region( tripoint_abs_om om_point )
 
     const std::shared_ptr<dimension_region_layout_generator> &layout_generator =
         region_layout->get_generator();
-    return layout_generator->get_overmap_region( om_point );
+    return layout_generator->get_overmap_region( *this, om_point );
 }
 
 namespace io

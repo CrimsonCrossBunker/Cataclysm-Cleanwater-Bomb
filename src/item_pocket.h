@@ -104,6 +104,7 @@ class item_pocket
 
                 // functions for setting if the pocket is completely disabled for normal pickup
                 bool is_disabled() const;
+                bool is_disabled( const ccb::sim::WorldRuntime *world ) const;
                 void set_disabled( bool );
 
                 // functions for setting if the pocket will unload during normal actions
@@ -117,6 +118,7 @@ class item_pocket
                 bool was_edited() const;
 
                 void info( std::vector<iteminfo> &info ) const;
+                void info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const;
 
                 void serialize( JsonOut &json ) const;
                 void deserialize( const JsonObject &data );
@@ -422,8 +424,13 @@ class item_pocket
                                       item *parent = nullptr );
 
         void general_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number ) const;
+        void general_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number,
+                           const Character *viewer ) const;
         void contents_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number ) const;
+        void contents_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number,
+                            const Character *viewer ) const;
         void favorite_info( std::vector<iteminfo> &info ) const;
+        void favorite_info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const;
 
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &data,

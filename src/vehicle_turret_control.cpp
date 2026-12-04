@@ -352,7 +352,9 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
                 remaining->reset_target( live->abs_part_pos( *remaining ) );
                 if( direct && shots > 0 && !choice.sweep_end && lifetime &&
                     who.world() != nullptr && &who == &who.world()->u() &&
-                    !who.mind().activity && !cata_mp::is_client_mode() &&
+                    !who.mind().activity &&
+                    !( who.world()->multiplayer_session() != nullptr &&
+                       cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) &&
                     options_manager::get_option<bool>( who.world()->options(), "AIM_AFTER_FIRING" ) &&
                     who.pos_abs() == selected.position &&
                     ccb::domains::vehicles::interaction::turret_query( *( live ),
@@ -535,7 +537,8 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
 {
     if( who.world() == nullptr ||
         &who != &who.world()->u() ||
-        ( sweeping && cata_mp::is_client_mode() ) ) {
+        ( sweeping && who.world()->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) ) {
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
@@ -578,7 +581,9 @@ bool use_vehicle_turrets( Character &who, map &here, vehicle &target,
     }
     if( auto choice = query_vehicle_turrets( who, here, target, position, operation, nullptr,
                       sweeping, reaiming ) ) {
-        if( !cata_mp::client_vehicle_control( *choice ) ) {
+        ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() :
+                                     ( target.world() != nullptr ? target.world() : here.world() );
+        if( wr == nullptr || !cata_mp::client_vehicle_control( *wr, *choice ) ) {
             execute_vehicle_control( who, here, *choice );
         }
     }

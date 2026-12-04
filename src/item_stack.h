@@ -89,6 +89,9 @@ class item_stack
         */
         std::list<item> use_charges( const itype_id &type, int &quantity, const tripoint_bub_ms &pos,
                                      const std::function<bool( const item & )> &filter, bool in_tools = false );
+        std::list<item> use_charges( const map &here, const itype_id &type, int &quantity,
+                                     const tripoint_bub_ms &pos,
+                                     const std::function<bool( const item & )> &filter, bool in_tools = false );
 };
 
 #endif // CATA_SRC_ITEM_STACK_H

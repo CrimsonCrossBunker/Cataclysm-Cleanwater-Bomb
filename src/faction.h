@@ -48,7 +48,10 @@ class npc;
 
 namespace npc_factions
 {
+void finalize( ccb::sim::WorldRuntime &world );
+// WAVE2-CROSS-SHARD
 void finalize();
+bool is_valid( const faction_id &id );
 enum class relationship : int {
     kill_on_sight,
     watch_your_back,
@@ -240,6 +243,7 @@ class faction_manager
         }
 
         faction *get( const faction_id &id, bool complain = true );
+        bool is_valid( const faction_id &id );
 
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );

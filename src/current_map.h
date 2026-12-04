@@ -57,7 +57,6 @@ class swap_map
 
     private:
         friend class current_map;
-        static current_map &active_context();
         safe_reference<current_map> owner;
         map *target;
         // Intrusive links keep nesting and cancellation allocation-free. Removing

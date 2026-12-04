@@ -365,7 +365,7 @@ void overmap::place_cities()
     const double city_map_coverage_ratio = 1.0 / std::pow( 2.0, op_city_spacing );
     const double omts_per_city = ( op_city_size * 2 + 1 ) * ( max_city_size * 2 + 1 ) * 3 / 4.0;
 
-    const bool atlas_world = north_america::active();
+    const bool atlas_world = north_america::active( world() );
     const point_abs_omt atlas_origin = project_to<coords::omt>( pos() );
     if( atlas_world ) {
         place_atlas_cities( *this, city_tiles, atlas_origin );
@@ -795,7 +795,7 @@ void overmap::build_cities()
     const overmap_connection_id &overmap_connection_intra_city_road =
         settings->overmap_connection.intra_city_road_connection;
     const overmap_connection &local_road( *overmap_connection_intra_city_road );
-    const bool atlas = north_america::active();
+    const bool atlas = north_america::active( world() );
     const auto origin = project_to<coords::omt>( pos() );
 
     for( const city &c : cities ) {
@@ -842,7 +842,7 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
                                 park_sigma ) ) );
     }
     if( try_regional_house && town_dist >= std::max( shop_normal, park_normal ) &&
-        north_america::active() && ccb::sim::random::chance( world(),  3 ) ) {
+        north_america::active( world() ) && ccb::sim::random::chance( world(),  3 ) ) {
         const point_abs_omt placement = project_to<coords::omt>( pos() ) + building_pos.xy().raw();
         const point_abs_ms center = project_to<coords::ms>( placement ) + point( SEEX, SEEY );
         const overmap_special_id house = north_america::regional_house_for(
@@ -888,7 +888,7 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
 {
     const tripoint_om_omt building_pos = p + om_direction::displace( dir );
     const om_direction::type building_dir = om_direction::opposite( dir );
-    if( north_america::active() ) {
+    if( north_america::active( world() ) ) {
         const auto origin = project_to<coords::omt>( pos() );
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
             !north_america::in_urban_footprint( origin + building_pos.xy().raw() ) ) {
@@ -1012,7 +1012,7 @@ void overmap::build_city_street(
         debugmsg( "Invalid road direction." );
         return;
     }
-    const bool bounded_urban = north_america::active() &&
+    const bool bounded_urban = north_america::active( world() ) &&
                                north_america::in_urban_footprint( project_to<coords::omt>( pos() ) +
                                        town.pos.raw() );
     const pf::directed_path<point_om_omt> street_path = lay_out_street( connection, p, dir, cs + 1,

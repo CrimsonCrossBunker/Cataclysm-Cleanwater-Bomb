@@ -458,6 +458,12 @@ void before_save()
 {
 }
 
+bool save_persistent_state( ccb::sim::WorldRuntime *, std::string &error )
+{
+    error.clear();
+    return true;
+}
+
 bool save_persistent_state( std::string &error )
 {
     error.clear();

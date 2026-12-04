@@ -153,7 +153,8 @@ struct ma_requirements {
         wall_adjacent = false;
     }
 
-    std::string get_description( bool buff = false ) const;
+    std::string get_description( const Character *u, bool buff = false ) const;
+    std::string get_description( bool buff = false ) const; // WAVE2-CROSS-SHARD
 
     bool buff_requirements_satisfied( const Character &u ) const;
     bool is_valid_character( const Character &u ) const;
@@ -351,7 +352,8 @@ class ma_buff
         bool was_loaded = false;
         translation name;
         translation description;
-        std::string get_description( bool passive = false ) const;
+        std::string get_description( const Character *u, bool passive = false ) const;
+        std::string get_description( bool passive = false ) const; // WAVE2-CROSS-SHARD
 
         ma_requirements reqs;
 

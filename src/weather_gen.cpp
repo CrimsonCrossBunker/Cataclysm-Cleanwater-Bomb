@@ -19,6 +19,7 @@
 #include "cata_utility.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/sim_world.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "game_constants.h"
@@ -31,6 +32,7 @@
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "simplexnoise.h"
 #include "talker.h"
 #include "translation.h"
@@ -120,7 +122,8 @@ static weather_gen_common get_common_data( const weather_generator &generator,
         const tripoint_abs_ms &location,
         const time_point &real_t,
         unsigned seed, bool ground = false,
-        const std::optional<regional_climate::normals> *known_climate = nullptr )
+        const std::optional<regional_climate::normals> *known_climate = nullptr,
+        const ccb::sim::WorldRuntime *world = nullptr )
 {
     season_effective_time t( real_t );
     weather_gen_common result;
@@ -146,7 +149,9 @@ static weather_gen_common get_common_data( const weather_generator &generator,
     result.cyf = std::cos( tau * ( year_fraction - offset ) ); // [-1, 1]
     result.season = fixed_season_of_year( t.t );
     result.annual_mean_c = generator.base_temperature;
-    const auto climate = known_climate ? *known_climate : generator.climate_at( location );
+    const auto climate = known_climate ? *known_climate :
+                         ( world != nullptr ? generator.climate_at( world, location ) :
+                           generator.climate_at( location ) );
     if( climate ) {
         if( ground ) {
             result.annual_mean_c = 0;
@@ -169,35 +174,54 @@ static weather_gen_common get_common_data( const weather_generator &generator,
 }
 
 std::optional<regional_climate::normals> weather_generator::climate_at(
-    const tripoint_abs_ms &location ) const
+    const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &location ) const
 {
-    const auto coordinates = climate_location( location );
+    const auto coordinates = climate_location( world, location );
     return coordinates ? regional_climate::at( *coordinates ) : std::nullopt;
 }
 
 // WAVE2-CROSS-SHARD
-std::optional<regional_climate::coordinates> weather_generator::climate_location(
+std::optional<regional_climate::normals> weather_generator::climate_at(
     const tripoint_abs_ms &location ) const
 {
+    return climate_at( g != nullptr ? &g->runtime() : nullptr, location );
+}
+
+std::optional<regional_climate::coordinates> weather_generator::climate_location(
+    const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &location ) const
+{
     static const dimension_id earth_dimension( "default" );
-    if( climate_station.empty() || !g || g->get_dimension_prefix() != earth_dimension ) {
+    if( climate_station.empty() || world == nullptr ) {
         return std::nullopt;
     }
-    if( north_america::active() ) {
+    const dimension_id dim = world->sim_world() != nullptr ?
+                             world->sim_world()->dimension_prefix :
+                             ( world->sim_ops() != nullptr ?
+                               dimension_id( world->sim_ops()->dimension_prefix_str() ) :
+                               dimension_id() );
+    if( dim != earth_dimension ) {
+        return std::nullopt;
+    }
+    if( north_america::active( world ) ) {
         return north_america::location( location.xy() );
     }
     const auto origin = regional_climate::station_location( climate_station );
     if( !origin ) {
         return std::nullopt;
     }
-    // WAVE2-CROSS-SHARD
-    const ccb::sim::WorldRuntime &rt = g->runtime();
-    const point_abs_ms anchor = rt.weather() != nullptr ?
-                                rt.weather()->climate_origin.value_or( point_abs_ms::zero ) :
+    const point_abs_ms anchor = world->weather() != nullptr ?
+                                world->weather()->climate_origin.value_or( point_abs_ms::zero ) :
                                 point_abs_ms::zero;
     const double east = static_cast<double>( location.x() ) - anchor.x();
     const double north = static_cast<double>( anchor.y() ) - location.y();
     return regional_climate::offset_metres( *origin, east, north );
+}
+
+// WAVE2-CROSS-SHARD
+std::optional<regional_climate::coordinates> weather_generator::climate_location(
+    const tripoint_abs_ms &location ) const
+{
+    return climate_location( g != nullptr ? &g->runtime() : nullptr, location );
 }
 
 static units::temperature weather_temperature_from_common_data( const weather_generator &wg,
@@ -234,16 +258,18 @@ static units::temperature weather_temperature_from_common_data( const weather_ge
 
 units::temperature weather_generator::get_weather_temperature(
     const tripoint_abs_ms &location, const time_point &real_t, unsigned seed,
-    const std::optional<regional_climate::normals> *known_climate ) const
+    const std::optional<regional_climate::normals> *known_climate,
+    const ccb::sim::WorldRuntime *world ) const
 {
     return weather_temperature_from_common_data( *this, get_common_data( *this, location, real_t,
-            seed, false, known_climate ),
+            seed, false, known_climate, world ),
             season_effective_time( real_t ) );
 }
 units::temperature weather_generator::get_ground_temperature( const tripoint_abs_ms &location,
-        const time_point &real_t, unsigned seed ) const
+        const time_point &real_t, unsigned seed, const ccb::sim::WorldRuntime *world ) const
 {
-    const weather_gen_common climate = get_common_data( *this, location, real_t, seed, true );
+    const weather_gen_common climate = get_common_data( *this, location, real_t, seed, true,
+                                       nullptr, world );
     if( !climate.climate_month || location.z() <= -6 ) {
         return units::from_celsius( climate.annual_mean_c );
     }
@@ -264,7 +290,7 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
 {
     season_effective_time t( real_t );
     const weather_gen_common common = get_common_data( *this, location, real_t, seed, false,
-                                      known_climate );
+                                      known_climate, world );
 
     const double x( common.x );
     const double y( common.y );
@@ -336,6 +362,15 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
                     precipitation };
 }
 
+weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntime *world,
+        const tripoint_abs_ms &location, const time_point &t, unsigned seed ) const
+{
+    w_point w( sample_weather( location, t, seed, true, nullptr, world ) );
+    weather_type_id wt = get_weather_conditions( world, w );
+    return wt;
+}
+
+// WAVE2-CROSS-SHARD
 weather_type_id weather_generator::get_weather_conditions( const tripoint_abs_ms &location,
         const time_point &t, unsigned seed ) const
 {
@@ -344,14 +379,17 @@ weather_type_id weather_generator::get_weather_conditions( const tripoint_abs_ms
     return wt;
 }
 
-// WAVE2-CROSS-SHARD
-weather_type_id weather_generator::get_weather_conditions( const w_point &w ) const
+weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntime *world,
+        const w_point &w ) const
 {
     // We're being asked for the weather condition given a set of parameters (humidity, pressure, etc),
     // but the dialogue condition system which drives that logic has no way for us to provide them
     // directly; it can only reference the current game state. Until it's overhauled, we'll just hack
     // the current game state while checking the conditions.
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr || world->weather() == nullptr ) {
+        return WEATHER_CLEAR;
+    }
+    ccb::sim::WorldRuntime &rt = *world;
     const weather_manager &game_weather = *rt.weather();
     w_point original_weather_precise = *game_weather.weather_precise;
     *game_weather.weather_precise = w;
@@ -410,6 +448,12 @@ weather_type_id weather_generator::get_weather_conditions( const w_point &w ) co
     // Cleanup our conditional hack.
     *game_weather.weather_precise = original_weather_precise;
     return current_conditions;
+}
+
+// WAVE2-CROSS-SHARD
+weather_type_id weather_generator::get_weather_conditions( const w_point &w ) const
+{
+    return get_weather_conditions( g != nullptr ? &g->runtime() : nullptr, w );
 }
 
 int weather_generator::get_wind_direction( const season_type season,

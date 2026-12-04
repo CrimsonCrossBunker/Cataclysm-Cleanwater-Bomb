@@ -41,43 +41,43 @@ namespace trapfunc
 // creature is the creature that triggered the trap,
 // item is the item that triggered the trap,
 // creature and item can be nullptr.
-bool none( const tripoint_bub_ms &, Creature *, item * );
-bool bubble( const tripoint_bub_ms &p, Creature *c, item *i );
-bool glass( const tripoint_bub_ms &p, Creature *c, item *i );
-bool cot( const tripoint_bub_ms &p, Creature *c, item *i );
-bool beartrap( const tripoint_bub_ms &p, Creature *c, item *i );
-bool snare_light( const tripoint_bub_ms &p, Creature *c, item *i );
-bool snare_heavy( const tripoint_bub_ms &p, Creature *c, item *i );
-bool snare_species( const tripoint_bub_ms &p, Creature *critter, item *trap_item );
-bool board( const tripoint_bub_ms &p, Creature *c, item *i );
-bool caltrops( const tripoint_bub_ms &p, Creature *c, item *i );
-bool caltrops_glass( const tripoint_bub_ms &p, Creature *c, item *i );
-bool eocs( const tripoint_bub_ms &p, Creature *critter, item * );
-bool tripwire( const tripoint_bub_ms &p, Creature *c, item *i );
-bool crossbow( const tripoint_bub_ms &p, Creature *c, item *i );
-bool shotgun( const tripoint_bub_ms &p, Creature *c, item *i );
-bool blade( const tripoint_bub_ms &p, Creature *c, item *i );
-bool landmine( const tripoint_bub_ms &p, Creature *c, item *i );
-bool goo( const tripoint_bub_ms &p, Creature *c, item *i );
-bool dissector( const tripoint_bub_ms &p, Creature *c, item *i );
-bool sinkhole( const tripoint_bub_ms &p, Creature *c, item *i );
-bool pit( const tripoint_bub_ms &p, Creature *c, item *i );
-bool pit_spikes( const tripoint_bub_ms &p, Creature *c, item *i );
-bool pit_glass( const tripoint_bub_ms &p, Creature *c, item *i );
-bool lava( const tripoint_bub_ms &p, Creature *c, item *i );
-bool boobytrap( const tripoint_bub_ms &p, Creature *c, item *i );
-bool temple_flood( const tripoint_bub_ms &p, Creature *c, item *i );
-bool temple_toggle( const tripoint_bub_ms &p, Creature *c, item *i );
-bool glow( const tripoint_bub_ms &p, Creature *c, item *i );
-bool hum( const tripoint_bub_ms &p, Creature *c, item *i );
-bool shadow( const tripoint_bub_ms &p, Creature *c, item *i );
-bool map_regen( const tripoint_bub_ms &p, Creature *c, item *i );
-bool drain( const tripoint_bub_ms &p, Creature *c, item *i );
-bool snake( const tripoint_bub_ms &p, Creature *c, item *i );
-bool thick_ice( const tripoint_bub_ms &p, Creature *c, item *i );
-bool thin_ice( const tripoint_bub_ms &p, Creature *c, item *i );
-bool cast_spell( const tripoint_bub_ms &p, Creature *critter, item * );
-bool dummy_trap( const tripoint_bub_ms &p, Creature *critter, item * );
+bool none( map &, const tripoint_bub_ms &, Creature *, item * );
+bool bubble( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool cot( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool beartrap( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool snare_light( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool snare_heavy( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool snare_species( map &here, const tripoint_bub_ms &p, Creature *critter, item *trap_item );
+bool board( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool caltrops( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool caltrops_glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool eocs( map &here, const tripoint_bub_ms &p, Creature *critter, item * );
+bool tripwire( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool crossbow( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool shotgun( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool blade( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool landmine( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool goo( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool dissector( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool sinkhole( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool pit( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool pit_spikes( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool pit_glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool lava( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool boobytrap( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool temple_flood( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool temple_toggle( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool glow( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool hum( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool shadow( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool map_regen( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool drain( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool snake( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool thick_ice( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool thin_ice( map &here, const tripoint_bub_ms &p, Creature *c, item *i );
+bool cast_spell( map &here, const tripoint_bub_ms &p, Creature *critter, item * );
+bool dummy_trap( map &here, const tripoint_bub_ms &p, Creature *critter, item * );
 } // namespace trapfunc
 
 struct vehicle_handle_trap_data {
@@ -98,7 +98,7 @@ struct vehicle_handle_trap_data {
     void deserialize( const JsonObject &jo );
 };
 
-using trap_function = std::function<bool( const tripoint_bub_ms &, Creature *, item * )>;
+using trap_function = std::function<bool( map &, const tripoint_bub_ms &, Creature *, item * )>;
 
 /**
  * Some traps aren't actually traps in the usual sense of the word. We use traps to implement
@@ -229,8 +229,6 @@ struct trap {
          */
         // Implemented for historical reasons in iexamine.cpp
         void examine( Character &you, const tripoint_bub_ms &examp ) const;
-        // WAVE2-CROSS-SHARD
-        void examine( const tripoint_bub_ms &examp ) const;
 
         update_mapgen_id map_regen_target() const;
 
@@ -308,8 +306,6 @@ struct trap {
          */
         // Don't call from outside this class. Add a wrapper like the ones below instead.
         void trigger( map &here, const tripoint_bub_ms &pos, Creature *creature, item *item ) const;
-        // WAVE2-CROSS-SHARD
-        void trigger( const tripoint_bub_ms &pos, Creature *creature, item *item ) const;
     public:
         /*@{*/
         /**
@@ -323,10 +319,6 @@ struct trap {
         void trigger( map &here, const tripoint_bub_ms &pos, Creature &creature ) const;
         void trigger( map &here, const tripoint_bub_ms &pos, item &item ) const;
         void trigger( map &here, const tripoint_bub_ms &pos ) const;
-        // WAVE2-CROSS-SHARD
-        void trigger( const tripoint_bub_ms &pos, Creature &creature ) const;
-        // WAVE2-CROSS-SHARD
-        void trigger( const tripoint_bub_ms &pos, item &item ) const;
         /*@}*/
 
         /**

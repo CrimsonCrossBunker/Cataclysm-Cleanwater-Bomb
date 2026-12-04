@@ -300,12 +300,12 @@ std::list<item> map::use_charges( const std::vector<tripoint_bub_ms> &reachable_
     }
 
     for( const tripoint_bub_ms &p : reachable_pts ) {
-        item water = finite_water::finite_liquid_from( get_abs( p ) );
+        item water = finite_water::finite_liquid_from( *this, get_abs( p ) );
         if( water.typeId() != type || water.charges <= 0 || !filter( water ) ) {
             continue;
         }
         const int requested = std::min( quantity, water.charges );
-        const int withdrawn = finite_water::withdraw_finite_liquid( get_abs( p ), requested );
+        const int withdrawn = finite_water::withdraw_finite_liquid( *this, get_abs( p ), requested );
         if( withdrawn <= 0 ) {
             continue;
         }

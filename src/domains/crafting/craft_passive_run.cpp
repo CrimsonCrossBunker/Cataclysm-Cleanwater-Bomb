@@ -388,7 +388,10 @@ void craft_resolve_overdue_passive( item &craft, time_point now, item_location &
         return;
     }
     ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+                                       const_cast<ccb::sim::WorldRuntime *>( craft.runtime_state().world );
+    if( rt == nullptr ) {
+        return;
+    }
     // Each iteration either advances the step (and the ready handler chains
     // the next unattended step inline) or terminates.  Bounded by step count.
     const int max_iters = static_cast < int >( ccb::domains::items::get_making( craft ).steps().size() ) + 1;
@@ -421,7 +424,10 @@ void craft_collect_finalized( item_location &loc )
     }
     ccb::domains::items::set_awaiting_collection( *(craft),  false );
     ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+                                       const_cast<ccb::sim::WorldRuntime *>( craft->runtime_state().world );
+    if( rt == nullptr ) {
+        return;
+    }
     finalize_passive_craft( rt, *craft, loc );
 }
 
@@ -593,7 +599,10 @@ void craft_apply_resume_replan( item_location &loc )
         ccb::domains::items::set_saved_alarm_at( *(craft),  calendar::before_time_starts );
     }
     ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+                                       const_cast<ccb::sim::WorldRuntime *>( craft->runtime_state().world );
+    if( rt == nullptr ) {
+        return;
+    }
     if( rt != nullptr ) {
         rt->item_wakeups()->rebuild_for_item( loc );
     }
@@ -603,7 +612,10 @@ void craft_actualize_scheduled( item &craft, item_wakeup_kind kind, time_point n
                                 const item_location &loc )
 {
     ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+                                       const_cast<ccb::sim::WorldRuntime *>( craft.runtime_state().world );
+    if( rt == nullptr ) {
+        return;
+    }
     ccb::internal::crafting_split::craft_actualize_scheduled( rt, craft, kind, now, loc );
 }
 

@@ -197,7 +197,7 @@ const std::function<bool( const item & )> &zone_manager::cached_item_filter(
     }
     auto iter = filter_cache.find( filter );
     if( iter == filter_cache.end() ) {
-        iter = filter_cache.emplace( filter, item_filter_from_string( filter ) ).first;
+        iter = filter_cache.emplace( filter, item_filter_from_string( filter, world() ) ).first;
     }
     return iter->second;
 }
@@ -991,18 +991,29 @@ bool zone_data::set_name()
     return false;
 }
 
+bool zone_data::set_name( zone_manager &mgr, const std::string &new_name )
+{
+    if( name == new_name ) {
+        return false;
+    }
+    if( !mgr.zone_edited( *this ) ) {
+        return false;
+    }
+    name = new_name;
+    return true;
+}
+
 bool zone_data::set_name( const std::string &new_name )
 {
     if( name == new_name ) {
         return false;
     }
-    // STEP3-LEGACY-WRAPPER
+    // WAVE2-CROSS-SHARD
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
+    if( mgr == nullptr ) {
         return false;
     }
-    name = new_name;
-    return true;
+    return set_name( *mgr, new_name );
 }
 
 bool zone_data::set_type()
@@ -1032,8 +1043,10 @@ bool zone_data::set_type()
     return false;
 }
 
-void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
-                              const bool manual, bool update_avatar, bool skip_cache_update, bool suppress_display_update )
+void zone_data::set_position( zone_manager &mgr,
+                              const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
+                              const bool manual, bool update_avatar, bool skip_cache_update,
+                              bool suppress_display_update )
 {
     if( is_vehicle && manual ) {
         debugmsg( "Tried moving a lootzone bound to a vehicle part" );
@@ -1048,27 +1061,34 @@ void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> 
     bool adjust_display = is_displayed && !suppress_display_update;
 
     if( adjust_display ) {
-        toggle_display();
+        toggle_display( mgr );
     }
 
     start = position.first;
     end = position.second;
 
     if( adjust_display ) {
-        toggle_display();
+        toggle_display( mgr );
     }
 
     if( !editing_draft && !skip_cache_update ) {
-        // STEP3-LEGACY-WRAPPER
-        // STEP3-LEGACY-WRAPPER
-        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-            mgr->cache_data( update_avatar );
-        }
+        mgr.cache_data( update_avatar );
     }
 }
 
-void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
+void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
                               const bool manual, bool update_avatar, bool skip_cache_update, bool suppress_display_update )
+{
+    // WAVE2-CROSS-SHARD
+    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+        set_position( *mgr, position, manual, update_avatar, skip_cache_update, suppress_display_update );
+    }
+}
+
+void zone_data::set_position( zone_manager &mgr,
+                              const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
+                              const bool manual, bool update_avatar, bool skip_cache_update,
+                              bool suppress_display_update )
 {
     if( is_vehicle && manual ) {
         debugmsg( "Tried moving a lootzone bound to a vehicle part" );
@@ -1083,40 +1103,60 @@ void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> 
     bool adjust_display = is_displayed && !suppress_display_update;
 
     if( adjust_display ) {
-        toggle_display();
+        toggle_display( mgr );
     }
 
     personal_start = position.first;
     personal_end = position.second;
 
     if( adjust_display ) {
-        toggle_display();
+        toggle_display( mgr );
     }
 
     if( !editing_draft && !skip_cache_update ) {
-        // STEP3-LEGACY-WRAPPER
-        // STEP3-LEGACY-WRAPPER
-        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-            mgr->cache_data( update_avatar );
-        }
+        mgr.cache_data( update_avatar );
     }
 }
 
-void zone_data::set_enabled( const bool enabled_arg )
+void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
+                              const bool manual, bool update_avatar, bool skip_cache_update, bool suppress_display_update )
 {
-    // STEP3-LEGACY-WRAPPER
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
+    // WAVE2-CROSS-SHARD
+    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+        set_position( *mgr, position, manual, update_avatar, skip_cache_update, suppress_display_update );
+    }
+}
+
+void zone_data::set_enabled( zone_manager &mgr, const bool enabled_arg )
+{
+    if( !mgr.zone_edited( *this ) ) {
         return;
     }
     enabled = enabled_arg;
 }
 
+void zone_data::set_enabled( const bool enabled_arg )
+{
+    // WAVE2-CROSS-SHARD
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr ) {
+        return;
+    }
+    set_enabled( *mgr, enabled_arg );
+}
+
+void zone_data::set_temporary_disabled( zone_manager &mgr, const bool enabled_arg )
+{
+    if( temporarily_disabled != enabled_arg && !editing_draft ) {
+        mgr.invalidate_zone_queries();
+    }
+    temporarily_disabled = enabled_arg;
+}
+
 void zone_data::set_temporary_disabled( const bool enabled_arg )
 {
     if( temporarily_disabled != enabled_arg && !editing_draft ) {
-        // STEP3-LEGACY-WRAPPER
-        // STEP3-LEGACY-WRAPPER
+        // WAVE2-CROSS-SHARD
         if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
             mgr->invalidate_zone_queries();
         }
@@ -1135,9 +1175,9 @@ static std::pair<tripoint_abs_ms, tripoint_abs_ms> get_corners( tripoint_abs_ms 
     return { start, end };
 }
 
-void zone_data::refresh_display() const
+void zone_data::refresh_display( ccb::sim::WorldRuntime *const world ) const
 {
-    if( editing_draft ) {
+    if( editing_draft || world == nullptr ) {
         return;
     }
     if( this->is_vehicle ) {
@@ -1147,8 +1187,7 @@ void zone_data::refresh_display() const
         return;
     }
 
-    // STEP3-LEGACY-WRAPPER
-    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>( &g->runtime() );
+    std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>( world );
     tinymap &update_tmap = *p_update_tmap;
 
     std::pair<tripoint_abs_ms, tripoint_abs_ms> bounds = get_corners( get_start_point(),
@@ -1202,7 +1241,7 @@ void zone_data::refresh_display() const
     }
 }
 
-void zone_data::toggle_display()
+void zone_data::toggle_display( zone_manager &mgr )
 {
     if( this->is_vehicle ) {
         ccb::sim::prompts::notify_gameplay_popup(
@@ -1216,7 +1255,7 @@ void zone_data::toggle_display()
         return;
     }
 
-    this->refresh_display();
+    this->refresh_display( mgr.world() );
 
     // Take care of the situation where parts of overlapping zones were erased by the toggling.
     if( !is_displayed ) {
@@ -1231,33 +1270,38 @@ void zone_data::toggle_display()
 
         const inclusive_rectangle<point_abs_ms> zone_rectangle( start, end );
 
-        // STEP3-LEGACY-WRAPPER
-        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-            for( zone_manager::ref_zone_data zone : mgr->get_zones() ) {
-                // Assumes zones are a single Z level only. Also, inclusive_cuboid doesn't have an overlap function...
-                if( zone.get().get_is_displayed() && zone.get().get_type() == this->get_type() &&
-                    this->start.z() == zone.get().get_start_point().z() ) {
-                    const point_abs_ms candidate_begin = zone.get().get_start_point().xy();
-                    const point_abs_ms candidate_stop = zone.get().get_end_point().xy();
+        for( zone_manager::ref_zone_data zone : mgr.get_zones() ) {
+            // Assumes zones are a single Z level only. Also, inclusive_cuboid doesn't have an overlap function...
+            if( zone.get().get_is_displayed() && zone.get().get_type() == this->get_type() &&
+                this->start.z() == zone.get().get_start_point().z() ) {
+                const point_abs_ms candidate_begin = zone.get().get_start_point().xy();
+                const point_abs_ms candidate_stop = zone.get().get_end_point().xy();
 
-                    const point_abs_ms candidate_start = { std::min( candidate_begin.x(),
-                        candidate_stop.x() ),
-                                                           std::min( candidate_begin.y(), candidate_stop.y() )
-                                                         };
+                const point_abs_ms candidate_start = { std::min( candidate_begin.x(),
+                                                       candidate_stop.x() ),
+                                                       std::min( candidate_begin.y(), candidate_stop.y() )
+                                                     };
 
-                    const point_abs_ms candidate_end = { std::max( candidate_begin.x(),
-                        candidate_stop.x() ),
-                                                         std::max( candidate_begin.y(), candidate_stop.y() )
-                                                       };
+                const point_abs_ms candidate_end = { std::max( candidate_begin.x(),
+                                                     candidate_stop.x() ),
+                                                     std::max( candidate_begin.y(), candidate_stop.y() )
+                                                   };
 
-                    const inclusive_rectangle<point_abs_ms> candidate_rectangle( candidate_start, candidate_end );
+                const inclusive_rectangle<point_abs_ms> candidate_rectangle( candidate_start, candidate_end );
 
-                    if( zone_rectangle.overlaps( candidate_rectangle ) ) {
-                        zone.get().refresh_display();
-                    }
+                if( zone_rectangle.overlaps( candidate_rectangle ) ) {
+                    zone.get().refresh_display( mgr.world() );
                 }
             }
         }
+    }
+}
+
+void zone_data::toggle_display()
+{
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+        toggle_display( *mgr );
     }
 }
 
@@ -1419,8 +1463,8 @@ void zone_manager::reset_disabled()
     bool changed = false;
     for( zone_data &elem : zones ) {
         if( elem.get_temporarily_disabled() ) {
-            elem.set_enabled( true );
-            elem.set_temporary_disabled( false );
+            elem.set_enabled( *this, true );
+            elem.set_temporary_disabled( *this, false );
             changed = true;
         }
     }
@@ -2160,7 +2204,7 @@ bool zone_manager::remove( zone_data &zone, map *pmap )
     for( auto it = zones.begin(); it != zones.end(); ++it ) {
         if( &zone == &*it ) {
             if( zone.get_is_displayed() ) {
-                zone.toggle_display();
+                zone.toggle_display( *this );
             }
             // if removing a personal zone reduce the number of counted personal zones
             if( it->get_is_personal() ) {
@@ -2239,7 +2283,7 @@ void zone_manager::swap( zone_data &a, zone_data &b )
 
 namespace
 {
-void _rotate_zone( map &target_map, zone_data &zone, int turns )
+void _rotate_zone( zone_manager &mgr, map &target_map, zone_data &zone, int turns )
 {
     const point dim( SEEX * 2, SEEY * 2 );
     const tripoint_bub_ms a_start( 0, 0, target_map.get_abs_sub().z() );
@@ -2263,7 +2307,7 @@ void _rotate_zone( map &target_map, zone_data &zone, int turns )
             target_map.get_abs( tripoint_bub_ms( std::max( z_l_start.x(), z_l_end.x() ),
                 std::max( z_l_start.y(), z_l_end.y() ),
                 z_end.z() ) );
-        zone.set_position( std::make_pair( first, second ), false, true, false, true );
+        zone.set_position( mgr, std::make_pair( first, second ), false, true, false, true );
     }
 }
 
@@ -2277,7 +2321,7 @@ void zone_manager::rotate_zones( map &target_map, const int turns )
 
     for( zone_data &zone : zones ) {
         if( !zone.get_is_personal() && target_map.inbounds_z( zone.get_center_point().z() ) ) {
-            _rotate_zone( target_map, zone, turns );
+            _rotate_zone( *this, target_map, zone, turns );
         }
     }
 
@@ -2285,7 +2329,7 @@ void zone_manager::rotate_zones( map &target_map, const int turns )
          z_level <= ( target_map.supports_zlevels() ? OVERMAP_HEIGHT : target_map.get_abs_sub().z() );
          z_level++ ) {
         for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( target_map,  z_level ) ) {
-            _rotate_zone( target_map, *zone, turns );
+            _rotate_zone( *this, target_map, *zone, turns );
         }
     }
 }
@@ -2499,19 +2543,19 @@ void zone_data::deserialize( const JsonObject &data )
 
 namespace
 {
-cata_path _savefile( std::string const &suffix, bool player )
+cata_path _savefile( const zone_manager &mgr, std::string const &suffix, bool player )
 {
     if( player ) {
-        return PATH_INFO::player_base_save_path() + string_format( ".zones%s.json", suffix );
+        return PATH_INFO::player_base_save_path( mgr.world() ) + string_format( ".zones%s.json", suffix );
     } else {
-        return PATH_INFO::world_base_save_path() / string_format( "zones%s.json", suffix );
+        return PATH_INFO::world_base_save_path( mgr.world() ) / string_format( "zones%s.json", suffix );
     }
 }
 } // namespace
 
 bool zone_manager::save_zones( std::string const &suffix )
 {
-    cata_path const savefile = _savefile( suffix, true );
+    cata_path const savefile = _savefile( *this, suffix, true );
 
     added_vzones.clear();
     changed_vzones.clear();
@@ -2525,7 +2569,7 @@ bool zone_manager::save_zones( std::string const &suffix )
 
 void zone_manager::load_zones( std::string const &suffix )
 {
-    cata_path const savefile = _savefile( suffix, true );
+    cata_path const savefile = _savefile( *this, suffix, true );
 
     const auto reader = [this]( const JsonValue & jv ) {
         deserialize( jv );
@@ -2547,7 +2591,7 @@ void zone_manager::load_zones( std::string const &suffix )
 
 bool zone_manager::save_world_zones( std::string const &suffix )
 {
-    cata_path const savefile = _savefile( suffix, false );
+    cata_path const savefile = _savefile( *this, suffix, false );
     std::vector<zone_data> tmp;
     std::copy_if( zones.begin(), zones.end(), std::back_inserter( tmp ), []( const zone_data & z ) {
         return z.get_faction() != faction_your_followers;
@@ -2560,7 +2604,7 @@ bool zone_manager::save_world_zones( std::string const &suffix )
 
 void zone_manager::load_world_zones( std::string const &suffix )
 {
-    cata_path const savefile = _savefile( suffix, false );
+    cata_path const savefile = _savefile( *this, suffix, false );
     std::vector<zone_data> tmp;
     read_from_file_optional_json( savefile, [&]( const JsonValue & jsin ) {
         jsin.read( tmp );

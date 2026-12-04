@@ -32,13 +32,6 @@ std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
 
 
 void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                          bool debug )
-{
-    ccb::domains::items::contents_info( item_self, info, parts, batch, debug,
-                                        g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                           bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( ( ccb::domains::items::toolmods( item_self ).empty() && ccb::domains::items::gunmods( item_self ).empty() && item_self.get_contents().empty() ) ||
@@ -242,13 +235,6 @@ void ccb::domains::items::throwing_info( const item &item_self,  std::vector<ite
                                iteminfo::is_decimal | iteminfo::show_plus, mod.throw_weight_add );
         }
     }
-}
-
-void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                            bool debug )
-{
-    ccb::domains::items::properties_info( item_self, info, parts, batch, debug,
-                                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,

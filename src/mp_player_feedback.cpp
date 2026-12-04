@@ -10,7 +10,7 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "event_bus.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "game_constants.h"
 #include "json.h"
 #include "messages.h"
@@ -228,17 +228,6 @@ void broadcast_observer_message( ccb::sim::WorldRuntime &rt,
             }
         }
         queue_observer_message( *recipient, spec, subject_name, target_name );
-    }
-}
-
-// WAVE2-CROSS-SHARD
-void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
-                                 const std::string &subject_name,
-                                 const std::string &target_name,
-                                 const std::optional<player_id> &exclude )
-{
-    if( g != nullptr ) {
-        broadcast_observer_message( g->runtime(), spec, subject_name, target_name, exclude );
     }
 }
 

@@ -379,7 +379,8 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
         try {
             if( !session.local_player ) {
                 session.local_player = load_server_player_credentials(
-                                           PATH_INFO::config_dir_path(), client_identity_scope() );
+                                           PATH_INFO::config_dir_path(),
+                                           client_identity_scope( session ) );
             }
             const world_id &host = session.admission.host_world;
             if( host.valid() ) {

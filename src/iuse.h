@@ -317,13 +317,18 @@ class iuse_actor
 
         // Selection belongs to the local player's UI; validation/execution also
         // work on server-owned characters and never prompt for missing choices.
-        virtual bool query_activation_choices( item_activation_choices & ) const;
+        virtual bool query_activation_choices( ccb::sim::WorldRuntime *,
+                                               item_activation_choices & ) const;
         virtual bool valid_activation_choices( const item_activation_choices &,
                                                const time_point &now = calendar::turn_zero ) const;
         virtual std::optional<int> use_with_choices( Character *, item &, map *,
                 const tripoint_bub_ms &, const item_activation_choices & ) const;
 
         virtual void info( const item &, std::vector<iteminfo> & ) const {}
+        virtual void info_for_character( const item &it, std::vector<iteminfo> &dump,
+                                         const Character * ) const {
+            info( it, dump );
+        }
         virtual const repair_item_actor *get_repair_item_actor() const { return nullptr; }
         virtual const link_up_actor *get_link_up_actor() const { return nullptr; }
         virtual const firestarter_actor *get_firestarter_actor() const { return nullptr; }
@@ -549,7 +554,8 @@ struct use_function {
         /** @return See @ref iuse_actor::get_description */
         std::string get_description() const;
         /** @return Used by @ref item::info to get description of the actor */
-        void dump_info( const item &, std::vector<iteminfo> & ) const;
+        void dump_info( const item &, std::vector<iteminfo> &,
+                        const Character *who = nullptr ) const;
 };
 
 #endif // CATA_SRC_IUSE_H

@@ -429,8 +429,10 @@ void repair_activity_actor::do_turn( player_activity &act, Character &who )
     if( waiting ) {
         act.moves_left = 1;
         ccb::sim::WorldRuntime *const wr = who.world();
-        if( !cata_mp::is_client_mode() &&
-            wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
+        if( wr != nullptr &&
+            ( wr->multiplayer_session() == nullptr ||
+              !cata_mp::is_client_mode( *wr->multiplayer_session() ) ) &&
+            wr->primary_avatar() != nullptr && &who == &wr->u() ) {
             run_local( who );
         } else {
             who.set_moves( 0 );
@@ -553,8 +555,10 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     }
     act.moves_left = waiting ? 1 : tool->action->move_cost;
     ccb::sim::WorldRuntime *const wr = who.world();
-    if( waiting && !cata_mp::is_client_mode() &&
-        wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
+    if( waiting && wr != nullptr &&
+        ( wr->multiplayer_session() == nullptr ||
+          !cata_mp::is_client_mode( *wr->multiplayer_session() ) ) &&
+        wr->primary_avatar() != nullptr && &who == &wr->u() ) {
         run_local( who );
     }
 }
@@ -805,6 +809,7 @@ bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_
         return false;
     }
     request->repair = mounted_source( part->vehicle(), request->position, tool.typeId(), method );
-    return request->repair && ( cata_mp::client_vehicle_control( *request ) ||
-                                execute_vehicle_control( who, here, *request ) );
+    return request->repair &&
+           ( cata_mp::client_vehicle_control( *wr, *request ) ||
+             execute_vehicle_control( who, here, *request ) );
 }

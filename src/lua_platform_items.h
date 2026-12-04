@@ -16,6 +16,11 @@
 
 struct basecamp_platform_recipe_escrow_item;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -149,7 +154,8 @@ std::optional<game_handle_error> insert_platform_recipe_outputs(
  * snapshot.  The result never contains an Item GameHandle or native pointer. */
 sol::table recipe_escrow_item_snapshot(
     sol::state_view lua,
-    const basecamp_platform_recipe_escrow_item &escrow );
+    const basecamp_platform_recipe_escrow_item &escrow,
+    const ccb::sim::WorldRuntime *world = nullptr );
 
 // Install bounded inventory traversal and item operations.  Native items
 // cross the Lua boundary only through generation-checked GameHandle values.

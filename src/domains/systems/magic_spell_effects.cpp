@@ -440,13 +440,14 @@ void spell::make_sound( const tripoint_bub_ms &target, Creature &caster ) const
 {
     const int loudness = sound_volume( caster );
     if( loudness > 0 ) {
-        make_sound( target, loudness );
+        make_sound( caster.world(), target, loudness );
     }
 }
 
-void spell::make_sound( const tripoint_bub_ms &target, int loudness ) const
+void spell::make_sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &target,
+                        int loudness ) const
 {
-    sounds::sound( target, loudness, type->sound_type, type->sound_description.translated(),
+    sounds::sound( world, target, loudness, type->sound_type, type->sound_description.translated(),
                    type->sound_ambient, type->sound_id, type->sound_variant );
 }
 

@@ -497,7 +497,7 @@ void talk_function::distribute_food_auto( npc &p )
 
 void talk_function::copy_npc_rules( npc &p )
 {
-    const npc *other = pick_follower_npc();
+    const npc *other = pick_follower_npc( p.world() );
     if( other != nullptr && other != &p ) {
         p.rules = other->rules;
     }

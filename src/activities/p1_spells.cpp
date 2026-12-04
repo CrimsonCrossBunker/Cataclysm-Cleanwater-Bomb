@@ -494,7 +494,8 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     }
 }
 
-std::string spellcasting_activity_actor::get_progress_message( const player_activity & ) const
+std::string spellcasting_activity_actor::get_progress_message( const player_activity &,
+        const Character & ) const
 {
     return spell_selected->name.translated();
 }

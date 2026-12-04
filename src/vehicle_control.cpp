@@ -1056,7 +1056,9 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
     }
     const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
                                              ( target.world() != nullptr ? target.world() : here.world() );
-    if( selected == 0 && !cata_mp::is_client_mode() &&
+    const cata_mp::world_session *mp_session =
+        wr != nullptr ? wr->multiplayer_session() : nullptr;
+    if( selected == 0 && ( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) &&
         ( wr == nullptr || wr->zones() == nullptr ||
           !wr->zones()->has_near(
               zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),

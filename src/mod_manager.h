@@ -116,6 +116,7 @@ bool is_unexpected_builtin_mod( const MOD_INFORMATION &mod );
  * when that source is not a mod.
  */
 std::string get_mod_error_source( std::string_view src );
+std::string get_mod_error_source( std::string_view src, const mod_manager *mman );
 
 // Enumerates and formats the mod origin
 template<typename src_id>
@@ -152,6 +153,8 @@ class mod_manager
         void refresh_mod_list();
 
         std::vector<mod_id> all_mods() const;
+        const MOD_INFORMATION *find_mod( const mod_id &id ) const;
+        bool has_mod( const mod_id &id ) const;
         void write_catalog( JsonOut &out ) const;
 
         /**
@@ -245,6 +248,8 @@ class mod_manager
         void set_usable_mods();
 
     public:
+        static std::optional<mod_id> find_mod_conflict( const mod_manager &mman,
+                const mod_id &checked_mod, const std::vector<mod_id> &active_list );
         static std::optional<mod_id> find_mod_conflict( const mod_id &checked_mod,
                 const std::vector<mod_id> &active_list );
 };

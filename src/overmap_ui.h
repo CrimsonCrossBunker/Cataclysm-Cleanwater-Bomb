@@ -23,6 +23,11 @@ class avatar;
 class ui_adaptor;
 class input_context;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 constexpr int RANDOM_CITY_ENTRY = INT_MIN;
 
 struct weather_type;
@@ -182,6 +187,8 @@ struct map_view_state {
 bool map_redraw_needed( const std::string &action, const map_view_state &drawn,
                         const map_view_state &now, bool animated_tiles );
 
+weather_type_id get_weather_at_point( ccb::sim::WorldRuntime *rt, const tripoint_abs_omt &pos );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 weather_type_id get_weather_at_point( const tripoint_abs_omt &pos );
 std::tuple<char, nc_color, size_t> get_note_display_info( std::string_view note );
 bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_omt &omp,

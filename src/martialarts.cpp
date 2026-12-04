@@ -969,6 +969,14 @@ static std::string required_skill_as_string( const skill_id &skill, const int re
 
 std::string ma_requirements::get_description( bool buff ) const
 {
+    // WAVE2-CROSS-SHARD
+    Character *u = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
+                   &g->runtime().player() : nullptr;
+    return get_description( u, buff );
+}
+
+std::string ma_requirements::get_description( const Character *const u, bool buff ) const
+{
     std::string dump;
 
     if( std::any_of( min_skill.begin(), min_skill.end(), []( const std::pair<skill_id, int> &pr ) {
@@ -978,11 +986,9 @@ std::string ma_requirements::get_description( bool buff ) const
                            "<bold>Skills required: </bold>", min_skill.size() );
 
         dump += enumerate_as_string( min_skill.begin(),
-        min_skill.end(), []( const std::pair<skill_id, int>  &pr ) {
-            // WAVE2-CROSS-SHARD
-            Character &u = g->runtime().player();
-            int player_skill = u.get_skill_level( skill_id( pr.first ) );
-            if( ccb::domains::character::has_active_bionic( u,  bio_cqb ) ) {
+        min_skill.end(), [u]( const std::pair<skill_id, int> &pr ) {
+            int player_skill = u != nullptr ? u->get_skill_level( skill_id( pr.first ) ) : 0;
+            if( u != nullptr && ccb::domains::character::has_active_bionic( *u, bio_cqb ) ) {
                 player_skill = BIO_CQB_LEVEL;
             }
             return required_skill_as_string( pr.first, pr.second, player_skill );
@@ -1312,6 +1318,14 @@ bool ma_buff::can_melee() const
 
 std::string ma_buff::get_description( bool passive ) const
 {
+    // WAVE2-CROSS-SHARD
+    Character *u = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
+                   &g->runtime().player() : nullptr;
+    return get_description( u, passive );
+}
+
+std::string ma_buff::get_description( const Character *const u, bool passive ) const
+{
     std::string dump;
     dump += string_format( _( "<bold>Buff technique:</bold> %s" ), name ) + "\n";
 
@@ -1321,7 +1335,7 @@ std::string ma_buff::get_description( bool passive ) const
                                         "<bold>Bonus/stack:</bold> ", max_stacks ) ) + "\n" + temp;
     }
 
-    dump += reqs.get_description( true );
+    dump += reqs.get_description( u, true );
 
     if( max_stacks > 1 ) {
         dump += string_format( _( "* Will <info>stack</info> up to <stat>%d</stat> times" ),

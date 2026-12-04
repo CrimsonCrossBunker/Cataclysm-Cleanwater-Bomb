@@ -59,7 +59,6 @@ damage_instance base_damage_melee( const item &item_self );
 damage_instance base_damage_thrown( const item &item_self );
 double effective_dps( const item &item_self, const Character &guy, Creature &mon );
 std::map<std::string, double> dps( const item &item_self, bool for_display, bool for_calc, const Character &guy );
-std::map<std::string, double> dps( const item &item_self, bool for_display, bool for_calc );
 double average_dps( const item &item_self, const Character &guy );
 std::pair<int, int> reach_range( const item &item_self, const Character &guy );
 std::pair<int, int> current_reach_range( const item &item_self, const Character &guy );
@@ -86,7 +85,7 @@ int link_sort_key( const item &item_self );
 bool reset_link( item &item_self, bool unspool_if_too_long = true, Character *p = nullptr,
                  int vpart_index = -1, bool loose_message = false,
                  tripoint_bub_ms cable_position = tripoint_bub_ms::zero );
-int charge_linked_batteries( item &item_self, vehicle &linked_veh, int turns_elapsed = 1 );
+int charge_linked_batteries( item &item_self, map &here, vehicle &linked_veh, int turns_elapsed = 1 );
 bool is_medical_tool( const item &item_self );
 bool is_battery( const item &item_self );
 bool is_vehicle_battery( const item &item_self );
@@ -192,7 +191,7 @@ bool process_link( item &item_self, map &here, Character *carrier, const tripoin
 bool process_linked_item( item &item_self, Character *carrier, const tripoint_bub_ms &pos, link_state required_state );
 bool process_blackpowder_fouling( item &item_self, Character *carrier );
 bool process_gun_cooling( item &item_self, Character *carrier );
-bool process_tool( item &item_self, Character *carrier, const tripoint_bub_ms &pos );
+bool process_tool( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
 } // namespace ccb::domains::items
 
 #endif // CATA_SRC_DOMAINS_ITEMS_ITEM_FIREARM_OPS_H

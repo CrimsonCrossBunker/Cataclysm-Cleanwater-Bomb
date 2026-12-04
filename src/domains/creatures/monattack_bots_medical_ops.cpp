@@ -59,17 +59,17 @@ bool mattack::nurse_check_up( monster *z )
 
         // First we offer the check up then we wait to the player to come close
         if( !z->has_effect( effect_countdown ) ) {
-            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+            sounds::sound( z->world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Come here and stand still for a few minutes, I'll give you a check-up.\"" ) ) );
             z->add_effect( effect_countdown, 30_minutes );
         } else if( rl_dist( target->pos_bub(), z->pos_bub() ) > 1 ) {
             // Giving them some encouragement
-            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+            sounds::sound( z->world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Come on.  I don't bite, I promise it won't hurt one bit.\"" ) ) );
         } else {
-            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+            sounds::sound( z->world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            string_format(
                                _( "a soft robotic voice say, \"Here we go.  Just hold still.\"" ) ) );
             target->add_msg_if_player( m_good, _( "You get a medical check-up." ) );
@@ -113,7 +113,7 @@ bool mattack::nurse_assist( monster *z )
     if( found_target ) {
         if( target->is_wearing( itype_badge_doctor ) ||
             z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
-            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+            sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            SNIPPET.expand( target->identity().male
                                            ? _( "a soft robotic voice say, \"Welcome doctor <male_full_name>.  I'll be your assistant today.\"" )
                                            : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ),
@@ -208,13 +208,13 @@ bool mattack::nurse_operate( monster *z )
                 const std::optional<mtype_id> mon_id = critter->monster_type_id();
                 if( mon_id && critter != z ) {
                     if( *mon_id != mon_nursebot_defective ) {
-                        sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                        sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                                        string_format(
                                            _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
                         // Try to push the perpetrator away
                         z->push_to( critter->pos_bub(), 6, 0 );
                     } else {
-                        sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                        sounds::sound( here.world(), z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                                        string_format(
                                            _( "a soft robotic voice say, \"Greetings kinbot.  Please take good care of this patient.\"" ) ) );
                         z->anger = 0;
@@ -260,8 +260,9 @@ bool mattack::check_money_left( monster *z )
 
             const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done",
                                                  ( z != nullptr ? z->world() : nullptr ) );
-            sounds::sound( z->pos_bub(), speech_no_time.volume,
-                           sounds::sound_t::electronic_speech, speech_no_time.text );
+            sounds::sound( z != nullptr ? z->world() : nullptr, z->pos_bub(),
+                           speech_no_time.volume, sounds::sound_t::electronic_speech,
+                           speech_no_time.text );
             z->remove_effect( effect_paid );
             return true;
         }
@@ -271,7 +272,7 @@ bool mattack::check_money_left( monster *z )
             if( calendar::once_every( z->world(), 20_seconds ) ) {
                 const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship",
                                                       ( z != nullptr ? z->world() : nullptr ) );
-                sounds::sound( z->pos_bub(), speech_time_low.volume,
+                sounds::sound( z->world(), z->pos_bub(), speech_time_low.volume,
                                sounds::sound_t::electronic_speech, speech_time_low.text );
             }
         }
@@ -280,7 +281,7 @@ bool mattack::check_money_left( monster *z )
         if( calendar::once_every( z->world(), 3_hours ) ) {
             const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked",
                     ( z != nullptr ? z->world() : nullptr ) );
-            sounds::sound( z->pos_bub(), speech_override_start.volume,
+            sounds::sound( z->world(), z->pos_bub(), speech_override_start.volume,
                            sounds::sound_t::electronic_speech, speech_override_start.text );
         }
     }

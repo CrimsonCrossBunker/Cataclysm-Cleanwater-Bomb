@@ -519,7 +519,7 @@ static uint64_t fold_fingerprint( uint64_t hash, std::string_view bytes )
 // identical provider changes no class key and still flips a two-provider group.
 uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
                            const std::vector<provider_candidate> &available,
-                           Character *who )
+                           Character *who, map &here )
 {
     uint64_t hash = 14695981039346656037ULL;
     hash = fold_fingerprint( hash, std::to_string( craft_reservation::pool_fingerprint_version ) );
@@ -551,11 +551,6 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
     // Connected batteries get rows of their own rather than a term inside each tool's, so
     // one battery two tools reach reads as one pool and moves the fingerprint once.
     std::map<tripoint_abs_ms, int> linked_pools;
-    map &here = ( who != nullptr && who->world() != nullptr &&
-                  who->world()->active_map_context() != nullptr ) ?
-                who->world()->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
     for( const provider_candidate &cand : available ) {
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();

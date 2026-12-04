@@ -132,10 +132,10 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
         choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
                                here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
     }
-    const ccb::sim::WorldRuntime *const wr = you.world();
+    ccb::sim::WorldRuntime *const wr = you.world();
     if( still_there() &&
         ( wr == nullptr || &you != &wr->u() ||
-          !cata_mp::client_appliance_conversion( choice ) ) ) {
+          !cata_mp::client_appliance_conversion( *wr, choice ) ) ) {
         execute( you, here, choice );
     }
 }
@@ -313,8 +313,8 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
         if( map_regen ) {
             open = true;
             tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
-            const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( mapgen_id, omt_pos, {}, nullptr,
-                false );
+            const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( here.world(),
+                mapgen_id, omt_pos, {}, nullptr, false );
             if( !has_colliding_vehicle.success() ) {
                 debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
                           has_colliding_vehicle.str() );

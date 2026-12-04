@@ -245,7 +245,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     mill::command choice = mill::inspect( who, here, tile );
     const auto dispatch = [&]() {
         if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-            !cata_mp::client_mill_command( choice ) ) {
+            !cata_mp::client_mill_command( *who.world(), choice ) ) {
             mill::execute( who, here, choice );
         }
     };
@@ -503,7 +503,8 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     using smoking_rack::operation;
     const bool remote = you.world() != nullptr && &you == &you.world()->player() &&
-                        cata_mp::is_client_mode();
+                        you.world()->multiplayer_session() != nullptr &&
+                        cata_mp::is_client_mode( *you.world()->multiplayer_session() );
     if( smoking_rack::needs_recovery( here, examp ) ) {
         if( remote ) {
             submit_smoking_rack_choice( you, here, smoking_rack::capture( you, here, examp,

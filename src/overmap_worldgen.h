@@ -13,6 +13,7 @@
 class JsonObject;
 class dimension_world;
 class dimension_region_layout;
+class overmapbuffer;
 template <typename T> struct enum_traits;
 
 namespace cata::lua_platform::detail
@@ -80,11 +81,12 @@ class dimension_region_layout_generator
     public:
         virtual ~dimension_region_layout_generator() = default;
         // return the region for the given overmap
-        virtual region_settings_id get_overmap_region( const tripoint_abs_om &om_point ) = 0;
+        virtual region_settings_id get_overmap_region( overmapbuffer &omb,
+                const tripoint_abs_om &om_point ) = 0;
         virtual bool is_static_generation() const = 0;
         // generate for one overmap, which will generate the entire layout for static layouts
-        void init() {
-            get_overmap_region( tripoint_abs_om( 0, 0, 0 ) );
+        void init( overmapbuffer &omb ) {
+            get_overmap_region( omb, tripoint_abs_om( 0, 0, 0 ) );
         }
 };
 
@@ -98,7 +100,8 @@ class dimension_region_layout_dynamic : public dimension_region_layout_generator
         // do dynamic region generation, called from get_overmap_region
         virtual void generate_dynamic( Region_map &placed_regions, const tripoint_abs_om &current_om ) = 0;
         // return the region for the given overmap
-        region_settings_id get_overmap_region( const tripoint_abs_om &om_point ) override;
+        region_settings_id get_overmap_region( overmapbuffer &omb,
+                                               const tripoint_abs_om &om_point ) override;
         bool is_static_generation() const override {
             return false;
         }
@@ -117,7 +120,8 @@ class dimension_region_layout_static : public dimension_region_layout_generator
         void deserialize( const JsonObject &jo ) override;
         virtual void generate_entire_layout( Region_map &placed_regions,
                                              const tripoint_abs_om &current_om ) = 0;
-        region_settings_id get_overmap_region( const tripoint_abs_om &om_point ) override;
+        region_settings_id get_overmap_region( overmapbuffer &omb,
+                                               const tripoint_abs_om &om_point ) override;
         bool overmap_in_bounds( const tripoint_abs_om &om_point ) {
             return generated_bounds.contains( om_point );
         };

@@ -165,18 +165,15 @@ map &target_map( const Character *who )
     return who->world()->current_map();
 }
 
-overmapbuffer &radio_overmaps( const Character *who )
+overmapbuffer &radio_overmaps( const Character *who, const item *it )
 {
-    if( who != nullptr ) {
-        if( who->world() == nullptr || who->world()->overmaps() == nullptr ) {
-            throw std::logic_error( "iuse radio device call requires character with active overmaps" );
-        }
-        return *who->world()->overmaps();
-    }
-    if( g == nullptr || g->runtime().overmaps() == nullptr ) { // WAVE2-ITEM-WORLD
+    const ccb::sim::WorldRuntime *const world =
+        ( who != nullptr && who->world() != nullptr ) ? who->world() :
+        ( it != nullptr ? it->runtime_state().world : nullptr );
+    if( world == nullptr || world->overmaps() == nullptr ) {
         throw std::logic_error( "iuse radio device call requires active overmaps" );
     }
-    return *g->runtime().overmaps(); // WAVE2-ITEM-WORLD
+    return *world->overmaps();
 }
 } // namespace
 
@@ -372,7 +369,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
     }
     const item radio = *radios.front();
     // Find the radio station it's tuned to (if any)
-    const radio_tower_reference tref = radio_overmaps( p ).find_radio_station( radio.frequency );
+    const radio_tower_reference tref = radio_overmaps( p, it ).find_radio_station( radio.frequency );
     if( !tref ) {
         p->add_msg_if_player( m_info, _( "You can't find the direction if your radio isn't tuned." ) );
         return std::nullopt;
@@ -417,7 +414,7 @@ static int radio_static_chance( const radio_tower_reference &tref )
 
 std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    overmapbuffer &omb = radio_overmaps( p );
+    overmapbuffer &omb = radio_overmaps( p, it );
     std::string message = _( "Radio: Kssssssssssssh." );
     const radio_tower_reference tref = omb.find_radio_station( it->frequency );
     add_msg_debug( debugmode::DF_RADIO, "Set freq: %d", it->frequency );
@@ -432,7 +429,7 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
             const ccb::sim::WorldRuntime *const weather_world =
                 ( p != nullptr && p->world() != nullptr )
                 ? p->world()
-                : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+                : ( it != nullptr ? it->runtime_state().world : nullptr );
             if( weather_world == nullptr || weather_world->weather() == nullptr ) {
                 throw std::logic_error( "iuse::radio_tick weather forecast requires active weather" );
             }
@@ -446,7 +443,9 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         replace_city_tag( message, cityname );
         int static_chance = radio_static_chance( tref );
         add_msg_debug( debugmode::DF_RADIO, "Message: '%s' at %d%% noise", message, static_chance );
-        const ccb::sim::WorldRuntime *const radio_world = ( p != nullptr ? p->world() : nullptr );
+        const ccb::sim::WorldRuntime *const radio_world =
+            ( p != nullptr && p->world() != nullptr ) ? p->world() :
+            ( it != nullptr ? it->runtime_state().world : nullptr );
         message = obscure_message( message, [&static_chance, radio_world]() -> obscure_message_action {
             if( ccb::sim::random::ratio( radio_world, static_chance, 100 ) )
             {
@@ -512,7 +511,7 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
         return SNIPPET.random_from_category( "radio_station_desc_noise_max", world )->translated();
     };
 
-    std::vector<radio_tower_reference> options = radio_overmaps( p ).find_all_radio_stations();
+    std::vector<radio_tower_reference> options = radio_overmaps( p, it ).find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations",
                                 world )->translated();
@@ -592,7 +591,7 @@ std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tri
     ccb::sim::WorldRuntime *const world =
         ( p != nullptr && p->world() != nullptr )
         ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+        : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
     if( world == nullptr || world->creatures() == nullptr ||
         world->active_map_context() == nullptr || world->weather() == nullptr ) {
         throw std::logic_error( "iuse::emf_passive_on requires active world runtime" );

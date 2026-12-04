@@ -259,10 +259,16 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    bool activation_success = ccb::domains::items::activation_success( *( it ),
-                              ( p != nullptr ? p->world() : nullptr ) );
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse::geiger_active requires active world runtime" );
+    }
+    bool activation_success = ccb::domains::items::activation_success( *( it ), world );
 
-    const int rads = ccb::domains::maps::get_radiation( target_map( p ),  pos );
+    const int rads = ccb::domains::maps::get_radiation( world->current_map(),  pos );
     if( rads == 0 && activation_success ) {
         return 0;
     }
@@ -276,43 +282,36 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
     if( !activation_success ) {
         sounds::sound( pos, 6, sounds::sound_t::alarm, _( "distorted buzz-clicking" ), true, "tool",
                        sound_var );
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The %s produces a distorted buzz-clicking noise." ), it->tname() );
         return std::nullopt;
     }
 
-    ccb::sim::WorldRuntime *const world =
-        ( p != nullptr && p->world() != nullptr )
-        ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
-    if( world == nullptr ) {
-        throw std::logic_error( "iuse::geiger_on requires active world runtime" );
-    }
     sounds::sound( pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
     if( !ccb::domains::character::can_hear( world->u(), pos, 6 ) ) {
         // can not hear it, but may have alarmed other creatures
         return 0;
     }
     if( rads > 50 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The geiger counter buzzes intensely." ) );
     } else if( rads > 35 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The geiger counter clicks wildly." ) );
     } else if( rads > 25 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The geiger counter clicks rapidly." ) );
     } else if( rads > 15 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The geiger counter clicks steadily." ) );
     } else if( rads > 8 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
+        ccb::sim::messages::push( world, m_warning,
                                   _( "The geiger counter clicks slowly." ) );
     } else if( rads > 4 ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+        ccb::sim::messages::push( world,
                                   _( "The geiger counter clicks intermittently." ) );
     } else {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+        ccb::sim::messages::push( world,
                                   _( "The geiger counter clicks once." ) );
     }
     return 0;

@@ -48,9 +48,9 @@ static tripoint_abs_sm mmr_to_sm_copy( const tripoint &p )
     return tripoint_abs_sm( p.x * MM_REG_SIZE, p.y * MM_REG_SIZE, p.z );
 }
 
-static cata_path find_mm_dir()
+static cata_path find_mm_dir( const ccb::sim::WorldRuntime *world )
 {
-    return PATH_INFO::current_dimension_player_save_path() + ".mm1";
+    return PATH_INFO::current_dimension_player_save_path( world ) + ".mm1";
 }
 
 static std::string find_region_filename( const tripoint &p )
@@ -58,11 +58,16 @@ static std::string find_region_filename( const tripoint &p )
     return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
 }
 
-// STEP3-LEGACY-WRAPPER
-static bool world_compression_enabled()
+static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    const WORLD *cur = world != nullptr ? world->current_world() : nullptr;
     return cur != nullptr && cur->has_compression_enabled();
+}
+
+// WAVE2-CROSS-SHARD
+static const ccb::sim::WorldRuntime *legacy_world_runtime()
+{
+    return g != nullptr ? &g->runtime() : nullptr;
 }
 
 namespace
@@ -325,6 +330,12 @@ void map_memory::clear_tile_decoration( const tripoint_abs_ms &pos, std::string_
 
 bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 )
 {
+    return prepare_region( p1, p2, legacy_world_runtime() );
+}
+
+bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2,
+                                 const ccb::sim::WorldRuntime *world )
+{
     cata_assert( p1.z() == p2.z() );
     cata_assert( p1.x() <= p2.x() && p1.y() <= p2.y() );
 
@@ -362,7 +373,7 @@ bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_m
             for( int dx = 0; dx < sm_size.x(); dx++ ) {
                 // Store submap pointer in cache, categorized by z-level
                 const tripoint_abs_sm smpos( sm_pos.x() + dx, sm_pos.y() + dy, z );
-                level.push_back( fetch_submap( smpos, reader ) );
+                level.push_back( fetch_submap( smpos, reader, world ) );
             }
         }
     }
@@ -373,13 +384,13 @@ bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_m
 }
 
 shared_ptr_fast<mm_submap> map_memory::fetch_submap( const tripoint_abs_sm &sm_pos,
-        std::shared_ptr<zzip_stack> &reader )
+        std::shared_ptr<zzip_stack> &reader, const ccb::sim::WorldRuntime *world )
 {
     shared_ptr_fast<mm_submap> sm = find_submap( sm_pos );
     if( sm ) {
         return sm;
     }
-    sm = load_submap( sm_pos, reader );
+    sm = load_submap( sm_pos, reader, world );
     if( sm ) {
         return sm;
     }
@@ -420,7 +431,7 @@ shared_ptr_fast<mm_submap> map_memory::find_submap( const tripoint_abs_sm &sm_po
 }
 
 shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_pos,
-        std::shared_ptr<zzip_stack> &reader )
+        std::shared_ptr<zzip_stack> &reader, const ccb::sim::WorldRuntime *world )
 {
     if( test_mode ) {
         return nullptr;
@@ -428,7 +439,7 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
 
     CATA_PROFILE_SCOPE_NAMED( "map_memory.load_region" );
     const reg_coord_pair p( sm_pos );
-    const cata_path mm_dir = private_store ? *private_store : find_mm_dir();
+    const cata_path mm_dir = private_store ? *private_store : find_mm_dir( world );
     std::filesystem::path mm_filename = std::filesystem::u8path( find_region_filename( p.reg ) );
 
     mm_region mmr;
@@ -438,10 +449,10 @@ shared_ptr_fast<mm_submap> map_memory::load_submap( const tripoint_abs_sm &sm_po
 
     try {
 
-        if( !private_store && world_compression_enabled() ) {
+        if( !private_store && world_compression_enabled( world ) ) {
             if( !reader ) {
                 reader = zzip_stack::load( mm_dir.get_unrelative_path(),
-                                           ( PATH_INFO::world_base_save_path() / "mmr.dict" ).get_unrelative_path() );
+                                           ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
             }
             if( !reader ) {
                 return nullptr;
@@ -521,6 +532,11 @@ bool map_memory::is_valid() const
 
 void map_memory::load( const tripoint_abs_ms &pos )
 {
+    load( pos, legacy_world_runtime() );
+}
+
+void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
+{
     CATA_PROFILE_SCOPE_NAMED( "map_memory.load" );
     std::shared_ptr<zzip_stack> reader;
     const coord_pair p( pos );
@@ -530,7 +546,7 @@ void map_memory::load( const tripoint_abs_ms &pos )
     clear_cache();
     for( int dy = 0; dy < MM_SIZE; dy++ ) {
         for( int dx = 0; dx < MM_SIZE; dx++ ) {
-            fetch_submap( start + tripoint_rel_sm( dx, dy, 0 ), reader );
+            fetch_submap( start + tripoint_rel_sm( dx, dy, 0 ), reader, world );
         }
     }
     dbg( D_INFO ) << "[LOAD] Done.";
@@ -538,12 +554,17 @@ void map_memory::load( const tripoint_abs_ms &pos )
 
 bool map_memory::save( const tripoint_abs_ms &pos )
 {
+    return save( pos, legacy_world_runtime() );
+}
+
+bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
+{
     const tripoint_abs_sm sm_center = coord_pair( pos ).sm;
-    const cata_path dirname = private_store ? *private_store : find_mm_dir();
+    const cata_path dirname = private_store ? *private_store : find_mm_dir( world );
     if( !assure_dir_exist( dirname ) ) {
         return false;
     }
-    const bool compressed = !private_store && world_compression_enabled();
+    const bool compressed = !private_store && world_compression_enabled( world );
 
     clear_cache();
 
@@ -569,7 +590,7 @@ bool map_memory::save( const tripoint_abs_ms &pos )
     std::shared_ptr<zzip_stack> z;
     if( compressed ) {
         z = zzip_stack::load( dirname.get_unrelative_path(),
-                              ( PATH_INFO::world_base_save_path() / "mmr.dict" ).get_unrelative_path() );
+                              ( PATH_INFO::world_base_save_path( world ) / "mmr.dict" ).get_unrelative_path() );
     }
     for( auto &it : regions ) {
         const tripoint &regp = it.first;

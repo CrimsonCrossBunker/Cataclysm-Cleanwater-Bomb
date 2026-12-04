@@ -65,8 +65,8 @@ bool mattack::acid( monster *z )
     }
     // It takes a while
     z->mod_moves( -to_moves<int>( 3_seconds ) );
-    sounds::sound( z->pos_bub(), 4, sounds::sound_t::combat, _( "a spitting noise." ), false, "misc",
-                   "spitting" );
+    sounds::sound( here.world(), z->pos_bub(), 4, sounds::sound_t::combat, _( "a spitting noise." ),
+                   false, "misc", "spitting" );
 
     projectile proj;
     proj.speed = 10;
@@ -75,12 +75,13 @@ bool mattack::acid( monster *z )
     proj.range = 10;
     proj.proj_effects.insert( ammo_effect_NO_OVERSHOOT );
     dealt_projectile_attack dealt;
-    projectile_attack( dealt, proj, z->pos_bub(), target->pos_bub(),
+    projectile_attack( dealt, proj, &here, z->pos_bub(), target->pos_bub(),
                        dispersion_sources{ 5400 }, z );
     const tripoint_bub_ms &hitp = dealt.end_point ;
     const Creature *hit_critter = dealt.last_hit_critter;
     if( hit_critter == nullptr && ccb::domains::maps::hit_with_acid( here,  hitp ) ) {
-        add_msg_if_player_sees( hitp,  _( "A glob of acid hits the %s!" ), here.tername( hitp ) );
+        add_msg_if_player_sees( here.world(), hitp, _( "A glob of acid hits the %s!" ),
+                                here.tername( hitp ) );
         if( here.impassable( hitp ) ) {
             // TODO: Allow it to spill on the side it hit from
             return true;
@@ -223,7 +224,7 @@ bool mattack::shockstorm( monster *z )
                                   _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
     }
     if( !player_character.is_deaf() ) {
-        sfx::play_variant_sound( "fire_gun", "bio_lightning", sfx::get_heard_volume( rt, z_pos ) );
+        sfx::play_variant_sound( rt, "fire_gun", "bio_lightning", sfx::get_heard_volume( rt, z_pos ) );
     }
     tripoint_bub_ms tarp( target_pos.x() + ccb::sim::random::range( player_character.world(),  -1,
                           1 ) + ccb::sim::random::range( player_character.world(),  -1, 1 ),
@@ -254,7 +255,7 @@ bool mattack::shocking_reveal( monster *z )
     const translation WHAT_A_SCOOP = SNIPPET.random_from_category( "clickbait",
                                      ( z != nullptr ? z->world() : nullptr ) ).value_or(
                                          translation() );
-    sounds::sound( z->pos_bub(), 10, sounds::sound_t::alert,
+    sounds::sound( z != nullptr ? z->world() : nullptr, z->pos_bub(), 10, sounds::sound_t::alert,
                    string_format( _( "the %s obnoxiously yelling \"%s!!!\"" ),
                                   z->name(), WHAT_A_SCOOP ) );
     return true;
@@ -328,7 +329,7 @@ bool mattack::pull_metal_weapon( monster *z )
                     proj.proj_effects = { { ammo_effect_NO_ITEM_DAMAGE, ammo_effect_DRAW_AS_LINE, ammo_effect_NO_DAMAGE_SCALING, ammo_effect_JET } };
 
                     dealt_projectile_attack dealt;
-                    projectile_attack( dealt, proj, foe->pos_bub(), z->pos_bub(),
+                    projectile_attack( dealt, proj, &here, foe->pos_bub(), z->pos_bub(),
                                        dispersion_sources{ 0 }, z );
                     here.add_item( dealt.end_point, pulled_weapon );
                     target->add_msg_player_or_npc( m_type, _( "The %s is pulled away from your hands!" ),

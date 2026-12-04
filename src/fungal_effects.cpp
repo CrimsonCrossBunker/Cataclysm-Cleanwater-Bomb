@@ -81,7 +81,7 @@ ccb::sim::WorldRuntime *resolve_fungal_world( const Creature *origin )
         ( origin != nullptr && origin->world() != nullptr &&
           origin->world()->active_map_context() != nullptr ) ?
         origin->world() :
-        // WAVE2-CROSS-SHARD
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/plant_test.cpp (+ pending peer callers without map)
         ( g != nullptr ? &g->runtime() : nullptr );
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return nullptr;
@@ -301,28 +301,38 @@ void fungalize_on_map( map &here, ccb::sim::WorldRuntime &wr, const tripoint_bub
 }
 } // namespace
 
-void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, double spore_chance )
+void fungal_effects::fungalize( map &here, const tripoint_bub_ms &p, Creature *origin,
+                                double spore_chance )
 {
-    if( cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const wr =
+        here.world() != nullptr ? here.world() :
+        ( origin != nullptr ? origin->world() : nullptr );
+    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
+                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
         return;
     }
+    fungalize_on_map( here, *wr, p, origin, spore_chance );
+}
+
+void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, double spore_chance )
+{
     ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
-    if( wr == nullptr ) {
+    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
+                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
         return;
     }
     fungalize_on_map( wr->current_map(), *wr, p, origin, spore_chance );
 }
 
-void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
+void fungal_effects::create_spores( map &here, const tripoint_bub_ms &p, Creature *origin )
 {
-    if( cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const wr =
+        here.world() != nullptr ? here.world() :
+        ( origin != nullptr ? origin->world() : nullptr );
+    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
+                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
         return;
     }
-    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
-    if( wr == nullptr ) {
-        return;
-    }
-    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
                                             safe_reference<Creature>();
@@ -338,13 +348,18 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
     }
 }
 
-void fungal_effects::marlossify( const tripoint_bub_ms &p )
+void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
 {
-    // WAVE2-CROSS-SHARD
-    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
+    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
+    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
+                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
         return;
     }
-    map &here = g->runtime().current_map();
+    create_spores( wr->current_map(), p, origin );
+}
+
+void fungal_effects::marlossify( map &here, const tripoint_bub_ms &p )
+{
     const ter_t &terrain = here.ter( p ).obj();
     if( ccb::sim::random::chance( here.world(),  25 ) && terrain.movecost != 0 && !here.has_furn( p )
         && !terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER )
@@ -359,6 +374,20 @@ void fungal_effects::marlossify( const tripoint_bub_ms &p )
             return;
         }
     }
+}
+
+void fungal_effects::marlossify( const tripoint_bub_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
+        return;
+    }
+    marlossify( g->runtime().current_map(), p );
+}
+
+void fungal_effects::spread_fungus( map &here, const tripoint_bub_ms &p )
+{
+    spread_fungus_on_map( here, p );
 }
 
 void fungal_effects::spread_fungus( const tripoint_bub_ms &p )

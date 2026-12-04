@@ -404,29 +404,20 @@ std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *world,
                                    const std::vector<bool> &enabled = {} );
 int prompt_pick_bodypart( ccb::sim::WorldRuntime *world, const std::string &title,
                           const std::vector<bodypart_id> &final_bp, bool allow_cancel );
-// WAVE2-CROSS-SHARD
-int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
-                          bool allow_cancel );
 std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *world, bool is_avatar,
         const std::string &type, tripoint_bub_ms center, const std::string &message, int range,
         bool z_level );
-// WAVE2-CROSS-SHARD
-std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
-        tripoint_bub_ms center, const std::string &message, int range, bool z_level );
 std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *world, bool is_avatar,
         const std::string &message, const tripoint_abs_omt &target_pos, int distance );
-// WAVE2-CROSS-SHARD
-std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
-        const tripoint_abs_omt &target_pos, int distance );
 std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *world,
         const string_var_input_params &params );
-// WAVE2-CROSS-SHARD
-std::optional<std::string> prompt_set_string_var( const string_var_input_params &params );
-item_location prompt_inv_pick_map_item( Character &guy, const std::string &title,
+item_location prompt_inv_pick_map_item( ccb::sim::WorldRuntime *world,
+                                        Character &guy, const std::string &title,
                                         const tripoint_bub_ms &center, int min_radius,
                                         int max_radius, bool accessible,
                                         const item_location_filter &filter );
-drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string &title,
+drop_locations prompt_inv_multipick_map_items( ccb::sim::WorldRuntime *world,
+        Character &guy, const std::string &title,
         const tripoint_bub_ms &center, int min_radius,
         int max_radius, bool accessible,
         const item_location_filter &filter );
@@ -435,20 +426,12 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
 void notify_or_popup_funcs( const ccb::sim::WorldRuntime *world, const std::string &source,
                             const std::string &msg );
 npc *pick_follower_npc( ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-npc *pick_follower_npc();
 std::optional<std::string> choose_vehicle_part_variant_prompt( ccb::sim::WorldRuntime *world,
         const vpart_info &part );
-// WAVE2-CROSS-SHARD
-std::optional<std::string> choose_vehicle_part_variant_prompt( const vpart_info &part );
 std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh,
         const tripoint_rel_ms &mount, const vpart_info &part );
 std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
     ccb::sim::WorldRuntime *world,
-    const std::vector<vehicle_part_install_candidate> &candidates,
-    const time_duration &install_time );
-// WAVE2-CROSS-SHARD
-std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
     const std::vector<vehicle_part_install_candidate> &candidates,
     const time_duration &install_time );
 std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_prompt(

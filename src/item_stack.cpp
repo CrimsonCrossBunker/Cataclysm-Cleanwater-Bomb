@@ -159,10 +159,40 @@ std::list<item> item_stack::use_charges( const itype_id &type, int &quantity,
             continue;
         }
         // Liquid items on the ground could only be used if they're stored on terrain or furniture with LIQUIDCONT flag
-        if( ( !a->made_of( phase_id::LIQUID ) ||
-              ( a->made_of( phase_id::LIQUID ) &&
+        const map *liquid_map = nullptr;
+        if( a->made_of( phase_id::LIQUID ) ) {
+            const ccb::sim::WorldRuntime *const item_world = a->runtime_state().world;
+            if( item_world != nullptr && item_world->active_map_context() != nullptr ) {
+                liquid_map = &item_world->current_map();
+            } else if( g != nullptr ) {
                 // WAVE2-CROSS-SHARD
-                g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) ) &&
+                liquid_map = &g->runtime().current_map();
+            }
+        }
+        if( ( !a->made_of( phase_id::LIQUID ) ||
+              ( liquid_map != nullptr &&
+                liquid_map->has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) ) &&
+            a->use_charges( type, quantity, ret, pos, filter, nullptr, in_tools ) ) {
+            a = this->erase( a );
+        } else {
+            ++a;
+        }
+    }
+    return ret;
+}
+
+std::list<item> item_stack::use_charges( const map &here, const itype_id &type, int &quantity,
+        const tripoint_bub_ms &pos,
+        const std::function<bool( const item & )> &filter, bool in_tools )
+{
+    std::list<item> ret;
+    for( auto a = this->begin(); a != this->end() && quantity > 0; ) {
+        if( craft_reservation::contains_reserved( *a ) ) {
+            ++a;
+            continue;
+        }
+        if( ( !a->made_of( phase_id::LIQUID ) ||
+              here.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) &&
             a->use_charges( type, quantity, ret, pos, filter, nullptr, in_tools ) ) {
             a = this->erase( a );
         } else {

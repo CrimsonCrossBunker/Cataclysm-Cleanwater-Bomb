@@ -538,7 +538,7 @@ std::pair<bool, std::bitset<HIGHWAY_MAX_CONNECTIONS>> overmap::highway_handle_oc
     std::bitset<HIGHWAY_MAX_CONNECTIONS> ocean_adjacent;
     const point_abs_om this_om = pos();
 
-    if( settings->overmap_ocean && !north_america::active() ) {
+    if( settings->overmap_ocean && !north_america::active( world() ) ) {
         const region_settings_ocean &settings_ocean = settings->get_settings_ocean();
         // Not ideal as oceans can start later than these settings but it's at least reliably stopping before them
         const int ocean_start_north = settings_ocean.ocean_start_north.value_or( INT_MAX );
@@ -854,7 +854,7 @@ std::vector<Highway_path> overmap::place_highways(
 
     highway_grid.set_options();
     if( highway_grid.get_grid_origin().is_invalid() ) {
-        highway_grid.set_grid_origin( north_america::active() ? pos() : point_abs_om::zero );
+        highway_grid.set_grid_origin( north_america::active( world() ) ? pos() : point_abs_om::zero );
         highway_grid.generate_feature_point( highway_grid.get_grid_origin() );
     }
 
@@ -1105,7 +1105,7 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
     const int max_offset_variance = this->max_offset_variance;
     const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : world_.get();
     auto no_lakes = [this, wr]( const point_abs_om & pt ) {
-        if( north_america::active() ) {
+        if( north_america::active( wr ) ) {
             const auto cached = om_has_lake_cache.emplace( pt, false );
             if( cached.second ) {
                 cached.first->second = north_america::suitable_for_highway_intersection( pt );
@@ -1128,7 +1128,7 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
         if( val_emplaced.second ) {
             const region_settings_lake &lake_settings = settings.get_settings_lake();
             val_emplaced.first->second =
-                !overmap::guess_has_lake( pt, lake_settings.noise_threshold_lake,
+                !overmap::guess_has_lake( wr, pt, lake_settings.noise_threshold_lake,
                                           lake_settings.lake_size_min );
         }
         return val_emplaced.first->second;
@@ -1144,7 +1144,7 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
         }
     }
     if( intersection_candidates.empty() ) {
-        if( north_america::active() ) {
+        if( north_america::active( wr ) ) {
             node.set_offset_pos( grid_pos );
             return;
         }

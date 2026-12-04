@@ -446,7 +446,7 @@ void run_auto_forage( map &here, Character &who )
         const tripoint_bub_ms pos = who.pos_bub() + displace_XY( elem );
         const ter_t &xter_t = *here.ter( pos );
         const furn_t &xfurn_t = *here.furn( pos );
-        if( !xter_t.can_examine( pos ) && !xfurn_t.can_examine( pos ) ) {
+        if( !xter_t.can_examine( here, pos ) && !xfurn_t.can_examine( here, pos ) ) {
             continue;
         }
         if( ( forage_bushes && xter_t.has_examine( iexamine::shrub_marloss ) ) ||

@@ -224,7 +224,8 @@ class vehicle_heating_activity_actor : public activity_actor
                 act.moves_left = 1;
                 who.set_moves( 0 );
                 if( who.world() != nullptr && &who == &who.world()->u() &&
-                    !cata_mp::is_client_mode() ) {
+                    who.world()->multiplayer_session() != nullptr &&
+                    !cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) {
                     local_liquids( who );
                 }
             } else if( !resolve( who ) ) {
@@ -293,7 +294,8 @@ class vehicle_heating_activity_actor : public activity_actor
             if( pending.empty() ) {
                 act.set_to_null();
             } else if( who.world() != nullptr && &who == &who.world()->u() &&
-                       !cata_mp::is_client_mode() ) {
+                       who.world()->multiplayer_session() != nullptr &&
+                       !cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) {
                 local_liquids( who );
             }
         }
@@ -520,7 +522,8 @@ bool query_mounted_heating( Character &who, const item &tool,
 {
     const auto choice = select_mounted_heating( who, tool, position, method );
     map &here = who.active_map();
-    return choice && ( cata_mp::client_vehicle_control( *choice ) ||
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+    return choice && ( ( wr != nullptr && cata_mp::client_vehicle_control( *wr, *choice ) ) ||
                        execute_vehicle_control( who, here, *choice ) );
 }
 

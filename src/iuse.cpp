@@ -243,10 +243,11 @@ std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const s
     }
 }
 
-void use_function::dump_info( const item &it, std::vector<iteminfo> &dump ) const
+void use_function::dump_info( const item &it, std::vector<iteminfo> &dump,
+                              const Character *who ) const
 {
     if( actor != nullptr ) {
-        actor->info( it, dump );
+        actor->info_for_character( it, dump, who );
     }
 }
 
@@ -278,7 +279,8 @@ std::optional<int> use_function::call( Character *p, item &it,
     return use_function::call( p, it, &target_map( p ), pos );
 }
 
-bool iuse_actor::query_activation_choices( item_activation_choices &choices ) const
+bool iuse_actor::query_activation_choices( ccb::sim::WorldRuntime *,
+        item_activation_choices &choices ) const
 {
     choices = {};
     return supports_owned_activation();

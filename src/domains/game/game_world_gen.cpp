@@ -168,18 +168,20 @@ tripoint_abs_omt find_starting_omt(
             break;
         }
 #endif
-        if( select_starting_city && !north_america::active() && !city::get_all().empty() ) {
+        if( select_starting_city && !north_america::active( u.world() ) && !city::get_all().empty() ) {
             if( !u.identity().starting_city.has_value() ) {
                 u.identity().starting_city = random_entry( u.world(),  city::get_all() );
                 u.identity().world_origin = u.identity().starting_city->pos_om;
             }
             auto ret = u.identity().start_outskirts ?
-                       start_loc.find_player_initial_location( u.identity().starting_city->pos_om, true ) :
-                       start_loc.find_player_initial_location( *u.identity().starting_city );
+                       start_loc.find_player_initial_location( u.world(),
+                               u.identity().starting_city->pos_om, true ) :
+                       start_loc.find_player_initial_location( u.world(), *u.identity().starting_city );
             omtstart = ret.first;
             associated_parameters = ret.second;
         } else {
             auto ret = start_loc.find_player_initial_location(
+                           u.world(),
                            u.identity().world_origin.value_or( point_abs_om() ),
                            u.identity().start_outskirts );
             omtstart = ret.first;
@@ -207,14 +209,14 @@ void prepare_starting_map_and_player(
 {
     ccb::sim::SimWorld &world = gm.sim_world();
     // Set parameter(s) if specified in chosen start_loc
-    start_loc.set_parameters( omtstart, associated_parameters );
+    start_loc.set_parameters( omb, omtstart, associated_parameters );
 
-    start_loc.prepare_map( omtstart );
+    start_loc.prepare_map( &gm.runtime(), omtstart );
 
     if( world.scen->has_map_extra() ) {
         // Map extras can add monster spawn points and similar and should be done before the main
         // map is loaded.
-        start_loc.add_map_extra( omtstart, world.scen->get_map_extra() );
+        start_loc.add_map_extra( &gm.runtime(), omtstart, world.scen->get_map_extra() );
     }
 
     tripoint_abs_sm lev = project_to<coords::sm>( omtstart );
@@ -240,7 +242,7 @@ void prepare_starting_map_and_player(
     here.invalidate_map_cache( level );
     ccb::domains::maps::build_map_cache( here, level );
     // Start the overmap with out immediate neighborhood visible, this needs to be after place_player
-    const bool atlas_start = north_america::active();
+    const bool atlas_start = north_america::active( &gm.runtime() );
     const auto reveal_start = [atlas_start, &omb]( const tripoint_abs_omt & center, int radius ) {
         omb.reveal( center, radius, []( const oter_id & ) {
             return true;
@@ -294,7 +296,7 @@ void spawn_starting_monsters( game &gm, map &here, const start_location &start_l
     const bool spawn_near = surrounded_start_options || surrounded_start_scenario;
     if( spawn_near ) {
         for( const std::pair<mongroup_id, float> &sg : surround_groups ) {
-            start_loc.surround_with_monsters( omtstart, sg.first, sg.second );
+            start_loc.surround_with_monsters( omtstart, sg.first, sg.second, &gm.runtime() );
         }
     }
 
@@ -317,7 +319,7 @@ void apply_starting_scenario_world_effects( game &gm, map &here, const start_loc
 {
     ccb::sim::SimWorld &world = gm.sim_world();
     if( world.scen->has_flag( "FIRE_START" ) ) {
-        start_loc.burn( omtstart, 3, 3 );
+        start_loc.burn( &gm.runtime(), omtstart, 3, 3 );
     }
     if( world.scen->has_flag( "HELI_CRASH" ) ) {
         start_loc.handle_heli_crash( world.u );
@@ -473,7 +475,7 @@ bool game::start_game()
         _( "Please wait as we build your world" ) );
 
     load_master();
-    if( north_america::offer_starting_city() ) {
+    if( north_america::offer_starting_city( &runtime() ) ) {
         sim_world().north_america_world = true;
     }
 #ifdef MP_ENABLED

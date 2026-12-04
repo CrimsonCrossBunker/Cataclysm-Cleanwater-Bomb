@@ -530,7 +530,21 @@ int player_morale::get_level() const
     return level;
 }
 
-void player_morale::decay( const time_duration &ticks )
+void player_morale::decay( const time_duration &ticks ) // WAVE2-CROSS-SHARD
+{
+    const Character *const guy = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
+                                 &g->runtime().player() : nullptr;
+    const auto do_decay = [ &ticks ]( morale_point & m ) {
+        m.decay( ticks );
+    };
+
+    std::for_each( points.begin(), points.end(), do_decay );
+    remove_expired();
+    update_bodytemp_penalty( guy, ticks );
+    invalidate();
+}
+
+void player_morale::decay( const Character &guy, const time_duration &ticks )
 {
     const auto do_decay = [ &ticks ]( morale_point & m ) {
         m.decay( ticks );
@@ -538,7 +552,7 @@ void player_morale::decay( const time_duration &ticks )
 
     std::for_each( points.begin(), points.end(), do_decay );
     remove_expired();
-    update_bodytemp_penalty( ticks );
+    update_bodytemp_penalty( &guy, ticks );
     invalidate();
 }
 
@@ -640,10 +654,15 @@ bool player_morale::has_mutation( const trait_id &mid )
     return ( mutation != mutations.end() && mutation->second.get_active() );
 }
 
+bool player_morale::has_flag( const Character *const guy, const json_character_flag &flag )
+{
+    return guy != nullptr && guy->has_flag( flag );
+}
+
 bool player_morale::has_flag( const json_character_flag &flag )
 {
     // WAVE2-CROSS-SHARD
-    return g->runtime().player().has_flag( flag );
+    return has_flag( g != nullptr ? &g->runtime().player() : nullptr, flag );
 }
 
 void player_morale::set_mutation( const trait_id &mid, bool active )
@@ -676,23 +695,41 @@ void player_morale::on_stat_change( const std::string &stat, int value )
     }
 }
 
-void player_morale::on_item_wear( const item &it )
+void player_morale::on_item_wear( const Character &guy, const item &it )
 {
-    set_worn( it, true );
+    set_worn( &guy, it, true );
 }
 
-void player_morale::on_item_takeoff( const item &it )
+void player_morale::on_item_wear( const item &it ) // WAVE2-CROSS-SHARD
 {
-    set_worn( it, false );
+    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, true );
 }
 
-void player_morale::on_worn_item_transform( const item &old_it, const item &new_it )
+void player_morale::on_item_takeoff( const Character &guy, const item &it )
 {
-    set_worn( old_it, false );
-    set_worn( new_it, true );
+    set_worn( &guy, it, false );
 }
 
-void player_morale::on_worn_item_washed( const item &it )
+void player_morale::on_item_takeoff( const item &it ) // WAVE2-CROSS-SHARD
+{
+    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, false );
+}
+
+void player_morale::on_worn_item_transform( const Character &guy, const item &old_it,
+        const item &new_it )
+{
+    set_worn( &guy, old_it, false );
+    set_worn( &guy, new_it, true );
+}
+
+void player_morale::on_worn_item_transform( const item &old_it, const item &new_it ) // WAVE2-CROSS-SHARD
+{
+    const Character *const guy = g != nullptr ? &g->runtime().player() : nullptr;
+    set_worn( guy, old_it, false );
+    set_worn( guy, new_it, true );
+}
+
+void player_morale::on_worn_item_washed( const Character &guy, const item &it )
 {
     const auto update_body_part = [&]( body_part_data & bp_data ) {
         bp_data.filthy -= 1;
@@ -701,8 +738,7 @@ void player_morale::on_worn_item_washed( const item &it )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
-        // WAVE2-CROSS-SHARD
-        for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
+        for( const bodypart_id &bp : guy.get_all_body_parts() ) {
             if( covered.test( bp.id() ) ) {
                 update_body_part( body_parts[bp] );
             }
@@ -712,6 +748,14 @@ void player_morale::on_worn_item_washed( const item &it )
     }
 
     update_squeamish_penalty();
+}
+
+void player_morale::on_worn_item_washed( const item &it ) // WAVE2-CROSS-SHARD
+{
+    if( g == nullptr ) {
+        return;
+    }
+    on_worn_item_washed( g->runtime().player(), it );
 }
 
 void player_morale::on_effect_int_change( const efftype_id &eid, int intensity,
@@ -728,7 +772,7 @@ void player_morale::on_effect_int_change( const efftype_id &eid, int intensity,
     }
 }
 
-void player_morale::set_worn( const item &it, bool worn )
+void player_morale::set_worn( const Character *const guy, const item &it, bool worn )
 {
     const bool filthy_gear = it.has_flag( json_flag_FILTHY );
     const bool integrated = it.has_flag( json_flag_INTEGRATED );
@@ -747,10 +791,11 @@ void player_morale::set_worn( const item &it, bool worn )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
-        // WAVE2-CROSS-SHARD
-        for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
-            if( covered.test( bp.id() ) ) {
-                update_body_part( body_parts[bp] );
+        if( guy != nullptr ) {
+            for( const bodypart_id &bp : guy->get_all_body_parts() ) {
+                if( covered.test( bp.id() ) ) {
+                    update_body_part( body_parts[bp] );
+                }
             }
         }
     } else {
@@ -761,6 +806,12 @@ void player_morale::set_worn( const item &it, bool worn )
         update_squeamish_penalty();
     }
     update_constrained_penalty();
+}
+
+void player_morale::set_worn( const item &it, bool worn )
+{
+    // WAVE2-CROSS-SHARD
+    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, worn );
 }
 
 void player_morale::set_prozac( bool new_took_prozac )
@@ -813,7 +864,8 @@ void player_morale::update_radiophile_bonus()
     set_permanent( morale_perm_radiophile, bonus );
 }
 
-void player_morale::update_bodytemp_penalty( const time_duration &ticks )
+void player_morale::update_bodytemp_penalty( const Character *const guy,
+        const time_duration &ticks )
 {
     float max_cold_penalty = 0.0f;
     float max_hot_penalty = 0.0f;
@@ -826,10 +878,16 @@ void player_morale::update_bodytemp_penalty( const time_duration &ticks )
         add( morale_cold, -2 * to_turns<int>( ticks ), -std::abs( max_cold_penalty ), 1_minutes, 30_seconds,
              true );
     }
-    if( max_hot_penalty != 0 && !has_flag( json_flag_HEAT_IMMUNE ) ) {
+    if( max_hot_penalty != 0 && !has_flag( guy, json_flag_HEAT_IMMUNE ) ) {
         add( morale_hot, -2 * to_turns<int>( ticks ), -std::abs( max_hot_penalty ), 1_minutes, 30_seconds,
              true );
     }
+}
+
+void player_morale::update_bodytemp_penalty( const time_duration &ticks )
+{
+    // WAVE2-CROSS-SHARD
+    update_bodytemp_penalty( g != nullptr ? &g->runtime().player() : nullptr, ticks );
 }
 
 void player_morale::update_constrained_penalty()

@@ -170,7 +170,8 @@ static const vitamin_id vitamin_redcells( "redcells" );
 static void eff_fun_onfire( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
-    u.deal_damage( it.get_source().resolve_creature(), it.get_bp(), damage_instance( damage_heat,
+    u.deal_damage( it.get_source().resolve_creature( u.world() ), it.get_bp(),
+                   damage_instance( damage_heat,
                    ccb::sim::random::range( u.world(),  intense, intense * 2 ) ) );
     if( u.is_limb_broken( it.get_bp() ) ) {
         // Set effect to be cleaned up during effect processing instead of endlessly burning broken limb.
@@ -295,7 +296,7 @@ static void eff_fun_fungus( Character &u, effect &it )
                     if( sporep == u.pos_bub() ) {
                         continue;
                     }
-                    fe.fungalize( sporep, &u, 0.25 );
+                    fe.fungalize( here, sporep, &u, 0.25 );
                 }
                 // We're fucked
             } else if( ccb::sim::random::chance( u.world(),  36000 + bonus * 240 ) ) {
@@ -487,8 +488,8 @@ static void eff_fun_hallu( Character &u, effect &it )
             int loudness = 20 + u.get_str() - u.get_int();
             loudness = ( loudness > 5 ? loudness : 5 );
             loudness = ( loudness < 30 ? loudness : 30 );
-            sounds::sound( u.pos_bub(), loudness, sounds::sound_t::speech, _( random_entry_ref( u.world(),
-                           npc_hallu ) ),
+            sounds::sound( u.world(), u.pos_bub(), loudness, sounds::sound_t::speech,
+                           _( random_entry_ref( u.world(), npc_hallu ) ),
                            false, "speech",
                            loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
         }
@@ -1333,7 +1334,8 @@ void eff_fun_formication( Character &char_self, effect &it )
             ccb::sim::messages::push( char_self.world(),  m_warning, _( "You start scratching your %s!" ),
                                       body_part_name_accusative( bp ) );
         } else {
-            add_msg_if_player_sees( char_self.pos_bub(), _( "%1$s starts scratching their %2$s!" ),
+            add_msg_if_player_sees( char_self.world(), char_self.pos_bub(),
+                                    _( "%1$s starts scratching their %2$s!" ),
                                     char_self.get_name(), body_part_name_accusative( bp ) );
         }
         char_self.mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
@@ -1683,12 +1685,12 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
             }
             it.mod_duration( 10_minutes );
         } else if( dur == 2_turns ) {
-            sounds::sound( pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ), false, "tool",
-                           "alarm_clock" );
+            sounds::sound( char_self.world(), pos, 16, sounds::sound_t::alarm,
+                           _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
         }
     } else if( dur == 2_turns && char_self.has_alarm_clock() ) {
-        sounds::sound( pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ), false, "tool",
-                       "alarm_clock" );
+        sounds::sound( char_self.world(), pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ),
+                       false, "tool", "alarm_clock" );
         if( char_self.world() != nullptr && &char_self == &char_self.world()->u() ) {
             ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
                     distraction_type::noise, _( "Your alarm is going off." ) );

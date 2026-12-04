@@ -360,18 +360,6 @@ void trap::trigger( map &here, const tripoint_bub_ms &pos, item &item ) const
     trigger( here, pos, nullptr, &item );
 }
 
-// WAVE2-CROSS-SHARD
-void trap::trigger( const tripoint_bub_ms &pos, Creature &creature ) const
-{
-    trigger( pos, &creature, nullptr );
-}
-
-// WAVE2-CROSS-SHARD
-void trap::trigger( const tripoint_bub_ms &pos, item &item ) const
-{
-    trigger( pos, nullptr, &item );
-}
-
 void Character::on_triggered_trap( const trap &tr, const tripoint_bub_ms &/*pos*/ )
 {
     if( ccb::sim::WorldRuntime *const wr = world(); wr != nullptr && wr->events() != nullptr ) {
@@ -405,16 +393,6 @@ void trap::trigger( map &here, const tripoint_bub_ms &pos, Creature *creature,
     if( is_real_creature ) {
         creature->on_triggered_trap( *this, pos );
     }
-}
-
-// WAVE2-CROSS-SHARD
-void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
-                    item *triggering_item ) const
-{
-    map &here = ( creature != nullptr && creature->world() != nullptr &&
-                  creature->world()->active_map_context() != nullptr ) ?
-                creature->world()->current_map() : g->runtime().current_map();
-    trigger( here, pos, creature, triggering_item );
 }
 
 bool trap::is_null() const

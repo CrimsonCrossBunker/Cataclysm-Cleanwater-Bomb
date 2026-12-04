@@ -8,7 +8,6 @@
 
 #include "coordinates.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "itype.h"
 #include "mapdata.h"
 #include "mtype.h"
@@ -69,10 +68,10 @@ static std::vector<cata_variant> oter_type_of_oter( const cata_variant &v )
     return result;
 }
 
-static std::vector<cata_variant> overmap_special_at( const cata_variant &v )
+static std::vector<cata_variant> overmap_special_at( const cata_variant &v,
+        const ccb::sim::WorldRuntime *const world )
 {
-    // WAVE2-CROSS-SHARD
-    overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return {};
     }
@@ -123,7 +122,7 @@ const std::unordered_map<std::string, event_field_transformation> event_field_tr
     },
     {
         "overmap_special_at",
-        { overmap_special_at, cata_variant_type::overmap_special_id, { cata_variant_type::tripoint } }
+        { nullptr, cata_variant_type::overmap_special_id, { cata_variant_type::tripoint }, overmap_special_at }
     },
     {
         "species_of_monster",

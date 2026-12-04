@@ -94,6 +94,10 @@ class start_location
          * in the world.
          */
         std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
+                find_player_initial_location( const ccb::sim::WorldRuntime *world,
+                        const point_abs_om &origin, bool outskirts = false ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
+        std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
                 find_player_initial_location( const point_abs_om &origin, bool outskirts = false ) const;
         /**
          * Find a suitable start location on the overmap in specific city.
@@ -102,19 +106,22 @@ class start_location
          * in the world.
          */
         std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
-                find_player_initial_location( const city &origin ) const;
+                find_player_initial_location( const ccb::sim::WorldRuntime *world,
+                        const city &origin ) const;
         /**
          * Set any parameters assigned to the chosen start location
          */
-        void set_parameters( const tripoint_abs_omt &omtstart,
+        void set_parameters( overmapbuffer &omb, const tripoint_abs_omt &omtstart,
                              const std::unordered_map<std::string, std::string> &parameters_to_set ) const;
         /**
          * Initialize the map at players start location using @ref prepare_map.
          * @param omtstart Global overmap terrain coordinates where the player is to be spawned.
          */
+        void prepare_map( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omtstart ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         void prepare_map( const tripoint_abs_omt &omtstart ) const;
         /**
-         * Place the player somewhere in the reality bubble (g->m).
+         * Place the player somewhere in the reality bubble.
          */
         void place_player( avatar &you, const tripoint_abs_omt &omtstart ) const;
         /**
@@ -124,11 +131,13 @@ class start_location
          * @param rad safe radius area to prevent player spawn next to burning wall.
          * @param count number of fire on the map.
          */
-        void burn( const tripoint_abs_omt &omtstart, size_t count, int rad ) const;
+        void burn( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omtstart, size_t count,
+                   int rad ) const;
         /**
          * Adds a map extra, see map_extras.h and map_extras.cpp. Look at the namespace MapExtras and class map_extras.
          */
-        void add_map_extra( const tripoint_abs_omt &omtstart, const map_extra_id &map_extra ) const;
+        void add_map_extra( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omtstart,
+                            const map_extra_id &map_extra ) const;
 
         void handle_heli_crash( avatar &you ) const;
 

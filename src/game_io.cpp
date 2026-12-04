@@ -557,7 +557,7 @@ void finalize_loaded_world_caches( game &gm, map &here, event_bus &ev_bus )
                 "ETERNAL_TIME_OF_DAY" ) == "day" );
 
     gm.sim_world().u.reset();
-    cata::lua_platform::on_world_ready( false, [&gm]() {
+    cata::lua_platform::on_world_ready( false, &gm.runtime(), [&gm]() {
         gm.sim_world().u.recalculate_enchantment_cache();
         gm.sim_world().u.enchantment_cache->activate_passive( gm.sim_world().u );
     } );

@@ -145,11 +145,31 @@ bool update_mapgen_function_json::setup_internal( const JsonObject &/*jo*/ )
 }
 
 ret_val<void> update_mapgen_function_json::update_map(
+    ccb::sim::WorldRuntime *const rt,
     const tripoint_abs_omt &omt_pos, const mapgen_arguments &args, const tripoint_rel_ms &offset,
     mission *miss, bool verify, bool mirror_horizontal, bool mirror_vertical, int rotation ) const
 {
-    return update_map_internal( omt_pos, args, offset, miss, verify, mirror_horizontal,
+    return update_map_internal( rt, omt_pos, args, offset, miss, verify, mirror_horizontal,
                                 mirror_vertical, rotation, false );
+}
+
+ret_val<void> update_mapgen_function_json::update_map(
+    const tripoint_abs_omt &omt_pos, const mapgen_arguments &args, const tripoint_rel_ms &offset,
+    mission *miss, bool verify, bool mirror_horizontal, bool mirror_vertical, int rotation ) const
+{
+    // WAVE2-CROSS-SHARD
+    return update_map( g != nullptr ? &g->runtime() : nullptr, omt_pos, args, offset, miss, verify,
+                       mirror_horizontal, mirror_vertical, rotation );
+}
+
+ret_val<void> update_mapgen_function_json::update_map_platform_transaction(
+    ccb::sim::WorldRuntime *const rt,
+    const tripoint_abs_omt &omt_pos, const mapgen_arguments &args,
+    const tripoint_rel_ms &offset, mission *miss, bool verify, bool mirror_horizontal,
+    bool mirror_vertical, int rotation ) const
+{
+    return update_map_internal( rt, omt_pos, args, offset, miss, verify, mirror_horizontal,
+                                mirror_vertical, rotation, true );
 }
 
 ret_val<void> update_mapgen_function_json::update_map_platform_transaction(
@@ -157,11 +177,14 @@ ret_val<void> update_mapgen_function_json::update_map_platform_transaction(
     const tripoint_rel_ms &offset, mission *miss, bool verify, bool mirror_horizontal,
     bool mirror_vertical, int rotation ) const
 {
-    return update_map_internal( omt_pos, args, offset, miss, verify, mirror_horizontal,
-                                mirror_vertical, rotation, true );
+    // WAVE2-CROSS-SHARD
+    return update_map_platform_transaction( g != nullptr ? &g->runtime() : nullptr, omt_pos, args,
+                                            offset, miss, verify, mirror_horizontal,
+                                            mirror_vertical, rotation );
 }
 
 ret_val<void> update_mapgen_function_json::update_map_internal(
+    ccb::sim::WorldRuntime *const rt,
     const tripoint_abs_omt &omt_pos, const mapgen_arguments &args,
     const tripoint_rel_ms &offset, mission *miss, bool verify, bool mirror_horizontal,
     bool mirror_vertical, int rotation, const bool platform_transaction ) const
@@ -171,8 +194,6 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
         return ret_val<void>::make_failure( _( "invalid position (not vehicle/appliance)" ) );
     }
 
-    // WAVE2-CROSS-SHARD: mapgen.h lacks WorldRuntime* on update_map_internal
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     std::unique_ptr<smallmap> p_update_smap = std::make_unique<smallmap>( rt );
     smallmap &update_smap = *p_update_smap;
 
@@ -410,8 +431,8 @@ std::unique_ptr<update_mapgen_function_json> mapgen_patch::freeze_update(
     return std::unique_ptr<update_mapgen_function_json>( prepared.release() );
 }
 
-ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *active_mission,
-                                 bool cancel_on_collision ) const
+ret_val<void> mapgen_patch::run( ccb::sim::WorldRuntime *const rt, const tripoint_abs_omt &position,
+                                 mission *const active_mission, const bool cancel_on_collision ) const
 {
     if( position.z() + min_z_offset_ < -OVERMAP_DEPTH ||
         position.z() + max_z_offset_ > OVERMAP_HEIGHT ) {
@@ -419,11 +440,10 @@ ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *acti
     }
     mapgen_patch prepared( *this );
     prepared.objects.finalize();
-    const ret_val<void> result = prepared.update_map( position, {}, tripoint_rel_ms::zero,
+    const ret_val<void> result = prepared.update_map( rt, position, {}, tripoint_rel_ms::zero,
         active_mission,
         cancel_on_collision );
-    // WAVE2-CROSS-SHARD: mapgen.h mapgen_patch::run lacks WorldRuntime*
-    if( map *const bubble = g != nullptr ? g->runtime().primary_map() : nullptr ) {
+    if( map *const bubble = rt != nullptr ? rt->primary_map() : nullptr ) {
         for( int offset = min_z_offset_; offset <= max_z_offset_; ++offset ) {
             if( offset != 0 ) {
                 bubble->invalidate_map_cache( position.z() + offset );
@@ -431,6 +451,14 @@ ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *acti
         }
     }
     return result;
+}
+
+ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *const active_mission,
+                                 const bool cancel_on_collision ) const
+{
+    // WAVE2-CROSS-SHARD
+    return run( g != nullptr ? &g->runtime() : nullptr, position, active_mission,
+                cancel_on_collision );
 }
 
 mapgen_update_func add_mapgen_update_func( const JsonObject &jo, bool &defer )
@@ -461,6 +489,7 @@ mapgen_update_func add_mapgen_update_func( const JsonObject &jo, bool &defer )
 }
 
 ret_val<void> run_mapgen_update_func(
+    ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     const mapgen_arguments &args, mission *miss, bool cancel_on_collision, bool mirror_horizontal,
     bool mirror_vertical, int rotation )
@@ -471,8 +500,19 @@ ret_val<void> run_mapgen_update_func(
         return ret_val<void>::make_failure( _( missing_update_operation ) );
     }
     return update_function->second.funcs()[0]->update_map(
-               omt_pos, args, tripoint_rel_ms::zero, miss, cancel_on_collision, mirror_horizontal,
-               mirror_vertical, rotation );
+               rt, omt_pos, args, tripoint_rel_ms::zero, miss, cancel_on_collision,
+               mirror_horizontal, mirror_vertical, rotation );
+}
+
+// WAVE2-CROSS-SHARD
+ret_val<void> run_mapgen_update_func(
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    const mapgen_arguments &args, mission *miss, bool cancel_on_collision, bool mirror_horizontal,
+    bool mirror_vertical, int rotation )
+{
+    return run_mapgen_update_func(
+               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args, miss,
+               cancel_on_collision, mirror_horizontal, mirror_vertical, rotation );
 }
 
 ret_val<void> run_mapgen_update_func( const update_mapgen_id &update_mapgen_id, mapgendata &dat,
@@ -489,7 +529,7 @@ ret_val<void> run_mapgen_update_func( const update_mapgen_id &update_mapgen_id, 
 namespace
 {
 
-bool apply_construction_marker(
+bool apply_construction_marker_in(
     ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
     const tripoint_abs_omt &omt_pos, const mapgen_arguments &args, bool mirror_horizontal,
     bool mirror_vertical, int rotation, bool apply )
@@ -543,13 +583,24 @@ bool apply_construction_marker(
 
 } // namespace
 
+bool apply_construction_marker( ccb::sim::WorldRuntime *const rt,
+                                const update_mapgen_id &update_mapgen_id,
+                                const tripoint_abs_omt &omt_pos,
+                                const mapgen_arguments &args, bool mirror_horizontal,
+                                bool mirror_vertical, int rotation, bool apply )
+{
+    return apply_construction_marker_in(
+               rt, update_mapgen_id, omt_pos, args, mirror_horizontal, mirror_vertical, rotation,
+               apply );
+}
+
+// WAVE2-CROSS-SHARD
 bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
                                 const tripoint_abs_omt &omt_pos,
                                 const mapgen_arguments &args, bool mirror_horizontal,
                                 bool mirror_vertical, int rotation, bool apply )
 {
-    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
-    return apply_construction_marker(
+    return apply_construction_marker_in(
                g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args,
                mirror_horizontal, mirror_vertical, rotation, apply );
 }
@@ -557,7 +608,7 @@ bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
 namespace
 {
 
-std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
+std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update_in(
     ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
     const mapgen_arguments &mapgen_args, ter_id const &base_ter )
 {
@@ -617,10 +668,17 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
 } // namespace
 
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
+    ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
+    const mapgen_arguments &mapgen_args, ter_id const &base_ter )
+{
+    return get_changed_ids_from_update_in( rt, update_mapgen_id, mapgen_args, base_ter );
+}
+
+std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
     const update_mapgen_id &update_mapgen_id,
     const mapgen_arguments &mapgen_args, ter_id const &base_ter )
 {
     // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
-    return get_changed_ids_from_update(
+    return get_changed_ids_from_update_in(
                g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, mapgen_args, base_ter );
 }

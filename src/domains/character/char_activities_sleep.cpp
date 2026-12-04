@@ -338,10 +338,12 @@ void Character::assign_activity( const player_activity &act )
     }
 
 #ifdef MP_ENABLED
-    if( cata_mp::is_client_mode() &&
-        world() != nullptr && world()->primary_avatar() == this && mind_.activity ) {
-        cata_mp::set_client_turn_activity( mind_.activity.id().str() );
-        cata_mp::client_send_activity_start( mind_.activity.id().str() );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() == this && mind_.activity ) {
+        cata_mp::set_client_turn_activity( *wr->multiplayer_session(), mind_.activity.id().str() );
+        cata_mp::client_send_activity_start( *wr->multiplayer_session(), mind_.activity.id().str() );
     }
 #endif
 

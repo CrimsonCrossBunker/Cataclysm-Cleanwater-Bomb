@@ -95,7 +95,7 @@ runtime_state load_source( const mod_source &source,
     result.selected_mod_ids = selected_mod_ids;
     result.lua = std::make_unique<sol::state>();
     result.platform = make_runtime( resolved.id, session_state().generation_counter + 1,
-                                    *result.lua, resolved.root );
+                                    *result.lua, resolved.root, nullptr );
     initialize_state( *result.lua, resolved.root, result.platform, result.selected_mod_ids,
                       result.type, true );
     // Pause GC while executing the Mod entry script: avoids GC churn during

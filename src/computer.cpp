@@ -13,7 +13,7 @@
 #include "debug.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "json.h"
 #include "map.h"
 #include "output.h"
@@ -283,7 +283,7 @@ void computer::deserialize( const JsonValue &jv )
             jo.read( "loc", temp );
             const map &here = ( jo.world() != nullptr && jo.world()->active_map_context() != nullptr ) ?
                               jo.world()->current_map() :
-                              // STEP3-LEGACY-WRAPPER
+                              // STEP3-LEGACY-WRAPPER (LF-ONLY)
                               g->runtime().current_map();
             loc = here.get_abs( temp );
         }

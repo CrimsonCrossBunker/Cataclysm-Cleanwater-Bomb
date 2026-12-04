@@ -1450,7 +1450,7 @@ double spell_exp_for_level_eval( const_dialogue const & d, char /* scope */,
     std::string const &sid_str = params[0].str( d );
     spell_id spell( sid_str );
     if( spell.is_valid() ) {
-        return spell->exp_for_level( params[1].dbl( d ) );
+        return spell->exp_for_level( params[1].dbl( d ), d.world() );
     }
 
     throw math::runtime_error( R"(Unknown spell id "%s" for spell_exp_for_level)", sid_str );

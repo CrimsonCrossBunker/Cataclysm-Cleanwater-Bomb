@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "debug.h"
 #include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -192,8 +193,23 @@ static void populate_item_nutrition_condition_resources(
     result["resources"] = std::move( resources );
 }
 
+static std::string item_faction_owner_name(
+    const item &entry, const faction_id &fac_id,
+    const ccb::sim::WorldRuntime *const world )
+{
+    faction_manager *const factions = world != nullptr ? world->factions() : nullptr;
+    const faction *const fac = factions != nullptr ? factions->get( fac_id ) : nullptr;
+    if( fac == nullptr ) {
+        debugmsg( "item::get_owner_name() item %s has no valid nor null faction id",
+                  entry.tname() );
+        return "no owner";
+    }
+    return fac->get_name();
+}
+
 static void populate_item_relations_and_owners(
-    sol::state_view lua, const item &entry, const int relation_limit, sol::table &result )
+    sol::state_view lua, const item &entry, const int relation_limit,
+    const ccb::sim::WorldRuntime *world, sol::table &result )
 {
     std::vector<std::string> materials;
     materials.reserve( entry.made_of().size() );
@@ -249,7 +265,7 @@ static void populate_item_relations_and_owners(
         owner_value["id"] =
             script_game_id( "faction", owner.str() );
         owner_value["name"] =
-            bounded_item_text( ccb::domains::items::get_owner_name( entry ) );
+            bounded_item_text( item_faction_owner_name( entry, owner, world ) );
         result["owner"] = std::move( owner_value );
     }
     const faction_id old_owner = entry.get_old_owner();
@@ -258,14 +274,14 @@ static void populate_item_relations_and_owners(
         owner_value["id"] =
             script_game_id( "faction", old_owner.str() );
         owner_value["name"] =
-            bounded_item_text( ccb::domains::items::get_old_owner_name( entry ) );
+            bounded_item_text( item_faction_owner_name( entry, old_owner, world ) );
         result["old_owner"] = std::move( owner_value );
     }
 }
 
 sol::table snapshot_item(
     sol::state_view lua, const item &entry,
-    const int relation_limit )
+    const int relation_limit, const ccb::sim::WorldRuntime *world )
 {
     sol::table result = lua.create_table();
     result["uid"] = entry.uid().get_value();
@@ -324,7 +340,7 @@ sol::table snapshot_item(
         entry.get_contents().size();
     result["relation_limit"] = relation_limit;
 
-    populate_item_relations_and_owners( lua, entry, relation_limit, result );
+    populate_item_relations_and_owners( lua, entry, relation_limit, world, result );
     return result;
 }
 
@@ -348,7 +364,8 @@ sol::table item_snapshot_result(
                state, sol::make_object(
                    state, snapshot_item(
                        state, *resolved.value,
-                       relation_limit ) ) );
+                       relation_limit,
+                       runtime_generation.world_runtime() ) ) );
 }
 
 void require_id_kind(

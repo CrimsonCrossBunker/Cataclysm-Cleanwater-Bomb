@@ -196,23 +196,22 @@ oter_id overmap::get_or_migrate_oter( const std::string &oterid )
 void overmap::open( overmap_special_batch &enabled_specials )
 {
     if( overmap_compression_enabled( *this ) ) {
-        assure_dir_exist( PATH_INFO::current_dimension_save_path() / zzip_overmap_directory );
+        assure_dir_exist( PATH_INFO::current_dimension_save_path( world() ) /
+                          zzip_overmap_directory );
         const std::string terfilename = overmapbuffer::terrain_filename( loc );
         const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
-        const cata_path zzip_path = PATH_INFO::current_dimension_save_path() / zzip_overmap_directory /
-                                    terfilename_path
-                                    +
-                                    zzip_suffix;
+        const cata_path zzip_path = PATH_INFO::current_dimension_save_path( world() ) /
+                                    zzip_overmap_directory / terfilename_path + zzip_suffix;
         if( file_exist( zzip_path ) ) {
             std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                                ( PATH_INFO::world_base_save_path() / "overmaps.dict" ).get_unrelative_path()
+                                                ( PATH_INFO::world_base_save_path( world() ) / "overmaps.dict" ).get_unrelative_path()
                                               );
 
             if( z && read_from_zzip_optional( *z, terfilename_path, [this]( std::string_view sv ) {
             std::istringstream is{ std::string( sv ) };
             unserialize( is );
             } ) ) {
-                const cata_path plrfilename = overmapbuffer::player_filename( loc );
+                const cata_path plrfilename = overmapbuffer::player_filename( world(), loc );
                 read_from_file_optional( plrfilename, [this, &plrfilename]( std::istream & is ) {
                     unserialize_view( plrfilename, is );
                 } );
@@ -220,14 +219,14 @@ void overmap::open( overmap_special_batch &enabled_specials )
             }
         }
     } else {
-        const cata_path terfilename = PATH_INFO::current_dimension_save_path() /
+        const cata_path terfilename = PATH_INFO::current_dimension_save_path( world() ) /
                                       overmapbuffer::terrain_filename(
                                           loc );
 
         if( read_from_file_optional( terfilename, [this, &terfilename]( std::istream & is ) {
         unserialize( terfilename, is );
         } ) ) {
-            const cata_path plrfilename = overmapbuffer::player_filename( loc );
+            const cata_path plrfilename = overmapbuffer::player_filename( world(), loc );
             read_from_file_optional( plrfilename, [this, &plrfilename]( std::istream & is ) {
                 unserialize_view( plrfilename, is );
             } );
@@ -248,18 +247,19 @@ void overmap::open( overmap_special_batch &enabled_specials )
 // Note: this may throw io errors from std::ofstream
 void overmap::save() const
 {
-    write_to_file( overmapbuffer::player_filename( loc ), [&]( std::ostream & stream ) {
+    write_to_file( overmapbuffer::player_filename( world(), loc ), [&]( std::ostream & stream ) {
         serialize_view( stream );
     } );
 
     if( overmap_compression_enabled( *this ) ) {
         const std::string terfilename = overmapbuffer::terrain_filename( loc );
         const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
-        const cata_path overmaps_folder = PATH_INFO::current_dimension_save_path() / zzip_overmap_directory;
+        const cata_path overmaps_folder = PATH_INFO::current_dimension_save_path( world() ) /
+                                          zzip_overmap_directory;
         assure_dir_exist( overmaps_folder );
         const cata_path zzip_path = overmaps_folder / terfilename_path + zzip_suffix;
         std::optional<zzip> z = zzip::load( zzip_path.get_unrelative_path(),
-                                            ( PATH_INFO::world_base_save_path() / "overmaps.dict" ).get_unrelative_path()
+                                            ( PATH_INFO::world_base_save_path( world() ) / "overmaps.dict" ).get_unrelative_path()
                                           );
         if( !z ) {
             throw std::runtime_error(
@@ -283,7 +283,7 @@ void overmap::save() const
             rename_file( tmp_path, zzip_path );
         }
     } else {
-        write_to_file( PATH_INFO::current_dimension_save_path() /
+        write_to_file( PATH_INFO::current_dimension_save_path( world() ) /
                        overmapbuffer::terrain_filename(
                            loc ), [&](
         std::ostream & stream ) {

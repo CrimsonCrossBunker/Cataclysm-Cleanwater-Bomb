@@ -501,24 +501,29 @@ void player_settings::clear_character_rules()
     invalidate();
 }
 
-bool player_settings::save_character()
+bool player_settings::save_character( const ccb::sim::WorldRuntime *const world )
 {
-    return save( true );
+    return save( world, true );
+}
+
+bool player_settings::save_character() // WAVE2-CROSS-SHARD
+{
+    return save_character( g != nullptr ? &g->runtime() : nullptr );
 }
 
 bool player_settings::save_global()
 {
-    return save( false );
+    return save( nullptr, false );
 }
 
-bool player_settings::save( const bool bCharacter )
+bool player_settings::save( const ccb::sim::WorldRuntime *const world, const bool bCharacter )
 {
     cata_path savefile = PATH_INFO::autopickup();
 
     if( bCharacter ) {
-        savefile = PATH_INFO::player_base_save_path() + ".apu.json";
+        savefile = PATH_INFO::player_base_save_path( world ) + ".apu.json";
 
-        const cata_path player_save = PATH_INFO::player_base_save_path() + ".sav";
+        const cata_path player_save = PATH_INFO::player_base_save_path( world ) + ".sav";
         const cata_path player_save_zzip = player_save + zzip_suffix;
         //Character not saved yet.
         if( !file_exist( player_save ) && !file_exist( player_save_zzip ) ) {
@@ -532,21 +537,26 @@ bool player_settings::save( const bool bCharacter )
     }, _( "auto pickup configuration" ) );
 }
 
-void player_settings::load_character()
+void player_settings::load_character( const ccb::sim::WorldRuntime *const world )
 {
-    load( true );
+    load( world, true );
+}
+
+void player_settings::load_character() // WAVE2-CROSS-SHARD
+{
+    load_character( g != nullptr ? &g->runtime() : nullptr );
 }
 
 void player_settings::load_global()
 {
-    load( false );
+    load( nullptr, false );
 }
 
-void player_settings::load( const bool bCharacter )
+void player_settings::load( const ccb::sim::WorldRuntime *const world, const bool bCharacter )
 {
     cata_path sFile = PATH_INFO::autopickup();
     if( bCharacter ) {
-        sFile = PATH_INFO::player_base_save_path() + ".apu.json";
+        sFile = PATH_INFO::player_base_save_path( world ) + ".apu.json";
     }
 
     read_from_file_optional_json( sFile, [&]( const JsonValue & jv ) {

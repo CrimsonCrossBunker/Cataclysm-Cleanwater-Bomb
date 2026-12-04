@@ -74,7 +74,7 @@ static bool sting_shoot( monster *z, Creature *target, damage_instance &dam, flo
     proj.proj_effects.insert( ammo_effect_NO_OVERSHOOT );
 
     dealt_projectile_attack atk;
-    projectile_attack( atk, proj, z->pos_bub(), target->pos_bub(),
+    projectile_attack( atk, proj, &target_map( z ), z->pos_bub(), target->pos_bub(),
                        dispersion_sources{ 500 }, z );
     if( atk.dealt_dam.total_damage() > 0 ) {
         target->add_msg_if_player( m_bad, _( "The %s shoots a dart into you!" ), z->name() );

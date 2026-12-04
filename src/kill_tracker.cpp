@@ -14,6 +14,7 @@
 #include "creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "event.h"
+#include "event_bus.h"
 #include "game.h"
 #include "mtype.h"
 #include "mp_actor_binding.h"
@@ -146,15 +147,19 @@ static constexpr int npc_kill_xp = 10;
 
 void kill_tracker::notify( const cata::event &event )
 {
-    if( cata_mp::is_client_mode() ||
-        ( event.type() != event_type::character_kills_monster &&
-          event.type() != event_type::character_kills_character ) ) {
+    if( event.type() != event_type::character_kills_monster &&
+        event.type() != event_type::character_kills_character ) {
         return;
     }
     const character_id id = event.get<character_id>( "killer" );
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
-    if( wr == nullptr || !id.is_valid() ) {
+    ccb::sim::WorldRuntime *const wr =
+        subscribed_bus() != nullptr ? subscribed_bus()->world() :
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/kill_tracker_test.cpp calls notify() on unsubscribed kill_tracker
+        ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr ||
+        ( wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||
+        !id.is_valid() ) {
         return;
     }
     Character *killer = nullptr;

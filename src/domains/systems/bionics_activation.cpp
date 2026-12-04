@@ -178,7 +178,7 @@ std::optional<bool> handle_bionic_preactivation( Character &ch, const character_
         bionic &initial_bio, bool eff_only, bool *close_bionics_ui, const bionic_activation_choices *choices )
 {
     if( !eff_only && ch.world() != nullptr && &ch == ch.world()->primary_avatar() ) {
-        if( const auto client = cata_mp::client_activate_bionic( initial_bio, choices ) ) {
+        if( const auto client = cata_mp::client_activate_bionic( *ch.world(), initial_bio, choices ) ) {
             if( *client && close_bionics_ui ) {
                 *close_bionics_ui = true;
             }
@@ -513,14 +513,18 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
         }
     } else if( bio.id == bio_flashbang ) {
         ctx.add_msg_activate( bio );
-        explosion_handler::flashbang( ch.pos_bub(), &ch );
+        if( ccb::sim::WorldRuntime *const rt = ch.world() != nullptr ? ch.world() : here.world() ) {
+            explosion_handler::flashbang( *rt, ch.pos_bub(), &ch );
+        }
         if( !ctx.lifetime ) {
             return false;
         }
         ch.mod_moves( -100 );
     } else if( bio.id == bio_shockwave ) {
         ctx.add_msg_activate( bio );
-        explosion_handler::shockwave( ch.pos_bub(), 3, 4, 2, 8, &ch );
+        if( ccb::sim::WorldRuntime *const rt = ch.world() != nullptr ? ch.world() : here.world() ) {
+            explosion_handler::shockwave( *rt, ch.pos_bub(), 3, 4, 2, 8, &ch );
+        }
         if( !ctx.lifetime ) {
             return false;
         }

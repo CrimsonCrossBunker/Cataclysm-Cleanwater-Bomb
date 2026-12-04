@@ -120,11 +120,12 @@ static const std::string flag_BLACKPOWDER_FOULING_DAMAGE( "BLACKPOWDER_FOULING_D
 namespace
 {
 
-bool process_active_countdown( item &item_self, Character *carrier, const tripoint_bub_ms &pos )
+bool process_active_countdown( item &item_self, map &here, Character *carrier,
+                              const tripoint_bub_ms &pos )
 {
     item_self.active = false;
     if( item_self.type->countdown_action ) {
-        item_self.type->countdown_action.call( carrier, item_self, pos );
+        item_self.type->countdown_action.call( carrier, item_self, &here, pos );
     }
     item_self.countdown_point = calendar::turn_max;
     if( item_self.type->transform_into ) {
@@ -261,7 +262,7 @@ bool ccb::domains::items::process_internal( item &item_self, map &here, Characte
     }
     if( calendar::now( carrier != nullptr &&
                        carrier->world() != nullptr ? carrier->world() : here.world() ) >= item_self.countdown_point &&
-        process_active_countdown( item_self, carrier, pos ) ) {
+        process_active_countdown( item_self, here, carrier, pos ) ) {
         return true;
     }
     for( const emit_id &e : item_self.type->emits ) {
@@ -273,7 +274,7 @@ bool ccb::domains::items::process_internal( item &item_self, map &here, Characte
         }
     }
     if( item_self.is_tool() ) {
-        return ccb::domains::items::process_tool( item_self, carrier, pos );
+        return ccb::domains::items::process_tool( item_self, here, carrier, pos );
     }
     if( ccb::domains::items::has_temperature( item_self ) &&
         ccb::domains::items::process_temperature_rot( item_self, insulation, pos, here, carrier,

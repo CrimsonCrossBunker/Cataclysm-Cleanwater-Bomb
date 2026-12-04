@@ -259,7 +259,7 @@ std::optional<bool> try_apply_session_message( ccb::sim::WorldRuntime &rt, const
         // finalized, so adopt the host seed now. The connect-time path stashes
         // the same welcome earlier via mp_store_pending_welcome() so start_game
         // can act on it before worldgen.
-        parse_welcome_fields( &rt, msg, /*apply_seed_now=*/true );
+        parse_welcome_fields( session, &rt, msg, /*apply_seed_now=*/true );
         return true;
     }
 

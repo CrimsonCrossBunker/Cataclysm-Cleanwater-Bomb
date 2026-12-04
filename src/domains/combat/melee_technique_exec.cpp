@@ -497,8 +497,8 @@ static void apply_technique_ammo_and_side_switch( Character &attacker, map &here
         // if the weapon needs ammo we now expend it
         ccb::domains::items::consume_one_shot( *( cur_weapon.get_item() ), here, pos, &attacker );
         // thing going off should be as loud as the ammo
-        sounds::sound( pos, current_ammo->ammo->loudness, sounds::sound_t::combat, _( "Crack!" ),
-                       true );
+        sounds::sound( here.world(), pos, current_ammo->ammo->loudness, sounds::sound_t::combat,
+                       _( "Crack!" ), true );
         const itype_id casing = *current_ammo->ammo->casing;
         if( cur_weapon.get_item()->has_flag( flag_RELOAD_EJECT ) ) {
             ccb::domains::items::force_insert_item( *( cur_weapon.get_item() ),

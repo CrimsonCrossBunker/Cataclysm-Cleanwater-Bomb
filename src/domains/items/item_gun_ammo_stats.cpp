@@ -495,8 +495,10 @@ int ccb::domains::items::min_cycle_recoil( const item &item_self )
 
 int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo, bool with_scaling )
 {
-    return ccb::domains::items::gun_dispersion( item_self,
-            g != nullptr ? &g->runtime() : nullptr, with_ammo, with_scaling ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::gun_dispersion( item_self, world, with_ammo, with_scaling );
 }
 
 int ccb::domains::items::gun_dispersion( const item &item_self,

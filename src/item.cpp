@@ -512,8 +512,15 @@ item &item::activate()
     return *this;
 }
 
-bool ccb::domains::items::activate_thrown( item &item_self,  const tripoint_bub_ms &pos )
+bool ccb::domains::items::activate_thrown( map &here, item &item_self,
+        const tripoint_bub_ms &pos )
 {
+    return item_self.type->invoke( nullptr, item_self, &here, pos ).value_or( 0 );
+}
+
+bool ccb::domains::items::activate_thrown( item &item_self, const tripoint_bub_ms &pos )
+{
+    // WAVE2-CROSS-SHARD
     return item_self.type->invoke( nullptr, item_self, pos ).value_or( 0 );
 }
 

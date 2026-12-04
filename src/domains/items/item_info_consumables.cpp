@@ -9,7 +9,6 @@
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -94,13 +93,6 @@ static std::string get_freshness_description( const item &food_item, Character &
                                  "It has <info>%s</info>, so if you plan to use it, it's now or never." ),
                               to_string_approx( time_left ) );
     }
-}
-
-void ccb::domains::items::med_info( const item &item_self,  const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
-                     int batch, bool debug )
-{
-    ccb::domains::items::med_info( item_self, med_item, info, parts, batch, debug,
-                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::med_info( const item &item_self,  const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
@@ -248,13 +240,6 @@ void append_food_safety_info( Character &player_character, const item *food_item
 } // namespace
 
 void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
-                      const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::food_info( item_self, food_item, info, parts, batch, debug,
-                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
                       const iteminfo_query *parts, int batch, bool debug,
                       const ccb::sim::WorldRuntime *world )
 {
@@ -370,13 +355,6 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
     ccb::domains::items::rot_info( item_self, food_item, info, parts, batch, debug, world );
 }
 
-void ccb::domains::items::rot_info( const item &item_self,  const item *const food_item, std::vector<iteminfo> &info,
-                     const iteminfo_query *const parts, const int batch, const bool debug )
-{
-    ccb::domains::items::rot_info( item_self, food_item, info, parts, batch, debug,
-                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
 void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *const food_item, std::vector<iteminfo> &info,
                      const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/,
                      const ccb::sim::WorldRuntime *world )
@@ -432,13 +410,6 @@ void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *con
             }
         }
     }
-}
-
-void ccb::domains::items::magazine_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                          bool debug )
-{
-    ccb::domains::items::magazine_info( item_self, info, parts, batch, debug,
-                                        g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::magazine_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,

@@ -165,7 +165,7 @@ target_handler::trajectory target_handler::mode_select_only( Character &you, int
 
 target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_actor &activity )
 {
-    item *const relevant = &*activity.get_weapon();
+    item *const relevant = &*activity.get_weapon( you );
     gun_mode gun = ccb::domains::items::gun_current_mode( *relevant );
     if( !gun || ( activity.sweeping && !gun.full_auto() ) ) {
         activity.aborted = true;

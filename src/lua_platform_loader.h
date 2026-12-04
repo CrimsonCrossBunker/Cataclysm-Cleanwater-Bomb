@@ -208,6 +208,8 @@ void on_restored_avatar_event( const cata::event &event );
 void before_save();
 
 /** Persist Platform character/world state and named tasks. */
+bool save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error );
+// WAVE2-CROSS-SHARD
 bool save_persistent_state( std::string &error );
 
 /** Report the final save outcome to lifecycle subscribers. */

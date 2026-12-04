@@ -315,7 +315,7 @@ static void play_beam_vfx( const map &here, const tripoint_bub_ms &source, const
     e.radius = 1; // 1-tile-wide beam spine
     e.range = std::max( 1, rl_dist( source, impact ) );
     e.light = recipe;
-    explosion_handler::play_vfx( e );
+    explosion_handler::play_vfx( e, here );
 }
 
 // A faint tracer streak along a normal bullet's flight path.
@@ -332,7 +332,7 @@ static void play_tracer_vfx( const map &here, const tripoint_bub_ms &source, con
     e.radius = 1;
     e.range = std::max( 1, rl_dist( source, impact ) );
     e.light = explosion_lights::bullet_tracer;
-    explosion_handler::play_vfx( e );
+    explosion_handler::play_vfx( e, here );
 }
 
 // A small spark of light at the projectile's impact tile (any tile: hit, wall,
@@ -348,7 +348,7 @@ static void play_impact_spark_vfx( const map &here, const tripoint_bub_ms &impac
     e.origin = impact;
     e.target = impact;
     e.light = explosion_lights::impact_spark;
-    explosion_handler::play_vfx( e );
+    explosion_handler::play_vfx( e, here );
 }
 
 void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_arg,
@@ -360,7 +360,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
         ( origin != nullptr && origin->world() != nullptr &&
           origin->world()->active_map_context() != nullptr ) ?
         &origin->world()->current_map() :
-        // WAVE2-CROSS-SHARD
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{coverage,projectile,projectile_boundary}_test.cpp
         ( g != nullptr ? &g->runtime().current_map() : nullptr );
     projectile_attack( attack, proj_arg, here, source, target_arg, dispersion,
                        origin, in_veh, wp_attack );
@@ -920,7 +920,7 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
         render_projectile_flight_and_vfx( ctx, here, source, tp, t_copy, traj_len, stop_idx, proj, wp_attack );
     }
     drop_or_embed_projectile( here, attack, proj, wp_attack.is_thrown );
-    apply_ammo_effects( ctx.null_source ? nullptr : origin, tp, proj.proj_effects,
+    apply_ammo_effects( here->world(), ctx.null_source ? nullptr : origin, tp, proj.proj_effects,
                         attack.dealt_dam.total_damage() );
     const explosion_data &expl = proj.get_custom_explosion();
     if( expl.power > 0.0f ) {

@@ -101,14 +101,7 @@ bool sort_skip_item( Character &you, const item *it,
 unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &src,
                                         bool use_zone_type, const zone_query_context *query = nullptr );
 
-// return items at the given location from vehicle cargo and ground
-// TODO: build into map class
-zone_items populate_items( const tripoint_bub_ms &src_bub );
-// return all cargo parts on the same tile as the given position
-std::vector<vpart_reference> cargo_parts_at( const tripoint_bub_ms &pos );
-// return a vpart_reference for the cargo part at `pos` with the given part index,
-// or std::nullopt if the vehicle is no longer there.
-std::optional<vpart_reference> cargo_part_from_index( const tripoint_bub_ms &pos, int part_index );
+zone_items populate_items( const tripoint_bub_ms &src_bub ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 
 // if one zone is ignored, all will be
 bool ignore_contents( Character &you, const tripoint_abs_ms &src,
@@ -128,8 +121,6 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                         const std::vector<item_location> &other_activity_items,
                         const zone_sorting::zone_items &items, bool *pickup_failure,
                         bool *spillable_skipped = nullptr, const zone_query_context *query = nullptr );
-bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
-                        const item &sample, const faction_id &fac, const zone_query_context *query = nullptr );
 
 // why the carry gate turned an item down. the pickup path reports a knock-down
 // refusal to the player and stays quiet about the others
@@ -148,10 +139,6 @@ enum class carry_gate_result : int {
 // always allowed, so heavy things can still be sorted one at a time
 carry_gate_result carry_gate_check( Character &you, const item &it, bool have_staged_items );
 bool can_unload( item *it );
-void add_item( const std::optional<vpart_reference> &vp, const tripoint_bub_ms &src_bub,
-               const item &it );
-void remove_item( const std::optional<vpart_reference> &vp, const tripoint_bub_ms &src_bub,
-                  item *it );
 std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                  zone_sorting::unload_sort_options zone_unload_options,
                                  const std::optional<vpart_reference> &vpr_src,
@@ -209,7 +196,6 @@ namespace multi_activity_actor
 
 //TODO: move to JSON flag?
 bool can_do_in_dark( const activity_id &act_id );
-bool activity_must_be_in_zone( activity_id act_id, const tripoint_bub_ms &src_loc );
 // whether the given activity reason needs to check activity requirements
 bool activity_reason_continue( do_activity_reason reason );
 // the activity reason has no activity requirements
@@ -239,7 +225,6 @@ std::unordered_set < tripoint_abs_ms > generic_locations( Character &you, const 
 void prune_same_tile_locations( Character &you, std::unordered_set < tripoint_abs_ms > &src_set );
 void prune_dark_locations( Character &you, std::unordered_set < tripoint_abs_ms > &src_set,
                            const activity_id &act_id );
-void prune_dangerous_field_locations( std::unordered_set < tripoint_abs_ms > &src_set );
 std::unordered_set < tripoint_abs_ms > no_same_tile_locations( Character &you,
         const activity_id &act_id, const zone_query_context *query = nullptr );
 
@@ -250,8 +235,6 @@ std::optional < bool > route( Character &you, player_activity &act, const tripoi
 void activity_failure_message( Character &you, activity_id new_activity,
                                const requirement_failure_reasons &fail_reason, bool no_locations );
 
-zone_type_id get_zone_for_act( const tripoint_bub_ms &src_loc, const zone_manager &mgr,
-                               const activity_id &act_id, const faction_id &fac_id, const zone_query_context *query = nullptr );
 void add_basecamp_storage_to_loot_zone_list(
     zone_manager &mgr, const tripoint_bub_ms &src_loc, Character &you,
     std::vector < tripoint_bub_ms > &loot_zone_spots, std::vector < tripoint_bub_ms > &combined_spots );

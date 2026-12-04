@@ -138,12 +138,13 @@ static sol::table upgrade_work_value( sol::state_view lua,
 }
 
 static sol::table recipe_escrow_value( sol::state_view lua,
-                                       const std::vector<basecamp_platform_recipe_escrow_item> &escrow )
+                                       const std::vector<basecamp_platform_recipe_escrow_item> &escrow,
+                                       const ccb::sim::WorldRuntime *world )
 {
     sol::table items = lua.create_table();
     int index = 0;
     for( const basecamp_platform_recipe_escrow_item &entry : escrow ) {
-        sol::table value = recipe_escrow_item_snapshot( lua, entry );
+        sol::table value = recipe_escrow_item_snapshot( lua, entry, world );
         value["source_holder"] = recipe_holder_value( lua, entry.source_holder );
         items[++index] = std::move( value );
     }
@@ -211,7 +212,8 @@ sol::table snapshot_platform_task(
         value["upgrade_work"] = sol::nil;
     }
     if( !task.recipe_escrow.empty() ) {
-        value["recipe_escrow"] = recipe_escrow_value( lua, task.recipe_escrow );
+        value["recipe_escrow"] = recipe_escrow_value( lua, task.recipe_escrow,
+                                                      runtime.world_runtime() );
     } else {
         value["recipe_escrow"] = sol::nil;
     }

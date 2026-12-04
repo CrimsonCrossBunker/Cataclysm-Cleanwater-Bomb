@@ -292,7 +292,9 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
             map_self.world()->events()->publish_mutation_log( step_log );
         }
 #ifdef MP_ENABLED
-        cata_mp::host_broadcast_vehicle_step( step_log );
+        if( map_self.world() != nullptr ) {
+            cata_mp::host_broadcast_vehicle_step( *map_self.world(), step_log );
+        }
 #endif
     }
     if( !advanced ) {
@@ -477,7 +479,9 @@ bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoin
         collisions.clear();
         ccb::domains::vehicles::collision::collision( veh, map_self, collisions, dp1, false );
 #ifdef MP_ENABLED
-        if( cata_mp::is_hosting() && !collisions.empty() ) {
+        const cata_mp::world_session *mp_session =
+            map_self.world() != nullptr ? map_self.world()->multiplayer_session() : nullptr;
+        if( mp_session != nullptr && cata_mp::is_hosting( *mp_session ) && !collisions.empty() ) {
             for( const veh_collision &c : collisions ) {
                 cata_mp::mp_log( "[veh-coll] veh=" + veh.name +
                                  " type=" + std::to_string( static_cast<int>( c.type ) ) +

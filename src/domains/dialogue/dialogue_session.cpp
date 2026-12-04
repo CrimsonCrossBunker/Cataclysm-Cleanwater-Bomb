@@ -256,13 +256,15 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
     if( !talk_with ) {
         return avatar_talk_to_result::not_started;
     }
-    if( cata_mp::is_client_mode() &&
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
         ( talk_with->get_const_npc() != nullptr || talk_with->get_const_monster() != nullptr ) ) {
         if( !debug_topic.empty() || force_debug_topic ) {
             return avatar_talk_to_result::not_started;
         }
         if( const std::optional < bool > handled = cata_mp::client_start_dialogue(
-                *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
+                *wr, *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }
     }

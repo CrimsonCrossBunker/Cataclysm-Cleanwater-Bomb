@@ -259,7 +259,7 @@ void Character::notify_spotted_trap( const tripoint_bub_ms &trap_pos, const trap
     }
 }
 
-void ccb::domains::maps::creature_on_trap( const map &map_self,  Creature &c, const bool may_avoid )
+void ccb::domains::maps::creature_on_trap( map &map_self, Creature &c, const bool may_avoid )
 {
     // gliding or boarded in a vehicle means the player is above the trap
     // like a flying monster and can never trigger the trap.
@@ -293,7 +293,7 @@ void ccb::domains::maps::creature_on_trap( const map &map_self,  Creature &c, co
 
 
 
-static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &trap_pos,
+static void maybe_trigger_trap_impl( map &here, const tripoint_bub_ms &trap_pos,
                                      const tripoint_bub_ms &trigger_pos, Creature &c,
                                      const bool may_avoid )
 {
@@ -326,16 +326,16 @@ static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &tra
         c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
                                  tr.name() );
     }
-    tr.trigger( trigger_pos, c );
+    tr.trigger( here, trigger_pos, c );
 }
 
-void ccb::domains::maps::maybe_trigger_prox_trap( const map &map_self,  const tripoint_bub_ms &pos, Creature &c,
+void ccb::domains::maps::maybe_trigger_prox_trap( map &map_self, const tripoint_bub_ms &pos, Creature &c,
                                    const bool may_avoid )
 {
     maybe_trigger_trap_impl( map_self, pos, pos, c, may_avoid );
 }
 
-void ccb::domains::maps::maybe_trigger_trap( const map &map_self,  const tripoint_bub_ms &pos, Creature &c, const bool may_avoid )
+void ccb::domains::maps::maybe_trigger_trap( map &map_self, const tripoint_bub_ms &pos, Creature &c, const bool may_avoid )
 {
     maybe_trigger_trap_impl( map_self, pos, c.pos_bub(), c, may_avoid );
 }

@@ -583,7 +583,9 @@ const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
 {
     const int workers = options_manager::get_option<int>(
                             world() != nullptr ? world()->options() : nullptr, "AI_REACHABILITY_WORKERS" );
-    if( workers == 0 || cata_mp::is_session_active() || is_pool_worker_thread() ) {
+    const bool session_active = world() != nullptr && world()->multiplayer_session() != nullptr &&
+                                cata_mp::is_session_active( *world()->multiplayer_session() );
+    if( workers == 0 || session_active || is_pool_worker_thread() ) {
         return nullptr;
     }
     if( reachability_state_ && reachability_state_->preparation ) {

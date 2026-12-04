@@ -26,7 +26,7 @@
 #include "event_bus.h"
 #include "faction.h"
 #include "faction_camp.h"
-#include "game.h"
+#include "game.h" // WAVE2-CROSS-SHARD
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "game_constants.h"
@@ -84,14 +84,6 @@ void reserve_platform_camp_id( const std::uint64_t id )
 
 
 } // namespace
-
-/** @relates string_id */
-// STEP3-LEGACY-WRAPPER
-template<>
-const faction &string_id<faction>::obj() const
-{
-    return *g->sim_world().faction_manager_ptr->get( *this );
-}
 
 faction *basecamp::fac() const
 {
@@ -185,26 +177,21 @@ basecamp_map &basecamp_map::operator=( const basecamp_map & )
     return *this;
 }
 
-basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_ ):
+basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_,
+                    ccb::sim::WorldRuntime *const world_arg ):
     name( name_ ), omt_pos( omt_pos_ ), platform_id_( allocate_platform_camp_id() )
 {
-    // WAVE2-CROSS-SHARD: callers bind world after construction (e.g. map::add_camp).
-    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
-    parse_tags( name, who, who );
+    bind_world( world_arg );
+    if( world() != nullptr && world()->primary_character() != nullptr ) {
+        Character &who = world()->player();
+        parse_tags( name, who, who );
+    }
 }
 
-basecamp::basecamp( const std::string &name_, const tripoint_abs_ms &bb_pos_,
-                    const std::vector<point_rel_omt> &directions_,
-                    const std::map<point_rel_omt, expansion_data> &expansions_ )
-    : directions( directions_ ), name( name_ ), platform_id_( allocate_platform_camp_id() ),
-      bb_pos( bb_pos_ ), expansions( expansions_ )
+// WAVE2-CROSS-SHARD: callers bind world after construction (e.g. map::add_camp).
+basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_ ):
+    basecamp( name_, omt_pos_, g != nullptr ? &g->runtime() : nullptr )
 {
-    // WAVE2-CROSS-SHARD: callers bind world after construction.
-    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
-    parse_tags( name, who, who );
-    for( const auto &[direction, expansion] : expansions ) {
-        platform_register_expansion_identity( direction, expansion, expansion.type );
-    }
 }
 
 std::string basecamp::board_name() const

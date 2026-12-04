@@ -467,7 +467,7 @@ const client_connection *current_client_connection( const world_session &session
     return &session.client;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 client_connection *current_client_connection()
 {
     return g ? &ccb::internal::mp_split::mp_session().client : nullptr;
@@ -513,7 +513,7 @@ std::shared_ptr<server> get_active_server( const world_session &session )
     return session.hosting.active_server();
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::shared_ptr<server> get_active_server()
 {
     return g ? ccb::internal::mp_split::mp_session().hosting.active_server() : nullptr;

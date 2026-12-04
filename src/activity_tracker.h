@@ -9,6 +9,14 @@
 class JsonObject;
 class JsonOut;
 
+namespace ccb
+{
+namespace sim
+{
+class WorldRuntime;
+} // namespace sim
+} // namespace ccb
+
 class activity_tracker
 {
     private:
@@ -43,7 +51,10 @@ class activity_tracker
 
         int weariness() const;
         void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod,
-                                   const time_point &now );
+                                   const time_point &now,
+                                   const ccb::sim::WorldRuntime *world );
+        void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod,
+                                   const time_point &now ); // WAVE2-CROSS-SHARD
         void calorie_adjust( int ncal );
         void weary_clear();
         int debug_get_tracker() const;

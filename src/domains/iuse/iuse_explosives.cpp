@@ -437,8 +437,8 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
     }
 
     ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr )
-        ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+                                       ? p->world()
+                                       : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
     if( rt == nullptr || rt->active_map_context() == nullptr || rt->creatures() == nullptr ) {
         throw std::logic_error( "iuse::granade_act requires bound WorldRuntime context" );
     }
@@ -522,8 +522,12 @@ std::optional<int> iuse::acidbomb_act( Character *p, item *it, const tripoint_bu
 {
     if( !p ) {
         it->charges = -1;
-        // Ground-tick items have no WorldRuntime* back-pointer yet.
-        map &here = g->runtime().current_map(); // WAVE2-ITEM-WORLD
+        ccb::sim::WorldRuntime *const rt = it != nullptr ?
+                                           const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr;
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            throw std::logic_error( "iuse::acidbomb_act requires bound WorldRuntime context" );
+        }
+        map &here = rt->current_map();
         for( const tripoint_bub_ms &tmp : here.points_in_radius( pos, 1 ) ) {
             here.add_field( tmp, fd_acid, 3 );
         }
@@ -532,15 +536,15 @@ std::optional<int> iuse::acidbomb_act( Character *p, item *it, const tripoint_bu
     return std::nullopt;
 }
 
-std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_bub_ms &pos )
+std::optional<int> iuse::grenade_inc_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
     if( pos.x() == -999 || pos.y() == -999 ) {
         return std::nullopt;
     }
 
     ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr )
-        ? p->world()
-        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+                                       ? p->world()
+                                       : ( it != nullptr ? const_cast<ccb::sim::WorldRuntime *>( it->runtime_state().world ) : nullptr );
     if( rt == nullptr || rt->active_map_context() == nullptr ) {
         throw std::logic_error( "iuse::grenade_inc_act requires bound WorldRuntime context" );
     }

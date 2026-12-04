@@ -408,13 +408,13 @@ void craft_activity_actor::handle_host_operation(
 }
 
 void craft_activity_actor::write_host_status(
-    Character &/*who*/, const player_activity &act,
+    Character &who, const player_activity &act,
     bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
 {
     if( !server_owned || view_only ) {
         return;
     }
-    out.member( "craft_progress", get_progress_message( act ) );
+    out.member( "craft_progress", get_progress_message( act, who ) );
     out.member( "craft_decision", waiting_for() );
     if( !waiting_for().empty() && craft_item ) {
         out.member( "craft_preview", *craft_item );

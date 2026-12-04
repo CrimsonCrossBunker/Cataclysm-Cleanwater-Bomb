@@ -167,7 +167,7 @@ void iexamine::water_source( Character &you, const tripoint_bub_ms &examp )
 void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
-    finite_water::refresh_connected_water( here.get_abs( examp ) );
+    finite_water::refresh_connected_water( here, here.get_abs( examp ) );
     item endless = ccb::domains::maps::liquid_from( here,  examp );
     if( !endless.is_null() ) {
         liquid_dest_opt liquid_target;
@@ -175,14 +175,14 @@ void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp
         return;
     }
 
-    item finite = finite_water::finite_liquid_from( here.get_abs( examp ) );
+    item finite = finite_water::finite_liquid_from( here, here.get_abs( examp ) );
     if( !finite.is_null() ) {
         const int before = finite.charges;
         liquid_dest_opt liquid_target;
         liquid_handler::handle_liquid( finite, liquid_target, nullptr, 0, &examp );
         const int transferred = std::max( 0, before - finite.charges );
         if( transferred > 0 ) {
-            finite_water::withdraw_finite_liquid( here.get_abs( examp ), transferred );
+            finite_water::withdraw_finite_liquid( here, here.get_abs( examp ), transferred );
         }
         return;
     }
@@ -241,7 +241,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     const auto submit = [&]() {
         if( still_there() &&
             ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-              !cata_mp::client_furniture_reload( choice ) ) ) {
+              !cata_mp::client_furniture_reload( *you.world(), choice ) ) ) {
             furniture_reload::execute( you, here, choice );
         }
     };

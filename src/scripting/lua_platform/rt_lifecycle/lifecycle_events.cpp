@@ -213,9 +213,9 @@ void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
     cata::lua_platform::dialogue::retire_sessions_for_world(
         previous_world_generation );
     std::string character_error;
-    load_scope( character_state_path(), "character", character_error );
+    load_scope( character_state_path( world ), "character", character_error );
     std::string world_error;
-    if( const std::optional<cata_path> path = world_state_path() ) {
+    if( const std::optional<cata_path> path = world_state_path( world ) ) {
         load_scope( *path, "world", world_error );
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
@@ -278,7 +278,7 @@ void runtime_before_save()
     }
 }
 
-bool runtime_save( std::string &error )
+bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error )
 {
     cata::lua_platform::retire_trade_quote_registry();
     if( detail::active_runtime_values().empty() ) {
@@ -286,8 +286,8 @@ bool runtime_save( std::string &error )
         return true;
     }
     try {
-        write_scope( character_state_path(), "character" );
-        if( const std::optional<cata_path> path = world_state_path() ) {
+        write_scope( character_state_path( world ), "character" );
+        if( const std::optional<cata_path> path = world_state_path( world ) ) {
             write_scope( *path, "world" );
         }
         error.clear();
@@ -296,6 +296,11 @@ bool runtime_save( std::string &error )
         error = exception.what();
         return false;
     }
+}
+
+bool runtime_save( std::string &error )
+{
+    return runtime_save( nullptr, error );
 }
 
 void runtime_after_save( bool success, std::string_view error )

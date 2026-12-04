@@ -506,17 +506,6 @@ std::optional<bool> client_start_dialogue( ccb::sim::WorldRuntime &rt, const tal
     } );
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<bool> client_start_dialogue( const talker &target, bool radio_contact,
-        bool is_computer, bool is_not_conversation, const std::string &remote_name )
-{
-    if( g == nullptr ) {
-        return std::nullopt;
-    }
-    return client_start_dialogue( g->runtime(), target, radio_contact, is_computer,
-                                  is_not_conversation, remote_name );
-}
-
 bool client_choose_dialogue_response( ccb::sim::WorldRuntime &rt, uint64_t session_id,
                                       uint64_t response_revision, std::size_t index )
 {

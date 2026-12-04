@@ -56,7 +56,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "hsv_color.h"
@@ -317,7 +316,16 @@ void learn_spell_actor::load( const JsonObject &obj, const std::string & )
     mandatory( obj, false, "spells", spells );
 }
 
-void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
+void learn_spell_actor::info( const item &it, std::vector<iteminfo> &dump ) const
+{
+    const Character *const who = ( it.runtime_state().world != nullptr &&
+                                   it.runtime_state().world->primary_avatar() != nullptr )
+                                 ? &it.runtime_state().world->u() : nullptr;
+    info_for_character( it, dump, who );
+}
+
+void learn_spell_actor::info_for_character( const item &, std::vector<iteminfo> &dump,
+        const Character *who ) const
 {
     std::string message;
     if( spells.size() == 1 ) {
@@ -327,8 +335,6 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
     }
     dump.emplace_back( "DESCRIPTION", message );
     dump.emplace_back( "DESCRIPTION", _( "Spells Contained:" ) );
-    // WAVE2-CROSS-SHARD
-    avatar &pc = g->runtime().u();
     for( const std::string &sp_id_str : spells ) {
         const spell_id sp_id( sp_id_str );
         std::string spell_text = sp_id->name.translated();
@@ -336,24 +342,22 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
             spell_text = string_format( pgettext( "spell name, spell class", "%s, %s" ),
                                         spell_text, sp_id->spell_class->name() );
         }
-        if( pc.has_trait( trait_ILLITERATE ) ) {
-            dump.emplace_back( "SPELL", spell_text );
-        } else {
-            if( pc.progression().magic->knows_spell( sp_id ) ) {
-                const spell sp = pc.progression().magic->get_spell( sp_id );
+        if( who != nullptr && !who->has_trait( trait_ILLITERATE ) ) {
+            if( who->progression().magic->knows_spell( sp_id ) ) {
+                const spell sp = who->progression().magic->get_spell( sp_id );
                 spell_text += ": " + string_format( _( "Level %u" ), sp.get_level() );
-                if( sp.is_max_level( pc ) ) {
+                if( sp.is_max_level( *who ) ) {
                     spell_text = string_format( _( "<color_light_green>%1$s (Max)</color>" ), spell_text );
                 } else {
                     spell_text = string_format( "<color_yellow>%s</color>", spell_text );
                 }
             } else {
-                if( pc.progression().magic->can_learn_spell( pc, sp_id ) ) {
+                if( who->progression().magic->can_learn_spell( *who, sp_id ) ) {
                     spell_text = string_format( "<color_light_blue>%s</color>", spell_text );
                 }
             }
-            dump.emplace_back( "SPELL", spell_text );
         }
+        dump.emplace_back( "SPELL", spell_text );
     }
 }
 

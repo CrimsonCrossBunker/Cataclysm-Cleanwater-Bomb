@@ -56,6 +56,12 @@ void mremove_fields( map *m, const tripoint_bub_ms & );
 mapgen_update_func add_mapgen_update_func( const JsonObject &jo, bool &defer );
 // Return contains the name of a colliding "vehicle" on failure.
 ret_val<void> run_mapgen_update_func(
+    ccb::sim::WorldRuntime *rt,
+    const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
+    mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
+    bool mirror_vertical = false, int rotation = 0 );
+// WAVE2-CROSS-SHARD
+ret_val<void> run_mapgen_update_func(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
     mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
     bool mirror_vertical = false, int rotation = 0 );
@@ -121,6 +127,11 @@ class platform_mapgen_callback_transaction
  * target footprint fail closed.
  */
 bool platform_transaction_safe(
+    const ccb::sim::WorldRuntime *rt,
+    const update_mapgen_id &, const tripoint_abs_omt &omt_pos,
+    platform_mapgen_transaction_footprint &, std::string &error );
+// WAVE2-CROSS-SHARD
+bool platform_transaction_safe(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &, std::string &error );
 /**
@@ -134,6 +145,15 @@ bool platform_transaction_safe(
  * therefore commit it only after this map-only transaction succeeds.
  */
 ret_val<void> run_mapgen_update_func_transactional(
+    ccb::sim::WorldRuntime *rt,
+    const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
+    mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
+    bool mirror_vertical = false, int rotation = 0,
+    const std::optional<oter_id> &expected_terrain = std::nullopt,
+    const std::optional<oter_id> &terrain_publication = std::nullopt,
+    platform_mapgen_transaction_report *report = nullptr );
+// WAVE2-CROSS-SHARD
+ret_val<void> run_mapgen_update_func_transactional(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
     mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
     bool mirror_vertical = false, int rotation = 0,
@@ -146,10 +166,20 @@ ret_val<void> run_mapgen_update_func( const update_mapgen_id &, mapgendata &dat,
 void set_queued_points( ccb::sim::WorldRuntime &rt );
 void queue_mapgen_point( const std::string &name, const tripoint_abs_ms &point );
 bool run_mapgen_func( const std::string &mapgen_id, mapgendata &dat );
+bool apply_construction_marker( ccb::sim::WorldRuntime *rt,
+                                const update_mapgen_id &update_mapgen_id,
+                                const tripoint_abs_omt &omt_pos,
+                                const mapgen_arguments &args, bool mirror_horizontal,
+                                bool mirror_vertical, int rotation, bool apply );
+// WAVE2-CROSS-SHARD
 bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
                                 const tripoint_abs_omt &omt_pos,
                                 const mapgen_arguments &args, bool mirror_horizontal,
                                 bool mirror_vertical, int rotation, bool apply );
+std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
+            ccb::sim::WorldRuntime *rt, const update_mapgen_id &, const mapgen_arguments &,
+            ter_id const &base_ter = ter_str_id( "t_dirt" ).id() );
+// WAVE2-CROSS-SHARD
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
             const update_mapgen_id &, const mapgen_arguments &,
             ter_id const &base_ter = ter_str_id( "t_dirt" ).id() );

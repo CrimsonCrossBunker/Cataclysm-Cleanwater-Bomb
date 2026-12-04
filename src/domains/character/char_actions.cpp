@@ -340,14 +340,14 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
         }
 
-        if( !( is_local_avatar && cata_mp::client_start_read( book, ereader ) ) ) {
+        if( !( is_local_avatar && cata_mp::client_start_read( *actor.world(), book, ereader ) ) ) {
             actor.assign_activity( read_activity_actor( time_taken, book, ereader, false ) );
         }
         return true;
     }
 
     if( book->typeId() == itype_guidebook ) {
-        if( is_local_avatar && cata_mp::client_start_read( book, ereader ) ) {
+        if( is_local_avatar && cata_mp::client_start_read( *actor.world(), book, ereader ) ) {
             return true;
         }
         // special guidebook effect: print a misc. hint when read
@@ -396,7 +396,8 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         return false;
     }
 
-    if( !( is_local_avatar && cata_mp::client_start_read( book, ereader, continuous, learner_id ) ) ) {
+    if( !( is_local_avatar &&
+           cata_mp::client_start_read( *actor.world(), book, ereader, continuous, learner_id ) ) ) {
         actor.assign_activity( read_activity_actor( time_taken, book, ereader, continuous, learner_id ) );
     }
 

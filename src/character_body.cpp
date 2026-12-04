@@ -530,7 +530,8 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     const float scaled_sun_irradiance = incident_sun_irradiance( weather_man.weather_id,
                                         now ) / max_sun_irradiance();
     ctx.sunlight_warmth = !sheltered ? 3_C_delta * scaled_sun_irradiance : 0_C_delta;
-    ctx.best_fire = get_best_fire( char_self.pos_bub() );
+    ctx.best_fire = char_self.world() != nullptr ?
+                    get_best_fire( *char_self.world(), char_self.pos_bub() ) : 0;
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
     ctx.water_temperature = weather_man.get_cur_weather_gen().get_water_temperature( now );
@@ -540,7 +541,8 @@ bodytemp_context build_bodytemp_context( Character &char_self )
         ccb::domains::character::bodytemp_modifier_traits( char_self, false );
     ctx.mutation_heat_bonus = mutation_heat_high - ctx.mutation_heat_low;
 
-    ctx.h_radiation = get_heat_radiation( char_self.pos_bub() );
+    ctx.h_radiation = char_self.world() != nullptr ?
+                      get_heat_radiation( *char_self.world(), char_self.pos_bub() ) : 0_C_delta;
     ctx.radiation_blister_count = ctx.h_radiation > 44_C_delta ? static_cast<int>( std::sqrt(
                                       units::to_fahrenheit_delta( ctx.h_radiation - 44_C_delta ) ) ) : 0;
     ctx.bmi_heat_bonus = 0.1_C_delta * std::sqrt( std::max( 0.0f,

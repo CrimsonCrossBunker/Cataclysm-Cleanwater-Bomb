@@ -332,7 +332,10 @@ namespace ccb::internal::iexamine_split
 {
 bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &position )
 {
-    return !cata_mp::is_client_mode() && !who.is_dead_state() && here.inbounds( position ) &&
+    const cata_mp::world_session *mp_session =
+        who.world() != nullptr ? who.world()->multiplayer_session() : nullptr;
+    return ( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) &&
+           !who.is_dead_state() && here.inbounds( position ) &&
            position.z() == who.pos_bub().z() && rl_dist( who.pos_bub(), position ) <= 1;
 }
 } // namespace ccb::internal::iexamine_split
@@ -342,8 +345,9 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
-        cata_mp::is_client_mode() ) {
-        cata_mp::client_farming_command( capture_farming_command( you, here,
+        you.world()->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+        cata_mp::client_farming_command( *you.world(), capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::clear ) );
         return;
     }
@@ -375,8 +379,9 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
-        cata_mp::is_client_mode() ) {
-        cata_mp::client_farming_command( capture_farming_command( you, here,
+        you.world()->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+        cata_mp::client_farming_command( *you.world(), capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::harvest ) );
         return;
     }
@@ -604,7 +609,9 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
-    if( !cata_mp::is_client_mode() ) {
+    const cata_mp::world_session *mp_session =
+        you.world() != nullptr ? you.world()->multiplayer_session() : nullptr;
+    if( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) {
         ccb::domains::maps::grow_plant( here,  examp, &you );
     }
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {

@@ -357,7 +357,8 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
                          int &move_cost )
 {
     const int stumble_pen = stumble( char_self, cur_weapon );
-    sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), false, false );
+    sfx::generate_melee_sound( here.world(), cur_weap, char_self.pos_bub(), t.pos_bub(), false,
+                               false );
     const ma_technique miss_recovery =
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
     Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_character() : nullptr;
@@ -541,7 +542,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
         if( !commit.quiet ) {
             commit.noise_volume = char_self.enchantment_cache->modify_value(
                                       enchant_vals::mod::ATTACK_NOISE, 8 );
-            sounds::sound( char_self.pos_bub(), commit.noise_volume, sounds::sound_t::combat, _( "whack!" ) );
+            sounds::sound( char_self.world(), char_self.pos_bub(), commit.noise_volume, sounds::sound_t::combat,
+                           _( "whack!" ) );
         }
         t.emit_melee_hit_sfx( cur_weap, char_self.pos_bub() );
         commit.dealt_damage = dealt_dam.total_damage();
@@ -779,12 +781,12 @@ void monster::apply_character_venom( const bool strong )
 
 void Creature::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
 {
-    sfx::generate_melee_sound( weapon, attacker_pos, pos_bub(), true, false, "flesh" );
+    sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, false, "flesh" );
 }
 
 void monster::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
 {
-    sfx::generate_melee_sound( weapon, attacker_pos, pos_bub(), true, true,
+    sfx::generate_melee_sound( world(), weapon, attacker_pos, pos_bub(), true, true,
                                made_of( material_steel ) ? "steel" : "flesh" );
 }
 

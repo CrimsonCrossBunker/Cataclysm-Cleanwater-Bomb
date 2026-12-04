@@ -219,7 +219,7 @@ class hand_crank_activity_actor : public activity_actor
         void do_turn( player_activity &act, Character &who ) override;
         void finish( player_activity &, Character & ) override {};
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 

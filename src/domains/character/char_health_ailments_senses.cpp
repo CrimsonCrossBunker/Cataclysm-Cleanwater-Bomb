@@ -236,8 +236,8 @@ void ccb::domains::character::cough( Character &char_self,  bool harmful, int lo
     }
 
     char_self.add_msg_if_player( m_bad, _( "You cough heavily." ) );
-    sounds::sound( char_self.pos_bub(), loudness, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
-                   "cough" );
+    sounds::sound( char_self.world(), char_self.pos_bub(), loudness, sounds::sound_t::speech,
+                   _( "a hacking cough." ), false, "misc", "cough" );
 
     char_self.mod_moves( -char_self.get_speed() * 0.8 );
 
@@ -384,19 +384,21 @@ void ccb::domains::character::spores( Character &char_self )
     map &here = char_self.active_map();
     fungal_effects fe;
     //~spore-release sound
-    sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
+    sounds::sound( here.world(), char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false,
+                   "misc", "puff" );
     for( const tripoint_bub_ms &sporep : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
         if( sporep == char_self.pos_bub() ) {
             continue;
         }
-        fe.fungalize( sporep, (&char_self), 0.25 );
+        fe.fungalize( here, sporep, &char_self, 0.25 );
     }
 }
 
 void ccb::domains::character::blossoms( Character &char_self )
 {
     // Player blossoms are shorter-ranged, but you can fire much more frequently if you like.
-    sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
+    sounds::sound( char_self.world(), char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ),
+                   false, "misc", "puff" );
     map &here = char_self.active_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( char_self.pos_bub(), 2 ) ) {
         here.add_field( tmp, fd_fungal_haze, ccb::sim::random::range( char_self.world(),  1, 2 ) );

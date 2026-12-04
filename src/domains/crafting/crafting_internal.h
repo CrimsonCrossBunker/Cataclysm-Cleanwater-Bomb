@@ -100,11 +100,8 @@ void failure_standard( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )
 void failure_deconstruct( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
 } // namespace construct
 
-bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p );
 bool has_pre_terrain( const map &here, const construction &con, const tripoint_bub_ms &p );
-bool has_pre_terrain( const construction &con );
 bool has_pre_terrain( const map &here, const Character &you, const construction &con );
-bool can_construct( const construction &con );
 bool can_construct( const map &here, const Character &you, const construction &con );
 std::vector<const construction *> player_can_build_valid_constructions(
     Character &you, const temp_crafting_inventory &inv,

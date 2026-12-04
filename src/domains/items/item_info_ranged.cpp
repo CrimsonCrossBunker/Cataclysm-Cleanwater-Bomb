@@ -7,7 +7,6 @@
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self,
@@ -638,13 +637,6 @@ void append_gunmod_compatibility_info( const islot_gunmod &mod, std::vector<item
 }
 
 } // namespace
-
-void ccb::domains::items::gun_info( const item &item_self, const item *mod, std::vector<iteminfo> &info,
-                                    const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::gun_info( item_self, mod, info, parts, batch, debug,
-                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
 
 void ccb::domains::items::gun_info( const item &item_self, const item *mod, std::vector<iteminfo> &info,
                                     const iteminfo_query *parts, int /* batch */, bool /* debug */,

@@ -692,8 +692,5 @@ std::vector < int > npcs_select_menu( const std::vector < Character * > &npc_lis
         names.push_back( candidate->name_and_maybe_activity() );
         enabled.push_back( !exclude_func || !exclude_func( candidate ) );
     }
-    if( wr != nullptr ) {
-        return ccb::internal::dialogue_split::npcs_select_menu( wr, names, prompt, enabled );
-    }
-    return npcs_select_menu( names, prompt, enabled );
+    return ccb::internal::dialogue_split::npcs_select_menu( wr, names, prompt, enabled );
 }

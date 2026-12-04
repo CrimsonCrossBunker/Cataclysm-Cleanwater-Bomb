@@ -25,13 +25,6 @@ static int get_base_env_resist( const item &it )
 }
 
 bool ccb::domains::items::armor_full_protection_info( const item &item_self,  std::vector<iteminfo> &info,
-                                       const iteminfo_query *parts )
-{
-    return ccb::domains::items::armor_full_protection_info( item_self, info, parts,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-bool ccb::domains::items::armor_full_protection_info( const item &item_self,  std::vector<iteminfo> &info,
                                        const iteminfo_query *parts,
                                        const ccb::sim::WorldRuntime *world )
 {

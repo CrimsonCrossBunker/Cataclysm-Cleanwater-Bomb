@@ -41,6 +41,7 @@ static bool handle_outpost_mission( const mission_entry &cur_key, npc &p );
 void talk_function::companion_mission( npc &p )
 {
     mission_data mission_key;
+    mission_key.bind_world( p.world() );
 
     std::string role_id = p.companion_mission_role_id;
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();

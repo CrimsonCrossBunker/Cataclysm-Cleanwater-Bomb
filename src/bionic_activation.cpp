@@ -138,7 +138,7 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
             }
             result.remote_vehicle = std::move( choice );
         } else {
-            const int choice = iuse::query_radiocontrol( controller );
+            const int choice = iuse::query_radiocontrol( &who, controller );
             if( choice < 0 ) {
                 return std::nullopt;
             }

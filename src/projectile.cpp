@@ -161,13 +161,13 @@ static void foamcrete_build( map &here, const tripoint_bub_ms &p )
     }
 }
 
-void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
-                         const std::set<ammo_effect_str_id> &effects, const int dealt_damage )
+void apply_ammo_effects( const ccb::sim::WorldRuntime *const world, Creature *source,
+                         const tripoint_bub_ms &p, const std::set<ammo_effect_str_id> &effects,
+                         const int dealt_damage )
 {
     ccb::sim::WorldRuntime *const source_wr =
-        ( source != nullptr && source->world() != nullptr ) ? source->world() :
-        // WAVE2-CROSS-SHARD
-        ( g != nullptr ? &g->runtime() : nullptr );
+        world != nullptr ? const_cast<ccb::sim::WorldRuntime *>( world ) :
+        ( ( source != nullptr && source->world() != nullptr ) ? source->world() : nullptr );
     if( source_wr == nullptr || source_wr->active_map_context() == nullptr ) {
         return;
     }
@@ -245,12 +245,27 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
             for( const fake_spell &f_spell : ae.spell_data ) {
                 const spell ammo_spell = f_spell.get_spell();
                 if( ae.always_cast_spell || dealt_damage > 0 ) {
-                    ammo_spell.cast_all_effects( *source, p );
-                    ammo_spell.make_sound( p, *source );
+                    if( source != nullptr ) {
+                        ammo_spell.cast_all_effects( *source, p );
+                        ammo_spell.make_sound( p, *source );
+                    } else {
+                        ammo_spell.cast_all_effects( wr, p );
+                        ammo_spell.make_sound( wr, p, ammo_spell.sound_volume( player_character ) );
+                    }
                 }
             }
         }
     }
+}
+
+void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
+                         const std::set<ammo_effect_str_id> &effects, const int dealt_damage )
+{
+    ccb::sim::WorldRuntime *const wr =
+        ( source != nullptr && source->world() != nullptr ) ? source->world() :
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/projectile_test.cpp (+ pending peer item_gun_ammo_reload.cpp, iuse_actor_misc.cpp)
+        ( g != nullptr ? &g->runtime() : nullptr );
+    apply_ammo_effects( wr, source, p, effects, dealt_damage );
 }
 
 int max_aoe_size( const std::set<ammo_effect_str_id> &tags )
@@ -266,13 +281,12 @@ int max_aoe_size( const std::set<ammo_effect_str_id> &tags )
     return aoe_size;
 }
 
-void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_taken,
+void multi_projectile_hit_message( const ccb::sim::WorldRuntime *const world, Creature *critter,
+                                   int hit_count, int damage_taken,
                                    const std::string &projectile_name )
 {
-    ccb::sim::WorldRuntime *const wr =
-        ( critter != nullptr && critter->world() != nullptr ) ? critter->world() :
-        // WAVE2-CROSS-SHARD
-        ( g != nullptr ? &g->runtime() : nullptr );
+    const ccb::sim::WorldRuntime *const wr =
+        world != nullptr ? world : ( critter != nullptr ? critter->world() : nullptr );
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }

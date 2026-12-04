@@ -537,6 +537,11 @@ void options_manager::set_world_options( options_container *options )
     }
 }
 
+const options_manager::options_container *options_manager::get_world_options() const
+{
+    return world_options.value_or( nullptr );
+}
+
 namespace
 {
 

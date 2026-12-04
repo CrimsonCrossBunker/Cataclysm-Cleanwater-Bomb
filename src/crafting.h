@@ -112,14 +112,6 @@ void write_craft_plans( JsonOut &out, const std::vector<attention_plan> &plans )
 std::optional<std::vector<attention_plan>> read_craft_plans( const Character &who,
                                         const recipe &rec, int batch, const JsonArray &data, const item *current = nullptr );
 
-// Interrupts the avatar's current activity with a craft_step_complete
-// distraction when the avatar can read time; falls back to a vague flavor
-// message otherwise.  Suppresses entirely if the avatar is already engaged
-// on this same craft.
-void fire_step_complete_distraction( const std::string &interrupt_msg,
-                                     const std::string &no_watch_msg,
-                                     const item_location &loc );
-
 // Wakeup hooks for in-progress craft items.  Called by item_wakeup
 // dispatchers when the item is a craft.
 std::vector<desired_wakeup> craft_enumerate_scheduled_wakeups(

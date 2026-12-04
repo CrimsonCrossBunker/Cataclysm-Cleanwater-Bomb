@@ -74,10 +74,10 @@ bool capture_terrain_layer( map &here, const avatar &observer,
             const std::bitset<NUM_TERCONN> &rotate_group = t2.obj().rotate_to_groups;
 
             if( connect_group.any() ) {
-                ccb::domains::maps::get_connect_values( p, subtile, rotation, connect_group, rotate_group,
+                ccb::domains::maps::get_connect_values( here, p, subtile, rotation, connect_group, rotate_group,
                                          overrides );
             } else {
-                ccb::domains::maps::get_terrain_orientation( p, rotation, subtile, overrides, invisible,
+                ccb::domains::maps::get_terrain_orientation( here, p, rotation, subtile, overrides, invisible,
                                               rotate_group );
             }
             const std::string &tname = t2.id().str();
@@ -184,12 +184,12 @@ bool capture_furniture_layer( map &here, const avatar &observer,
             const std::bitset<NUM_TERCONN> &rotate_group = tile_values_furn.obj().rotate_to_groups;
 
             if( connect_group.any() ) {
-                ccb::domains::maps::get_furn_connect_values( p, subtile, rotation, connect_group, rotate_group, {} );
+                ccb::domains::maps::get_furn_connect_values( here, p, subtile, rotation, connect_group, rotate_group, {} );
             } else {
-                ccb::domains::maps::get_tile_values_with_ter( p, tile_values_furn.to_i(), neighborhood, subtile,
+                ccb::domains::maps::get_tile_values_with_ter( here, p, tile_values_furn.to_i(), neighborhood, subtile,
                                                rotation, rotate_group );
             }
-            ccb::domains::maps::get_tile_values_with_ter( p, f2.to_i(), neighborhood, subtile, rotation, 0 );
+            ccb::domains::maps::get_tile_values_with_ter( here, p, f2.to_i(), neighborhood, subtile, rotation, 0 );
             const std::string &fname = f2.id().str();
             // tile overrides are never memorized
             // tile overrides are always shown with full visibility

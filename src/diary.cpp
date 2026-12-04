@@ -20,7 +20,6 @@
 #include "enum_conversions.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
 #include "kill_tracker.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -127,8 +126,11 @@ void diary::update_change_list( const size_t index, const std::string &entry,
 
 void diary::open_summary_page()
 {
-    // STEP3-LEGACY-WRAPPER
-    avatar &you = g->runtime().u();
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
+    if( wr == nullptr ) {
+        return;
+    }
+    avatar &you = wr->u();
     const time_point now = calendar::now( you.world() );
     add_to_change_list( _( "It is currently:" ) );
     add_to_change_list( get_diary_time_str( now, time_acc() ) );
@@ -231,11 +233,13 @@ static diary_entry_opt spell_change( const ccb::sim::WorldRuntime &wr,
 
 void diary::spell_changes()
 {
-    // STEP3-LEGACY-WRAPPER
-    const ccb::sim::WorldRuntime &wr = g->runtime();
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
+    if( wr == nullptr ) {
+        return;
+    }
     changes( &diary_page::known_spells,
-    [&wr]( const std::pair<const string_id<spell_type>, int> &elem, diary_page *const prevpage ) {
-        return spell_change( wr, elem, prevpage );
+    [wr]( const std::pair<const string_id<spell_type>, int> &elem, diary_page *const prevpage ) {
+        return spell_change( *wr, elem, prevpage );
     },
     _( "Known spell: " ), _( "Known spells: " ),
     _( "Improved/new spell: " ), _( "Improved/new spells: " )
@@ -258,10 +262,12 @@ static diary_entry_opt mission_change( const ccb::sim::WorldRuntime &wr, const i
 
 void diary::mission_changes()
 {
-    // STEP3-LEGACY-WRAPPER
-    const ccb::sim::WorldRuntime &wr = g->runtime();
-    const auto by_mission = [&wr]( const int &elem, diary_page *const prevpage ) {
-        return mission_change( wr, elem, prevpage );
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
+    if( wr == nullptr ) {
+        return;
+    }
+    const auto by_mission = [wr]( const int &elem, diary_page *const prevpage ) {
+        return mission_change( *wr, elem, prevpage );
     };
     changes( &diary_page::mission_active,
              by_mission,
@@ -530,14 +536,17 @@ std::string diary::get_head_text( bool is_summary )
     return "";
 }
 
-void diary::death_entry()
+void diary::death_entry( ccb::sim::WorldRuntime *const world )
 {
+    if( world != nullptr ) {
+        bind_world( world );
+    }
     bool lasttime = ccb::sim::prompts::confirm_gameplay_yn(
                         "diary::death_entry", _( "Open diary for the last time?" ) );
     if( lasttime ) {
         ccb::sim::prompts::show_diary_ui( this );
     }
-    export_to_txt( true );
+    export_to_txt( world, true );
 }
 
 void diary::add_summary_page()
@@ -548,11 +557,21 @@ void diary::add_summary_page()
     diary::pages.push_back( std::move( summary ) );
 }
 
-diary::diary()
+diary::diary( ccb::sim::WorldRuntime *const world )
+    : world_( world )
 {
-    // STEP3-LEGACY-WRAPPER
-    owner = g->runtime().u().identity().name;
+    if( world != nullptr ) {
+        owner = world->u().identity().name;
+    }
     add_summary_page();
+}
+
+void diary::bind_world( ccb::sim::WorldRuntime *const world )
+{
+    world_.bind( world );
+    if( owner.empty() && world != nullptr ) {
+        owner = world->u().identity().name;
+    }
 }
 
 void diary::set_page_text( std::string text )
@@ -562,18 +581,24 @@ void diary::set_page_text( std::string text )
 
 time_accuracy diary::time_acc() const
 {
-    // STEP3-LEGACY-WRAPPER
-    avatar *u = &g->runtime().u();
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
+    if( wr == nullptr ) {
+        return time_accuracy::NONE;
+    }
+    const avatar *const u = &wr->u();
     return u->has_watch() ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
            time_accuracy::NONE;
 }
 
 void diary::new_page()
 {
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
+    if( wr == nullptr ) {
+        return;
+    }
     std::unique_ptr<diary_page> page = std::make_unique<diary_page>();
     page -> m_text = std::string();
-    // STEP3-LEGACY-WRAPPER
-    avatar *u = &g->runtime().u();
+    avatar *u = &wr->u();
     page -> turn = calendar::now( u->world() );
     page -> kills = ccb::domains::character::get_kill_statistics( *u ).monster_kills();
     page -> npc_kills = ccb::domains::character::get_kill_statistics( *u ).character_kills();
@@ -591,7 +616,7 @@ void diary::new_page()
     const auto spells = u->progression().magic->get_spells();
     for( const spell *spell : spells ) {
         const spell_id &id = spell->id();
-        const int lvl = spell->get_level();
+        const int lvl = spell->get_level( u->world() );
         page-> known_spells[id] = lvl;
     }
     page-> bionics = ccb::domains::character::get_bionics( *(u) );
@@ -615,11 +640,15 @@ void diary::delete_page()
     }
 }
 
-void diary::export_to_txt( bool lastexport )
+void diary::export_to_txt( const ccb::sim::WorldRuntime *const world, const bool lastexport )
 {
+    const ccb::sim::WorldRuntime *const wr = resolve_world( world );
+    if( !lastexport && wr == nullptr ) {
+        return;
+    }
     std::ofstream myfile;
     cata_path path = lastexport ? PATH_INFO::memorialdir_path() :
-                     PATH_INFO::world_base_save_path();
+                     PATH_INFO::world_base_save_path( wr );
     path = path / ( owner + "s_diary.txt" );
     myfile.open( path.get_unrelative_path() );
 
@@ -639,11 +668,14 @@ void diary::export_to_txt( bool lastexport )
     myfile.close();
 }
 
-bool diary::store() const
+bool diary::store( const ccb::sim::WorldRuntime *const world ) const
 {
-    // STEP3-LEGACY-WRAPPER
-    std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
-    cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
+    const ccb::sim::WorldRuntime *const wr = resolve_world( world );
+    if( wr == nullptr ) {
+        return false;
+    }
+    std::string name = base64_encode( wr->u().get_save_id() + "_diary" );
+    cata_path path = PATH_INFO::world_base_save_path( wr ) / ( name + ".json" );
     const bool iswriten = write_to_file( path, [&]( std::ostream & fout ) {
         serialize( fout );
     }, _( "diary data" ) );
@@ -694,11 +726,17 @@ void diary::serialize( JsonOut &jsout ) const
     jsout.end_array();
 }
 
-void diary::load()
+void diary::load( ccb::sim::WorldRuntime *const world )
 {
-    // STEP3-LEGACY-WRAPPER
-    std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
-    cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
+    if( world != nullptr ) {
+        bind_world( world );
+    }
+    const ccb::sim::WorldRuntime *const wr = resolve_world( world );
+    if( wr == nullptr ) {
+        return;
+    }
+    std::string name = base64_encode( wr->u().get_save_id() + "_diary" );
+    cata_path path = PATH_INFO::world_base_save_path( wr ) / ( name + ".json" );
     if( file_exist( path ) ) {
         read_from_file_json( path, [&]( const JsonValue & jv ) {
             deserialize( jv );

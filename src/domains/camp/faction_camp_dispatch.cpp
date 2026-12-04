@@ -253,6 +253,7 @@ void talk_function::basecamp_mission( npc &p )
     const std::string title = _( "Base Missions" );
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
     mission_data mission_key;
+    mission_key.bind_world( p.world() );
 
     std::optional<basecamp *> temp_camp = get_basecamp( p );
     if( !temp_camp ) {

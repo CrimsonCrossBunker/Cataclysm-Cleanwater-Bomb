@@ -1104,218 +1104,162 @@ bool dummy_trap( map &, const tripoint_bub_ms &, Creature *, item * )
     return true;
 }
 
-using trap_map_fn = bool ( * )( map &, const tripoint_bub_ms &, Creature *, item * );
-
-// STEP3-LEGACY-WRAPPER
-bool apply( const trap_map_fn fn, const tripoint_bub_ms &p, Creature *c, item *i )
-{
-    map &here = ( c != nullptr && c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
-    return fn( here, p, c, i );
-}
-
 } // namespace impl
 } // namespace
 
-bool trapfunc::none( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::none( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::none, p, c, i );
+    return impl::none( here, p, c, i );
 }
-bool trapfunc::bubble( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::bubble( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::bubble, p, c, i );
+    return impl::bubble( here, p, c, i );
 }
-bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::thin_ice( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::thin_ice, p, c, i );
+    return impl::thin_ice( here, p, c, i );
 }
-bool trapfunc::thick_ice( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::thick_ice( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::thick_ice, p, c, i );
+    return impl::thick_ice( here, p, c, i );
 }
-bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::glass, p, c, i );
+    return impl::glass( here, p, c, i );
 }
-bool trapfunc::cot( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::cot( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::cot, p, c, i );
+    return impl::cot( here, p, c, i );
 }
-bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::beartrap( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::beartrap, p, c, i );
+    return impl::beartrap( here, p, c, i );
 }
-bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::board( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::board, p, c, i );
+    return impl::board( here, p, c, i );
 }
-bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::caltrops( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::caltrops, p, c, i );
+    return impl::caltrops( here, p, c, i );
 }
-bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::caltrops_glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::caltrops_glass, p, c, i );
+    return impl::caltrops_glass( here, p, c, i );
 }
-bool trapfunc::eocs( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::eocs( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::eocs, p, c, i );
+    return impl::eocs( here, p, c, i );
 }
-bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::tripwire( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::tripwire, p, c, i );
+    return impl::tripwire( here, p, c, i );
 }
-bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::crossbow( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::crossbow, p, c, i );
+    return impl::crossbow( here, p, c, i );
 }
-bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::shotgun( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::shotgun, p, c, i );
+    return impl::shotgun( here, p, c, i );
 }
-bool trapfunc::blade( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::blade( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::blade, p, c, i );
+    return impl::blade( here, p, c, i );
 }
-bool trapfunc::snare_light( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::snare_light( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::snare_light, p, c, i );
+    return impl::snare_light( here, p, c, i );
 }
-bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::snare_heavy( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::snare_heavy, p, c, i );
+    return impl::snare_heavy( here, p, c, i );
 }
-bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::snare_species( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::snare_species, p, c, i );
+    return impl::snare_species( here, p, c, i );
 }
-bool trapfunc::landmine( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::landmine( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::landmine, p, c, i );
+    return impl::landmine( here, p, c, i );
 }
-bool trapfunc::boobytrap( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::boobytrap( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::boobytrap, p, c, i );
+    return impl::boobytrap( here, p, c, i );
 }
-bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::goo( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::goo, p, c, i );
+    return impl::goo( here, p, c, i );
 }
-bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::dissector( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::dissector, p, c, i );
+    return impl::dissector( here, p, c, i );
 }
-bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::pit( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::pit, p, c, i );
+    return impl::pit( here, p, c, i );
 }
-bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::pit_spikes( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::pit_spikes, p, c, i );
+    return impl::pit_spikes( here, p, c, i );
 }
-bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::pit_glass( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::pit_glass, p, c, i );
+    return impl::pit_glass( here, p, c, i );
 }
-bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::lava( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::lava, p, c, i );
+    return impl::lava( here, p, c, i );
 }
-bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::sinkhole( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::sinkhole, p, c, i );
+    return impl::sinkhole( here, p, c, i );
 }
-bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::temple_flood( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::temple_flood, p, c, i );
+    return impl::temple_flood( here, p, c, i );
 }
-bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::temple_toggle( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::temple_toggle, p, c, i );
+    return impl::temple_toggle( here, p, c, i );
 }
-bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::glow( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::glow, p, c, i );
+    return impl::glow( here, p, c, i );
 }
-bool trapfunc::hum( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::hum( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::hum, p, c, i );
+    return impl::hum( here, p, c, i );
 }
-bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::shadow( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::shadow, p, c, i );
+    return impl::shadow( here, p, c, i );
 }
-bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::map_regen( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::map_regen, p, c, i );
+    return impl::map_regen( here, p, c, i );
 }
-bool trapfunc::drain( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::drain( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::drain, p, c, i );
+    return impl::drain( here, p, c, i );
 }
-bool trapfunc::cast_spell( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::cast_spell( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::cast_spell, p, c, i );
+    return impl::cast_spell( here, p, c, i );
 }
-bool trapfunc::snake( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::snake( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::snake, p, c, i );
+    return impl::snake( here, p, c, i );
 }
-bool trapfunc::dummy_trap( const tripoint_bub_ms &p, Creature *c, item *i )
+bool trapfunc::dummy_trap( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
-    return impl::apply( impl::dummy_trap, p, c, i );
+    return impl::dummy_trap( here, p, c, i );
 }
 
 bool trapfunc::invoke( const trap_function &fn, map &here, const tripoint_bub_ms &pos,
                        Creature *creature, item *triggering_item )
 {
-    using trap_raw_fn = bool ( * )( const tripoint_bub_ms &, Creature *, item * );
-    static const std::unordered_map<trap_raw_fn, impl::trap_map_fn> map_dispatch = {{
-            { trapfunc::none, impl::none },
-            { trapfunc::bubble, impl::bubble },
-            { trapfunc::thin_ice, impl::thin_ice },
-            { trapfunc::thick_ice, impl::thick_ice },
-            { trapfunc::glass, impl::glass },
-            { trapfunc::cot, impl::cot },
-            { trapfunc::beartrap, impl::beartrap },
-            { trapfunc::board, impl::board },
-            { trapfunc::caltrops, impl::caltrops },
-            { trapfunc::caltrops_glass, impl::caltrops_glass },
-            { trapfunc::eocs, impl::eocs },
-            { trapfunc::tripwire, impl::tripwire },
-            { trapfunc::crossbow, impl::crossbow },
-            { trapfunc::shotgun, impl::shotgun },
-            { trapfunc::blade, impl::blade },
-            { trapfunc::snare_light, impl::snare_light },
-            { trapfunc::snare_heavy, impl::snare_heavy },
-            { trapfunc::snare_species, impl::snare_species },
-            { trapfunc::landmine, impl::landmine },
-            { trapfunc::boobytrap, impl::boobytrap },
-            { trapfunc::goo, impl::goo },
-            { trapfunc::dissector, impl::dissector },
-            { trapfunc::pit, impl::pit },
-            { trapfunc::pit_spikes, impl::pit_spikes },
-            { trapfunc::pit_glass, impl::pit_glass },
-            { trapfunc::lava, impl::lava },
-            { trapfunc::sinkhole, impl::sinkhole },
-            { trapfunc::temple_flood, impl::temple_flood },
-            { trapfunc::temple_toggle, impl::temple_toggle },
-            { trapfunc::glow, impl::glow },
-            { trapfunc::hum, impl::hum },
-            { trapfunc::shadow, impl::shadow },
-            { trapfunc::map_regen, impl::map_regen },
-            { trapfunc::drain, impl::drain },
-            { trapfunc::cast_spell, impl::cast_spell },
-            { trapfunc::snake, impl::snake },
-            { trapfunc::dummy_trap, impl::dummy_trap }
-        }};
-    if( const trap_raw_fn *const raw = fn.target<trap_raw_fn>() ) {
-        const auto iter = map_dispatch.find( *raw );
-        if( iter != map_dispatch.end() ) {
-            return iter->second( here, pos, creature, triggering_item );
-        }
-    }
-    return fn( pos, creature, triggering_item );
+    return fn( here, pos, creature, triggering_item );
 }
 
 /**
@@ -2019,8 +1963,8 @@ bool Character::on_map_regen_trap( map &here, const tripoint_bub_ms &p )
     tripoint_abs_omt omt_pos = pos_abs_omt();
     const update_mapgen_id &regen_mapgen = here.tr_at( p ).map_regen_target();
     here.remove_trap( p );
-    const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( regen_mapgen, omt_pos, {},
-            nullptr, false );
+    const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( here.world(), regen_mapgen,
+            omt_pos, {}, nullptr, false );
     if( !has_colliding_vehicle.success() ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "trapfunc::map_regen_collision",

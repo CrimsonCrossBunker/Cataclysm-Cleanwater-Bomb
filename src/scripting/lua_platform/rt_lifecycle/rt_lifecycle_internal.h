@@ -12,6 +12,11 @@ class cata_path;
 class JsonObject;
 class JsonOut;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform::rt_lifecycle_detail
 {
 using persistent_state = script_persistent_state;
@@ -52,8 +57,8 @@ persistent_state persistent_table_from_lua( const sol::optional<sol::table> &tab
         const std::string &api_name );
 void write_typed_values( JsonOut &json, const persistent_state &values );
 persistent_state read_typed_values( const JsonObject &values );
-cata_path character_state_path();
-std::optional<cata_path> world_state_path();
+cata_path character_state_path( const ccb::sim::WorldRuntime *world = nullptr );
+std::optional<cata_path> world_state_path( const ccb::sim::WorldRuntime *world = nullptr );
 void clear_scope( const std::string &scope );
 void load_scope( const cata_path &path, const std::string &scope,
                  std::string &error );

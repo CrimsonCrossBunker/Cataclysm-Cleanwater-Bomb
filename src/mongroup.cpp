@@ -134,7 +134,7 @@ float mongroup::avg_speed() const
     return avg_speed;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{mongroup_test,mission_test}.cpp + pending cross-shard callers
 static ccb::sim::WorldRuntime *mongroup_world()
 {
     return ::g != nullptr ? &::g->runtime() : nullptr;
@@ -858,33 +858,41 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
     return group->defaultMonster;
 }
 
-bool mongroup::nemesis_targets( const character_id who ) const
+bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRuntime *const world ) const
 {
     if( !who.is_valid() || behaviour != horde_behaviour::nemesis ) {
         return false;
     }
-    ccb::sim::WorldRuntime *const wr = mongroup_world();
-    if( wr == nullptr ) {
+    if( world == nullptr ) {
         return false;
     }
     if( nemesis_mission_id < 0 ) {
-        return who == wr->u().getID();
+        return who == world->u().getID();
     }
-    auto *missions = wr->missions();
+    auto *missions = world->missions();
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
         true ) : nullptr;
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&
            task->get_assigned_player_id() == who;
 }
 
-bool mongroup::nemesis_orphaned() const
+bool mongroup::nemesis_targets( const character_id who ) const
+{
+    return nemesis_targets( who, mongroup_world() );
+}
+
+bool mongroup::nemesis_orphaned( const ccb::sim::WorldRuntime *const world ) const
 {
     if( behaviour != horde_behaviour::nemesis || nemesis_mission_id < 0 ) {
         return false;
     }
-    ccb::sim::WorldRuntime *const wr = mongroup_world();
-    auto *missions = wr != nullptr ? wr->missions() : nullptr;
+    auto *missions = world != nullptr ? world->missions() : nullptr;
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
         true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
+}
+
+bool mongroup::nemesis_orphaned() const
+{
+    return nemesis_orphaned( mongroup_world() );
 }

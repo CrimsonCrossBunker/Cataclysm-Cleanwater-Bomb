@@ -264,7 +264,15 @@ void item_pocket::on_contents_changed()
 
 bool item_pocket::spill_contents( const tripoint_bub_ms &pos )
 {
-    return item_pocket::spill_contents( &g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
+    map *here = nullptr;
+    for( const item &it : contents ) {
+        if( it.runtime_state().world != nullptr &&
+            it.runtime_state().world->active_map_context() != nullptr ) {
+            here = &it.runtime_state().world->current_map();
+            break;
+        }
+    }
+    return item_pocket::spill_contents( here != nullptr ? here : &g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
 }
 
 bool item_pocket::spill_contents( map *here, const tripoint_bub_ms &pos )
@@ -550,7 +558,8 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
     if( !ignore_settings && ( !settings.accepts_item( contained ) ||
                               ( ( guy.world() != nullptr &&
                                   guy.world()->controls() != nullptr ? guy.world()->controls()->controlled(
-                                      guy ) : guy.has_native_player_control() ) && settings.is_disabled() ) ) ) {
+                                      guy ) : guy.has_native_player_control() ) &&
+                                settings.is_disabled( guy.world() ) ) ) ) {
         return 0;
     }
     if( !allow_unseal && sealed() ) {

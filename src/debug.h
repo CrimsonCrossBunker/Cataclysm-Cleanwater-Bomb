@@ -10,6 +10,11 @@
 
 #include "string_formatter.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /**
  *      debugmsg(msg, ...)
  * varg-style functions: the first argument is the format (see printf),
@@ -149,9 +154,11 @@ std::string game_version();
 std::string graphics_version();
 /** Return a list of the loaded mods, including the mod full name and its id name in brackets, e.g. "Catharsis Covenant Basemodule [ccb]".
 */
+std::string mods_loaded( const ccb::sim::WorldRuntime *rt );
 std::string mods_loaded();
 /** Generate a game report, including the information returned by all of the other functions.
  */
+std::string game_report( const ccb::sim::WorldRuntime *rt );
 std::string game_report();
 } // namespace game_info
 

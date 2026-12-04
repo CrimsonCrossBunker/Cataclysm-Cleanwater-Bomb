@@ -92,19 +92,27 @@
 
 namespace
 {
-map &target_map( const Character *carrier )
+map &target_map( const Character *carrier, const item *item_self = nullptr )
 {
     if( carrier != nullptr && carrier->world() != nullptr &&
         carrier->world()->active_map_context() != nullptr ) {
         return carrier->world()->current_map();
     }
+    if( item_self != nullptr && item_self->runtime_state().world != nullptr &&
+        item_self->runtime_state().world->active_map_context() != nullptr ) {
+        return item_self->runtime_state().world->current_map();
+    }
     return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 
-map &target_map( const vehicle &veh )
+map &target_map( const vehicle &veh, const item *item_self = nullptr )
 {
     if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
         return veh.world()->current_map();
+    }
+    if( item_self != nullptr && item_self->runtime_state().world != nullptr &&
+        item_self->runtime_state().world->active_map_context() != nullptr ) {
+        return item_self->runtime_state().world->current_map();
     }
     return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
@@ -237,7 +245,7 @@ int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const ma
 int item::ammo_remaining( const Character *carrier ) const
 {
     std::set<ammotype> ammo = ammo_types();
-    return ammo_remaining( target_map( carrier ), ammo, carrier, false ); // dummy map parameter.
+    return ammo_remaining( target_map( carrier, this ), ammo, carrier, false ); // dummy map parameter.
 }
 
 int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const map &here )
@@ -428,8 +436,10 @@ int ccb::domains::items::remaining_ammo_capacity( const item &item_self,  int we
 
 int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo, bool include_linked )
 {
-    return ccb::domains::items::ammo_capacity( item_self, ammo, include_linked,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
+            ? item_self.runtime_state().world
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::ammo_capacity( item_self, ammo, include_linked, world );
 }
 
 int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo,
@@ -442,7 +452,7 @@ int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &
         }
         map &here = ( world != nullptr && world->active_map_context() != nullptr )
                     ? world->current_map()
-                    : target_map( *linked_veh );
+                    : target_map( *linked_veh, &item_self );
         return linked_veh->connected_battery_power_level( here ).second;
     }
 
@@ -520,7 +530,7 @@ const item &ccb::domains::items::first_ammo( const item &item_self )
 
 bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Character *carrier, int qty )
 {
-    map &here = target_map( carrier );
+    map &here = target_map( carrier, &item_self );
 
     if( item_self.count_by_charges() ) {
         return ccb::domains::items::ammo_remaining_linked( item_self,  here, carrier ) >= qty;
@@ -545,7 +555,7 @@ bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Charact
 
 int ccb::domains::items::ammo_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
-    return ccb::domains::items::ammo_consume( item_self, qty, target_map( carrier ), pos, carrier );
+    return ccb::domains::items::ammo_consume( item_self, qty, target_map( carrier, &item_self ), pos, carrier );
 }
 
 int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, const tripoint_bub_ms &pos, Character *carrier )
@@ -641,7 +651,7 @@ units::energy ccb::domains::items::energy_consume( item &item_self,  units::ener
         Character *carrier,
         float fuel_efficiency )
 {
-    return ccb::domains::items::energy_consume( item_self, qty, &target_map( carrier ), pos, carrier,
+    return ccb::domains::items::energy_consume( item_self, qty, &target_map( carrier, &item_self ), pos, carrier,
             fuel_efficiency );
 }
 
@@ -707,7 +717,7 @@ units::energy ccb::domains::items::energy_consume( item &item_self,  units::ener
 int ccb::domains::items::activation_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
     if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
-        return ccb::domains::items::consume_tool_uses( item_self,  qty, target_map( carrier ), pos,
+        return ccb::domains::items::consume_tool_uses( item_self,  qty, target_map( carrier, &item_self ), pos,
                 carrier );
     }
     return ccb::domains::items::ammo_consume( item_self,

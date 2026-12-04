@@ -302,10 +302,11 @@ void monster::process_one_effect( effect &it, bool is_new )
     mod_cut_bonus( get_effect( "CUT", reduced ) );
     mod_size_bonus( get_effect( "SIZE", reduced ) );
 
+    const ccb::sim::WorldRuntime *const effect_rt = world() != nullptr ? world() : here.world();
     int val = get_effect( "HURT", reduced );
     if( val > 0 ) {
         if( is_new || it.activated( calendar::now( world() ), "HURT", val, reduced, 1 ) ) {
-            apply_damage( it.get_source().resolve_creature(), bodypart_id( "torso" ), val );
+            apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), val );
         }
     }
 
@@ -323,7 +324,7 @@ void monster::process_one_effect( effect &it, bool is_new )
 
         dam -= get_armor_type( damage_heat, bodypart_id( "torso" ) );
         if( dam > 0 ) {
-            apply_damage( it.get_source().resolve_creature(), bodypart_id( "torso" ), dam );
+            apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), dam );
         } else {
             it.set_duration( 0_turns );
         }
@@ -337,14 +338,14 @@ void monster::process_one_effect( effect &it, bool is_new )
         bleed( here );
         if( id == effect_bleed ) {
             // monsters are simplified so they just take damage from bleeding
-            apply_damage( it.get_source().resolve_creature(), bodypart_id( "torso" ), 1 );
+            apply_damage( it.get_source().resolve_creature( effect_rt ), bodypart_id( "torso" ), 1 );
         }
     } else if( id == effect_fake_common_cold ) {
         if( calendar::once_every( world() != nullptr ? world() : here.world(),
                                   time_duration::from_seconds( ccb::sim::random::range( here.world(),  30, 300 ) ) ) &&
             ccb::sim::random::chance( here.world(),  2 ) ) {
-            sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
-                           "cough" );
+            sounds::sound( effect_rt, pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ),
+                           false, "misc", "cough" );
         }
 
         const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
@@ -358,8 +359,8 @@ void monster::process_one_effect( effect &it, bool is_new )
         if( calendar::once_every( world() != nullptr ? world() : here.world(),
                                   time_duration::from_seconds( ccb::sim::random::range( here.world(),  30, 300 ) ) ) &&
             ccb::sim::random::chance( here.world(),  2 ) ) {
-            sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
-                           "cough" );
+            sounds::sound( effect_rt, pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ),
+                           false, "misc", "cough" );
         }
 
         const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
@@ -605,8 +606,8 @@ bool monster::make_fungus()
     const std::string old_name = name();
     poly( type->fungalize_into );
 
-    add_msg_if_player_sees( pos_bub(), m_info, _( "The spores transform %1$s into a %2$s!" ),
-                            old_name, name() );
+    add_msg_if_player_sees( world(), pos_bub(), m_info,
+                            _( "The spores transform %1$s into a %2$s!" ), old_name, name() );
 
     return true;
 }

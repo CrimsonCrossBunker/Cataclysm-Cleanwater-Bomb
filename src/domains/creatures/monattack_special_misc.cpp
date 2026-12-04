@@ -177,9 +177,8 @@ bool mattack::flesh_golem( monster *z )
         if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  12 ) ) {
             z->mod_moves( -to_moves<int>( 2_seconds ) );
             // It doesn't "nearly deafen you" when it roars from the other side of bubble
-            sounds::sound( z->pos_bub( here ), 80, sounds::sound_t::alert, _( "a terrifying roar!" ), false,
-                           "shout",
-                           "roar" );
+            sounds::sound( here.world(), z->pos_bub( here ), 80, sounds::sound_t::alert,
+                           _( "a terrifying roar!" ), false, "shout", "roar" );
             return true;
         }
         return false;
@@ -283,9 +282,8 @@ bool mattack::flesh_tendril( monster *z )
         if( ccb::sim::random::chance( rt, 70 ) ) {
             ccb::sim::messages::push( rt, _( "The floor trembles underneath your feet." ) );
             z->mod_moves( -to_moves<int>( 2_seconds ) );
-            sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alert, _( "a deafening roar!" ),
-                           false, "shout",
-                           "roar" );
+            sounds::sound( rt, z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alert,
+                           _( "a deafening roar!" ), false, "shout", "roar" );
         }
         return false;
     }
@@ -315,9 +313,8 @@ bool mattack::flesh_tendril( monster *z )
         //it pulls you towards itself and then knocks you away
         bool pulled = z->type->special_attacks.at( "ranged_pull" )->call( *z );
         if( pulled && ccb::sim::random::chance( rt, 4 ) ) {
-            sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alarm, _( "a deafening roar!" ),
-                           false, "shout",
-                           "roar" );
+            sounds::sound( rt, z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alarm,
+                           _( "a deafening roar!" ), false, "shout", "roar" );
         }
         return pulled;
     }

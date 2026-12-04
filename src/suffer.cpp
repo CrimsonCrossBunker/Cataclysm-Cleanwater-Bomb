@@ -1083,8 +1083,8 @@ void suffer::from_other_mutations( Character &you )
 
     if( you.has_trait( trait_WINGS_INSECT_active ) ) {
         //~Sound of buzzing Insect Wings
-        sounds::sound( position, 10, sounds::sound_t::movement, _( "BZZZZZ" ), false, "misc",
-                       "insect_wings" );
+        sounds::sound( you.world(), position, 10, sounds::sound_t::movement, _( "BZZZZZ" ), false,
+                       "misc", "insect_wings" );
     }
 
     if( you.has_trait( trait_SORES ) ) {
@@ -1317,7 +1317,7 @@ void suffer::from_bad_bionics( Character &you )
             you.add_msg_if_player( m_good, _( "The %s seems to be affected by the discharge." ),
                                    weapon->tname() );
         }
-        sfx::play_variant_sound( "bionics", "elec_discharge", 100 );
+        sfx::play_variant_sound( you.world(), "bionics", "elec_discharge", 100 );
     }
     if( you.has_bionic( bio_dis_acid ) && one_turn_in( you.world(),  150_minutes ) ) {
         if( !you.has_flag( json_flag_PAIN_IMMUNE ) ) {
@@ -1326,7 +1326,7 @@ void suffer::from_bad_bionics( Character &you )
             you.add_msg_if_player( m_bad, _( "You experience an acidic discharge!" ) );
         }
         you.hurtall( 1, nullptr );
-        sfx::play_variant_sound( "bionics", "acid_discharge", 100 );
+        sfx::play_variant_sound( you.world(), "bionics", "acid_discharge", 100 );
         if( you.world() != nullptr ) {
             sfx::do_player_death_hurt( you.world()->player(), false );
         }
@@ -1690,7 +1690,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
                 you.add_msg_player_or_npc( m_bad,
                                            _( "You hear a painfully loud grinding noise from your location." ),
                                            _( "A painfully loud grinding noise suddenly blares from the location of <npcname>." ) );
-                sounds::sound( you.pos_bub(), 5000, sounds::sound_t::movement,
+                sounds::sound( you.world(), you.pos_bub(), 5000, sounds::sound_t::movement,
                                _( "A horribly loud grinding sound!" ),
                                true, "misc", "scraping" );
             } else if( rng_outcome == 3 ) {

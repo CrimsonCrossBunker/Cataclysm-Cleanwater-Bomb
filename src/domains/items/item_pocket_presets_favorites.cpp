@@ -22,7 +22,8 @@ std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
         !settings.accepts_item( it ) ||
         ( !ignore_settings && carrier && ( carrier->world() != nullptr &&
                                            carrier->world()->controls() != nullptr ? carrier->world()->controls()->controlled(
-                                                   *carrier ) : carrier->has_native_player_control() ) && settings.is_disabled() ) ||
+                                                   *carrier ) : carrier->has_native_player_control() ) &&
+          settings.is_disabled( carrier->world() ) ) ||
         !get_pocket_data()->get_flag_restrictions().empty() ||
         settings.priority() > 0 || is_holster();
     // item_contents::best_pocket only ever picks CONTAINER pockets, or E_FILE_STORAGE pockets
@@ -501,8 +502,13 @@ void item_pocket::favorite_settings::set_collapse( bool flag )
 
 bool item_pocket::favorite_settings::is_disabled() const
 {
+    return is_disabled( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+bool item_pocket::favorite_settings::is_disabled( const ccb::sim::WorldRuntime *world ) const
+{
     return disabled.has_value() ? *disabled : options_manager::get_option<bool>( (
-                g != nullptr ? g->runtime().options() : nullptr ),  "AUTO_INSERT_POCKETS_DISABLED" ); // WAVE2-ITEM-WORLD
+                world != nullptr ? world->options() : nullptr ), "AUTO_INSERT_POCKETS_DISABLED" );
 }
 
 void item_pocket::favorite_settings::set_disabled( bool flag )
@@ -552,7 +558,13 @@ static std::string enumerate( const cata::flat_set<T> &container )
 
 void item_pocket::favorite_settings::info( std::vector<iteminfo> &info ) const
 {
-    if( is_disabled() ) {
+    favorite_settings::info( info, g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+}
+
+void item_pocket::favorite_settings::info( std::vector<iteminfo> &info,
+        const ccb::sim::WorldRuntime *world ) const
+{
+    if( is_disabled( world ) ) {
         info.emplace_back( "BASE", string_format(
                                _( "Items <bad>won't be inserted</bad> into this pocket unless you manually insert them." ) ) );
     }

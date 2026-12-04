@@ -530,8 +530,8 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
             const map *bubble_map = resolve_bubble_map( m, critter );
             if( bubble_map != nullptr && bubble_map->inbounds(
                     abs_target ) ) { // Only report on critters in the reality bubble. Should probably be only for visible critters...
-                multi_projectile_hit_message( critter, it.first, it.second, n_gettext( "bomb fragment",
-                                              "bomb fragments", it.first ) );
+                multi_projectile_hit_message( bubble_map->world(), critter, it.first, it.second,
+                                              n_gettext( "bomb fragment", "bomb fragments", it.first ) );
             }
         }
         if( m->impassable( target ) ) {
@@ -728,7 +728,7 @@ void flashbang( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, const Crea
         e.target = p;
         e.radius = std::max( 1, radius );
         e.light = explosion_lights::flashbang_blast;
-        play_vfx( e );
+        play_vfx( e, here );
     }
 
     Character &you = rt.player();
@@ -1321,7 +1321,7 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
     }
 }
 
-// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::shockwave().
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/mp_inventory_activity_test.cpp
 void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int dam_mult,
                 const Creature *immune )
 {
@@ -1338,7 +1338,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
     }
 }
 
-// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::process_explosions().
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{vehicle_turrets,staff_sling,explosion_balance}_test.cpp (+ pending peer map_submap_shift.cpp)
 void process_explosions()
 {
     if( g != nullptr ) {

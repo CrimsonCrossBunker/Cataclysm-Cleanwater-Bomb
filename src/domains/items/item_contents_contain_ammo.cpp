@@ -1,6 +1,5 @@
 #include "item_sub_internal.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
@@ -302,11 +301,6 @@ void item_contents::heat_up()
         }
         pocket.heat_up();
     }
-}
-
-int item_contents::ammo_consume( int qty, const tripoint_bub_ms &pos, float fuel_efficiency )
-{
-    return item_contents::ammo_consume( qty, &g->runtime().current_map(), pos, fuel_efficiency ); // WAVE2-CROSS-SHARD
 }
 
 int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,

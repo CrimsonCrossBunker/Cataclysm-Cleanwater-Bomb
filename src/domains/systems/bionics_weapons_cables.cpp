@@ -237,7 +237,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
             if( is_armed() ) {
                 stow_item( *weapon );
             }
-            add_msg_if_player_sees( pos_bub(), m_info, _( "%s activates their %s." ),
+            add_msg_if_player_sees( world(), pos_bub(), m_info, _( "%s activates their %s." ),
                                     disp_name(), bio.info().name );
 
             set_wielded_item( cbm_weapon );
@@ -283,7 +283,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         return false;
     }
     if( !eff_only && world() != nullptr && this == world()->primary_avatar() ) {
-        if( const auto client = cata_mp::client_deactivate_bionic( initial_bio ) ) {
+        if( const auto client = cata_mp::client_deactivate_bionic( *world(), initial_bio ) ) {
             return *client;
         }
     }

@@ -287,12 +287,14 @@ bool client_connection::recv_pop( std::string &out )
     return impl_ && impl_->client_recv_pop( out );
 }
 
+// WAVE2-CROSS-SHARD
 bool is_client_mode()
 {
     const auto *client = current_client_connection();
     return client && client->enabled();
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_client_mode( bool enabled )
 {
     if( auto *client = current_client_connection() ) {
@@ -300,6 +302,7 @@ void set_client_mode( bool enabled )
     }
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_connect( const std::string &host, uint16_t port, const std::string &name,
                      const std::string &password, const std::string &version )
 {
@@ -318,6 +321,7 @@ bool client_connect( const std::string &host, uint16_t port, const std::string &
     return true;
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string client_connect_error()
 {
     const auto *client = current_client_connection();
@@ -327,12 +331,14 @@ std::string client_connect_error()
     return client ? client->error() : "No active application session";
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string client_identity_scope()
 {
     const auto *client = current_client_connection();
     return client ? client->identity_scope() : std::string();
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_send_join( const player_credentials &player )
 {
     if( auto *client = current_client_connection() ) {
@@ -340,12 +346,14 @@ void client_send_join( const player_credentials &player )
     }
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_join_is_sent()
 {
     const auto *client = current_client_connection();
     return client && client->join_is_sent();
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_send( const std::string &json )
 {
     if( auto *client = current_client_connection() ) {
@@ -353,6 +361,7 @@ void client_send( const std::string &json )
     }
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_recv_pop( std::string &out )
 {
     auto *client = current_client_connection();

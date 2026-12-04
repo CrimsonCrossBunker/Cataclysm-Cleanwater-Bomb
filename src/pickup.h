@@ -13,6 +13,15 @@ class Character;
 class JsonObject;
 class JsonOut;
 class item;
+class map;
+
+namespace ccb
+{
+namespace sim
+{
+class WorldRuntime;
+} // namespace sim
+} // namespace ccb
 
 namespace Pickup
 {
@@ -38,7 +47,7 @@ struct pick_info {
 
     void serialize( JsonOut &jsout ) const;
     void deserialize( const JsonObject &jsobj );
-    void set_src( const item_location &src_ );
+    void set_src( const map &here, const item_location &src_ );
     void set_dst( const item_location &dst_ );
 
     units::volume total_bulk_volume = 0_ml;
@@ -66,7 +75,7 @@ bool do_pickup( std::vector<item_location> &targets, std::vector<int> &quantitie
 bool do_pickup( Character &who, std::vector<item_location> &targets,
                 std::vector<int> &quantities, bool autopickup, bool &stash_successful,
                 Pickup::pick_info &info, interaction prompts );
-bool query_thief( const item &it );
+bool query_thief( ccb::sim::WorldRuntime *world, const item &it );
 
 // Transfer a complete owned item to an adjacent character without a prompt on
 // the receiver's frontend. Uses native obtain/relocation and charges the giver.
@@ -79,7 +88,8 @@ enum from_where : int {
 };
 
 /** Pick up items; 'g' or ',' or via examine() */
-void autopickup( const tripoint_bub_ms &p );
+void autopickup( ccb::sim::WorldRuntime &world, const tripoint_bub_ms &p );
+void autopickup( const tripoint_bub_ms &p ); // WAVE2-CROSS-SHARD
 /** Determines the cost of moving an item by a character. */
 int cost_to_move_item( const Character &who, const item &it );
 } // namespace Pickup

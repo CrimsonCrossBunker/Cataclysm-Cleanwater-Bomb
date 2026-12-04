@@ -845,7 +845,7 @@ void talker_npc::add_mission( const mission_type_id &mission_id )
     if( !interlocutor_guard || !npc_guard ) {
         return;
     }
-    mission *live_miss = mission_dialogue::resolve_live_mission( identity );
+    mission *live_miss = mission_dialogue::resolve_live_mission( wr, identity );
     if( live_miss == nullptr || live_miss->get_assigned_player_id() != interlocutor_char->getID() ||
         live_miss->get_npc_id() != me_npc->getID() ) {
         return;

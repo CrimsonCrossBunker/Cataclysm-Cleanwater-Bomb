@@ -634,7 +634,10 @@ void link_up_actor::detach_link( Character &who, item_location cable, bool owned
     if( ccb::domains::items::has_link_data( *(cable) ) && ccb::domains::items::link( *(cable) ).t_veh ) {
         // Cancel out the former power draw in the vehicle display.
         vehicle &veh = *ccb::domains::items::link( *(cable) ).t_veh;
-        const int draw = ccb::domains::items::charge_linked_batteries( *(cable),  veh, 0 );
+        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                    ? who.world()->current_map()
+                    : veh.world()->current_map();
+        const int draw = ccb::domains::items::charge_linked_batteries( *(cable), here, veh, 0 );
         veh.linked_item_epower_this_turn += units::from_milliwatt( draw );
     }
     ccb::domains::items::reset_link( *(cable),  true, &who );

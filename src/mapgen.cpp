@@ -408,7 +408,7 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
     units::temperature standard = 0_K;
     if( cur_ter.phase_method == "water_freeze" ) {
         const tripoint_abs_ms abs_p = map_self.get_abs( p );
-        const auto climate = wgen.climate_at( abs_p );
+        const auto climate = wgen.climate_at( map_self.world(), abs_p );
         ccb::sim::WorldRuntime *const wr = map_self.world();
         cata_assert( wr != nullptr );
         unsigned seed = static_cast<unsigned>( ccb::domains::game::get_seed( *wr ) ) ^
@@ -418,7 +418,7 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
             time_point base_date = calendar::now( map_self.world() ) - ( d + 1 ) * 1_days;
             const time_duration time_of_day = ( base_date - calendar::turn_zero ) % 1_days;
             const time_point t = base_date - time_of_day + 8_hours;
-            sum += wgen.get_weather_temperature( abs_p, t, seed, &climate );
+            sum += wgen.get_weather_temperature( abs_p, t, seed, &climate, wr );
         }
         standard = sum / 10.0;
     } else {

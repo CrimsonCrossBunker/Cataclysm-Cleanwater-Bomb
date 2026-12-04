@@ -236,7 +236,8 @@ int item_contents::best_quality( const quality_id &id ) const
 }
 
 
-void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *parts ) const
+void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *parts,
+                          const Character *viewer ) const
 {
     int pocket_number = 1;
     std::vector<iteminfo> contents_info;
@@ -260,7 +261,7 @@ void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *par
                 pocket_num[idx]++;
             }
             if( describe_contents ) {
-                pocket.contents_info( contents_info, pocket_number++, contents.size() != 1 );
+                pocket.contents_info( contents_info, pocket_number++, contents.size() != 1, viewer );
             }
         }
     }
@@ -317,7 +318,7 @@ void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *par
             }
             pocket_number += pocket_num[idx];
             idx++;
-            pocket.general_info( info, idx, false );
+            pocket.general_info( info, idx, false, viewer );
         }
     }
     if( describe_contents ) {

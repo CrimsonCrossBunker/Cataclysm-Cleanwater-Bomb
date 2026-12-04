@@ -360,7 +360,10 @@ std::vector<std::string> optional_vpart_position::extended_description() const
         ret.emplace_back( "--" );
     }
 
-    ret.emplace_back( string_format( _( "%s (%s)" ), v.name, v.owner->get_name() ) );
+    const faction *owner_fac = ( v.world() != nullptr && v.world()->factions() != nullptr ) ?
+                               v.world()->factions()->get( v.owner, false ) : nullptr;
+    ret.emplace_back( string_format( _( "%s (%s)" ), v.name,
+                                     owner_fac != nullptr ? owner_fac->get_name() : v.owner.str() ) );
     ret.emplace_back( "--" );
 
     for( int idx : v.parts_at_relative( value().mount_pos3(), true ) ) {

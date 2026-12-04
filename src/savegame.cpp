@@ -2158,7 +2158,7 @@ void global_variables::load_migrations( const JsonObject &jo, std::string_view )
     const std::string to = jo.has_string( "to" )
                            ? jo.get_string( "to" )
                            : "NULL_VALUE";
-    // STEP3-LEGACY-WRAPPER
+    // WAVE2-CROSS-SHARD: init.cpp:483 takes &global_variables::load_migrations
     g->runtime().global_vars()->migrations[ from ] = to;
 }
 

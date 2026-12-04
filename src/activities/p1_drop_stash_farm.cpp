@@ -298,8 +298,8 @@ harvest_activity_actor::harvest_activity_actor( const map &here,
 }
 
 harvest_activity_actor::harvest_activity_actor( const tripoint_bub_ms &position,
-        bool automatic ) : // WAVE2-CROSS-SHARD
-    harvest_activity_actor( g->runtime().current_map(), position, automatic ) // WAVE2-CROSS-SHARD
+        bool automatic ) : // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    harvest_activity_actor( g->runtime().current_map(), position, automatic ) // STEP3-LEGACY-WRAPPER (LF-ONLY)
 {
 }
 

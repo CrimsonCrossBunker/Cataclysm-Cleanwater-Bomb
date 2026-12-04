@@ -142,8 +142,8 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
         const auto generation = who.mind().activity.identity_generation();
         const activity_actor *const actor = who.mind().activity.actor.get();
         const item liquid( *pending.back() );
-        const auto choice = query_liquid_destination( liquid, nullptr, pending.back()->uid().get_value(),
-            true );
+        const auto choice = query_liquid_destination( who, liquid, nullptr,
+                            pending.back()->uid().get_value(), true );
         if( lifetime && context && who.mind().activity.identity_generation() == generation &&
             who.mind().activity.actor.get() == actor ) {
             if( choice.kind == LD_NULL ) {

@@ -154,7 +154,7 @@ map &target_map( const Character &who )
 void submit_vessel_command( Character &who, map &here, const fermentation_vessel::command &command )
 {
     if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_fermentation_command( command ) ) {
+        !cata_mp::client_fermentation_command( *who.world(), command ) ) {
         fermentation_vessel::execute( who, here, command );
     }
 }
@@ -447,9 +447,10 @@ bool iexamine::has_keg( const map &here, const tripoint_bub_ms &pos )
     return ::keg::capacity( here, pos ) > 0_ml;
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool iexamine::has_keg( const tripoint_bub_ms &pos )
 {
-    return has_keg( g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
+    return has_keg( g->runtime().current_map(), pos );
 }
 
 void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
@@ -467,7 +468,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     const auto submit = [&]() {
         if( still_there() &&
             ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-              !cata_mp::client_keg_command( choice ) ) ) {
+              !cata_mp::client_keg_command( *you.world(), choice ) ) ) {
             ::keg::execute( you, here, choice, false );
         }
     };
@@ -553,7 +554,8 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
                 break;
             }
             if( you.world() != nullptr && &you == &you.world()->player() &&
-                cata_mp::is_client_mode() ) {
+                you.world()->multiplayer_session() != nullptr &&
+                cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
                 const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
                 if( !ccb::domains::character::will_eat( you, *batch, true ).success() ) {
                     break;
@@ -591,7 +593,8 @@ bool iexamine::pour_into_keg( map &here, const tripoint_bub_ms &pos, item &liqui
     return true;
 }
 
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent )
 {
-    return pour_into_keg( g->runtime().current_map(), pos, liquid, silent ); // WAVE2-CROSS-SHARD
+    return pour_into_keg( g->runtime().current_map(), pos, liquid, silent );
 }

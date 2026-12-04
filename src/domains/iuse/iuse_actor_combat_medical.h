@@ -339,6 +339,8 @@ class learn_spell_actor : public iuse_actor
         std::optional<int> use( Character *p, item &, map *, const tripoint_bub_ms & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
         void info( const item &, std::vector<iteminfo> & ) const override;
+        void info_for_character( const item &, std::vector<iteminfo> &,
+                                 const Character *who ) const override;
 };
 
 /**

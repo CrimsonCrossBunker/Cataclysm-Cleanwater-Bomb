@@ -594,10 +594,23 @@ class update_mapgen_function_json : public mapgen_function_json_base
         void check() const;
         // Returns an empty string on success and the name of a colliding "vehicle" on failure.
         ret_val<void> update_map(
+            ccb::sim::WorldRuntime *rt,
+            const tripoint_abs_omt &omt_pos, const mapgen_arguments &, const tripoint_rel_ms &offset,
+            mission *miss, bool verify = false, bool mirror_horizontal = false,
+            bool mirror_vertical = false, int rotation = 0 ) const;
+        // WAVE2-CROSS-SHARD
+        ret_val<void> update_map(
             const tripoint_abs_omt &omt_pos, const mapgen_arguments &, const tripoint_rel_ms &offset,
             mission *miss, bool verify = false, bool mirror_horizontal = false,
             bool mirror_vertical = false, int rotation = 0 ) const;
         /** Apply only the map-local portion; no player/cache/roof side effects. */
+        ret_val<void> update_map_platform_transaction(
+            ccb::sim::WorldRuntime *rt,
+            const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
+            const tripoint_rel_ms &offset, mission *miss, bool verify = false,
+            bool mirror_horizontal = false, bool mirror_vertical = false,
+            int rotation = 0 ) const;
+        // WAVE2-CROSS-SHARD
         ret_val<void> update_map_platform_transaction(
             const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
             const tripoint_rel_ms &offset, mission *miss, bool verify = false,
@@ -614,6 +627,7 @@ class update_mapgen_function_json : public mapgen_function_json_base
 
     private:
         ret_val<void> update_map_internal(
+            ccb::sim::WorldRuntime *rt,
             const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
             const tripoint_rel_ms &offset, mission *miss, bool verify,
             bool mirror_horizontal, bool mirror_vertical, int rotation,
@@ -658,6 +672,9 @@ class mapgen_patch final : private update_mapgen_function_json
         std::shared_ptr<mapgen_function_json_nested> freeze_nested( int size,
                 const std::string &context ) const;
         std::unique_ptr<update_mapgen_function_json> freeze_update( const std::string &context ) const;
+        ret_val<void> run( ccb::sim::WorldRuntime *rt, const tripoint_abs_omt &position,
+                           mission *active_mission, bool cancel_on_collision ) const;
+        // WAVE2-CROSS-SHARD
         ret_val<void> run( const tripoint_abs_omt &position, mission *active_mission,
                            bool cancel_on_collision ) const;
 

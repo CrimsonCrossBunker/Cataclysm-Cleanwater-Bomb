@@ -750,7 +750,8 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
     shots = gun.fire( cpu, &here, targ, sweep ? &*sweep : nullptr, true );
 
     if( shots && u_see ) {
-        add_msg_if_player_sees( targ, _( "The %1$s fires its %2$s!" ), veh_self.name, pt.name() );
+        add_msg_if_player_sees( here.world() != nullptr ? here.world() : veh_self.world(),
+                                targ, _( "The %1$s fires its %2$s!" ), veh_self.name, pt.name() );
     }
 
     return shots;

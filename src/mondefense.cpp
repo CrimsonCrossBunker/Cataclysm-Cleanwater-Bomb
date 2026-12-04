@@ -123,7 +123,7 @@ void mdefense::zapback( monster &m, Creature *const source,
 void mdefense::acidsplash( monster &m, Creature *const source,
                            dealt_projectile_attack const *const proj )
 {
-    const map &here = target_map( m );
+    map &here = target_map( m );
 
     if( source == nullptr ) {
         return;
@@ -173,7 +173,7 @@ void mdefense::acidsplash( monster &m, Creature *const source,
     for( size_t i = 0; i < num_drops; i++ ) {
         const tripoint_bub_ms &target = random_entry( ( source != nullptr ? source->world() : nullptr ),
                                         pts );
-        projectile_attack( atk, prj, m.pos_bub( here ), target, dispersion_sources{ 1200 }, &m );
+        projectile_attack( atk, prj, &here, m.pos_bub( here ), target, dispersion_sources{ 1200 }, &m );
     }
 
     ccb::sim::WorldRuntime *const wr = m.world();

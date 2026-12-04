@@ -74,9 +74,15 @@ void egg_sack_generic( Character &you, const tripoint_bub_ms &examp, const mtype
 
 void none( Character &you, const tripoint_bub_ms &examp );
 
+bool always_false( const map &here, const tripoint_bub_ms &examp );
 bool always_false( const tripoint_bub_ms &examp );
+bool false_and_debugmsg( const map &here, const tripoint_bub_ms &examp );
+// WAVE2-CROSS-SHARD
 bool false_and_debugmsg( const tripoint_bub_ms &examp );
+bool always_true( const map &here, const tripoint_bub_ms &examp );
 bool always_true( const tripoint_bub_ms &examp );
+bool harvestable_now( const map &here, const tripoint_bub_ms &examp );
+// WAVE2-CROSS-SHARD
 bool harvestable_now( const tripoint_bub_ms &examp );
 
 void gaspump( Character &you, const tripoint_bub_ms &examp );
@@ -169,18 +175,16 @@ void workout( Character &you, const tripoint_bub_ms &examp );
 void invalid( Character &you, const tripoint_bub_ms &examp );
 
 bool pour_into_keg( map &here, const tripoint_bub_ms &pos, item &liquid, bool silent );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent );
 std::optional<tripoint_bub_ms> getGasPumpByNumber( const map &here, const tripoint_bub_ms &p,
         int number );
-std::optional<tripoint_bub_ms> getGasPumpByNumber( const tripoint_bub_ms &p, int number );
 bool toPumpFuel( map &here, const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units );
-bool toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units );
 std::optional<tripoint_bub_ms> getNearFilledGasTank( map &here, const tripoint_bub_ms &center,
         int &fuel_units, fuel_station_fuel_type &fuel_type );
-std::optional<tripoint_bub_ms> getNearFilledGasTank( const tripoint_bub_ms &center, int &fuel_units,
-        fuel_station_fuel_type &fuel_type );
 
 bool has_keg( const map &here, const tripoint_bub_ms &pos );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool has_keg( const tripoint_bub_ms &pos );
 
 std::list<item> get_harvest_items( const itype &type, int plant_count,
@@ -290,10 +294,12 @@ void handle_harvest( Character &you, item_location source, bool force_drop );
 
 using iexamine_examine_function = void ( * )( Character &, const tripoint_bub_ms & );
 using iexamine_can_examine_function = bool ( * )( const tripoint_bub_ms & );
+using iexamine_can_examine_map_function = bool ( * )( const map &, const tripoint_bub_ms & );
 struct iexamine_functions {
     iexamine_can_examine_function can_examine = nullptr;
     iexamine_examine_function examine = nullptr;
     translation examine_name;
+    iexamine_can_examine_map_function can_examine_on_map = nullptr;
 
     std::string get_name() const {
         return examine_name.translated();

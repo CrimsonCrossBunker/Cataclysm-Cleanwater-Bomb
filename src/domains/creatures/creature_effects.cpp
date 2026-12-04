@@ -441,7 +441,7 @@ void Creature::process_effects()
                       ( rt != nullptr && this == rt->primary_avatar() ) ) ) {
                     send_effect_death_event( *event );
                 }
-                die( &here, e.get_source().resolve_creature() );
+                die( &here, e.get_source().resolve_creature( here.world() ) );
             }
         }
     }

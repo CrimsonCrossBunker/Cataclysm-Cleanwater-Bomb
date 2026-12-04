@@ -113,7 +113,9 @@ bool query_item_activation_choices( const item_location &location, const std::st
                query_remote_vehicle_choices( wr->u(), source, choices );
     }
     if( method == "RADIOCONTROL" ) {
-        const int choice = iuse::query_radiocontrol( source );
+        const int choice = iuse::query_radiocontrol(
+                               ( wr != nullptr && wr->primary_avatar() != nullptr ) ? &wr->u() : nullptr,
+                               source );
         if( choice < 0 ) {
             return false;
         }
@@ -127,7 +129,8 @@ bool query_item_activation_choices( const item_location &location, const std::st
         return actor && wr != nullptr && wr->primary_avatar() != nullptr &&
                actor->query_salvage_choices( wr->u(), source, choices );
     }
-    return use && use->get_actor_ptr() && use->get_actor_ptr()->query_activation_choices( choices );
+    return use && use->get_actor_ptr() &&
+           use->get_actor_ptr()->query_activation_choices( wr, choices );
 }
 
 bool valid_item_activation_choices( const item &source, const std::string &method,

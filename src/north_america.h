@@ -10,6 +10,11 @@
 #include "regional_climate.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace north_america
 {
 
@@ -24,7 +29,11 @@ struct place {
 };
 
 bool available();
+bool active( const ccb::sim::WorldRuntime *world );
+// WAVE2-CROSS-SHARD
 bool active();
+bool offer_starting_city( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool offer_starting_city();
 const std::vector<place> &cities();
 const std::vector<size_t> &cities_in( point_abs_om overmap );

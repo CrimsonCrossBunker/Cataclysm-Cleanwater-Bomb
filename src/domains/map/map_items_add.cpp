@@ -416,13 +416,13 @@ item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_m
 {
     weather_manager *const weather = map_self.world() != nullptr ? map_self.world()->weather() : nullptr;
     const tripoint_abs_ms abs_p = map_self.get_abs( p );
-    const bool managed_source = finite_water::manages_liquid_source( abs_p );
+    const bool managed_source = finite_water::manages_liquid_source( map_self, abs_p );
     ter_t source_terrain = map_self.ter( p ).obj();
 
     bool infinite = !source_terrain.liquid_source_item_id.is_null() &&
                     source_terrain.liquid_source_count == std::make_pair( 0, 0 );
     if( managed_source ) {
-        const water_source_kind connection = finite_water::check_connection( abs_p, false );
+        const water_source_kind connection = finite_water::check_connection( map_self, abs_p, false );
         infinite = ( connection == water_source_kind::fresh_infinite &&
                      ( source_terrain.liquid_source_item_id == itype_water ||
                        source_terrain.liquid_source_item_id == itype_water_clean ) ) ||

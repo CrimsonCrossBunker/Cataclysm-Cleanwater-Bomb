@@ -490,7 +490,7 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
         if( item_self.type->transform_into ) {
             item_self.type->transform_into.value().transform( carrier, item_self, true );
         } else {
-            item_self.type->invoke( carrier, item_self, pos, "transform" );
+            item_self.type->invoke( carrier, item_self, &here, pos, "transform" );
         }
         if( item_self.typeId() == itype_joint_lit && carrier != nullptr ) {
             carrier->vitamin_mod( vitamin_cannabis, 2 ); // one last puff
@@ -511,7 +511,7 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
                                             item_self.type_name() );
                 item_self.type->transform_into.value().transform( carrier, item_self, true );
             } else {
-                item_self.type->invoke( carrier, item_self, pos, "transform" );
+                item_self.type->invoke( carrier, item_self, &here, pos, "transform" );
             }
             item_self.active = false;
             return false;
@@ -654,7 +654,7 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
     if( item_self.type->transform_into ) {
         item_self.type->transform_into.value().transform( carrier, item_self, true );
     } else {
-        item_self.type->invoke( carrier, item_self, pos, "transform" );
+        item_self.type->invoke( carrier, item_self, &here, pos, "transform" );
     }
     item_self.active = false;
     // Item remains

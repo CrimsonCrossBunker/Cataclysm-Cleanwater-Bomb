@@ -334,7 +334,8 @@ void overmap::place_lakes( const std::vector<const overmap *> &neighbor_overmaps
             point_om_omt( OMAPX + 5, OMAPY + 5 ) );
     const auto is_lake = [&]( const point_om_omt & p ) {
         return considered_bounds.contains( p ) &&
-               settings_lake.invert_lakes ^ omt_lake_noise_threshold( origin, p, noise_threshold );
+               settings_lake.invert_lakes ^
+               omt_lake_noise_threshold( world(), origin, p, noise_threshold );
     };
 
     // We'll keep track of our visited lake points so we don't repeat the work.

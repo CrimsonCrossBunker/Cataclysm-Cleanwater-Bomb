@@ -29,7 +29,6 @@
 #include "dialogue_chatbin.h"
 #include "domains/game/world_ops.h"
 #include "enum_conversions.h"
-#include "game.h"
 #include "item.h"
 #include "item_group.h"
 #include "kill_tracker.h"
@@ -62,10 +61,8 @@ static const efftype_id effect_run( "run" );
 
 static const mission_type_id mission_NULL( "NULL" );
 
-mission mission_type::create( const character_id &npc_id ) const
+mission mission_type::create( ccb::sim::WorldRuntime &rt, const character_id &npc_id ) const
 {
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime &rt = g->runtime();
     mission ret;
     ret.uid = ccb::domains::game::assign_mission_id( rt );
     ret.type = this;
@@ -151,7 +148,9 @@ std::unordered_set<itype_id> present_mission_items( ccb::sim::WorldRuntime &rt,
 
 mission *mission_store::reserve_new( const mission_type_id &type, const character_id &npc_id )
 {
-    const mission tmp = mission_type::get( type )->create( npc_id );
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr );
+    const mission tmp = mission_type::get( type )->create( *rt, npc_id );
     // TODO: Warn about overwrite?
     mission &miss = world_missions[tmp.uid] = tmp;
     miss.bind_world( world() );
@@ -176,8 +175,10 @@ mission *mission_store::find( int id, bool ok_missing )
 void mission_store::process_all()
 {
     ccb::sim::WorldRuntime *const wr = world();
-    if( cata_mp::is_client_mode() || wr == nullptr || wr->primary_avatar() == nullptr ||
-        wr->active_map_context() == nullptr ) {
+    if( wr == nullptr ||
+        ( wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||
+        wr->primary_avatar() == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
     ccb::sim::WorldRuntime &rt = *wr;
@@ -241,7 +242,9 @@ static monster *find_mission_monster( const ccb::sim::WorldRuntime *const wr, co
 
 void mission_store::on_creature_death( Creature &poor_dead_dude )
 {
-    if( cata_mp::is_client_mode() || poor_dead_dude.is_hallucination() ) {
+    if( ( world() != nullptr && world()->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *world()->multiplayer_session() ) ) ||
+        poor_dead_dude.is_hallucination() ) {
         return;
     }
     monster *mon = dynamic_cast<monster *>( &poor_dead_dude );

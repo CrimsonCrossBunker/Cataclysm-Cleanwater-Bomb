@@ -89,13 +89,13 @@ struct enum_traits<mission_goal> {
 
 struct mission_place {
     // Return true if the place (global overmap terrain coordinate) is valid for starting a mission
-    static bool never( const tripoint_abs_omt & ) {
+    static bool never( const tripoint_abs_omt &, const ccb::sim::WorldRuntime * = nullptr ) {
         return false;
     }
-    static bool always( const tripoint_abs_omt & ) {
+    static bool always( const tripoint_abs_omt &, const ccb::sim::WorldRuntime * = nullptr ) {
         return true;
     }
-    static bool near_town( const tripoint_abs_omt & );
+    static bool near_town( const tripoint_abs_omt &, const ccb::sim::WorldRuntime *world = nullptr );
 };
 
 /* mission_start functions are first run when a mission is accepted; this
@@ -224,7 +224,8 @@ struct mission_type {
         string_id<oter_type_t> target_id;
         mission_type_id follow_up = mission_type_id( "MISSION_NULL" );
 
-        std::function<bool( const tripoint_abs_omt & )> place = mission_place::always;
+        std::function<bool( const tripoint_abs_omt &, const ccb::sim::WorldRuntime * )> place =
+            mission_place::always;
         std::function<void( mission *, Character & )> start = mission_start::standard;
         std::function<void( mission *, Character & )> end = mission_end::standard;
         std::function<void( mission *, Character & )> fail = mission_fail::standard;
@@ -236,7 +237,7 @@ struct mission_type {
 
         mission_type() = default;
 
-        mission create( const character_id &npc_id ) const;
+        mission create( ccb::sim::WorldRuntime &rt, const character_id &npc_id ) const;
 
         /**
          * Get the mission_type object of the given id. Returns null if the input is invalid!

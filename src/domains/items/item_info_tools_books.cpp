@@ -338,13 +338,6 @@ void append_tool_ebook_recipes_info( const item &item_self, avatar &player_chara
 
 } // namespace
 
-void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                      bool debug )
-{
-    ccb::domains::items::book_info( item_self, info, parts, batch, debug,
-                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
 void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
                       bool /* debug */, const ccb::sim::WorldRuntime *world )
 {
@@ -486,13 +479,6 @@ void ccb::domains::items::battery_info( const item &item_self,  std::vector<item
     }
     insert_separation_line( info );
     info.emplace_back( "BATTERY", info_string );
-}
-
-void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                      bool debug )
-{
-    ccb::domains::items::tool_info( item_self, info, parts, batch, debug,
-                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,

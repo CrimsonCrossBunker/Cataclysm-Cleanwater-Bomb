@@ -88,9 +88,6 @@ void ambient_sound( const tripoint_bub_ms &p, int vol, sound_t category,
 /** Creates a list of coordinates at which to draw footsteps. */
 void add_footstep( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p, int volume,
                    int distance, monster *source, const std::string &footstep );
-// WAVE2-CROSS-SHARD
-void add_footstep( const tripoint_bub_ms &p, int volume, int distance, monster *source,
-                   const std::string &footstep );
 
 /* Make sure the sounds are all reset when we start a new game. */
 void reset_sounds();
@@ -243,13 +240,10 @@ void end_activity_sounds();
 void generate_gun_sound( const ccb::sim::WorldRuntime *world, const Character &source_arg,
                          const item &firing, int rpm,
                          int shot_index, std::chrono::steady_clock::time_point burst_start );
-// WAVE2-CROSS-SHARD
-void generate_gun_sound( const Character &source_arg, const item &firing, int rpm,
-                         int shot_index, std::chrono::steady_clock::time_point burst_start );
 void generate_melee_sound( const ccb::sim::WorldRuntime *world, const item &weapon,
                            const tripoint_bub_ms &source, const tripoint_bub_ms &target, bool hit,
                            bool targ_mon = false, std::string_view material = "flesh" );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/melee_sound_queue_test.cpp
 void generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
                            const tripoint_bub_ms &target, bool hit,
                            bool targ_mon = false, std::string_view material = "flesh" );
@@ -263,8 +257,6 @@ units::angle get_heard_angle( const ccb::sim::WorldRuntime *world, const tripoin
 void do_footstep( const Character &ch );
 void do_danger_music( const ccb::sim::WorldRuntime *world );
 void do_ambient( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-void do_ambient();
 void do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *world );
 // WAVE2-CROSS-SHARD
 void do_vehicle_engine_sfx();
@@ -291,8 +283,6 @@ void do_player_death_hurt( const Character &target, bool death );
 void do_low_stamina_sfx( const ccb::sim::WorldRuntime *world );
 // @param obst should be string id of obstacle terrain or vehicle part
 void do_obstacle( const ccb::sim::WorldRuntime *world, std::string_view obst = "" );
-// WAVE2-CROSS-SHARD
-void do_obstacle( std::string_view obst = "" );
 } // namespace sfx
 
 #endif // CATA_SRC_SOUNDS_H

@@ -40,7 +40,16 @@ class map;
 class vehicle;
 class talker;
 class const_talker;
+class zone_manager;
 struct construction;
+
+namespace ccb
+{
+namespace sim
+{
+class WorldRuntime;
+} // namespace sim
+} // namespace ccb
 
 namespace cata::lua_platform
 {
@@ -652,24 +661,38 @@ class zone_data
         }
 
         // returns true if name is changed
-        bool set_name();
-        bool set_name( const std::string &new_name );
+        bool set_name(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+        bool set_name( zone_manager &mgr, const std::string &new_name );
+        bool set_name( const std::string &new_name ); // WAVE2-CROSS-SHARD
         // returns true if type is changed
-        bool set_type();
+        bool set_type(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
         // We need to be able to suppress the display of zones when the movement is part of a map rotation, as the underlying
         // field is automatically rotated by the map rotation itself.
         // One version for personal zones and one for the rest
+        void set_position( zone_manager &mgr,
+                           const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
+                           bool manual = true, bool update_avatar = true,
+                           bool skip_cache_update = false, bool suppress_display_update = false );
         void set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position, bool manual = true,
-                           bool update_avatar = true, bool skip_cache_update = false, bool suppress_display_update = false );
+                           bool update_avatar = true, bool skip_cache_update = false,
+                           bool suppress_display_update = false ); // WAVE2-CROSS-SHARD
+        void set_position( zone_manager &mgr,
+                           const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
+                           bool manual = true, bool update_avatar = true,
+                           bool skip_cache_update = false, bool suppress_display_update = false );
         void set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position, bool manual = true,
-                           bool update_avatar = true, bool skip_cache_update = false, bool suppress_display_update = false );
-        void set_enabled( bool enabled_arg );
-        void set_temporary_disabled( bool enabled_arg );
+                           bool update_avatar = true, bool skip_cache_update = false,
+                           bool suppress_display_update = false ); // WAVE2-CROSS-SHARD
+        void set_enabled( zone_manager &mgr, bool enabled_arg );
+        void set_enabled( bool enabled_arg ); // WAVE2-CROSS-SHARD
+        void set_temporary_disabled( zone_manager &mgr, bool enabled_arg );
+        void set_temporary_disabled( bool enabled_arg ); // WAVE2-CROSS-SHARD
         // Displays/removes display fields based on the current is_displayed value.
         // Can be used to "repair" the display when an overlapping field has removed its
         // part of the shared area, as well as for the actual setting/removal of the fields.
-        void refresh_display() const;
-        void toggle_display();
+        void refresh_display( ccb::sim::WorldRuntime *world ) const;
+        void toggle_display( zone_manager &mgr );
+        void toggle_display(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
         void set_is_vehicle( bool is_vehicle_arg );
 
         static std::string make_type_hash( const zone_type_id &_type, const faction_id &_fac ) {

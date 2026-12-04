@@ -108,7 +108,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -436,7 +435,9 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
             sidetxt = string_format( " (%s)", _( "right" ) );
             break;
     }
-    avatar &player_character = g->runtime().u(); // WAVE2-ITEM-WORLD
+    const ccb::sim::WorldRuntime *const world = runtime_state_.world;
+    avatar *const player_character = ( world != nullptr && world->primary_avatar() != nullptr )
+                                     ? &world->u() : nullptr;
     int amount = 0;
     int max_amount = 0;
     bool show_amt = false;
@@ -444,7 +445,9 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
     // We should handle infinite charges properly in all cases.
     if( is_book() && ccb::domains::items::get_chapters( *this ) > 0 ) {
         // a book which has remaining unread chapters
-        amount = ccb::domains::items::get_remaining_chapters( *this, player_character );
+        if( player_character != nullptr ) {
+            amount = ccb::domains::items::get_remaining_chapters( *this, *player_character );
+        }
     } else if( ccb::domains::items::magazine_current( *this ) ||
                ccb::domains::items::get_pockets( *this, []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL );
@@ -474,7 +477,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         }
     } else if( is_tool() && has_flag( flag_USES_NEARBY_AMMO ) ) {
         show_amt = true;
-        amount = ammo_remaining( &player_character );
+        amount = ammo_remaining( player_character );
     } else if( !ammo_types().empty() ) {
         // anything that can be reloaded including tools, magazines, guns and auxiliary gunmods
         // but excluding bows etc., which have ammo, but can't be reloaded
@@ -499,8 +502,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
 
     if( !amt_built_for_multimag ) {
         amt = format_item_amount_display( *this, amount, max_amount, show_amt,
-                                          build_item_ammo_label( *this,
-                                                  g != nullptr ? &g->runtime() : nullptr ) ); // WAVE2-ITEM-WORLD
+                                          build_item_ammo_label( *this, world ) );
     }
     const std::string cable = build_item_cable_display( *this );
     return string_format( "%s%s%s%s", name, sidetxt, amt, cable );

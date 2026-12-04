@@ -353,7 +353,7 @@ struct new_field {
     }
 
     std::vector<cata::event::data_type> transform( const cata::event::data_type &data,
-            const std::string &new_field_name ) const {
+            const std::string &new_field_name, const ccb::sim::WorldRuntime *world ) const {
         std::vector<cata::event::data_type> result;
         auto it = data.find( input_field );
         if( it == data.end() ) {
@@ -367,7 +367,7 @@ struct new_field {
             // required to handle invalid values, so just skip it
             return result;
         }
-        for( const cata_variant &v : transformation.function( it->second ) ) {
+        for( const cata_variant &v : transformation.apply( it->second, world ) ) {
             result.push_back( data );
             result.back().emplace( new_field_name, v );
         }
@@ -520,7 +520,8 @@ struct event_transformation_impl : public event_transformation::impl {
 
         void event_added( const cata::event &e, stats_tracker &stats ) override {
             EventVector transformed =
-                transformation_->match_and_transform( e.data(), cached_value_constraints_ );
+                transformation_->match_and_transform( e.data(), cached_value_constraints_,
+                                                      stats.world() );
             for( cata::event::data_type &d : transformed ) {
                 cata::event new_event( e.type(), e.time(), std::move( d ) );
                 data_.add( new_event );
@@ -605,7 +606,8 @@ struct event_transformation_impl : public event_transformation::impl {
 
     EventVector match_and_transform(
         const cata::event::data_type &input_data,
-        const std::list<updatable_value_constraint> &cached_value_constraints ) const {
+        const std::list<updatable_value_constraint> &cached_value_constraints,
+        const ccb::sim::WorldRuntime *world ) const {
         cata_assert( cached_value_constraints.size() == constraints_.size() );
 
         EventVector result = { input_data };
@@ -613,7 +615,7 @@ struct event_transformation_impl : public event_transformation::impl {
             EventVector before_this_pass = std::move( result );
             result.clear();
             for( const cata::event::data_type &data : before_this_pass ) {
-                EventVector from_this_event = p.second.transform( data, p.first );
+                EventVector from_this_event = p.second.transform( data, p.first, world );
                 result.insert( result.end(), from_this_event.begin(), from_this_event.end() );
             }
         }
@@ -655,12 +657,13 @@ struct event_transformation_impl : public event_transformation::impl {
     event_multiset initialize(
         const event_multiset::summaries_type &input,
         const std::list<updatable_value_constraint> &cached_value_constraints,
-        stats_tracker & ) const {
+        stats_tracker &stats ) const {
         event_multiset result;
 
         for( const std::pair<const cata::event::data_type, event_summary> &p : input ) {
             cata::event::data_type event_data = p.first;
-            EventVector transformed = match_and_transform( event_data, cached_value_constraints );
+            EventVector transformed = match_and_transform( event_data, cached_value_constraints,
+                                                           stats.world() );
             for( cata::event::data_type &d : transformed ) {
                 result.add( { d, p.second } );
             }

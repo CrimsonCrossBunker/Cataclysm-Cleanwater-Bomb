@@ -543,8 +543,7 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
             }
             Character &who = wr->player();
             const auto request = query_vehicle_water( who, here, *current, position, operation );
-            if( request && !cata_mp::client_vehicle_control( *request ) )
-            {
+            if( request && !cata_mp::client_vehicle_control( *wr, *request ) ) {
                 execute_vehicle_control( who, here, *request );
             }
         } );

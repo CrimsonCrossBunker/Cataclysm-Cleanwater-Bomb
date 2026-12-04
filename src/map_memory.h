@@ -25,6 +25,11 @@ class JsonArray;
 class JsonOut;
 class JsonValue;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class memorized_tile
 {
     public:
@@ -132,9 +137,13 @@ class map_memory
         bool is_valid() const;
 
         /** Load memorized submaps around given global map square pos. */
+        void load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world );
+        // WAVE2-CROSS-SHARD
         void load( const tripoint_abs_ms &pos );
 
         /** Save memorized submaps to disk, drop ones far from given global map square pos. */
+        bool save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world );
+        // WAVE2-CROSS-SHARD
         bool save( const tripoint_abs_ms &pos );
 
         /** Clear out loaded map memory */
@@ -146,6 +155,9 @@ class map_memory
          * Both coords are inclusive and should be on the same Z level.
          * @return whether the region was re-cached
          */
+        bool prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2,
+                             const ccb::sim::WorldRuntime *world );
+        // WAVE2-CROSS-SHARD
         bool prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 );
 
         /**
@@ -203,12 +215,13 @@ class map_memory
 
         /** Find, load or allocate a submap. @returns the submap. */
         shared_ptr_fast<mm_submap> fetch_submap( const tripoint_abs_sm &sm_pos,
-                std::shared_ptr<zzip_stack> &reader );
+                std::shared_ptr<zzip_stack> &reader, const ccb::sim::WorldRuntime *world );
         /** Find submap amongst the loaded submaps. @returns nullptr if failed. */
         shared_ptr_fast<mm_submap> find_submap( const tripoint_abs_sm &sm_pos );
         /** Load submap from disk. @returns nullptr if failed. */
         shared_ptr_fast<mm_submap> load_submap( const tripoint_abs_sm &sm_pos,
-                                                std::shared_ptr<zzip_stack> &reader );
+                                                std::shared_ptr<zzip_stack> &reader,
+                                                const ccb::sim::WorldRuntime *world );
         /** Allocate empty submap. @returns the submap. */
         shared_ptr_fast<mm_submap> allocate_submap( const tripoint_abs_sm &sm_pos );
 

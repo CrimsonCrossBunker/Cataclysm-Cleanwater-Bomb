@@ -18,6 +18,11 @@ class Creature;
 class item;
 struct explosion_data;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 struct projectile {
         damage_instance impact;
         // how hard is it to dodge? essentially rolls to-hit,
@@ -83,11 +88,16 @@ struct dealt_projectile_attack {
     std::map<Creature *, std::pair<int, int>> targets_hit;
 };
 
+void apply_ammo_effects( const ccb::sim::WorldRuntime *world, Creature *source,
+                         const tripoint_bub_ms &p, const std::set<ammo_effect_str_id> &effects,
+                         int dealt_damage );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/projectile_test.cpp (+ pending peer item_gun_ammo_reload.cpp, iuse_actor_misc.cpp)
 void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                          const std::set<ammo_effect_str_id> &effects, int dealt_damage );
 int max_aoe_size( const std::set<ammo_effect_str_id> &tags );
 
-void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_taken,
+void multi_projectile_hit_message( const ccb::sim::WorldRuntime *world, Creature *critter,
+                                   int hit_count, int damage_taken,
                                    const std::string &projectile_name );
 
 #endif // CATA_SRC_PROJECTILE_H

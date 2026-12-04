@@ -86,7 +86,7 @@ std::vector<tripoint_bub_ms> vfx_shape_tiles( const vfx_emit &e )
 namespace
 {
 
-void play_vfx_impl( const vfx_emit &e, map &here )
+void play_vfx_impl( const vfx_emit &e, const map &here )
 {
     const std::vector<tripoint_bub_ms> tiles = vfx_shape_tiles( e );
     if( tiles.empty() ) {
@@ -126,8 +126,13 @@ void play_vfx_impl( const vfx_emit &e, map &here )
 
 } // namespace
 
+void explosion_handler::play_vfx( const vfx_emit &e, const map &here )
+{
+    play_vfx_impl( e, here );
+}
+
 void explosion_handler::play_vfx( const vfx_emit &e )
 {
-    // WAVE2-CROSS-SHARD
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp (+ pending peer iuse_actor_misc.cpp)
     play_vfx_impl( e, g->runtime().current_map() );
 }

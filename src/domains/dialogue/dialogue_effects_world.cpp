@@ -224,14 +224,14 @@ talk_effect_fun_t::func f_clear_dimension( const JsonObject &jo, std::string_vie
         const std::string target_dimension_id = target_dimension.evaluate(
                 d );
         const std::vector < cata_path > dimensions_query = get_directories_with( target_dimension_id,
-            PATH_INFO::dimensions_save_path() );
+            PATH_INFO::dimensions_save_path( d.world() ) );
         if( dimensions_query.size() == 1 ) {
             // Sky Island clears the destination before travel_to_dimension.
             // Capture the previous complete save before deleting its maps.
             ccb::sim::WorldRuntime *const rt = d.world();
             cata_assert( rt != nullptr );
             ccb::domains::game::ensure_dimension_rollback_snapshot( *rt );
-            std::filesystem::remove_all( ( PATH_INFO::dimensions_save_path() /
+            std::filesystem::remove_all( ( PATH_INFO::dimensions_save_path( rt ) /
                                            target_dimension_id ).get_unrelative_path() );
         }
     };

@@ -225,7 +225,8 @@ class overmapbuffer
         dimension_region_layout regions;
 
         static std::string terrain_filename( const point_abs_om & );
-        static cata_path player_filename( const point_abs_om & );
+        static cata_path player_filename( const ccb::sim::WorldRuntime *world,
+                                          const point_abs_om & );
 
         /**
          * Uses overmap coordinates, that means x and y are directly

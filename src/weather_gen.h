@@ -78,8 +78,15 @@ class weather_generator
                                 bool randomize_wind = true,
                                 const std::optional<regional_climate::normals> *known_climate = nullptr,
                                 const ccb::sim::WorldRuntime *world = nullptr ) const;
+        weather_type_id get_weather_conditions( ccb::sim::WorldRuntime *world,
+                                                const tripoint_abs_ms &, const time_point &,
+                                                unsigned seed ) const;
+        // WAVE2-CROSS-SHARD
         weather_type_id get_weather_conditions( const tripoint_abs_ms &, const time_point &,
                                                 unsigned seed ) const;
+        weather_type_id get_weather_conditions( ccb::sim::WorldRuntime *world,
+                                                const w_point & ) const;
+        // WAVE2-CROSS-SHARD
         weather_type_id get_weather_conditions( const w_point & ) const;
         int get_wind_direction( season_type,
                                 const ccb::sim::WorldRuntime *world = nullptr ) const;
@@ -88,10 +95,17 @@ class weather_generator
         void test_weather( unsigned seed, const time_point &now = calendar::turn_zero ) const;
         void sort_weather();
         units::temperature get_weather_temperature( const tripoint_abs_ms &, const time_point &,
-                unsigned, const std::optional<regional_climate::normals> *known_climate = nullptr ) const;
+                unsigned, const std::optional<regional_climate::normals> *known_climate = nullptr,
+                const ccb::sim::WorldRuntime *world = nullptr ) const;
         units::temperature get_ground_temperature( const tripoint_abs_ms &, const time_point &,
-                unsigned ) const;
+                unsigned, const ccb::sim::WorldRuntime *world = nullptr ) const;
+        std::optional<regional_climate::normals> climate_at( const ccb::sim::WorldRuntime *world,
+                const tripoint_abs_ms & ) const;
+        // WAVE2-CROSS-SHARD
         std::optional<regional_climate::normals> climate_at( const tripoint_abs_ms & ) const;
+        std::optional<regional_climate::coordinates> climate_location(
+            const ccb::sim::WorldRuntime *world, const tripoint_abs_ms & ) const;
+        // WAVE2-CROSS-SHARD
         std::optional<regional_climate::coordinates> climate_location( const tripoint_abs_ms & ) const;
 
         bool was_loaded = false;

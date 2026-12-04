@@ -247,6 +247,7 @@ class options_manager
         options_container get_raw_options();
 
         void set_world_options( options_container *options );
+        const options_container *get_world_options() const;
 
         /** Check if an option exists? */
         bool has_option( const std::string &name ) const;

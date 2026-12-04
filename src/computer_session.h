@@ -16,9 +16,16 @@ class avatar;
 class Character;
 class map;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class computer_session
 {
     public:
+        computer_session( computer &comp, ccb::sim::WorldRuntime *world );
+        // WAVE2-CROSS-SHARD
         explicit computer_session( computer &comp );
         ~computer_session();
 
@@ -27,6 +34,7 @@ class computer_session
 
     private:
         computer &comp;
+        ccb::sim::WorldRuntime *world_ = nullptr;
         const int left;
         const int top;
         int width;

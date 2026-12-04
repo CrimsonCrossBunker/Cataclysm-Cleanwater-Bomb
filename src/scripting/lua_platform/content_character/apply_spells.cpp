@@ -325,7 +325,8 @@ void character_content_transaction::impl::apply_mission_definition()
             const std::string owner = this->owner;
             const std::string mission_id = source.id;
             const std::string handler = source.place_handler;
-            native.place = [owner, mission_id, handler]( const tripoint_abs_omt & position ) {
+            native.place = [owner, mission_id, handler](
+            const tripoint_abs_omt & position, const ccb::sim::WorldRuntime * ) {
                 return invoke_mission_place_handler(
                            owner, mission_id, handler, position ).value_or( false );
             };

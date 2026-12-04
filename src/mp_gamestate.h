@@ -57,7 +57,6 @@ player_id partner_identity( character_id actor );
 
 std::string client_partner_action( ccb::sim::WorldRuntime &rt, const std::string &action,
                                    character_id target );
-std::string client_partner_action( const std::string &action, character_id target );
 
 // Cheap outer gate for the game loop.  Single-player code should test this
 // before calling any per-turn multiplayer work so queues, cleanup, logging and
@@ -91,7 +90,6 @@ bool is_partner_npc( character_id id );
 // host's wait; host sees client's wait).
 bool is_partner_in_wait_activity( const ccb::sim::WorldRuntime &rt,
                                   character_id target = character_id() );
-bool is_partner_in_wait_activity( character_id target = character_id() );
 
 // Minimum moves_total for the partner's activity to surface the "Help with
 // task" bump-menu entry.  Below this threshold the activity is short enough
@@ -139,7 +137,6 @@ int partner_activity_pct();
 // require watching a 1Hz progress bar for 8 game-hours.  Activity completion,
 // distraction prompts, or manual interrupts all break burst mode naturally.
 bool mp_in_burst_mode( const ccb::sim::WorldRuntime &rt );
-bool mp_in_burst_mode();
 
 // Settle a nearby partner's wait interruption on the authoritative actor.
 bool tap_waiting_partner( const Character &who, Character &target );
@@ -150,9 +147,7 @@ bool tap_waiting_partner( const Character &who, Character &target );
 // ("<host> swaps places with you.") locally from the proxy's real name, so no
 // rendered text crosses the wire.
 void mark_partner_swap_pending( ccb::sim::WorldRuntime &rt, character_id target );
-void mark_partner_swap_pending( character_id target );
 void mark_partner_push_pending( ccb::sim::WorldRuntime &rt, character_id target );
-void mark_partner_push_pending( character_id target );
 
 // Current partner-separation tier (0 = close, 1 = mild warn, 2 = urgent
 // warn / leeway, 3 = pause).  Read by do_turn to auto-pause the calendar
@@ -331,18 +326,21 @@ tripoint_abs_omt mp_client_spawn_omt( const world_session &session );
 // do_turn — after start_game already built the overmap with a random seed and
 // spawned at the character's own scenario start (ocean-spawn / "different
 // overmap" co-op join regression, 2026-06-21).
+void mp_store_pending_welcome( world_session &session, const std::string &msg );
 void mp_store_pending_welcome( const std::string &msg );
 void mp_client_prepare_spawn( ccb::sim::WorldRuntime &rt );
 void mp_client_prepare_spawn();
 // Client: world name received from the host's 'welcome' message.  Empty until
 // after mp_menu_join_session() returns successfully.
 std::string mp_client_host_world_name();
+void mp_set_client_host_world_name( world_session &session, const std::string &name );
 void mp_set_client_host_world_name( const std::string &name );
 // Host's character name, plumbed to the client's join dialog ("whose game").
 void mp_set_host_player_name( world_session &session, const std::string &name );
 void mp_set_host_player_name( const std::string &name );
 std::string mp_get_host_player_name();
 std::string mp_client_host_player_name();
+void mp_set_client_host_player_name( world_session &session, const std::string &name );
 void mp_set_client_host_player_name( const std::string &name );
 
 // True when hosting and the host avatar has an active wait activity.
@@ -375,7 +373,6 @@ bool should_fast_forward();
 // Client only: returns true when the client host-NPC proxy occupies the given
 // absolute map position.  Used by handle_action to block walk-through-host.
 bool is_client_host_at( const ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs );
-bool is_client_host_at( const tripoint_abs_ms &abs );
 
 // Client only: the host is authoritative for the client avatar's z-position.
 // All vertical movement (ramps, ledge falls) arrives via host teleport, so the
@@ -449,6 +446,7 @@ bool mp_close_host_session();
 void mp_open_session_menu();
 
 // Co-op block appended to the debug "Generate game report" output (debug.cpp).
+std::string mp_game_report_section( const world_session &session );
 std::string mp_game_report_section();
 
 // Client-only: ensure a minimal scratch world exists so the client's
@@ -543,7 +541,6 @@ void set_last_host_action_label( const std::string &label );
 void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt );
 void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
                                   const ccb::sim::WorldMutationLog &mutation_log );
-void host_broadcast_vehicle_step();
 void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log );
 
 // Server only: broadcast the full remote_player_state after a successful host
@@ -610,7 +607,6 @@ void client_dispatch_wait_for_activity( const activity_id &pre_id = activity_id(
 void client_send_activity_start( world_session &session, const std::string &activity_id_str );
 void client_send_activity_start( const std::string &activity_id_str );
 void client_send_activity_end( world_session &session, const std::string &activity_id_str );
-void client_send_activity_end( const std::string &activity_id_str );
 
 // Read-only light sources for every remote actor currently loaded in this view.
 struct player_light {
@@ -675,7 +671,6 @@ void mp_high_five( character_id target = character_id() );
 // sound at the remote player's proxy position (monsters hear it).  vol is the
 // avatar's shout volume; order=true for command yells (loudest).
 void mp_relay_shout( world_session &session, int vol, bool order );
-void mp_relay_shout( int vol, bool order );
 
 // MP: open the co-op text-chat prompt (ACTION_COOP_CHAT).  Sends the typed line
 // to the partner and echoes it locally; shown above the info panel + message log.

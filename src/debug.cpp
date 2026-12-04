@@ -48,6 +48,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "thread_pool.h"
+#include "worldfactory.h"
 #include "translations.h"
 #include "type_id.h"
 #include "worldfactory.h"
@@ -1992,10 +1993,9 @@ std::string game_info::graphics_version()
 #endif
 }
 
-// STEP3-LEGACY-WRAPPER
-std::string game_info::mods_loaded()
+std::string game_info::mods_loaded( const ccb::sim::WorldRuntime *const rt )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    const WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
     if( cur == nullptr ) {
         return "No active world";
     }
@@ -2005,18 +2005,30 @@ std::string game_info::mods_loaded()
         return "No loaded mods";
     }
 
+    worldfactory *const wf = rt->worlds();
+    const mod_manager *const mman = wf != nullptr ? &wf->get_mod_manager() : nullptr;
     std::vector<std::string> mod_names;
     mod_names.reserve( mod_ids.size() );
     std::transform( mod_ids.begin(), mod_ids.end(),
-    std::back_inserter( mod_names ), []( const mod_id & mod ) -> std::string {
+    std::back_inserter( mod_names ), [mman]( const mod_id & mod ) -> std::string {
         // e.g. "Catharsis Covenant Basemodule [ccb] (95c4e03)".
-        return string_format( "%s [%s] (%s)", mod->name(), mod->ident.str(), mod->version );
+        const MOD_INFORMATION *const info = mman != nullptr ? mman->find_mod( mod ) : nullptr;
+        if( info != nullptr ) {
+            return string_format( "%s [%s] (%s)", info->name(), info->ident.str(), info->version );
+        }
+        return string_format( "[%s]", mod.str() );
     } );
 
     return string_join( mod_names, ",\n    " ); // note: 4 spaces for a slight offset.
 }
 
-std::string game_info::game_report()
+// STEP3-LEGACY-WRAPPER (LF-ONLY): game_info::mods_loaded lacks WorldRuntime*
+std::string game_info::mods_loaded()
+{
+    return mods_loaded( g != nullptr ? &g->runtime() : nullptr );
+}
+
+std::string game_info::game_report( const ccb::sim::WorldRuntime *const rt )
 {
     std::string os_version = operating_system_version();
     if( os_version.empty() ) {
@@ -2040,10 +2052,16 @@ std::string game_info::game_report()
     "- Game Version: " << game_version() << " [" << bitness() << "]\n" <<
     "- Graphics Version: " << graphics_version() << "\n" <<
     "- Game Language: " << lang_translated << " [" << lang << "]\n" <<
-    "- Mods loaded: [\n    " << mods_loaded() << "\n]\n" <<
+    "- Mods loaded: [\n    " << mods_loaded( rt ) << "\n]\n" <<
     "- MP: " << cata_mp::mp_game_report_section() << "\n";
 
     return report.str();
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp -> show_game_report
+std::string game_info::game_report()
+{
+    return game_report( g != nullptr ? &g->runtime() : nullptr );
 }
 
 // vim:tw=72:sw=4:fdm=marker:fdl=0:

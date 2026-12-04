@@ -406,9 +406,11 @@ void avatar_action::autoattack( avatar &you, map &m )
     } );
 
     const tripoint_rel_ms diff = best.pos_bub() - you.pos_bub();
-    if( cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const rt = you.world();
+    if( rt != nullptr && rt->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *rt->multiplayer_session() ) ) {
         const bool adjacent = std::abs( diff.x() ) <= 1 && std::abs( diff.y() ) <= 1 && diff.z() == 0;
-        cata_mp::client_request_melee( best.pos_bub(), adjacent ? cata_mp::melee_action::strike :
+        cata_mp::client_request_melee( *rt, best.pos_bub(), adjacent ? cata_mp::melee_action::strike :
                                        cata_mp::melee_action::reach );
         return;
     }
@@ -472,7 +474,8 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
         return false;
     }
 
-    if( !cata_mp::client_uses_firearm_intents( weapon ) &&
+    ccb::sim::WorldRuntime *const rt = you.world();
+    if( ( rt == nullptr || !cata_mp::client_uses_firearm_intents( *rt, weapon ) ) &&
         !ccb::domains::character::try_break_relax_gas( you,  _( "Your eyes steel, and you raise your weapon!" ),
                                   _( "You can't fire your weapon, it's too heavy…" ) ) ) {
         return false;
@@ -497,7 +500,7 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
     }
 
     if( selected_mode_is_empty ) {
-        sfx::play_variant_sound( "fire_gun", "empty",
+        sfx::play_variant_sound( m.world(), "fire_gun", "empty",
                                  sfx::get_heard_volume( m.world(), you.pos_bub() ) );
     }
     for( const std::string &message : messages ) {
@@ -581,7 +584,10 @@ void avatar_action::mend( avatar &you, item_location loc )
 bool avatar_action::eat_here( Character &you )
 {
     map &here = you.active_map();
-    return cata_mp::is_client_mode() ? select_client_ground_food( you, here ) :
+    ccb::sim::WorldRuntime *const rt = you.world();
+    return ( rt != nullptr && rt->multiplayer_session() != nullptr &&
+             cata_mp::is_client_mode( *rt->multiplayer_session() ) ) ?
+           select_client_ground_food( you, here ) :
            start_ground_food( you, here );
 }
 
@@ -594,7 +600,9 @@ void avatar_action::eat( avatar &you, item_location &loc )
         ccb::sim::messages::push( you.world(),  _( "Never mind." ) );
         return;
     }
-    if( !cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const rt = you.world();
+    if( rt == nullptr || rt->multiplayer_session() == nullptr ||
+        !cata_mp::is_client_mode( *rt->multiplayer_session() ) ) {
         loc.overflow( here );
         you.inventory_state().last_item = loc->typeId();
     }
@@ -643,7 +651,11 @@ void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_me
         ccb::sim::session::reenter_fullscreen();
     } );
     item preview = *loc;
-    const auto peek = cata_mp::client_peek_authorization();
+    ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : here.world();
+    if( rt == nullptr ) {
+        return;
+    }
+    const auto peek = cata_mp::client_peek_authorization( *rt );
     if( intent.blind_from ) {
         if( !peek || peek->origin != intent.origin || peek->viewpoint != *intent.blind_from ) {
             return;
@@ -657,7 +669,7 @@ void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_me
     if( !trajectory.empty() ) {
         intent.target = here.get_abs( trajectory.back() );
     }
-    cata_mp::client_request_throw( intent );
+    cata_mp::client_request_throw( *rt, intent );
 }
 
 void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_location &weapon,
@@ -723,7 +735,9 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         return;
     }
 
-    if( cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const rt = you.world();
+    if( rt != nullptr && rt->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *rt->multiplayer_session() ) ) {
         plthrow_client_mode( you, here, loc, in_mech, blind_throw_from_pos );
         return;
     }
@@ -865,21 +879,24 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
     // Submit the original source before obtain/overflow can mutate the replica.
     // Native medication use already follows the consumption activity path.
-    if( cata_mp::is_client_mode() && loc->is_craft() ) {
-        cata_mp::client_resume_craft( loc );
+    ccb::sim::WorldRuntime *const rt = you.world();
+    const bool client_mode = rt != nullptr && rt->multiplayer_session() != nullptr &&
+                             cata_mp::is_client_mode( *rt->multiplayer_session() );
+    if( client_mode && loc->is_craft() ) {
+        cata_mp::client_resume_craft( *rt, loc );
         return;
     }
-    if( cata_mp::is_client_mode() && method == "heal" && healing_action( loc ) ) {
+    if( client_mode && method == "heal" && healing_action( loc ) ) {
         select_client_healing( you, loc );
         return;
     }
-    if( cata_mp::is_client_mode() &&
+    if( client_mode &&
         ( !loc->is_medication() ||
           cata::lua_platform::has_platform_item_use_handler( loc->typeId().str() ) ) &&
-        cata_mp::client_activate_item( loc, selected_method ) ) {
+        cata_mp::client_activate_item( *rt, loc, selected_method ) ) {
         return;
     }
-    if( cata_mp::is_client_mode() && loc->is_medication() ) {
+    if( client_mode && loc->is_medication() ) {
         start_item_consumption( you, loc );
         return;
     }

@@ -22,14 +22,17 @@ std::map<radio_type, std::string> radio_type_names =
 {{ {radio_type::MESSAGE_BROADCAST, "broadcast"}, {radio_type::WEATHER_RADIO, "weather"} }};
 
 // *** BEGIN overmap FUNCTIONS ***
-// WAVE2-CROSS-SHARD
-overmap::overmap( const point_abs_om &p ) : loc( p )
+overmap::overmap( overmapbuffer &omb, const point_abs_om &p ) : loc( p )
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    bind_world( omb.world() );
     settings = omb.get_overmap_region( tripoint_abs_om( p, 0 ) );
     init_layers();
     hordes.set_location( loc );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+overmap::overmap( const point_abs_om &p ) : overmap( *g->runtime().overmaps(), p )
+{
 }
 
 overmap::~overmap() = default;
@@ -414,7 +417,7 @@ tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_
         std::optional<city> target_city, bool outskirts ) const
 {
     const auto abs_origin = project_to<coords::omt>( pos() );
-    const bool atlas = outskirts && north_america::active();
+    const bool atlas = outskirts && north_america::active( world() );
     const bool check_nearest_city = target_city.has_value();
     std::vector<tripoint_om_omt> valid;
     for( int i = 0; i < OMAPX; i++ ) {
@@ -620,7 +623,20 @@ std::tuple<char, nc_color, size_t> get_note_display_info( std::string_view note 
     return result;
 }
 
-// STEP3-LEGACY-WRAPPER
+weather_type_id get_weather_at_point( ccb::sim::WorldRuntime *const rt,
+                                       const tripoint_abs_omt &pos )
+{
+    if( rt == nullptr || rt->overmaps() == nullptr ) {
+        return WEATHER_NULL;
+    }
+    const time_point now = calendar::now( rt );
+    const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
+    const weather_generator_id &wgen = rt->overmaps()->get_settings( pos ).weather;
+    return wgen->get_weather_conditions( rt, abs_ms_pos, now,
+                                         ccb::domains::game::get_seed( *rt ) );
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
 {
     // Weather calculation is a bit expensive, so it's cached here.
@@ -637,11 +653,8 @@ weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
         if( rt == nullptr || rt->overmaps() == nullptr ) {
             return WEATHER_NULL;
         }
-        const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
-        const weather_generator_id &wgen = rt->overmaps()->get_settings( pos ).weather;
-        const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, now,
-            ccb::domains::game::get_seed( *rt ) );
-        iter = weather_cache.insert( std::make_pair( pos, weather ) ).first;
+        iter = weather_cache.insert( std::make_pair( pos,
+                                     get_weather_at_point( rt, pos ) ) ).first;
     }
     return iter->second;
 }
@@ -657,12 +670,10 @@ bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_
 
 } // namespace overmap_ui
 
-// WAVE2-CROSS-SHARD
-oter_vision::blended_omt oter_vision::get_blended_omt_info( const tripoint_abs_omt &omp,
-        om_vision_level vision )
+oter_vision::blended_omt oter_vision::get_blended_omt_info( overmapbuffer &omb,
+        const tripoint_abs_omt &omp, om_vision_level vision )
 {
     std::vector<std::pair<oter_id, om_vision_level>> neighbors;
-    overmapbuffer &omb = *g->runtime().overmaps();
     const auto add_to_neighbors = [&omb, &vision, &neighbors, &omp]( const tripoint_abs_omt & next ) {
         if( next == omp ) {
             return;
@@ -750,16 +761,22 @@ std::pair<std::string, nc_color> oter_display_lru::get_symbol_and_color( const o
     return ret;
 }
 
-// STEP3-LEGACY-WRAPPER
-std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &omp,
-        oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+oter_vision::blended_omt oter_vision::get_blended_omt_info( const tripoint_abs_omt &omp,
+        om_vision_level vision )
+{
+    return get_blended_omt_info( *g->runtime().overmaps(), omp, vision );
+}
+
+std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &rt,
+        const tripoint_abs_omt &omp, oter_display_args &args, const oter_display_options &opts,
+        oter_display_lru *lru )
 {
     std::pair<std::string, nc_color> ret;
-    const ccb::sim::WorldRuntime &rt = g->runtime();
     overmapbuffer &omb = *rt.overmaps();
 
     oter_id cur_ter = oter_str_id::NULL_ID();
-    avatar &player_character = const_cast<ccb::sim::WorldRuntime &>( rt ).u();
+    avatar &player_character = rt.u();
     std::vector<point_abs_omt> plist;
     const bool blink = opts.blink || ccb::domains::game::overmap_only_auto_travel( rt );
 
@@ -784,7 +801,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         ret.first = "@";
     } else if( opts.show_weather && ( uistate.overmap_debug_weather ||
                                       overmap_ui::get_and_assign_los( args.los_sky, player_character, omp, opts.sight_points * 2 ) ) ) {
-        const weather_type_id type = overmap_ui::get_weather_at_point( omp );
+        const weather_type_id type = overmap_ui::get_weather_at_point( &rt, omp );
         ret.second = type->map_color;
         ret.first = type->get_symbol();
     } else if( opts.debug_scent && get_scent_glyph( rt, omp, ret.second, ret.first ) ) {
@@ -840,7 +857,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         ret.second = c_yellow;
         ret.first = "Z";
     } else if( cur_ter->blends_adjacent( args.vision ) ) {
-        oter_vision::blended_omt here = oter_vision::get_blended_omt_info( omp, args.vision );
+        oter_vision::blended_omt here = oter_vision::get_blended_omt_info( omb, omp, args.vision );
         ret.first = here.sym;
         ret.second = here.color;
     } else if( !uistate.overmap_show_forest_trails && cur_ter &&
@@ -871,4 +888,11 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     }
 
     return ret;
+}
+
+// WAVE2-CROSS-SHARD
+std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &omp,
+        oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
+{
+    return oter_symbol_and_color( g->runtime(), omp, args, opts, lru );
 }

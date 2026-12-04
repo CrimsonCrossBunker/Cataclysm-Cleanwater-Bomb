@@ -511,7 +511,7 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
             if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
-            int windpower = get_local_windpower( weather.windspeed, cur_om_ter,
+            int windpower = get_local_windpower( nullptr, weather.windspeed, cur_om_ter,
                                                  veh_self.abs_part_pos( vp ),
                                                  weather.winddirection, false );
             if( windpower <= ( weather.windspeed / 10.0 ) ) {

@@ -336,7 +336,7 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
 
         // pick_random, or list contain only 1 bodypart, or talker is not avatar
         Character *target = d.actor( is_npc )->get_character();
-        const ccb::sim::WorldRuntime *const rt =
+        ccb::sim::WorldRuntime *const rt =
             ( target != nullptr && target->world() != nullptr ) ? target->world() : d.world();
         if( pick_random || final_bp.size() == 1 || target == nullptr || rt == nullptr ||
             rt->primary_avatar() == nullptr || target != &rt->player() ) {
@@ -346,7 +346,7 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
         }
 
 
-        const int picked_idx = prompt_pick_bodypart( title.translated(), final_bp, allow_cancel );
+        const int picked_idx = prompt_pick_bodypart( rt, title.translated(), final_bp, allow_cancel );
 
         if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= final_bp.size() ) {
             return;

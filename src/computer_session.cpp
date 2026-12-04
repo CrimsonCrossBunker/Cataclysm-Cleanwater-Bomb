@@ -31,7 +31,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flood_fill.h"
-#include "game.h"
+#include "game.h" // WAVE2-CROSS-SHARD
 #include "game_inventory.h"
 #include "input_enums.h"
 #include "item.h"
@@ -146,8 +146,12 @@ static const ter_str_id ter_t_water_pool( "t_water_pool" );
 
 static const trap_str_id tr_portal( "tr_portal" );
 
-computer_session::computer_session( computer &comp ) : comp( comp ),
-    left( 1 ), top( 1 ), width( 78 ), height( 22 ) {}
+computer_session::computer_session( computer &comp, ccb::sim::WorldRuntime *const world ) :
+    comp( comp ), world_( world ), left( 1 ), top( 1 ), width( 78 ), height( 22 ) {}
+
+// WAVE2-CROSS-SHARD
+computer_session::computer_session( computer &comp ) :
+    computer_session( comp, g != nullptr ? &g->runtime() : nullptr ) {}
 
 computer_session::~computer_session() = default;
 
@@ -171,8 +175,10 @@ void computer_session::use()
 
 void computer_session::use_loop()
 {
-    // WAVE2-CROSS-SHARD: computer_session.h lacks WorldRuntime*
-    map &here = g->runtime().current_map();
+    if( world_ == nullptr || world_->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = world_->current_map();
     avatar &player_character = here.world()->u();
     print_line( _( "Logging into %s…" ), comp.name );
 

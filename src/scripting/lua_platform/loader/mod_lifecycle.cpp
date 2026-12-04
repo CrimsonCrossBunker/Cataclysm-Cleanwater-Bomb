@@ -778,7 +778,11 @@ void on_world_ready( bool new_game, const std::function<void()> &finish_native_l
     runtime_world_ready( new_game, finish_native_load );
 }
 void before_save() { runtime_before_save(); }
-bool save_persistent_state( std::string &error ) { return runtime_save( error ); }
+bool save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error )
+{
+    return runtime_save( world, error );
+}
+bool save_persistent_state( std::string &error ) { return runtime_save( error ); } // WAVE2-CROSS-SHARD
 void after_save( bool success, std::string_view error ) { runtime_after_save( success, error ); }
 void on_turn() { runtime_process_tasks(); }
 } // namespace cata::lua_platform

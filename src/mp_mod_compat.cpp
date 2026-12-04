@@ -6,7 +6,6 @@
 #include "cata_path.h"
 #include "color.h"
 #include "mod_manager.h"
-#include "mp_gamestate.h"
 #include "translations.h"
 #include "type_id.h"
 
@@ -187,20 +186,6 @@ std::string mod_coop_note( const std::string &ident )
         return _( it->second.note );
     }
     return is_third_party_mod( ident ) ? _( third_party_note ) : std::string();
-}
-
-std::string mod_coop_info_suffix( const std::string &ident )
-{
-    if( !is_mp_mode() ) {
-        return std::string();
-    }
-    const std::string note = mod_coop_note( ident );
-    if( note.empty() ) {
-        return std::string();
-    }
-    // Red for hard-incompatible, orange (CDDA's c_brown) for warn / third-party.
-    const nc_color col = mod_coop_status( ident ) == mod_coop::incompatible ? c_red : c_brown;
-    return "\n" + colorize( note, col );
 }
 
 } // namespace cata_mp

@@ -484,8 +484,8 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
                                    weap.tname() );
         }
 
-        sounds::sound( char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true, "smash_success",
-                       "smash_glass_contents" );
+        sounds::sound( char_self.world(), char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true,
+                       "smash_success", "smash_glass_contents" );
         // Dump its contents on the ground
         ccb::domains::items::spill_contents( weap,  char_self.pos_bub() );
         // Take damage

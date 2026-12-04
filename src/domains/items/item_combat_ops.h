@@ -38,7 +38,8 @@ class WorldRuntime;
 
 namespace ccb::domains::items
 {
-bool activate_thrown( item &item_self, const tripoint_bub_ms &pos );
+bool activate_thrown( map &here, item &item_self, const tripoint_bub_ms &pos );
+bool activate_thrown( item &item_self, const tripoint_bub_ms &pos ); // WAVE2-CROSS-SHARD
 bool can_revive( const item &item_self );
 bool ready_to_revive( const item &item_self, map &here, const tripoint_bub_ms &pos );
 bool made_of_any_food_components( const item &item_self, bool deep_search = false );

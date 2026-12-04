@@ -454,7 +454,8 @@ void timed_event_actualize_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr
         }
         case timed_event_type::UPDATE_MAPGEN:
             run_mapgen_update_func(
-                update_mapgen_id( ev.string_id ), project_to<coords::omt>( ev.map_point ), {}, nullptr );
+                rt, update_mapgen_id( ev.string_id ), project_to<coords::omt>( ev.map_point ), {},
+                nullptr );
             set_queued_points( *rt );
             if( bubble != nullptr ) {
                 bubble->invalidate_map_cache( ev.map_point.z() );
@@ -639,9 +640,14 @@ void timed_event_manager::set_all( const std::string &key, time_duration time_in
     }
 }
 
+bool you_know_where_you_are( const ccb::sim::WorldRuntime *world )
+{
+    return world == nullptr || world->timed_events() == nullptr ||
+           !world->timed_events()->get( timed_event_type::OVERRIDE_PLACE );
+}
+
+// WAVE2-CROSS-SHARD
 bool you_know_where_you_are()
 {
-    // WAVE2-CROSS-SHARD
-    return g == nullptr || g->runtime().timed_events() == nullptr ||
-           !g->runtime().timed_events()->get( timed_event_type::OVERRIDE_PLACE );
+    return you_know_where_you_are( g != nullptr ? &g->runtime() : nullptr );
 }

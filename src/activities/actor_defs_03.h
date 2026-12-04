@@ -31,8 +31,7 @@ class read_activity_actor : public activity_actor
         void finish( player_activity &act, Character &who ) override;
 
         std::string get_progress_message( const player_activity &act,
-                                          const Character &you ) const;
-        std::string get_progress_message( const player_activity & ) const override; // WAVE2-CROSS-SHARD
+                                          const Character &you ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<read_activity_actor>( *this );
@@ -151,7 +150,7 @@ class spellcasting_activity_actor : public activity_actor
             Character &who, const player_activity &act,
             bool active, bool needs_placement, JsonOut &out ) const override;
 
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &, const Character & ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<spellcasting_activity_actor>( *this );
@@ -226,7 +225,7 @@ class move_items_activity_actor : public activity_actor
             return std::make_unique<move_items_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 
@@ -286,7 +285,7 @@ class pickup_activity_actor : public activity_actor
             return std::make_unique<pickup_activity_actor>( *this );
         }
 
-        std::string get_progress_message( const player_activity & ) const override {
+        std::string get_progress_message( const player_activity &, const Character & ) const override {
             return std::string();
         }
 

@@ -111,11 +111,15 @@
 
 namespace
 {
-map &target_map( const Character *carrier )
+map &target_map( const Character *carrier, const item *item_self = nullptr )
 {
     if( carrier != nullptr && carrier->world() != nullptr &&
         carrier->world()->active_map_context() != nullptr ) {
         return carrier->world()->current_map();
+    }
+    if( item_self != nullptr && item_self->runtime_state().world != nullptr &&
+        item_self->runtime_state().world->active_map_context() != nullptr ) {
+        return item_self->runtime_state().world->current_map();
     }
     return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
@@ -157,17 +161,46 @@ bool ccb::domains::items::getlight( const item &item_self,  float &luminance, un
     return false;
 }
 
+bool ccb::domains::items::getlight( const item &item_self, const map &here, float &luminance,
+                                    units::angle &width, units::angle &direction )
+{
+    luminance = 0;
+    width = 0_degrees;
+    direction = 0_degrees;
+    if( item_self.runtime_state().light.luminance > 0 ) {
+        luminance = static_cast<float>( item_self.runtime_state().light.luminance );
+        if( item_self.runtime_state().light.width > 0 ) {  // width > 0 is a light arc
+            width = units::from_degrees( item_self.runtime_state().light.width );
+            direction = units::from_degrees( item_self.runtime_state().light.direction );
+        }
+        return true;
+    } else {
+        const int lumint = ccb::domains::items::getlight_emit( item_self, here );
+        if( lumint > 0 ) {
+            luminance = static_cast<float>( lumint );
+            return true;
+        }
+    }
+    return false;
+}
+
 // TODO(multimag): a multimag light-emitting tool with empty pockets will
 // emit free light because this gates on ammo_required(). Fixing this needs
 // a carrier-aware overload + recursive forwarding into gunmod-light path.
 int ccb::domains::items::getlight_emit( const item &item_self )
 {
-    const vehicle *linked_veh = ccb::domains::items::has_link_data( item_self )
-                                ? ccb::domains::items::link( item_self ).t_veh.get()
-                                : nullptr;
-    const map &here = ( linked_veh != nullptr && linked_veh->world() != nullptr &&
-                        linked_veh->world()->active_map_context() != nullptr )
-                      ? linked_veh->world()->current_map()
+    const ccb::sim::WorldRuntime *wr = item_self.runtime_state().world;
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        const vehicle *linked_veh = ccb::domains::items::has_link_data( item_self )
+                                    ? ccb::domains::items::link( item_self ).t_veh.get()
+                                    : nullptr;
+        if( linked_veh != nullptr && linked_veh->world() != nullptr &&
+            linked_veh->world()->active_map_context() != nullptr ) {
+            wr = linked_veh->world();
+        }
+    }
+    const map &here = ( wr != nullptr && wr->active_map_context() != nullptr )
+                      ? wr->current_map()
                       : g->runtime().current_map(); // WAVE2-CROSS-SHARD
     return ccb::domains::items::getlight_emit( item_self, here );
 }
@@ -413,7 +446,7 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
     std::vector<item *> del;
 
     visit_items(
-    [&what, &qty, &used, &pos, &del, &filter, &carrier, &in_tools]( item * e, item * parent ) {
+    [this, &what, &qty, &used, &pos, &del, &filter, &carrier, &in_tools]( item * e, item * parent ) {
         if( qty == 0 ) {
             // found sufficient charges
             return VisitResponse::ABORT;
@@ -453,13 +486,14 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                         return VisitResponse::NEXT;
                     }
                     const int wanted_uses = qty / factor;
+                    const item *const world_hint = e->runtime_state().world != nullptr ? e : this;
                     const int got_uses = ccb::domains::items::consume_tool_uses( *( e ),  wanted_uses,
-                        target_map( carrier ), pos, carrier );
+                        target_map( carrier, world_hint ), pos, carrier );
                     n = got_uses * factor;
-                } else if( carrier ) {
-                    n = ccb::domains::items::ammo_consume( *(e),  qty, pos, carrier );
                 } else {
-                    n = ccb::domains::items::ammo_consume( *(e),  qty, pos, nullptr );
+                    const item *const world_hint = e->runtime_state().world != nullptr ? e : this;
+                    n = ccb::domains::items::ammo_consume( *( e ), qty,
+                        target_map( carrier, world_hint ), pos, carrier );
                 }
 
                 if( n > 0 ) {

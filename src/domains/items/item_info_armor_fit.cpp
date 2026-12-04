@@ -5,7 +5,6 @@
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const bodygraph_id bodygraph_full_body_iteminfo( "full_body_iteminfo" );
@@ -304,13 +303,6 @@ void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info,
 } // namespace
 
 void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminfo> &info,
-                                      const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::armor_info( item_self, info, parts, batch, debug,
-                                     g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
-void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminfo> &info,
                                       const iteminfo_query *parts, int batch, bool debug,
                                       const ccb::sim::WorldRuntime *world )
 {
@@ -529,13 +521,6 @@ void armor_fit_varsize_info( const item &item_self, std::vector<iteminfo> &info,
 }
 
 } // namespace
-
-void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<iteminfo> &info,
-        const iteminfo_query *parts, int batch, bool debug )
-{
-    ccb::domains::items::armor_fit_info( item_self, info, parts, batch, debug,
-                                         g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
 
 void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<iteminfo> &info,
         const iteminfo_query *parts, int /*batch*/, bool /*debug*/,

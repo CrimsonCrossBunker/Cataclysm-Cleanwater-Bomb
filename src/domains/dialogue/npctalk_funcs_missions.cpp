@@ -1,6 +1,5 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "mission.h"
 
 namespace mission_dialogue
@@ -60,12 +59,6 @@ mission_selection_identity identify_mission( const mission *miss )
     const mission *live = miss->world()->missions()->find_by_address( miss );
     return live ? mission_selection_identity{ live->get_id(), live->identity_generation() } :
            mission_selection_identity{};
-}
-
-// WAVE2-CROSS-SHARD
-mission *resolve_live_mission( const mission_selection_identity &identity )
-{
-    return resolve_live_mission( g != nullptr ? &g->runtime() : nullptr, identity );
 }
 
 mission *resolve_live_mission( const ccb::sim::WorldRuntime *const world,
