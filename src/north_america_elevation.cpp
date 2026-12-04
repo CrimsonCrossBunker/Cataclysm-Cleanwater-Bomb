@@ -178,6 +178,7 @@ bool foundation_terrain( ter_id id )
                                     terrain.connect_to_groups.test( wall_group );
     return !terrain.has_flag( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND ) &&
            !terrain.has_flag( ter_furn_flag::TFLAG_TREE ) &&
+           !terrain.has_flag( ter_furn_flag::TFLAG_YOUNG ) &&
            !terrain.has_flag( ter_furn_flag::TFLAG_SHRUB ) &&
            ( terrain.has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
              terrain.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ||
@@ -202,6 +203,7 @@ bool natural_surface( ter_id id )
 {
     return id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
            id->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+           id->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
            id->has_flag( ter_furn_flag::TFLAG_SHRUB );
 }
 

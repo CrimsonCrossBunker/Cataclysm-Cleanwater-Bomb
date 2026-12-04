@@ -38,12 +38,24 @@ their ungraded terrain retains the legacy surface-height lookup.
 
 Natural shoreline squares are processed inside special sites as well as
 wilderness; structures, roads, furniture, vehicles and existing grades are
-protected. A five-square binomial filter rounds small polygon corners, and
-an eight-metre natural bank strip blends into the waterline with smoothstep
-weights. Trees and shrubs take the same bank grade as the surrounding soil.
-Both calculations include an absolute-coordinate halo to avoid chunk-edge
-discontinuities. Source coastlines, lake outlines and river alignments are
-retained; the filter cannot restore detail missing from the source vectors.
+protected. A five-square binomial filter rounds small polygon corners.
+An exact Euclidean distance field follows that shoreline into the land, so
+the natural bank forms a continuous shore-parallel band. Its width varies
+from 24 to 96 metres using the height difference to an inland sample and a
+15% reference grade allowance, with smoothstep weights joining the waterline
+to the original terrain. This is a soft design target, not a slope limit:
+strong DEM relief can remain steep, and terrain beyond the band is retained.
+The distance field includes a 98-metre halo; adjacent chunks agree on both
+nearest-water positions and grades within the band. Two separable passes
+compute the distances without a radius search for each land square. A
+bounded 32-entry cache reuses immutable geometry across generation stages.
+
+Trees, shrubs and saplings take the same bank grade as the surrounding soil.
+Saplings have the `YOUNG` flag without `TREE`, and must also be eligible for
+replacement where the source mask says water. The final postprocessing pass
+cleans newly generated water again after queued changes and Lua callbacks;
+saved submaps remain excluded. Source coastlines, lake outlines and river
+alignments are retained; the filter cannot restore missing vector detail.
 
 ## Hydrology supplement and underwater strata
 

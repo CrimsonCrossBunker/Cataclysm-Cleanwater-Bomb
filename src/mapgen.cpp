@@ -427,6 +427,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
             if( any_missing || !save_results ) {
                 cata::lua_platform::dispatch_mapgen_postprocess( dat );
                 set_queued_points();
+                north_america::shape_shoreline( dat );
             }
         }
     }
