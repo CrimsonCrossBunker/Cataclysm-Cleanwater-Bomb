@@ -6219,6 +6219,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     }
     frame_slot &slot = g_ctx.slots[slot_index];
     slot.texture_owners.clear();
+    if( tiles && tiles->get_tileset_3d() ) {
+        tiles->get_tileset_3d()->trim_tinted_tiles();
+    }
     g_recording_slot = &slot;
 
     // Main-thread frame workspace: clear logical contents but retain capacity.
