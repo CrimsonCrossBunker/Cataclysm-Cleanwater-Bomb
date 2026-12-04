@@ -3,7 +3,7 @@
     "id": "mon_zombie_scientist",
     "copy-from": "mon_zombie_scientist",
     "type": "MONSTER",
-    "harvest": "CBM_SCI",
-    "dissect": "dissect_CBM_SCI"
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SCI"
   }
 ]
