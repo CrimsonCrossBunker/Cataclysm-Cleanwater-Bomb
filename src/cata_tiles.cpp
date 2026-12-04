@@ -6057,6 +6057,10 @@ void cata_tiles::draw_entity_with_overlays( const monster &mon, const tripoint_b
 
 bool cata_tiles::draw_item_highlight( const tripoint_bub_ms &pos, int &height_3d )
 {
+    restore_on_out_of_scope restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    pending_color_grading_.reset();
+    pending_frozen_fallback_ = false;
     restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
     m_draw_light = draw_light::fixed;
     return draw_from_id_string( ITEM_HIGHLIGHT, TILE_CATEGORY::NONE, empty_string, pos, 0, 0,
