@@ -5190,12 +5190,15 @@ std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids(
     }
     if( tack_item ) {
         add_generic_overlay_id( "worn_tack", rval, overlay_suffixes );
+        if( masks ) {
+            masks->resize( rval.size(), tack_item->get_color_grading_mask() );
+        }
     }
     if( storage_item ) {
         add_generic_overlay_id( "worn_storage", rval, overlay_suffixes );
-    }
-    if( masks ) {
-        masks->resize( rval.size() );
+        if( masks ) {
+            masks->resize( rval.size(), storage_item->get_color_grading_mask() );
+        }
     }
     for( const auto &[slot, equipment] : custom_pet_equipment ) {
         if( equipment ) {
