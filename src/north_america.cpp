@@ -1095,7 +1095,9 @@ void grade_water_column( mapgendata &dat )
             dat.m.ter_set( p, ter_str_id( bottom ? ( salt ? "t_ocean_bed" : "t_lake_bed" ) :
                                           ( salt ? "t_saltwater_cube" : "t_water_cube" ) ) );
             const double grade = bottom ? bed - dat.zlevel() * floor_height_m : level->metres;
-            dat.m.set_surface_grade( p, { static_cast<int>( std::lround( grade * 100 ) ), 0 } );
+            if( std::abs( grade - surface_elevation( origin + point( x, y ) ) ) >= 0.005 ) {
+                dat.m.set_surface_grade( p, { static_cast<int>( std::lround( grade * 100 ) ), 0 } );
+            }
         }
     }
 }
@@ -1261,7 +1263,7 @@ void shape_shoreline( mapgendata &dat )
                         }
                     }
                 }
-                if( level ) {
+                if( level && ( grade || std::abs( level->metres - surface_elevation( absolute ) ) >= 0.005 ) ) {
                     // Store the waterline itself, never the interpolated bank or riverbed.
                     dat.m.set_surface_grade( p, { static_cast<int>( std::lround( level->metres * 100 ) ), 0 } );
                 }

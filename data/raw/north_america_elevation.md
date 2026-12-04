@@ -94,6 +94,9 @@ overmap layers are materialized; deeper terrain is resolved on demand and
 only nearby map chunks are generated. Thousands of deep-water layers are
 not allocated during world creation or loading. Existing underwater chunks
 and their saved structures remain authoritative.
+Squares whose calculated height already matches the legacy surface datum
+do not acquire redundant stored grades, preserving compact uniform ocean
+chunks rather than expanding every deep-water layer into per-square data.
 
 To reproduce the supplement with Python 3.10+ and Shapely 2.1.2:
 
