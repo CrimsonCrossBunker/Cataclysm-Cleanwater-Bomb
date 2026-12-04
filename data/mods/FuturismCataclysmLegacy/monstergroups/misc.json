@@ -29,6 +29,14 @@
   },
   {
     "type": "monstergroup",
+    "id": "FCL_GROUP_ZOMBIE_BIO_OP",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 100 },
+      { "monster": "mon_zombie_bio_op2", "weight": 50 }
+    ]
+  },
+  {
+    "type": "monstergroup",
     "id": "GROUP_MI-GO_BASE_COMMON",
     "monsters": [ { "monster": "fcl_mon_migoturret", "weight": 120 } ]
   },
