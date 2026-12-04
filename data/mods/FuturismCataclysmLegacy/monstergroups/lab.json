@@ -3,5 +3,45 @@
     "type": "monstergroup",
     "id": "GROUP_LAB_MAINTENANCE",
     "monsters": [ { "monster": "mon_fcl_eyebot", "weight": 5 } ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_LAB",
+    "monsters": [ 
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_LAB_SURFACE",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_LAB_SECURITY",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_LAB_MILITARY",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_MICROLAB",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 10, "cost_multiplier": 3 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
+    ]
   }
 ]
