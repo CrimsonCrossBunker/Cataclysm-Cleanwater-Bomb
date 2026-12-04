@@ -22,6 +22,7 @@
 #include "game.h"
 #include "map.h"
 #include "map_scale_constants.h"
+#include "mapbuffer.h"
 #include "mapdata.h"
 #include "mapgendata.h"
 #include "mongroup.h"
@@ -933,6 +934,18 @@ static terrain water_kind_at( point_abs_omt position )
     return entry.kind;
 }
 
+static std::array<bool, 4> saved_submaps( const mapgendata &dat )
+{
+    const tripoint_abs_sm origin = project_to<coords::sm>( dat.pos() );
+    std::array<bool, 4> result{};
+    for( int y = 0; y < 2; ++y ) {
+        for( int x = 0; x < 2; ++x ) {
+            result[y * 2 + x] = MAPBUFFER.submap_exists( origin + point( x, y ) );
+        }
+    }
+    return result;
+}
+
 std::optional<int> water_bed_layer( point_abs_omt position )
 {
     struct sample {
@@ -993,11 +1006,12 @@ void grade_water_column( mapgendata &dat )
     }
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
     const bool salt = water_kind_at( dat.pos().xy() ) == terrain::ocean;
+    const auto saved = saved_submaps( dat );
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             const tripoint_bub_ms p( x, y, dat.zlevel() );
             const ter_id current = dat.m.ter( p );
-            if( dat.m.get_surface_grade( p ) || dat.m.veh_at( p ) ||
+            if( saved[y / SEEY * 2 + x / SEEX] || dat.m.get_surface_grade( p ) || dat.m.veh_at( p ) ||
                 ( !current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
                   !current->has_flag( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND ) ) ) {
                 continue;
@@ -1055,6 +1069,7 @@ void shape_shoreline( mapgendata &dat )
     constexpr int shallow_width = 3;
     constexpr int width = SEEX * 2 + shore * 2;
     constexpr int height = SEEY * 2 + shore * 2;
+    const auto saved = saved_submaps( dat );
     const point origin = project_to<coords::ms>( dat.pos().xy() ).raw();
     water_grid grid( origin - point( shore, shore ), width, height, 1 );
     const atlas &data = get_atlas();
@@ -1106,14 +1121,17 @@ void shape_shoreline( mapgendata &dat )
             const bool natural = water || current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
                                  current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                                  current->has_flag( ter_furn_flag::TFLAG_SHRUB );
-            if( !natural || current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+            const terrain target = grid.tiles[y * width + x];
+            const graded_surface *grade = dat.m.get_surface_grade( p );
+            if( saved[( y - shore ) / SEEY * 2 + ( x - shore ) / SEEX] ||
+                !natural || current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
                 current->has_flag( ter_furn_flag::TFLAG_RAIL ) ||
                 current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
-                current->has_flag( ter_furn_flag::TFLAG_WALL ) || dat.m.get_surface_grade( p ) ||
+                current->has_flag( ter_furn_flag::TFLAG_WALL ) ||
+                ( grade && ( grade->built_at > 0 || target == terrain::land ) ) ||
                 dat.m.veh_at( p ) || dat.m.has_furn( p ) ) {
                 continue;
             }
-            const terrain target = grid.tiles[y * width + x];
             if( target == terrain::land ) {
                 if( water ) {
                     dat.m.ter_set( p, grass );
