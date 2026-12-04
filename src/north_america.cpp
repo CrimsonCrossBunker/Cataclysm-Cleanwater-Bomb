@@ -32,6 +32,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "regional_climate.h"
+#include "submap.h"
 #include "type_id.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
