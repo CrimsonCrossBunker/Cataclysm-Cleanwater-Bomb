@@ -1,12 +1,13 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "rng.h"
 
 point_om_omt overmap::get_fallback_road_connection_point() const
 {
     if( fallback_road_connection_point ) {
         return *fallback_road_connection_point;
     } else {
-        return point_om_omt( rng( OMAPX / 4, ( 3 * OMAPX ) / 4 ),
-                             rng( OMAPY / 4, ( 3 * OMAPY ) / 4 ) );
+        return point_om_omt( ccb::sim::random::range( world(),  OMAPX / 4, ( 3 * OMAPX ) / 4 ),
+                             ccb::sim::random::range( world(),  OMAPY / 4, ( 3 * OMAPY ) / 4 ) );
     }
 }
 
@@ -176,7 +177,7 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
             if( neighbor_overmaps[static_cast<int>( dir )] == nullptr ) {
                 // all the points on an edge except the 10 on each corner
                 std::vector<tripoint_om_omt> border = get_border( dir, 0, 10 );
-                std::shuffle( border.begin(), border.end(), rng_get_engine() );
+                std::shuffle( border.begin(), border.end(), ccb::sim::random::engine( world() ) );
                 for( const tripoint_om_omt &p : border ) {
                     // Make sure these points don't conflict with rivers.
                     if( !( is_river( ter( p ) ) ||
@@ -205,8 +206,9 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
     }
     if( cities.empty() ) {
         // If there's no cities in the overmap chose a random central point that special's road connections should path to
-        fallback_road_connection_point = point_om_omt( rng( OMAPX / 4, ( 3 * OMAPX ) / 4 ),
-            rng( OMAPY / 4, ( 3 * OMAPY ) / 4 ) );
+        fallback_road_connection_point = point_om_omt( ccb::sim::random::range( world(),  OMAPX / 4,
+                                         ( 3 * OMAPX ) / 4 ),
+                                         ccb::sim::random::range( world(),  OMAPY / 4, ( 3 * OMAPY ) / 4 ) );
         road_points.emplace_back( *fallback_road_connection_point );
     } else {
         for( const city &elem : cities ) {
@@ -245,12 +247,12 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
         }
 
         std::array < size_t, 4 > dirs = {0, 1, 2, 3};
-        std::shuffle( dirs.begin(), dirs.end(), rng_get_engine() );
+        std::shuffle( dirs.begin(), dirs.end(), ccb::sim::random::engine( world() ) );
 
         for( size_t dir : dirs ) {
             // only potentially add a new random connection toward ungenerated overmaps
             if( neighbor_overmaps[dir] == nullptr ) {
-                std::shuffle( omap_num.begin(), omap_num.end(), rng_get_engine() );
+                std::shuffle( omap_num.begin(), omap_num.end(), ccb::sim::random::engine( world() ) );
                 for( const int &i : omap_num ) {
                     tripoint_om_omt tmp = tripoint_om_omt(
                                               edge_coords_x[dir] >= 0 ? edge_coords_x[dir] : i,
@@ -281,8 +283,8 @@ void overmap::place_railroads( const std::vector<const overmap *> &neighbor_over
     }
     for( const city &elem : cities ) {
         // place railroads in random point around the center of the city
-        railroad_points.emplace_back( random_entry(
-                                          points_in_radius( tripoint_om_omt( elem.pos, 0 ), elem.size * 4 ) ).xy()
+        railroad_points.emplace_back( random_entry( world(),
+                                      points_in_radius( tripoint_om_omt( elem.pos, 0 ), elem.size * 4 ) ).xy()
                                     );
     }
 
@@ -582,7 +584,7 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
             }
             // and connect them
             connect = true;
-        } else if( one_in( 10 ) ) {
+        } else if( ccb::sim::random::chance( world(),  10 ) ) {
             // the remaining case is that i and j are already in the same subgraph
             // making this connection creates a loop
             connect = true;

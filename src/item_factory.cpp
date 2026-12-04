@@ -148,7 +148,7 @@ bool Item_factory::check_ammo_type( std::string &msg, const ammotype &ammo ) con
 
 void Item_factory::check_definitions() const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( nullptr ) );
     const auto check_ammo = [this]( std::string & msg, const ammotype & ammo ) {
         return check_ammo_type( msg, ammo );
     };

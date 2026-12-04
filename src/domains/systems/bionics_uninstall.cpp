@@ -117,7 +117,7 @@ static const trait_id trait_DEBUG_BIONICS( "DEBUG_BIONICS" );
 void ccb::domains::character::roll_critical_bionics_failure( Character &char_self,  const bodypart_id &bp )
 {
     const bodypart_id bp_to_hurt = bp->main_part;
-    if( one_in( char_self.get_part_hp_cur( bp_to_hurt ) / 4 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  char_self.get_part_hp_cur( bp_to_hurt ) / 4 ) ) {
         char_self.set_part_hp_cur( bp_to_hurt, 0 );
     }
 }
@@ -148,7 +148,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
         case 1:
             if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
                 char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                char_self.mod_pain( rng( 10, 30 ) );
+                char_self.mod_pain( ccb::sim::random::range( char_self.world(),  10, 30 ) );
             }
             break;
 
@@ -160,9 +160,11 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
-                    char_self.apply_damage( (&char_self), bp, rng( 5, 10 ), true );
-                    char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ), _( "<npcname>'s %s is damaged." ),
-                                           body_part_name_accusative( bp ) );
+                    char_self.apply_damage( ( &char_self ), bp, ccb::sim::random::range( char_self.world(),  5, 10 ),
+                                            true );
+                    char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
+                                                     _( "<npcname>'s %s is damaged." ),
+                                                     body_part_name_accusative( bp ) );
                 }
             }
             break;
@@ -176,7 +178,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                     }
                     bp_hurt.emplace( bp->main_part );
 
-                    char_self.apply_damage( (&char_self), bp, rng( 25, 50 ), true );
+                    char_self.apply_damage( ( &char_self ), bp, ccb::sim::random::range( char_self.world(),  25, 50 ),
+                                            true );
                     ccb::domains::character::roll_critical_bionics_failure( char_self,  bp );
 
                     char_self.add_msg_player_or_npc( m_bad, _( "Your %s is severely damaged." ),
@@ -217,7 +220,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                                       _( "The removal fails without incident." ) );
             return;
         }
-        switch( rng( 1, 5 ) ) {
+        switch( ccb::sim::random::range( char_self.world(),  1, 5 ) ) {
             case 1:
                 ccb::sim::messages::push( char_self.world(),  m_mixed, _( "The %s flub the operation." ),
                                           installer.name() );
@@ -243,7 +246,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
         case 1:
             if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
                 patient.add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                patient.mod_pain( rng( 10, 30 ) );
+                patient.mod_pain( ccb::sim::random::range( char_self.world(),  10, 30 ) );
             }
             break;
 
@@ -255,7 +258,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                         continue;
                     }
                     bp_hurt.emplace( bp->main_part );
-                    patient.apply_damage( (&char_self), bp, rng( failure_level, failure_level * 2 ), true );
+                    patient.apply_damage( ( &char_self ), bp, ccb::sim::random::range( char_self.world(),
+                                          failure_level, failure_level * 2 ), true );
                     if( u_see ) {
                         patient.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ), _( "<npcname>'s %s is damaged." ),
                                                        body_part_name_accusative( bp ) );
@@ -273,7 +277,8 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
                     }
                     bp_hurt.emplace( bp->main_part );
 
-                    patient.apply_damage( (&char_self), bp, rng( 25, 50 ), true );
+                    patient.apply_damage( ( &char_self ), bp, ccb::sim::random::range( char_self.world(),  25, 50 ),
+                                          true );
                     ccb::domains::character::roll_critical_bionics_failure( char_self,  bp );
 
                     if( u_see ) {
@@ -436,7 +441,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         return false;
     }
 
-    int success = chance_of_success - rng( 1, 100 );
+    int success = chance_of_success - ccb::sim::random::range( char_self.world(),  1, 100 );
     if( installer.has_trait( trait_DEBUG_BIONICS ) ||
         installer.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         const std::optional<bionic *> target =
@@ -638,7 +643,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
     const itype *itemtype = bionic_to_uninstall.type;
     int difficulty = itemtype->bionic->difficulty;
     int chance_of_success = bionic_manip_cos( adjusted_skill, difficulty + 2 );
-    int success = chance_of_success - rng( 1, 100 );
+    int success = chance_of_success - ccb::sim::random::range( char_self.world(),  1, 100 );
 
     const time_duration duration = difficulty * 20_minutes;
     // don't stack up the effect

@@ -218,9 +218,9 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
         }
     }
 
-    return random_entry( ret, char_self.pos_bub() ); // player position if no valid adjacent tiles
+    return random_entry( char_self.world(),  ret,
+                         char_self.pos_bub() ); // player position if no valid adjacent tiles
 }
-
 
 std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() const
 {
@@ -241,8 +241,6 @@ const pathfinding_settings &Character::get_pathfinding_settings() const
 {
     return *mind_.path_settings;
 }
-
-
 
 void Character::gravity_check()
 {
@@ -306,7 +304,7 @@ void ccb::domains::character::stagger( Character &char_self )
                                        g->runtime() ).creatures() );
     while( !valid_stumbles.empty() ) {
         bool blocked = false;
-        const tripoint_bub_ms dest = random_entry_removed( valid_stumbles );
+        const tripoint_bub_ms dest = random_entry_removed( char_self.world(),  valid_stumbles );
         const optional_vpart_position vp_there = here.veh_at( dest );
         if( vp_there ) {
             vehicle &veh = vp_there->vehicle();
@@ -498,21 +496,21 @@ bool Character::avoid_trap( const tripoint_bub_ms &pos, const trap &tr ) const
     // Sensitivity slightly shifts trap avoidance, ±10% across 0..400.
     const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp( ccb::domains::character::get_sensitive( *this ), 1,
         400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
-    int myroll = dice( 3, round( ( get_dex() + get_skill_level( skill_dodge ) * 1.5 ) *
+    int myroll = dice( world(),  3, round( ( get_dex() + get_skill_level( skill_dodge ) * 1.5 ) *
                                  sens_mult ) );
     int traproll;
     if( tr.can_see( pos, *this ) ) {
-        traproll = dice( 3, tr.get_avoidance() );
+        traproll = dice( world(),  3, tr.get_avoidance() );
     } else {
-        traproll = dice( 6, tr.get_avoidance() );
+        traproll = dice( world(),  6, tr.get_avoidance() );
     }
 
     if( has_trait( trait_LIGHTSTEP ) ) {
-        myroll += dice( 2, 6 );
+        myroll += dice( world(),  2, 6 );
     }
 
     if( has_trait( trait_CLUMSY ) ) {
-        myroll -= dice( 2, 6 );
+        myroll -= dice( world(),  2, 6 );
     }
 
     return myroll >= traproll;
@@ -693,7 +691,7 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     int total_dealt = 0;
     if( mod * effective_force >= 5 ) {
         for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-            const int bash = effective_force * rng( 60, 100 ) / 100;
+            const int bash = effective_force * ccb::sim::random::range( here.world(),  60, 100 ) / 100;
             damage_instance di;
             // FIXME: Hardcoded damage types
             di.add_damage( damage_bash, bash, 0, armor_eff, mod );
@@ -727,8 +725,10 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         add_msg_if_player( m_warning, _( "You land on %s." ), target_name );
     }
 
-    if( x_in_y( mod, 1.0f ) && !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
-        add_effect( effect_downed, rng( 1_turns, 1_turns + mod * 3_turns ) );
+    if( ccb::sim::random::ratio( here.world(),  mod, 1.0f ) &&
+        !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
+        add_effect( effect_downed, ccb::sim::random::range( here.world(),  1_turns,
+                    1_turns + mod * 3_turns ) );
     }
 
     return total_dealt;

@@ -132,7 +132,7 @@
 namespace ccb::internal::mon_split
 {
 bool within_target_range( const monster *z, const Creature *target, int range );
-bodypart_id body_part_hit_by_plant();
+bodypart_id body_part_hit_by_plant( const ccb::sim::WorldRuntime *world = nullptr );
 } // namespace ccb::internal::mon_split
 
 #endif // CATA_SRC_DOMAINS_CREATURES_MON_INTERNAL_H

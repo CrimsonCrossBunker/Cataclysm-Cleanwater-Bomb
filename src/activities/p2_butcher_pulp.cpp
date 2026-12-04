@@ -217,12 +217,15 @@ bool pulp_activity_actor::punch_corpse_once( item &corpse, Character &you,
     }
 
     // Magic number to adjust splatter density to subjective balance.
-    if( one_in( 15000 / pd.pulp_power ) ) {
+    if( ccb::sim::random::chance( you.world(),  15000 / pd.pulp_power ) ) {
         // Splatter some blood around
         // Splatter a bit more randomly, so that it looks cooler
-        const int radius = pd.mess_radius + x_in_y( pd.pulp_power, 500 ) + x_in_y( pd.pulp_power, 1000 );
-        const tripoint_bub_ms dest( pos + point( rng( -radius, radius ), rng( -radius, radius ) ) );
-        const field_type_id type_blood = ( pd.mess_radius > 1 && x_in_y( pd.pulp_power, 10000 ) ) ?
+        const int radius = pd.mess_radius + ccb::sim::random::ratio( you.world(),  pd.pulp_power,
+                           500 ) + ccb::sim::random::ratio( you.world(),  pd.pulp_power, 1000 );
+        const tripoint_bub_ms dest( pos + point( ccb::sim::random::range( you.world(),  -radius, radius ),
+                                    ccb::sim::random::range( you.world(),  -radius, radius ) ) );
+        const field_type_id type_blood = ( pd.mess_radius > 1 &&
+                                           ccb::sim::random::ratio( you.world(),  pd.pulp_power, 10000 ) ) ?
                                          ccb::domains::items::get_mtype( corpse )->gibType() :
                                          ccb::domains::items::get_mtype( corpse )->bloodType();
         ccb::domains::maps::add_splatter_trail( here,  type_blood, pos, dest );
@@ -236,7 +239,7 @@ bool pulp_activity_actor::punch_corpse_once( item &corpse, Character &you,
         ccb::domains::character::burn_energy_all( you,  -pd.pulp_effort );
     }
 
-    if( one_in( 128 ) ) {
+    if( ccb::sim::random::chance( you.world(),  128 ) ) {
         you.practice( skill_survival, 1, 2, true );
         you.practice( skill_swimming, 1, 5, true );
         if( pd.unknown_prof.has_value() ) {

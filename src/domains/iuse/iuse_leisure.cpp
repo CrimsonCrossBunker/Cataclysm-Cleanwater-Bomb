@@ -179,7 +179,7 @@ static const trait_id trait_GILLS( "GILLS" );
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 
-static std::string get_music_description()
+static std::string get_music_description( const ccb::sim::WorldRuntime *world )
 {
     const std::array<std::string, 5> descriptions = {{
             translate_marker( "a sweet guitar solo!" ),
@@ -190,20 +190,20 @@ static std::string get_music_description()
         }
     };
 
-    if( one_in( 50 ) ) {
+    if( ccb::sim::random::chance( world,  50 ) ) {
         return _( "some bass-heavy post-glam speed polka." );
     }
 
-    size_t i = static_cast<size_t>( rng( 0, descriptions.size() * 2 ) );
+    size_t i = static_cast<size_t>( ccb::sim::random::range( world,  0, descriptions.size() * 2 ) );
     if( i < descriptions.size() ) {
         return _( descriptions[i] );
     }
     // Not one of the hard-coded versions, let's apply a random string made up
     // of snippets {a, b, c}, but only a 50% chance
     // Actual chance = 24.5% of being selected
-    if( one_in( 2 ) ) {
-        return SNIPPET.expand( SNIPPET.random_from_category( "<music_description>" ).value_or(
-                                   translation() ).translated() );
+    if( ccb::sim::random::chance( world,  2 ) ) {
+        return SNIPPET.expand( SNIPPET.random_from_category( "<music_description>", world ).value_or(
+                                   translation() ).translated(), world );
     }
 
     return _( "a sweet guitar solo!" );
@@ -246,7 +246,7 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
                                   options_manager::get_option<int>( rt != nullptr ? rt->options() :
                                           nullptr,  "DESCRIBE_MUSIC_FREQUENCY" ) ) ) ) {
         // Every X minutes, describe the music
-        const std::string music = get_music_description();
+        const std::string music = get_music_description( p->world() );
         if( !music.empty() ) {
             sound = music;
             // descriptions aren't printed for sounds at our position
@@ -281,7 +281,7 @@ void iuse::make_music( Character *p, const tripoint_bub_ms &source, int volume, 
 
 std::optional<int> iuse::mp3_on( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         if( p ) {
             p->add_msg_if_player( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         }
@@ -312,10 +312,12 @@ std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_m
     int num_sides = rolled->get_var( "die_num_sides", 0 );
     if( num_sides == 0 ) {
         const std::vector<int> sides_options = { 4, 6, 8, 10, 12, 20, 50 };
-        num_sides = sides_options[ rng( 0, sides_options.size() - 1 ) ];
+        num_sides = sides_options[ ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+                                                            sides_options.size() - 1 ) ];
         rolled->set_var( "die_num_sides", num_sides );
     }
-    const int roll = rng( 1, num_sides );
+    const int roll = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  1,
+                     num_sides );
     //~ %1$d: roll number, %2$d: side number of a die, %3$s: die item name
     you->add_msg_if_player( pgettext( "dice", "You roll a %1$d on your %2$d sided %3$s" ), roll,
                             num_sides, rolled->tname() );
@@ -417,7 +419,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         std::vector<character_id> entertain_players = { p->getID() };
         int winner = -1;
         if( w_friends ) {
-            winner = rng( 0, num_friends );
+            winner = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, num_friends );
             for( npc *n : friends_w_game ) {
                 entertain_players.emplace_back( n->getID() );
             }
@@ -463,7 +465,8 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info, _( "You don't know what you're looking at." ) );
         return std::nullopt;
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s fails to display anything." ), it->tname() );
         return std::nullopt;
 
@@ -540,7 +543,8 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
     if( p->get_sleepiness() >= sleepiness_levels::DEAD_TIRED ) {
         p->add_msg_if_player( m_info, _( "*Your* batteries are dead." ) );
         return std::nullopt;
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to activate your %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -564,9 +568,10 @@ std::optional<int> iuse::talking_doll( Character *p, item *it, const tripoint_bu
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
-    if( ccb::domains::items::activation_success( *(it) ) ) {
+    if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_neutral, _( "You press a button on the doll to make it talk." ) );
-        const SpeechBubble speech = get_speech( it->typeId().str() );
+        const SpeechBubble speech = get_speech( it->typeId().str(),
+                                                ( p != nullptr ? p->world() : nullptr ) );
 
         sounds::sound( p->pos_bub(), speech.volume, sounds::sound_t::electronic_speech,
                        speech.text.translated(), true, "speech", it->typeId().str() );
@@ -589,7 +594,8 @@ std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
                 p->body_state().mutation_category_level.find( mutation_category_CATTLE );
             const int cow_factor = 1 + ( cattle_level == p->body_state().mutation_category_level.end() ?
                                          0 : cattle_level->second );
-            if( x_in_y( cow_factor, 1 + cow_factor ) ) {
+            if( ccb::sim::random::ratio( ( p != nullptr ? p->world() : nullptr ),  cow_factor,
+                                         1 + cow_factor ) ) {
                 p->add_morale( morale_music, 1, std::min( cow_factor, 100 ) );
             }
         }
@@ -602,7 +608,8 @@ std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
 std::optional<int> iuse::coin_flip( Character *p, item *it, const tripoint_bub_ms & )
 {
     p->add_msg_if_player( m_info, _( "You flip a %s." ), it->tname() );
-    p->add_msg_if_player( m_info, one_in( 2 ) ? _( "Heads!" ) : _( "Tails!" ) );
+    p->add_msg_if_player( m_info, ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),
+                          2 ) ? _( "Heads!" ) : _( "Tails!" ) );
     return 0;
 }
 
@@ -656,7 +663,7 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
             for( npc *n : followers ) {
                 entertain_players.emplace_back( n->getID() );
             }
-            winner_index = rng( 0, fcount );
+            winner_index = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, fcount );
             assign_game_activity( p );
             for( npc *n : followers ) {
                 assign_game_activity( n );
@@ -687,7 +694,7 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::magic_8_ball( Character *p, item *it, const tripoint_bub_ms & )
 {
     p->add_msg_if_player( m_info, _( "You ask the %s, then flip it." ), it->tname() );
-    int rn = rng( 0, 3 );
+    int rn = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 3 );
     std::string msg_category;
     game_message_type color;
     if( rn == 0 ) {
@@ -701,7 +708,8 @@ std::optional<int> iuse::magic_8_ball( Character *p, item *it, const tripoint_bu
         color = m_good;
     }
     p->add_msg_if_player( color, _( "The %s says: %s" ), it->tname(),
-                          SNIPPET.random_from_category( msg_category ).value_or( translation() ) );
+                          SNIPPET.random_from_category( msg_category,
+                                  ( p != nullptr ? p->world() : nullptr ) ).value_or( translation() ) );
     return 0;
 }
 

@@ -209,7 +209,8 @@ void oxytorch_activity_actor::finish( player_activity &act, Character &who )
     }
 
     // 50% chance of starting a fire.
-    if( one_in( 2 ) && ccb::domains::maps::flammable_items_at( here,  position ) ) {
+    if( ccb::sim::random::chance( who.world(),  2 ) &&
+        ccb::domains::maps::flammable_items_at( here,  position ) ) {
         here.add_field( position, fd_fire, 1, 10_minutes );
     }
 
@@ -414,9 +415,9 @@ void prying_activity_actor::handle_prying( Character &who )
         difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
 
         /** @ARM_STR increases chance of prying success */
-        const int dice_str = dice( 4, ccb::domains::character::get_arm_str( who ) );
+        const int dice_str = dice( who.world(),  4, ccb::domains::character::get_arm_str( who ) );
 
-        return dice( 4, difficulty ) < dice_str;
+        return dice( who.world(),  4, difficulty ) < dice_str;
     };
 
     auto handle_failure = [&]( const pry_data & pdata ) -> void {
@@ -426,12 +427,12 @@ void prying_activity_actor::handle_prying( Character &who )
         difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
 
             /** @EFFECT_MECHANICS reduces chance of breaking when prying */
-            const int dice_mech = dice( 2,
+            const int dice_mech = dice( who.world(),  2,
                                         static_cast<int>( round( who.get_skill_level( skill_mechanics ) ) ) );
             /** @ARM_STR reduces chance of breaking when prying */
-            const int dice_str = dice( 2, ccb::domains::character::get_arm_str( who ) );
+            const int dice_str = dice( who.world(),  2, ccb::domains::character::get_arm_str( who ) );
 
-            if( dice( 4, difficulty ) > dice_mech + dice_str ) {
+            if( dice( who.world(),  4, difficulty ) > dice_mech + dice_str ) {
                 // bash will always succeed
                 ccb::domains::maps::bash( here,  target, 0, false, true );
             }

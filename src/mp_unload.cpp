@@ -68,7 +68,7 @@ bool start_owned_unload( Character &who, map &here, const JsonObject &request )
     }
     std::set<int64_t> available;
     {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         visit_unload_liquids( selection, calendar::now( here.world() ), [&]( int64_t identity,
         const item & ) {
             available.insert( identity );
@@ -116,7 +116,7 @@ void client_select_unload( const item_location &root, const item_location &new_c
         client_start_unload( intent );
         return;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( u.world() ) );
     const auto selection = query_unload_selection( root );
     if( !selection ) {
         return;

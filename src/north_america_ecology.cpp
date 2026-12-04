@@ -466,30 +466,30 @@ void place_native_vegetation( mapgendata &dat )
             const ter_id original = here.ter( pos );
             if( original->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                 original->has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
-                if( keep_eastern_harvests && one_in( 2 ) ) {
+                if( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) {
                     continue;
                 }
-                if( const ter_id *replacement = trees.pick() ) {
+                if( const ter_id *replacement = trees.pick( ccb::sim::random::bits( here.world() ) ) ) {
                     here.ter_set( pos, *replacement );
                 } else if( sparse_canopy && groundcover != null_terrain ) {
                     here.ter_set( pos, groundcover );
                 }
             } else if( original->has_flag( ter_furn_flag::TFLAG_SHRUB ) ) {
-                if( keep_eastern_harvests && one_in( 2 ) ) {
+                if( keep_eastern_harvests && ccb::sim::random::chance( here.world(), 2 ) ) {
                     continue;
                 }
-                if( const ter_id *replacement = shrubs.pick() ) {
+                if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
                     here.ter_set( pos, *replacement );
                 }
             } else if( field && !here.has_furn( pos ) &&
                        std::find( ground.begin(), ground.end(), original ) != ground.end() ) {
-                if( x_in_y( profile->biome.open_shrub_percent, 100 ) ) {
-                    if( const ter_id *replacement = shrubs.pick() ) {
+                if( ccb::sim::random::ratio( here.world(), profile->biome.open_shrub_percent, 100 ) ) {
+                    if( const ter_id *replacement = shrubs.pick( ccb::sim::random::bits( here.world() ) ) ) {
                         here.ter_set( pos, *replacement );
                         continue;
                     }
                 }
-                if( groundcover != null_terrain && one_in( 2 ) ) {
+                if( groundcover != null_terrain && ccb::sim::random::chance( here.world(), 2 ) ) {
                     here.ter_set( pos, groundcover );
                 }
             }

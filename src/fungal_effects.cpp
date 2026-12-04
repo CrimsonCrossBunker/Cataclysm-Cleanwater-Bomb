@@ -98,9 +98,10 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
         }
         if( !mon->make_fungus() && context && monster_reference.get() == mon ) {
             // Don't insta-kill non-fungables. Jabberwocks, for example.
-            mon->add_effect( effect_stunned, rng( 1_turns, 3_turns ) );
+            mon->add_effect( effect_stunned, ccb::sim::random::range( here.world(),  1_turns, 3_turns ) );
             if( context && monster_reference.get() == mon && ( !origin || origin_reference ) ) {
-                mon->apply_damage( origin_reference.get(), bodypart_id( "torso" ), rng( 25, 50 ) );
+                mon->apply_damage( origin_reference.get(), bodypart_id( "torso" ),
+                                   ccb::sim::random::range( here.world(),  25, 50 ) );
             }
         }
     } else if( player ) {
@@ -108,7 +109,8 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
         ///\EFFECT_DEX increases chance of knocking fungal spores away with your TAIL_CATTLE
         ///\EFFECT_MELEE increases chance of knocking fungal spores away with your TAIL_CATTLE
         if( player->has_trait( trait_TAIL_CATTLE ) &&
-            one_in( 20 - player->get_dex() - player->get_skill_level( skill_melee ) ) ) {
+            ccb::sim::random::chance( here.world(),
+                                      20 - player->get_dex() - player->get_skill_level( skill_melee ) ) ) {
             player->add_msg_if_player(
                 _( "The spores land on you, but you quickly swat them off with your tail!" ) );
             return;
@@ -122,7 +124,7 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
             if( !lifetime || !context ) {
                 return;
             }
-            if( one_in( part.second ) ) {
+            if( ccb::sim::random::chance( here.world(),  part.second ) ) {
                 const bodypart_id bp( part.first );
                 hit |= player->add_env_effect( effect_spores, bp, 3, 9_minutes, bp );
             }
@@ -130,7 +132,8 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
         if( hit && lifetime && context ) {
             player->add_msg_if_player( m_warning, _( "You're covered in tiny spores!" ) );
         }
-    } else if( g->num_creatures() < 250 && x_in_y( spore_chance, 1.0 ) ) {
+    } else if( g->num_creatures() < 250 &&
+               ccb::sim::random::ratio( here.world(),  spore_chance, 1.0 ) ) {
         if( monster *spore = g->place_critter_at( mon_spore, p ) ) {
             Creature *live_origin = origin_reference.get();
             if( !context || ( origin && !live_origin ) ) {
@@ -176,7 +179,7 @@ void fungal_effects::marlossify( const tripoint_bub_ms &p )
 {
     map &here = g->runtime().current_map();
     const ter_t &terrain = here.ter( p ).obj();
-    if( one_in( 25 ) && terrain.movecost != 0 && !here.has_furn( p )
+    if( ccb::sim::random::chance( here.world(),  25 ) && terrain.movecost != 0 && !here.has_furn( p )
         && !terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER )
         && !terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
         here.ter_set( p, ter_t_marloss );
@@ -197,49 +200,49 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
     bool converted = false;
     // Terrain conversion
     if( here.has_flag_ter( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
-        if( x_in_y( growth * 10, 100 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  growth * 10, 100 ) ) {
             here.ter_set( p, ter_t_fungus );
             converted = true;
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_FLAT, p ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, p ) ) {
-            if( x_in_y( growth * 10, 500 ) ) {
+            if( ccb::sim::random::ratio( here.world(),  growth * 10, 500 ) ) {
                 here.ter_set( p, ter_t_fungus_floor_in );
                 converted = true;
             }
         } else if( here.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) ) {
-            if( x_in_y( growth * 10, 1000 ) ) {
+            if( ccb::sim::random::ratio( here.world(),  growth * 10, 1000 ) ) {
                 here.ter_set( p, ter_t_fungus_floor_sup );
                 converted = true;
             }
         } else {
-            if( x_in_y( growth * 10, 2500 ) ) {
+            if( ccb::sim::random::ratio( here.world(),  growth * 10, 2500 ) ) {
                 here.ter_set( p, ter_t_fungus_floor_out );
                 converted = true;
             }
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_SHRUB, p ) ) {
-        if( x_in_y( growth * 10, 200 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  growth * 10, 200 ) ) {
             here.ter_set( p, ter_t_shrub_fungal );
             converted = true;
-        } else if( x_in_y( growth, 1000 ) ) {
+        } else if( ccb::sim::random::ratio( here.world(),  growth, 1000 ) ) {
             here.ter_set( p, ter_t_marloss );
             converted = true;
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, p ) ) {
-        if( x_in_y( growth * 10, 150 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  growth * 10, 150 ) ) {
             here.ter_set( p, ter_t_fungus_mound );
             converted = true;
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_YOUNG, p ) ) {
-        if( x_in_y( growth * 10, 500 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  growth * 10, 500 ) ) {
             if( here.get_field_intensity( p, fd_fungal_haze ) != 0 ) {
-                if( x_in_y( growth * 10, 800 ) ) { // young trees are vulnerable
+                if( ccb::sim::random::ratio( here.world(),  growth * 10, 800 ) ) { // young trees are vulnerable
                     here.ter_set( p, ter_t_fungus );
                     if( g->place_critter_at( mon_fungal_blossom, p ) ) {
                         add_msg_if_player_sees( p, m_warning, _( "The young tree blooms forth into a fungal blossom!" ) );
                     }
-                } else if( x_in_y( growth * 10, 400 ) ) {
+                } else if( ccb::sim::random::ratio( here.world(),  growth * 10, 400 ) ) {
                     here.ter_set( p, ter_t_marloss_tree );
                 }
             } else {
@@ -248,14 +251,14 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
             converted = true;
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_TREE, p ) ) {
-        if( one_in( 10 ) ) {
+        if( ccb::sim::random::chance( here.world(),  10 ) ) {
             if( here.get_field_intensity( p, fd_fungal_haze ) != 0 ) {
-                if( x_in_y( growth * 10, 100 ) ) {
+                if( ccb::sim::random::ratio( here.world(),  growth * 10, 100 ) ) {
                     here.ter_set( p, ter_t_fungus );
                     if( g->place_critter_at( mon_fungal_blossom, p ) ) {
                         add_msg_if_player_sees( p, m_warning, _( "The tree blooms forth into a fungal blossom!" ) );
                     }
-                } else if( x_in_y( growth * 10, 600 ) ) {
+                } else if( ccb::sim::random::ratio( here.world(),  growth * 10, 600 ) ) {
                     here.ter_set( p, ter_t_marloss_tree );
                 }
             } else {
@@ -265,7 +268,7 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
         }
     } else if( here.has_flag( ter_furn_flag::TFLAG_WALL, p ) &&
                here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, p ) ) {
-        if( x_in_y( growth * 10, 5000 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  growth * 10, 5000 ) ) {
             here.ter_set( p, ter_t_fungus_wall );
             converted = true;
         }
@@ -319,7 +322,8 @@ void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
         }
         for( const tripoint_bub_ms &dest : here.points_in_radius( p, 1 ) ) {
             // One spread on average
-            if( !here.has_flag( ter_furn_flag::TFLAG_FUNGUS, dest ) && one_in( 9 - growth ) ) {
+            if( !here.has_flag( ter_furn_flag::TFLAG_FUNGUS, dest ) &&
+                ccb::sim::random::chance( here.world(),  9 - growth ) ) {
                 //growth chance is 100 in X simplified
                 spread_fungus_one_tile( dest, 10 );
             }

@@ -11,6 +11,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );
@@ -222,21 +223,28 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
         // TODO: A chance to dodge/uncanny dodge
         if( critter->has_multi_part_anatomy() ) {
             // FIXME: Hardcoded damage types
-            critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, rng( dmg / 3, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 3, dmg ),
                                   0, 0.5f ) );
-            critter->deal_damage( nullptr, bodypart_id( "head" ),  damage_instance( damage_bash, rng( dmg / 3, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "head" ),  damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 3, dmg ),
                                   0, 0.5f ) );
-            critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
                                   0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
                                   0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
                                   0, 0.4f ) );
-            critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+            critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash,
+                                  ccb::sim::random::range( map_self.world(),  dmg / 2, dmg ),
                                   0, 0.4f ) );
         } else {
             // TODO: Monster's armor and size - don't crush hulks with chairs
-            critter->apply_damage( nullptr, bodypart_id( "torso" ), rng( dmg, dmg * 2 ) );
+            critter->apply_damage( nullptr, bodypart_id( "torso" ), ccb::sim::random::range( map_self.world(),
+                                   dmg, dmg * 2 ) );
         }
     }
 
@@ -313,7 +321,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
             // or e.g. it fell from so high up that there was no indication of something coming down before it (possibly) hits
             float hit_mod = velocity_at_impact / ( dodge_mod + 5 );
 
-            int creature_hit_chance = rng( 0, 100 );
+            int creature_hit_chance = ccb::sim::random::range( map_self.world(),  0, 100 );
             double avoid_chance = hit_mod * occupied_tile_fraction( creature_below->get_size() );
             // We use sqrt here because it trends back towards 1. Spectacularly low hit_mod will still have SOME chance to hit while
             // hits of >1 avoid_chance are not always going to strike the head
@@ -350,7 +358,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
         // Bash items at bottom since currently bash_items only bash glass items
         // FIXME: Hardcoded damage type!
         int chance = static_cast<int>( 200 * ccb::domains::items::resist( i,  damage_bash, true ) / damage + 1 );
-        if( one_in( chance ) ) {
+        if( ccb::sim::random::chance( map_self.world(),  chance ) ) {
             ccb::domains::items::inc_damage( i );
         }
     }
@@ -514,7 +522,7 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
         critter->setpos( c.pos_abs() );
         ccb::sim::messages::push( rt,  m_bad, _( "You fall down under %s!" ), critter->disp_name() );
     } else {
-        critter->setpos( map_self, random_entry( valid ) );
+        critter->setpos( map_self, random_entry( rt,  valid ) );
     }
     return true;
 }

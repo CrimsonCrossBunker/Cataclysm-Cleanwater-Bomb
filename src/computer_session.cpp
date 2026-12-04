@@ -331,15 +331,15 @@ bool computer_session::hack_attempt( Character &you, int Security ) const
     int player_roll = round( ccb::domains::character::get_greater_skill_or_knowledge_level( you, 
                                  skill_computer ) ); //this relates to the success of the roll for hacking - the practical skill covers the time.
     ///\EFFECT_INT <8 randomly penalizes hack attempts, 50% of the time
-    if( you.get_int() < 8 && one_in( 2 ) ) {
-        player_roll -= rng( 0, 8 - you.get_int() );
+    if( you.get_int() < 8 && ccb::sim::random::chance( you.world(),  2 ) ) {
+        player_roll -= ccb::sim::random::range( you.world(),  0, 8 - you.get_int() );
         ///\EFFECT_INT >8 randomly benefits hack attempts, 33% of the time
-    } else if( you.get_int() > 8 && one_in( 3 ) ) {
-        player_roll += rng( 0, you.get_int() - 8 );
+    } else if( you.get_int() > 8 && ccb::sim::random::chance( you.world(),  3 ) ) {
+        player_roll += ccb::sim::random::range( you.world(),  0, you.get_int() - 8 );
     }
 
     ///\EFFECT_COMPUTER increases chance of successful hack attempt, vs Security level
-    bool successful_attempt = dice( player_roll, 6 ) >= dice( Security, 6 );
+    bool successful_attempt = dice( you.world(),  player_roll, 6 ) >= dice( you.world(),  Security, 6 );
     you.practice( skill_computer, successful_attempt ? ( 15 + Security * 3 ) : 7 );
     return successful_attempt;
 }
@@ -675,7 +675,7 @@ void computer_session::action_cascade( map &here, avatar &you )
             cascade_points.push_back( dest );
         }
     }
-    explosion_handler::resonance_cascade( random_entry( cascade_points, player_pos ) );
+    explosion_handler::resonance_cascade( random_entry( you.world(),  cascade_points, player_pos ) );
 }
 
 void computer_session::action_research( map &here, avatar &you )
@@ -709,9 +709,10 @@ void computer_session::action_radio_archive( map & /*here*/, avatar &you )
     sfx::fade_audio_channel( sfx::channel::radio, 100 );
     sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio,
                                      2000 );
-    print_text( "Accessing archive.  Playing audio recording nr %d.\n%s", rng( 1, 9999 ),
-                SNIPPET.random_from_category( "radio_archive" ).value_or( translation() ) );
-    if( one_in( 3 ) ) {
+    print_text( "Accessing archive.  Playing audio recording nr %d.\n%s",
+                ccb::sim::random::range( you.world(),  1, 9999 ),
+                SNIPPET.random_from_category( "radio_archive", you.world() ).value_or( translation() ) );
+    if( ccb::sim::random::chance( you.world(),  3 ) ) {
         query_any( _( "Warning: restricted data access.  Attempt logged.  Press any key…" ) );
         comp.alerts ++;
     } else {
@@ -814,8 +815,8 @@ void computer_session::action_miss_launch( map &here, avatar &you )
     //Put some smoke gas and explosions at the nuke location.
     const tripoint_bub_ms nuke_location = { you.pos_bub() - point( 12, 0 ) };
     for( const tripoint_bub_ms &loc : here.points_in_radius( nuke_location, 5, 0 ) ) {
-        if( one_in( 4 ) ) {
-            here.add_field( loc, fd_smoke, rng( 1, 9 ) );
+        if( ccb::sim::random::chance( you.world(),  4 ) ) {
+            here.add_field( loc, fd_smoke, ccb::sim::random::range( you.world(),  1, 9 ) );
         }
     }
 
@@ -973,7 +974,7 @@ void computer_session::action_amigara_log( map &here, avatar &you )
         you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
         reset_terminal();
         print_line( _( "NEPower Mine%s Log" ), abs_sub.to_string() );
-        print_text( "%s", SNIPPET.random_from_category( category ).value_or( translation() ) );
+        print_text( "%s", SNIPPET.random_from_category( category, you.world() ).value_or( translation() ) );
 
         if( !query_bool( _( "Continue reading?" ) ) ) {
             return;
@@ -997,7 +998,8 @@ void computer_session::action_amigara_log( map &here, avatar &you )
     print_line( _( "SITE %d%d%d\n"
                    "PERTINENT FOREMAN LOGS WILL BE PREPENDED TO NOTES" ),
                 abs_loc.x(), abs_loc.y(), std::abs( abs_loc.z() ) );
-    print_text( "%s", SNIPPET.random_from_category( "amigara4" ).value_or( translation() ) );
+    print_text( "%s", SNIPPET.random_from_category( "amigara4",
+                you.world() ).value_or( translation() ) );
     print_gibberish_line();
     print_gibberish_line();
     print_newline();
@@ -1349,15 +1351,19 @@ void computer_session::action_irradiator( map &here, avatar &you )
                         here.make_rubble( dest );
                         ccb::domains::maps::propagate_field( here,  dest, fd_nuke_gas, 100, 3 );
                         ccb::domains::maps::translate_radius( here,  ter_t_water_pool, ter_t_sewage, 8.0, dest, true );
-                        ccb::domains::maps::adjust_radiation( here,  dest, rng( 50, 500 ) );
+                        ccb::domains::maps::adjust_radiation( here,  dest, ccb::sim::random::range( you.world(),  50,
+                                                              500 ) );
                         for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
-                            ccb::domains::maps::adjust_radiation( here,  radorigin, rng( 50, 500 ) / ( rl_dist( radorigin,
-                                    dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
+                            ccb::domains::maps::adjust_radiation( here,  radorigin, ccb::sim::random::range( you.world(),  50,
+                                                                  500 ) / ( rl_dist( radorigin,
+                                                                          dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                         }
                         if( here.pl_sees( dest, 10 ) ) {
-                            ccb::domains::character::irradiate( you,  rng_float( 50, 250 ) / rl_dist( you.pos_bub(), dest ) );
+                            ccb::domains::character::irradiate( you,  rng_float( you.world(),  50,
+                                                                250 ) / rl_dist( you.pos_bub(), dest ) );
                         } else {
-                            ccb::domains::character::irradiate( you,  rng_float( 20, 100 ) / rl_dist( you.pos_bub(), dest ) );
+                            ccb::domains::character::irradiate( you,  rng_float( you.world(),  20,
+                                                                100 ) / rl_dist( you.pos_bub(), dest ) );
                         }
                         query_any( _( "EMERGENCY SHUTDOWN!  Press any key…" ) );
                         error = true;
@@ -1365,14 +1371,17 @@ void computer_session::action_irradiator( map &here, avatar &you )
                         activate_failure( COMPFAIL_SHUTDOWN, here, you );
                         break;
                     }
-                    ccb::domains::maps::adjust_radiation( here,  dest, rng( 20, 50 ) );
+                    ccb::domains::maps::adjust_radiation( here,  dest, ccb::sim::random::range( you.world(),  20,
+                                                          50 ) );
                     for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
-                        ccb::domains::maps::adjust_radiation( here,  radorigin, rng( 20, 50 ) / ( rl_dist( radorigin,
-                                dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
+                        ccb::domains::maps::adjust_radiation( here,  radorigin, ccb::sim::random::range( you.world(),  20,
+                                                              50 ) / ( rl_dist( radorigin,
+                                                                      dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                     }
                     // if unshielded, rad source irradiates player directly, reduced by distance to source
                     if( here.pl_sees( dest, 10 ) ) {
-                        ccb::domains::character::irradiate( you,  rng_float( 5, 25 ) / rl_dist( you.pos_bub(), dest ) );
+                        ccb::domains::character::irradiate( you,  rng_float( you.world(),  5, 25 ) / rl_dist( you.pos_bub(),
+                                                            dest ) );
                     }
                 }
                 if( !error && platform_exists ) {
@@ -1512,7 +1521,7 @@ void computer_session::action_extract_rad_source( map &here, avatar &you )
             }
         }
         if( p_exists ) {
-            here.spawn_item( platform, itype_cobalt_60, rng( 8, 15 ) );
+            here.spawn_item( platform, itype_cobalt_60, ccb::sim::random::range( you.world(),  8, 15 ) );
             ccb::domains::maps::translate_radius( here,  ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(), true );
             comp.remove_option( COMPACT_IRRADIATOR );
             comp.remove_option( COMPACT_EXTRACT_RAD_SOURCE );
@@ -1553,7 +1562,7 @@ void computer_session::activate_random_failure( map &here, avatar &you )
 {
     comp.next_attempt = calendar::now( here.world() ) + 45_minutes;
     static const computer_failure default_failure( COMPFAIL_SHUTDOWN );
-    const computer_failure &fail = random_entry( comp.failures, default_failure );
+    const computer_failure &fail = random_entry( you.world(),  comp.failures, default_failure );
     activate_failure( fail.type, here, you );
 }
 
@@ -1611,7 +1620,7 @@ void computer_session::failure_alarm( map & /*here*/, avatar &you )
 
 void computer_session::failure_manhacks( map &here, avatar &you )
 {
-    int num_robots = rng( 4, 8 );
+    int num_robots = ccb::sim::random::range( you.world(),  4, 8 );
     const tripoint_range<tripoint_bub_ms> range =
         here.points_in_radius( you.pos_bub(), 3 );
     for( int i = 0; i < num_robots; i++ ) {
@@ -1639,7 +1648,7 @@ void computer_session::failure_damage( map & /*here*/, avatar &you )
         ccb::sim::messages::push( you.world(),  m_good, _( "You're protected from electric shocks." ) );
     } else {
         ccb::sim::messages::push( you.world(),  m_bad, _( "Your body is damaged by the electric shock!" ) );
-        you.hurtall( rng( 1, 10 ), nullptr );
+        you.hurtall( ccb::sim::random::range( you.world(),  1, 10 ), nullptr );
     }
 }
 
@@ -1661,7 +1670,7 @@ void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
         if( here.ter( p ) != ter_t_sewage_pump ) {
             continue;
         }
-        const int leak_size = rng( 4, 10 );
+        const int leak_size = ccb::sim::random::range( here.world(),  4, 10 );
         for( int i = 0; i < leak_size; i++ ) {
             std::vector<tripoint_bub_ms> next_move;
             if( here.passable( p + point::north ) ) {
@@ -1679,7 +1688,7 @@ void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
             if( next_move.empty() ) {
                 break;
             }
-            here.ter_set( random_entry( next_move ), ter_t_sewage );
+            here.ter_set( random_entry( here.world(),  next_move ), ter_t_sewage );
         }
     }
 }
@@ -1690,10 +1699,12 @@ void computer_session::failure_amigara( map &here, avatar &you )
         timed_event_type::AMIGARA, calendar::now( here.world() ) + 30_seconds );
     you.add_effect( effect_amigara, 2_minutes );
     explosion_handler::explosion( &you,
-                                  tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
+                                  tripoint_bub_ms( ccb::sim::random::range( you.world(),  0, MAPSIZE_X ),
+                                          ccb::sim::random::range( you.world(),  0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );
     explosion_handler::explosion( &you,
-                                  tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
+                                  tripoint_bub_ms( ccb::sim::random::range( you.world(),  0, MAPSIZE_X ),
+                                          ccb::sim::random::range( you.world(),  0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );
     comp.remove_option( COMPACT_AMIGARA_START );
 }
@@ -1859,19 +1870,19 @@ void computer_session::print_text( const std::string &text, Args &&... args )
 void computer_session::print_gibberish_line()
 {
     std::string gibberish;
-    int length = rng( 50, 70 );
+    int length = rng_visual( 50, 70 );
     for( int i = 0; i < length; i++ ) {
-        switch( rng( 0, 4 ) ) {
+        switch( rng_visual( 0, 4 ) ) {
             case 0:
-                gibberish += static_cast<char>( '0' + rng( 0, 9 ) );
+                gibberish += static_cast<char>( '0' + rng_visual( 0, 9 ) );
                 break;
             case 1:
             case 2:
-                gibberish += static_cast<char>( 'a' + rng( 0, 25 ) );
+                gibberish += static_cast<char>( 'a' + rng_visual( 0, 25 ) );
                 break;
             case 3:
             case 4:
-                gibberish += static_cast<char>( 'A' + rng( 0, 25 ) );
+                gibberish += static_cast<char>( 'A' + rng_visual( 0, 25 ) );
                 break;
         }
     }

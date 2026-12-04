@@ -539,7 +539,7 @@ std::string format_item_info( const std::vector<iteminfo> &vItemDisplay,
 
 char rand_char()
 {
-    switch( rng( 0, 9 ) ) {
+    switch( rng_visual( 0, 9 ) ) {
         case 0:
             return '|';
         case 1:

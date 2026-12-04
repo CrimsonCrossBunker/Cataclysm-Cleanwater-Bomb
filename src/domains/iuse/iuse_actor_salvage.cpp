@@ -163,7 +163,7 @@ bool salvage_actor::valid_activation_choices( const item_activation_choices &cho
 bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
         item_activation_choices &choices ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     choices = {};
     const character_action_guard lifetime( who );
     map &here = target_map( who );
@@ -206,7 +206,7 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
 bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
         const std::vector<item_location> &targets, bool bulk, item_activation_choices &choices ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     choices = {};
     if( targets.empty() || ( !bulk && targets.size() != 1 ) ) {
         return false;
@@ -606,14 +606,14 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     float efficiency = 1.0;
     const int entropy_threshold = std::max( 0,
                                             5 - static_cast<int>( round( p.get_skill_level( skill_fabrication ) ) ) );
-    if( rng( 1, 10 ) <= entropy_threshold ) {
+    if( ccb::sim::random::range( p.world(),  1, 10 ) <= entropy_threshold ) {
         efficiency *= 0.9;
     }
-    if( dice( 3, 4 ) > p.get_dex() ) {
+    if( dice( p.world(),  3, 4 ) > p.get_dex() ) {
         efficiency *= 0.95;
     }
     efficiency *= std::pow( 0.8, original.damage_level() );
-    p.practice( skill_fabrication, rng( 0, 5 ), 1 );
+    p.practice( skill_fabrication, ccb::sim::random::range( p.world(),  0, 5 ), 1 );
     if( !unchanged() ) {
         return false;
     }

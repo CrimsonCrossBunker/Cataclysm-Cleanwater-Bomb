@@ -910,7 +910,7 @@ TEST_CASE( "lua_platform_weighted_index_matches_native_weighted_list_draws",
         for( std::size_t index = 0; index < weights.size(); ++index ) {
             native_entries.add( index + 1, weights[index] );
         }
-        const std::size_t *picked = native_entries.pick();
+        const std::size_t *picked = native_entries.pick( rng_bits() );
         expected_picks.push_back( picked == nullptr ? -1 :
                                   static_cast<std::int64_t>( *picked ) );
         expected_next_draws.push_back( rng( -100, 100 ) );
@@ -990,7 +990,7 @@ TEST_CASE( "lua_platform_weighted_range_rows_keep_native_random_call_order",
     for( std::size_t index = 0; index < expected_weights.size(); ++index ) {
         native_entries.add( index + 1, expected_weights[index] );
     }
-    const std::size_t *picked = native_entries.pick();
+    const std::size_t *picked = native_entries.pick( rng_bits() );
     const std::int64_t expected_pick = picked == nullptr ? -1 :
                                        static_cast<std::int64_t>( *picked );
     const int expected_following_draw = rng( -100, 100 );

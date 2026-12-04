@@ -2,6 +2,7 @@
 #include "calendar.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 static const efftype_id effect_sleep( "sleep" );
 
@@ -379,14 +380,15 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
                     local_volume = 80;
                 }
                 sfx::play_variant_sound( id.evaluate( d ), variant.evaluate( d ), local_volume,
-                                         random_direction() );
-            } else if( one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() /
-                    target->hearing_ability() ), 1 ) ) ) {
+                                         random_direction( d.world() ) );
+            } else if( ccb::sim::random::chance( d.world(),  std::max( roll_remainder( d.world(),
+                                                 2.0f * here.get_abs_sub().z() /
+                                                 target->hearing_ability() ), 1 ) ) ) {
                 if( local_volume == -1 ) {
                     local_volume = 80 * target->hearing_ability();
                 }
                 sfx::play_variant_sound( id.evaluate( d ), variant.evaluate( d ), local_volume,
-                                         random_direction() );
+                                         random_direction( d.world() ) );
             }
         }
     };
@@ -486,14 +488,15 @@ talk_effect_fun_t::func f_make_sound( const JsonObject &jo, std::string_view mem
                 talker *target = d.actor( !is_npc );
                 std::string sid = target->get_value( snip_id.evaluate( d ) + "_snippet_id" ).to_string();
                 if( sid.empty() ) {
-                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ) ).c_str();
+                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ), d.world() ).c_str();
                     target->set_value( snip_id.evaluate( d ) + "_snippet_id", sid );
                 }
                 translated_message = SNIPPET.expand( SNIPPET.get_snippet_by_id( snippet_id( sid ) ).value_or(
-                        translation() ).translated() );
+                        translation() ).translated(), d.world() );
             } else {
-                translated_message = SNIPPET.expand( SNIPPET.random_from_category( snip_id.evaluate( d ) ).value_or(
-                        translation() ).translated() );
+                translated_message = SNIPPET.expand( SNIPPET.random_from_category( snip_id.evaluate( d ),
+                                                     d.world() ).value_or(
+                                                             translation() ).translated(), d.world() );
             }
         } else {
             translated_message = message.evaluate( d ).translated();

@@ -774,7 +774,7 @@ void overmap_npc_move( game &g_inst, const avatar &u )
             }
         }
         if( !elem->has_omt_destination() && calendar::once_every( &g_inst.runtime(), 1_hours ) &&
-            one_in( 3 ) ) {
+            ccb::sim::random::chance( u.world(),  3 ) ) {
             // travelling destination is reached/not set, try different one
             elem->set_omt_destination();
         }

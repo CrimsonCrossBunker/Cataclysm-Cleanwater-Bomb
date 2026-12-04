@@ -281,6 +281,15 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::applied( spent );
     }
     item_location loc = find_carried_item( *who, eq.item_id );
+    if( !loc && eq.wear ) {
+        const tripoint_bub_ms bub = who->pos_bub( *here );
+        for( item &it : here->i_at( bub ) ) {
+            if( it.typeId().str() == eq.item_id ) {
+                loc = item_location( map_cursor( here->get_abs( bub ) ), &it );
+                break;
+            }
+        }
+    }
     if( !loc ) {
         return protocol::CommandResult::rejected(
                    "item_not_found", "Item not found in inventory: " + eq.item_id );

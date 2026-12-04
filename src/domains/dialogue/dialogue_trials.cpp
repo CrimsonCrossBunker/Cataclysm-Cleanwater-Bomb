@@ -6,6 +6,7 @@
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "game.h"
+#include "rng.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -379,13 +380,13 @@ int ccb::domains::character::calc_spell_training_cost( const Character &char_sel
 }
 
 // Rescale values from "mission scale" to "opinion scale"
-int npc_trading::cash_to_favor( const npc &, int cash )
+int npc_trading::cash_to_favor( const npc &np, int cash )
 {
     // TODO: It should affect different NPCs to a different degree
     // Square root of mission value in dollars
     // ~31 for zed mom, 50 for horde master, ~63 for plutonium cells
     double scaled_mission_val = std::sqrt( cash / 100.0 );
-    return roll_remainder( scaled_mission_val );
+    return roll_remainder( np.world(), scaled_mission_val );
 }
 
 namespace ccb::internal::dialogue_split
@@ -456,7 +457,7 @@ bool talk_trial::roll( dialogue &d ) const
         return true;
     }
     const int chance = calc_chance( d );
-    const bool success = rng( 0, 99 ) < chance;
+    const bool success = ccb::sim::random::range( d.world(),  0, 99 ) < chance;
     const bool speech_trial = type == TALK_TRIAL_PERSUADE || type == TALK_TRIAL_INTIMIDATE ||
                               type == TALK_TRIAL_LIE;
     if( speech_trial && d.actor( false )->get_character() ) {

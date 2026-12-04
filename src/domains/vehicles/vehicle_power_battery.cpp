@@ -132,10 +132,11 @@ units::power ccb::domains::vehicles::power_grid::part_epower( const vehicle &/*v
     return e * vp.health_percent();
 }
 
-int ccb::domains::vehicles::power_grid::power_to_energy_bat( const vehicle &/*veh_self*/,  const units::power power, const time_duration &d )
+int ccb::domains::vehicles::power_grid::power_to_energy_bat( const vehicle &veh_self,
+        const units::power power, const time_duration &d )
 {
     units::energy produced = power * d;
-    int produced_kj = roll_remainder( units::to_millijoule( produced ) / 1000000.0 );
+    int produced_kj = roll_remainder( veh_self.world(), units::to_millijoule( produced ) / 1000000.0 );
     return produced_kj;
 }
 
@@ -472,7 +473,8 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
                     // Fuel consumed in actual units of the resource
                     int fuel_consumed = reactors_output_bat / efficiency;
                     // Remainder has a chance of resulting in more fuel consumption
-                    fuel_consumed += x_in_y( reactors_output_bat % efficiency, efficiency ) ? 1 : 0;
+                    fuel_consumed += ccb::sim::random::ratio( player_character.world(),
+                                     reactors_output_bat % efficiency, efficiency ) ? 1 : 0;
                     fuel_source.ammo_consume( fuel_consumed, &here, veh_self.bub_part_pos( here, fuel_source ) );
                     ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
                     reactor_working = true;
@@ -619,12 +621,12 @@ int ccb::domains::vehicles::power_grid::charge_battery( vehicle &veh_self,  map 
         total_capacity += vp.ammo_capacity( ammo_battery );
     }
     const int64_t chargeable = total_capacity - total_charge;
-    int64_t lost_amount = roll_remainder( amount * loss );
+    int64_t lost_amount = roll_remainder( here.world(),  amount * loss );
     int64_t lossy_amount = amount;
     int64_t charged = amount - lost_amount;
     if( charged > chargeable ) { // no battery capacity to absorb all charge, recalculate loss
         charged = chargeable; // cap at the maximum possible charge
-        lost_amount = roll_remainder( charged * loss );
+        lost_amount = roll_remainder( here.world(),  charged * loss );
         lossy_amount = charged + lost_amount;
     }
     total_charge += charged;
@@ -663,11 +665,11 @@ int ccb::domains::vehicles::power_grid::discharge_battery( vehicle &veh_self,  m
     }
 
     int64_t discharged = amount;
-    int64_t lost_amount = roll_remainder( amount * loss );
+    int64_t lost_amount = roll_remainder( here.world(),  amount * loss );
     int64_t lossy_amount = amount + lost_amount;
     if( lossy_amount > total_charge ) { // not enough available, recalculate loss
         lossy_amount = total_charge; // cap at the maximum possible discharge
-        lost_amount = roll_remainder( lossy_amount * loss );
+        lost_amount = roll_remainder( here.world(),  lossy_amount * loss );
         discharged = lossy_amount - lost_amount;
     }
     total_charge -= lossy_amount;

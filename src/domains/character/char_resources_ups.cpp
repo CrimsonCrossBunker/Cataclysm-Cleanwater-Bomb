@@ -483,7 +483,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
     bay.load( om_target, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *bay.cast_to_map() );
-    point_omt_ms fin = rng_map_point < point_omt_ms > ( 1 );
+    point_omt_ms fin = rng_map_point<point_omt_ms>( rt, 1 );
     // This makes no sense at all. It may find a random tile without furniture, but
     // if the first try to find one fails, it will go through all tiles of the map
     // and essentially select the last one that has no furniture.

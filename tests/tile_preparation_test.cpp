@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "rng.h"
 #include "thread_pool.h"
 #include "tile_preparation.h"

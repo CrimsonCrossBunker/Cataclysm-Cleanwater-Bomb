@@ -441,13 +441,13 @@ void Character::fall_asleep()
     // Communicate to the player that he is using items on the floor
     std::string item_name = ccb::domains::character::is_snuggling( *this );
     if( item_name == "many" ) {
-        if( one_in( 15 ) ) {
+        if( ccb::sim::random::chance( world(),  15 ) ) {
             add_msg_if_player( _( "You nestle into your pile of clothes for warmth." ) );
         } else {
             add_msg_if_player( _( "You use your pile of clothes for warmth." ) );
         }
     } else if( item_name != "nothing" ) {
-        if( one_in( 15 ) ) {
+        if( ccb::sim::random::chance( world(),  15 ) ) {
             add_msg_if_player( _( "You snuggle your %s to keep warm." ), item_name );
         } else {
             add_msg_if_player( _( "You use your %s to keep warm." ), item_name );
@@ -704,7 +704,7 @@ bool ccb::domains::character::can_sleep( Character &char_self )
         sleepy -= current_stim;
     }
 
-    sleepy += rng( -8, 8 );
+    sleepy += ccb::sim::random::range( char_self.world(),  -8, 8 );
     bool result = sleepy > 0;
 
     if( ccb::domains::character::has_active_bionic( char_self,  bio_soporific ) ) {

@@ -22,6 +22,7 @@
 #include "omdata.h"
 #include "overmap.h"
 #include "weighted_dbl_or_var_list.h"
+#include "rng.h"
 
 namespace
 {
@@ -319,7 +320,8 @@ class jmapgen_nested : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &context ) const override {
-            const mapgen_value<nested_mapgen_id> *val = get_entries( dat ).pick();
+            const mapgen_value<nested_mapgen_id> *val = get_entries( dat ).pick( ccb::sim::random::bits(
+                        dat.m.world() ) );
             if( val == nullptr ) {
                 return;
             }
@@ -334,12 +336,13 @@ class jmapgen_nested : public jmapgen_piece
                 return;
             }
 
-            const auto &ptr = iter->second.funcs().pick();
+            const auto &ptr = iter->second.funcs().pick( ccb::sim::random::bits( dat.m.world() ) );
             if( ptr == nullptr ) {
                 return;
             }
 
-            ( *ptr )->nest( dat, tripoint_rel_ms( x.get(), y.get(), z.get() ), context );
+            ( *ptr )->nest( dat, tripoint_rel_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                                  z.get( dat.m.world() ) ), context );
         }
         bool check_depends_on_coords() const override {
             return true;

@@ -26,6 +26,11 @@ class relic;
 struct relic_charge_info;
 struct relic_charge_template;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -132,8 +137,9 @@ class relic_procgen_data
         int power_level( const fake_spell &sp ) const;
 
         item create_item( const relic_procgen_data::generation_rules &rules,
-                          const time_point &now ) const;
-        relic generate( const generation_rules &rules, const itype_id &it_id ) const;
+                          const time_point &now, const ccb::sim::WorldRuntime *world = nullptr ) const;
+        relic generate( const generation_rules &rules, const itype_id &it_id,
+                        const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         bool was_loaded = false;
 
@@ -178,7 +184,7 @@ struct relic_charge_template {
 
     void deserialize( const JsonObject &jo );
     void load( const JsonObject &jo );
-    relic_charge_info generate() const;
+    relic_charge_info generate( const ccb::sim::WorldRuntime *world = nullptr ) const;
 };
 
 struct relic_charge_info {

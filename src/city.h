@@ -11,12 +11,17 @@
 #include "type_id.h"
 
 class JsonObject;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 template <typename T> class generic_factory;
 
 struct city {
     void load( const JsonObject &, std::string_view );
     void check() const;
-    void finalize();
+    void finalize( const ccb::sim::WorldRuntime *world = nullptr );
     static void load_city( const JsonObject &, const std::string & );
     static void finalize_all();
     static void check_consistency();
@@ -36,7 +41,8 @@ struct city {
     int size = -1;
     std::string name;
 
-    explicit city( const point_om_omt &P = point_om_omt(), int S = -1 );
+    explicit city( const point_om_omt &P = point_om_omt(), int S = -1,
+                   const ccb::sim::WorldRuntime *world = nullptr );
     explicit city( const std::string &N, const point_om_omt &P = point_om_omt(), int S = -1 );
 
     explicit operator bool() const {

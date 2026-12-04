@@ -185,7 +185,7 @@ void vertical_move_prompt::deserialize( const JsonObject &data )
 
 std::optional<vertical_move_selection> vertical_move_prompt::query( Character &who ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     const auto unchanged = [&]() {
         return lifetime && who.pos_abs() == origin;
@@ -268,7 +268,7 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
 vertical_move_prompt make_climb_down_prompt( Character &who, map &here,
         const tripoint_bub_ms &ledge )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     vertical_move_prompt prompt;
     prompt.origin = who.pos_abs();
     prompt.title = _( "How would you prefer to climb down?" );
@@ -426,7 +426,7 @@ vertical_move_prompt make_peek_prompt( const Character &who, const map &here, in
 vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
         const tripoint_bub_ms &ledge )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     auto prompt = make_climb_down_prompt( who, here, ledge );
     prompt.title = _( "There is a ledge here.  What do you want to do?" );
     const auto pos = who.pos_bub( here );
@@ -748,7 +748,7 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
 
 vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int direction )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     vertical_move_prompt prompt;
     prompt.origin = who.pos_abs();
     prompt.title = _( "Move where?" );

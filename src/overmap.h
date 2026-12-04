@@ -190,9 +190,10 @@ struct radio_tower {
     std::string message;
     int frequency;
     explicit radio_tower( const point_om_sm &p, int S = -1, const std::string &M = "",
-                          radio_type T = radio_type::MESSAGE_BROADCAST ) :
+                          radio_type T = radio_type::MESSAGE_BROADCAST,
+                          const ccb::sim::WorldRuntime *world = nullptr ) :
         pos( p ), strength( S ), type( T ), message( M ) {
-        frequency = rng( 0, INT_MAX );
+        frequency = ccb::sim::random::range( world, 0, INT_MAX );
     }
 };
 
@@ -357,9 +358,13 @@ class overmap_feature_grid
         int row_separation = 0; // NOLINT(cata-serialize)
         int column_separation = 0; // NOLINT(cata-serialize)
         int max_offset_variance = 0; // NOLINT(cata-serialize)
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
     public:
         overmap_feature_grid() = default;
         virtual ~overmap_feature_grid() = default;
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
         void set_grid_origin( const point_abs_om &p );
         point_abs_om get_grid_origin() const;
         // given an overmap point, finds and generates cardinal-adjacent feature points
@@ -390,7 +395,8 @@ class overmap_feature_grid
         */
         std::vector<point_abs_om> find_feature_point_bounds( const point_abs_om &generated_om_pos );
         //set offset_pos for the given node
-        virtual void generate_offset( overmap_feature_grid_node &node ) = 0;
+        virtual void generate_offset( overmap_feature_grid_node &node,
+                                      const ccb::sim::WorldRuntime *world = nullptr ) = 0;
 };
 
 class highway_intersection_grid : public overmap_feature_grid
@@ -398,7 +404,8 @@ class highway_intersection_grid : public overmap_feature_grid
     public:
         // cannot be placed in constructor because options are loaded after overmapbuffer
         void set_options();
-        void generate_offset( overmap_feature_grid_node &node ) override;
+        void generate_offset( overmap_feature_grid_node &node,
+                              const ccb::sim::WorldRuntime *world = nullptr ) override;
     private:
         std::unordered_map<point_abs_om, bool> om_has_lake_cache;
 };
@@ -1146,7 +1153,8 @@ bool is_ot_match( const std::string &name, const oter_id &oter,
 * Gets a collection of sectors and their width for usage in placing overmap specials.
 * @param sector_width used to divide the OMAPX by OMAPY map into sectors.
 */
-om_special_sectors get_sectors( int sector_width );
+om_special_sectors get_sectors( int sector_width,
+                                const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
 * Returns the string of oter without any directional suffix

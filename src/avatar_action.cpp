@@ -239,7 +239,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         !you.has_flag( json_flag_WATERWALKING ) && !you.worn_with_flag( json_flag_FLOTATION ) ) {
         if( !you.is_underwater() &&
             !( ccb::domains::character::shoe_type_count( you,  itype_swim_fins ) == 2 ||
-               ( ccb::domains::character::shoe_type_count( you,  itype_swim_fins ) == 1 && one_in( 2 ) ) ) ) {
+               ( ccb::domains::character::shoe_type_count( you,  itype_swim_fins ) == 1 &&
+                 ccb::sim::random::chance( you.world(),  2 ) ) ) ) {
             you.add_msg_if_player( m_bad, _( "You sink like a rock!" ) );
             ccb::domains::character::set_underwater( you,  true );
         }

@@ -370,9 +370,10 @@ void vehicle::place_spawn_items( map &here )
     for( const vehicle_prototype::part_def &pt : type->parts ) {
         if( pt.with_ammo ) {
             int turret = part_with_feature( tripoint_rel_ms( pt.pos, pt.mount_level ), "TURRET", true );
-            if( turret >= 0 && x_in_y( pt.with_ammo, 100 ) ) {
-                parts[ turret ].ammo_set( random_entry( pt.ammo_types ), rng( pt.ammo_qty.first,
-                        pt.ammo_qty.second ) );
+            if( turret >= 0 && ccb::sim::random::ratio( here.world(),  pt.with_ammo, 100 ) ) {
+                parts[ turret ].ammo_set( random_entry( here.world(),  pt.ammo_types ),
+                                          ccb::sim::random::range( here.world(),  pt.ammo_qty.first,
+                                                  pt.ammo_qty.second ) );
             }
         }
     }
@@ -391,18 +392,19 @@ void vehicle::place_spawn_items( map &here )
             const bool broken = vp.is_broken();
 
             std::vector < item > created;
-            const int spawn_count = roll_remainder( spawn.chance * std::max( spawn_rate, 1.0f ) / 100.0f );
+            const int spawn_count = roll_remainder( here.world(),  spawn.chance * std::max( spawn_rate,
+                                                    1.0f ) / 100.0f );
             for( int i = 0; i < spawn_count; ++i ) {
                 // if vehicle part is broken only 50% of items spawn and they will be variably damaged
-                if( broken && one_in( 2 ) ) {
+                if( broken && ccb::sim::random::chance( here.world(),  2 ) ) {
                     continue;
                 }
 
                 for( const std::pair < itype_id, std::string > &e : spawn.item_ids ) {
-                    if( rng_float( 0, 1 ) < spawn_rate ) {
+                    if( rng_float( here.world(),  0, 1 ) < spawn_rate ) {
                         item spawn( e.first );
                         if( !e.second.empty() ) {
-                            ccb::domains::items::set_itype_variant( spawn,  e.second );
+                            ccb::domains::items::set_itype_variant( spawn,  e.second, here.world() );
                         }
                         item added = ccb::domains::items::in_its_container( spawn );
                         created.push_back( added );
@@ -410,7 +412,7 @@ void vehicle::place_spawn_items( map &here )
                 }
                 for( const item_group_id &e : spawn.item_groups ) {
                     item_group::ItemList group_items = item_group::items_from( e, calendar::start_of_cataclysm,
-                        spawn_flags::use_spawn_rate );
+                                                       spawn_flags::use_spawn_rate, here.world() );
                     created.insert( created.end(), group_items.begin(), group_items.end() );
                 }
             }
@@ -418,14 +420,17 @@ void vehicle::place_spawn_items( map &here )
                 if( e.is_null() ) {
                     continue;
                 }
-                if( broken && ccb::domains::items::mod_damage( e,  rng( 1, e.max_damage() ) ) ) {
+                if( broken &&
+                    ccb::domains::items::mod_damage( e,  ccb::sim::random::range( here.world(),  1,
+                                                     e.max_damage() ) ) ) {
                     continue; // we destroyed the item
                 }
                 if( e.is_tool() || e.is_gun() || e.is_magazine() ) {
                     const std::vector < itype_id > well_defaults = ccb::domains::items::magazines_default( e );
                     const bool is_multi_well = well_defaults.size() > 1;
-                    bool spawn_ammo = rng( 0, 99 ) < spawn.with_ammo;
-                    bool spawn_mag  = rng( 0, 99 ) < spawn.with_magazine && !ccb::domains::items::magazine_integral( e );
+                    bool spawn_ammo = ccb::sim::random::range( here.world(),  0, 99 ) < spawn.with_ammo;
+                    bool spawn_mag  = ccb::sim::random::range( here.world(),  0, 99 ) < spawn.with_magazine &&
+                                      !ccb::domains::items::magazine_integral( e );
                     if( !is_multi_well ) {
                         spawn_ammo = spawn_ammo && e.ammo_remaining( ) == 0;
                         spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( e );

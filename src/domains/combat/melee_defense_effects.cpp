@@ -296,7 +296,8 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
     const float melee_skill = ccb::domains::character::has_active_bionic( *this, bio_cqb ) ? 5 :
                               get_skill_level( skill_melee );
-    if( !x_in_y( melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
+    if( !ccb::sim::random::ratio( ( source != nullptr ? source->world() : nullptr ),
+                                  melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
         add_msg_debug( debugmode::DF_MELEE, "Block roll failed" );
         return false;
     }
@@ -396,7 +397,7 @@ void ccb::domains::character::perform_special_attacks( Character &char_self,  Cr
             if( !practiced ) {
                 // Practice unarmed, at most once per combo
                 practiced = true;
-                char_self.practice( skill_unarmed, rng( 0, 10 ) );
+                char_self.practice( skill_unarmed, ccb::sim::random::range( char_self.world(),  0, 10 ) );
             }
         }
         int dam = dealt_dam.total_damage();
@@ -415,7 +416,7 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     if( ccb::domains::character::has_active_bionic( char_self,  bio_shock ) && char_self.get_power_level() >= bio_shock->power_trigger &&
         ( weap.is_null() || ccb::domains::items::conductive( weap ) || ccb::domains::items::conductive( char_self.inventory_state().weapon ) ) ) {
         ccb::domains::character::mod_power_level( char_self,  -bio_shock->power_trigger );
-        d.add_damage( damage_electric, rng( 2, 10 ) );
+        d.add_damage( damage_electric, ccb::sim::random::range( char_self.world(),  2, 10 ) );
 
         if( ( char_self.world() != nullptr &&
               char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
@@ -439,7 +440,7 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     }
 
     if( weap.has_flag( flag_FLAMING ) ) {
-        d.add_damage( damage_heat, rng( 1, 8 ) );
+        d.add_damage( damage_heat, ccb::sim::random::range( char_self.world(),  1, 8 ) );
 
         if( ( char_self.world() != nullptr &&
               char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
@@ -451,7 +452,8 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     }
 
     //Hurting the wielder from poorly-chosen weapons
-    if( weap.has_flag( flag_HURT_WHEN_WIELDED ) && x_in_y( 2, 3 ) ) {
+    if( weap.has_flag( flag_HURT_WHEN_WIELDED ) &&
+        ccb::sim::random::ratio( char_self.world(),  2, 3 ) ) {
         char_self.add_msg_if_player( m_bad, _( "The %s cuts your hand!" ), weap.tname() );
         damage_instance di = damage_instance();
         di.add_damage( damage_cut, ccb::domains::items::damage_melee( weap,  damage_cut ) );
@@ -471,7 +473,8 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     const int vol = weap.volume() * glass_fraction / 250_ml;
     if( glass_portion &&
         /** @ARM_STR increases chance of breaking glass weapons (NEGATIVE) */
-        rng_float( 0.0f, vol + 8 ) < vol + ccb::domains::character::get_arm_str( char_self ) ) {
+        rng_float( char_self.world(),  0.0f,
+                   vol + 8 ) < vol + ccb::domains::character::get_arm_str( char_self ) ) {
         if( ( char_self.world() != nullptr &&
               char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
                   char_self ) : char_self.has_native_player_control() ) ) {
@@ -488,13 +491,15 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
         ccb::domains::items::spill_contents( weap,  char_self.pos_bub() );
         // Take damage
         damage_instance di = damage_instance();
-        di.add_damage( damage_cut, std::clamp( rng( 0, vol * 2 ), 0, 7 ) );
+        di.add_damage( damage_cut, std::clamp( ccb::sim::random::range( char_self.world(),  0, vol * 2 ), 0,
+                                               7 ) );
         char_self.deal_damage( nullptr, bodypart_id( "arm_r" ), di );
         if( ccb::domains::items::is_two_handed( weap,  char_self ) ) { // Hurt left arm too, if it was big
             //redeclare shatter_dam because deal_damage mutates it
             char_self.deal_damage( nullptr, bodypart_id( "arm_l" ), di );
         }
-        d.add_damage( damage_cut, rng( 0, 5 + static_cast<int>( vol * 1.5 ) ) ); // Hurt the monster extra
+        d.add_damage( damage_cut, ccb::sim::random::range( char_self.world(),  0,
+                      5 + static_cast<int>( vol * 1.5 ) ) ); // Hurt the monster extra
         char_self.remove_weapon();
     }
 
@@ -565,7 +570,7 @@ std::vector<special_attack> ccb::domains::character::mutation_attacks( const Cha
             add_msg_debug( debugmode::DF_MELEE, "%s proc chance: %d in %d", pr.c_str(), proc_value,
                            mut_atk.chance );
             // If the mutation attack fails to proc, bail out
-            if( !x_in_y( proc_value, mut_atk.chance ) ) {
+            if( !ccb::sim::random::ratio( char_self.world(),  proc_value, mut_atk.chance ) ) {
                 continue;
             }
 

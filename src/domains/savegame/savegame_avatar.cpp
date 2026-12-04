@@ -226,7 +226,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
         if( !( world() != nullptr ? world()->scenario() : g->runtime().scenario() )->allowed_start(
                 identity_.start_location ) ) {
             identity_.start_location = ( world() != nullptr ? world()->scenario() :
-                                         g->runtime().scenario() )->random_start_location();
+                                         g->runtime().scenario() )->random_start_location( world() );
         }
     } else {
         const scenario *generic_scenario = scenario::generic();

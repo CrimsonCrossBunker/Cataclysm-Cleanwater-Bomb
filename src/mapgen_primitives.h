@@ -12,6 +12,11 @@
 
 class JsonObject;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /*
  * Actually a pair of integers that can rng, for numbers that will never exceed INT_MAX
  */
@@ -36,7 +41,7 @@ struct jmapgen_int {
     jmapgen_int( const JsonObject &jo, std::string_view tag, const int &def_val,
                  const int &def_valmax );
 
-    int get() const;
+    int get( const ccb::sim::WorldRuntime *world = nullptr ) const;
 };
 
 struct spawn_data {

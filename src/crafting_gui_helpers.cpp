@@ -900,7 +900,7 @@ item get_recipe_result_item( const recipe &rec, Character &crafter )
 {
     item dummy_result = item( rec.result(), calendar::now( crafter.world() ), item::default_charges_tag{} );
     if( !rec.variant().empty() ) {
-        ccb::domains::items::set_itype_variant( dummy_result,  rec.variant() );
+        ccb::domains::items::set_itype_variant( dummy_result,  rec.variant(), crafter.world() );
     }
     if( dummy_result.has_flag( flag_VARSIZE ) && !dummy_result.has_flag( flag_FIT ) ) {
         item::sizing general_fit = ccb::domains::items::get_sizing( dummy_result,  crafter );

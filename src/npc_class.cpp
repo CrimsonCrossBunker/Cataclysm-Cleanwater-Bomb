@@ -153,7 +153,7 @@ static distribution load_distribution( const JsonObject &jo )
     }
 
     if( jo.has_float( "one_in" ) ) {
-        return distribution::one_in( jo.get_float( "one_in" ) );
+        return distribution::chance( jo.get_float( "one_in" ) );
     }
 
     if( jo.has_array( "dice" ) ) {
@@ -370,7 +370,7 @@ const std::vector<npc_class> &npc_class::get_all()
     return npc_class_factory.get_all();
 }
 
-const npc_class_id &npc_class::random_common()
+const npc_class_id &npc_class::random_common( const ccb::sim::WorldRuntime *world )
 {
     weighted_float_list<const npc_class_id *> weighted_classes;
     for( const npc_class &pr : npc_class_factory.get_all() ) {
@@ -379,7 +379,7 @@ const npc_class_id &npc_class::random_common()
         }
     }
 
-    const npc_class_id *chosen_class = *weighted_classes.pick();
+    const npc_class_id *chosen_class = *weighted_classes.pick( ccb::sim::random::bits( world ) );
 
     if( !chosen_class ) {
         return npc_class_id::NULL_ID();
@@ -462,59 +462,59 @@ bool is_within_work_hours( int hour, int start, int end )
     return hour >= start || hour < end;
 }
 
-int npc_class::roll_strength() const
+int npc_class::roll_strength( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_str.roll();
+    return bonus_str.roll( world );
 }
 
-int npc_class::roll_dexterity() const
+int npc_class::roll_dexterity( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_dex.roll();
+    return bonus_dex.roll( world );
 }
 
-int npc_class::roll_intelligence() const
+int npc_class::roll_intelligence( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_int.roll();
+    return bonus_int.roll( world );
 }
 
-int npc_class::roll_perception() const
+int npc_class::roll_perception( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_per.roll();
+    return bonus_per.roll( world );
 }
 
-int npc_class::roll_aggression() const
+int npc_class::roll_aggression( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_aggression.roll();
+    return bonus_aggression.roll( world );
 }
 
-int npc_class::roll_bravery() const
+int npc_class::roll_bravery( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_bravery.roll();
+    return bonus_bravery.roll( world );
 }
 
-int npc_class::roll_collector() const
+int npc_class::roll_collector( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_collector.roll();
+    return bonus_collector.roll( world );
 }
 
-int npc_class::roll_altruism() const
+int npc_class::roll_altruism( const ccb::sim::WorldRuntime *const world ) const
 {
-    return bonus_altruism.roll();
+    return bonus_altruism.roll( world );
 }
 
-int npc_class::roll_skill( const skill_id &sid ) const
+int npc_class::roll_skill( const skill_id &sid, const ccb::sim::WorldRuntime *const world ) const
 {
     const auto &iter = skills.find( sid );
     if( iter == skills.end() ) {
         return 0;
     }
 
-    return std::max<int>( 0, iter->second.roll() );
+    return std::max<int>( 0, iter->second.roll( world ) );
 }
 
 distribution::distribution()
 {
-    generator_function = []() {
+    generator_function = []( const ccb::sim::WorldRuntime * ) {
         return 0.0f;
     };
 }
@@ -524,39 +524,39 @@ distribution::distribution( const distribution &d )
     generator_function = d.generator_function;
 }
 
-distribution::distribution( const std::function<float()> &gen )
+distribution::distribution( const std::function<float( const ccb::sim::WorldRuntime * )> &gen )
 {
     generator_function = gen;
 }
 
-float distribution::roll() const
+float distribution::roll( const ccb::sim::WorldRuntime *const world ) const
 {
-    return generator_function();
+    return generator_function( world );
 }
 
 distribution distribution::constant( float val )
 {
-    return distribution( [val]() {
+    return distribution( [val]( const ccb::sim::WorldRuntime * ) {
         return val;
     } );
 }
 
-distribution distribution::one_in( float in )
+distribution distribution::chance( float in )
 {
     if( in <= 1.0f ) {
         debugmsg( "Invalid one_in: %.2f", in );
         return distribution();
     }
 
-    return distribution( [in]() {
-        return x_in_y( 1, in );
+    return distribution( [in]( const ccb::sim::WorldRuntime * const world ) {
+        return ccb::sim::random::ratio( world, 1, in );
     } );
 }
 
 distribution distribution::rng_roll( int from, int to )
 {
-    return distribution( [from, to]() -> float {
-        return rng( from, to );
+    return distribution( [from, to]( const ccb::sim::WorldRuntime * const world ) -> float {
+        return ccb::sim::random::range( world, from, to );
     } );
 }
 
@@ -567,8 +567,8 @@ distribution distribution::dice_roll( int sides, int size )
         return distribution();
     }
 
-    return distribution( [sides, size]() -> float {
-        return dice( sides, size );
+    return distribution( [sides, size]( const ccb::sim::WorldRuntime * const world ) -> float {
+        return dice( world, sides, size );
     } );
 }
 
@@ -576,8 +576,8 @@ distribution distribution::operator+( const distribution &other ) const
 {
     auto my_fun = generator_function;
     auto other_fun = other.generator_function;
-    return distribution( [my_fun, other_fun]() {
-        return my_fun() + other_fun();
+    return distribution( [my_fun, other_fun]( const ccb::sim::WorldRuntime * const world ) {
+        return my_fun( world ) + other_fun( world );
     } );
 }
 
@@ -585,8 +585,8 @@ distribution distribution::operator*( const distribution &other ) const
 {
     auto my_fun = generator_function;
     auto other_fun = other.generator_function;
-    return distribution( [my_fun, other_fun]() {
-        return my_fun() * other_fun();
+    return distribution( [my_fun, other_fun]( const ccb::sim::WorldRuntime * const world ) {
+        return my_fun( world ) * other_fun( world );
     } );
 }
 

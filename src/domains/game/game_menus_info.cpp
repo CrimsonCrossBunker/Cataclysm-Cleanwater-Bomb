@@ -340,11 +340,11 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
             who.in_sleep_state() ) {
             ccb::sim::prompts::show_bodygraph( who, "" );
         } else {
-            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
+            who.say( SNIPPET.random_from_category( "<no>", u.world() ).value_or( translation() ).translated() );
         }
     } else if( choice == npc_choice_sort_armor ) {
         if( who.is_hallucination() ) {
-            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
+            who.say( SNIPPET.random_from_category( "<no>", u.world() ).value_or( translation() ).translated() );
         } else {
             ccb::sim::prompts::sort_armor_ui( who );
             u.mod_moves( -100 );
@@ -369,7 +369,7 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
         ccb::domains::character::steal_from_npc( u, who );
     } else if( choice == npc_choice_trade ) {
         if( who.is_hallucination() ) {
-            who.say( SNIPPET.random_from_category( "<hallu_dont_trade>" ).value_or(
+            who.say( SNIPPET.random_from_category( "<hallu_dont_trade>", u.world() ).value_or(
                          translation() ).translated() );
         } else {
             npc_trading::trade( who, 0, _( "Trade" ) );

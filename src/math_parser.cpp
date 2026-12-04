@@ -270,7 +270,7 @@ func_jmath::func_jmath( std::vector<thingie> &&params_,
 
 double func::eval( const_dialogue const &d ) const
 {
-    return f( _eval_params( params, d ) );
+    return f( d.world(), _eval_params( params, d ) );
 }
 
 double func_jmath::eval( const_dialogue const &d ) const

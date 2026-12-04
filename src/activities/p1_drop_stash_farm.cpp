@@ -340,7 +340,7 @@ void harvest_activity_actor::start( player_activity &act, Character &who )
         return;
     }
     act.placement = target;
-    const time_duration forage_time = rng( 5_seconds, 15_seconds );
+    const time_duration forage_time = ccb::sim::random::range( who.world(),  5_seconds, 15_seconds );
     act.moves_total = to_moves<int>( forage_time );
     act.moves_left = act.moves_total;
 }
@@ -383,7 +383,8 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
     for( const harvest_entry &entry : harvest_type.obj() ) {
         const float minimum = entry.scale_num.first * survival + entry.base_num.first;
         const float maximum = entry.scale_num.second * survival + entry.base_num.second;
-        const int count = std::min<int>( entry.max, std::round( rng_float( minimum, maximum ) ) );
+        const int count = std::min<int>( entry.max, std::round( rng_float( who.world(),  minimum,
+                                         maximum ) ) );
         for( int i = 0; i < count; ++i ) {
             item value( itype_id( entry.drop ) );
             if( ccb::domains::items::has_temperature( value ) ) {

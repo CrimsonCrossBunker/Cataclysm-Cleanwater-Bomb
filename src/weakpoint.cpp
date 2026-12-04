@@ -323,20 +323,22 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
         return;
     }
     // Roll for chance.
-    if( !( rng_float( 0.0f, 100.f ) < chance ) ) {
+    if( !( rng_float( target.world(),  0.0f, 100.f ) < chance ) ) {
         return;
     }
     if( effect && !effect.is_empty() ) {
         target.add_effect( effect_source( attack.source ), effect,
-                           time_duration::from_turns( rng( duration.first, duration.second ) ),
-                           permanent, rng( intensity.first, intensity.second ) );
+                           time_duration::from_turns( ccb::sim::random::range( target.world(),  duration.first,
+                                   duration.second ) ),
+                           permanent, ccb::sim::random::range( target.world(),  intensity.first, intensity.second ) );
     }
     cata::lua_platform::invoke_weakpoint_effect_handler(
         lua_platform_set_id, lua_platform_weakpoint_id,
         lua_platform_mod, lua_platform_handler,
         target, total_damage, attack );
 
-    if( x_in_y( rng( instant_death_chance.first, instant_death_chance.second ), 100 ) ) {
+    if( ccb::sim::random::ratio( target.world(),  ccb::sim::random::range( target.world(),
+                                 instant_death_chance.first, instant_death_chance.second ), 100 ) ) {
         map &here = ( target.world() != nullptr &&
                       target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
                     g->runtime().current_map();
@@ -612,8 +614,12 @@ static float reweigh( float base, float rolls )
     return 1.0f - pow( 1.0f - base, rolls );
 }
 
-const weakpoint *weakpoints::select_weakpoint( const weakpoint_attack &attack ) const
+const weakpoint *weakpoints::select_weakpoint( const weakpoint_attack &attack,
+        const ccb::sim::WorldRuntime *world ) const
 {
+    const ccb::sim::WorldRuntime *effective_world = world != nullptr ? world :
+            ( attack.source != nullptr ? attack.source->world() :
+              ( attack.target != nullptr ? attack.target->world() : nullptr ) );
     add_msg_debug( debugmode::DF_MONSTER,
                    "Weakpoint Selection: Source: %s, Weapon %s, Skill %.3f, Accuracy %.3f",
                    attack.source == nullptr ? "nullptr" : attack.source->get_name(),
@@ -624,7 +630,7 @@ const weakpoint *weakpoints::select_weakpoint( const weakpoint_attack &attack ) 
     float base = 0.0f;
     // The reweighed probability of hitting a more preferable weak point.
     float reweighed = 0.0f;
-    float idx = rng_float( 0.0f, 100.0f );
+    float idx = rng_float( effective_world, 0.0f, 100.0f );
     for( const weakpoint &weakpoint : weakpoint_list ) {
         float raw_chance = weakpoint.hit_chance( attack );
         if( raw_chance == 0.0f ) {

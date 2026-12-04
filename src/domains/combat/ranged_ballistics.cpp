@@ -211,7 +211,7 @@ projectile make_gun_projectile( const item &gun, Character &guy )
         const auto &ammo = ccb::domains::items::ammo_data( gun )->ammo;
 
         // Some projectiles have a chance of being recoverable
-        bool recover = x_in_y( ammo->recovery_chance, 100 );
+        bool recover = ccb::sim::random::ratio( guy.world(),  ammo->recovery_chance, 100 );
 
         if( recover && !fx.count( ammo_effect_IGNITE ) && !fx.count( ammo_effect_EXPLOSIVE ) ) {
             // Recover the actual round, including its damage, flags and label.
@@ -225,7 +225,7 @@ projectile make_gun_projectile( const item &gun, Character &guy )
         proj.critical_multiplier = ammo->critical_multiplier;
         proj.count = ammo->count;
         proj.shot_spread = ammo->shot_spread * ccb::domains::items::gun_shot_spread_multiplier( gun );
-        if( !ammo->drop.is_null() && x_in_y( ammo->drop_chance, 1.0 ) ) {
+        if( !ammo->drop.is_null() && ccb::sim::random::ratio( guy.world(),  ammo->drop_chance, 1.0 ) ) {
             item drop( ammo->drop );
             if( ammo->drop_active ) {
                 drop.activate();
@@ -316,7 +316,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
     tiles.erase( std::remove_if( tiles.begin(), tiles.end(), [&]( const tripoint_bub_ms & e ) {
         return !here->passable( e );
     } ), tiles.end() );
-    tripoint_bub_ms eject{ tiles.empty() ? pos : random_entry( tiles ) };
+    tripoint_bub_ms eject{ tiles.empty() ? pos : random_entry( ( here != nullptr ? here->world() : nullptr ),  tiles ) };
 
     // for turrets try and drop casings or linkages directly to any CARGO part on the same tile
     const std::optional < vpart_reference > ovp_cargo = weap.has_flag( flag_VEHICLE )

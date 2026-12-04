@@ -165,7 +165,7 @@ void jmapgen_objects::apply( const mapgendata &dat, mapgen_phase phase,
             terrain_resolved = true;
         }
 
-        const int repeat = std::max( where.repeat.get(), what.repeat.get() );
+        const int repeat = std::max( where.repeat.get( dat.m.world() ), what.repeat.get( dat.m.world() ) );
         for( int i = 0; i < repeat; i++ ) {
             what.apply( dat, where.x, where.y, where.z, context );
         }
@@ -180,9 +180,9 @@ ret_val<void> jmapgen_objects::has_vehicle_collision( const mapgendata &dat,
         where.offset( tripoint_rel_ms( -offset.raw() ) );
         const auto &what = *obj.second;
         const ret_val<void> collision = what.has_vehicle_collision( dat,
-            tripoint_rel_ms( where.x.get(),
-                             where.y.get(),
-                             where.z.get() ) );
+                                        tripoint_rel_ms( where.x.get( dat.m.world() ),
+                                                where.y.get( dat.m.world() ),
+                                                where.z.get( dat.m.world() ) ) );
         if( !collision.success() ) {
             return collision;
         }
@@ -253,8 +253,8 @@ void apply_setmap_burn( map &m, const tripoint_bub_ms &target_pos )
         while( ccb::domains::maps::is_bashable( m, target_pos ) ) {
             ccb::domains::maps::bash( m, target_pos, 9999, true );
         }
-        if( one_in( 5 ) && !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
-            m.spawn_item( target_pos, itype_ash, 1, rng( 1, 10 ) );
+        if( ccb::sim::random::chance( m.world(),  5 ) && !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
+            m.spawn_item( target_pos, itype_ash, 1, ccb::sim::random::range( m.world(),  1, 10 ) );
         }
     } else if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
         while( ccb::domains::maps::is_bashable( m, target_pos ) ) {
@@ -263,7 +263,7 @@ void apply_setmap_burn( map &m, const tripoint_bub_ms &target_pos )
         if( !ccb::domains::maps::is_open_air( m, target_pos ) ) {
             m.furn_set( target_pos, furn_f_ash );
             if( !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
-                m.spawn_item( target_pos, itype_ash, 1, rng( 10, 1000 ) );
+                m.spawn_item( target_pos, itype_ash, 1, ccb::sim::random::range( m.world(),  10, 1000 ) );
             }
         }
     }
@@ -285,22 +285,22 @@ bool apply_setmap_point_op( const jmapgen_setmap &self, const mapgendata &dat, m
 {
     switch( self.op ) {
         case JMAPGEN_SETMAP_TER:
-            m.ter_set( target_pos, ter_id( self.val.get() ),
+            m.ter_set( target_pos, ter_id( self.val.get( m.world() ) ),
                        dat.has_flag( jmapgen_flags::avoid_creatures ) );
             return true;
         case JMAPGEN_SETMAP_FURN:
-            m.furn_set( target_pos, furn_id( self.val.get() ),
+            m.furn_set( target_pos, furn_id( self.val.get( m.world() ) ),
                         dat.has_flag( jmapgen_flags::avoid_creatures ) );
             return true;
         case JMAPGEN_SETMAP_TRAP:
-            mtrap_set( &m, target_pos, trap_id( self.val.get() ),
+            mtrap_set( &m, target_pos, trap_id( self.val.get( m.world() ) ),
                        dat.has_flag( jmapgen_flags::avoid_creatures ) );
             return true;
         case JMAPGEN_SETMAP_RADIATION:
-            ccb::domains::maps::set_radiation( m, target_pos, self.val.get() );
+            ccb::domains::maps::set_radiation( m, target_pos, self.val.get( m.world() ) );
             return true;
         case JMAPGEN_SETMAP_TRAP_REMOVE:
-            mremove_trap( &m, target_pos, trap_id( self.val.get() ).id() );
+            mremove_trap( &m, target_pos, trap_id( self.val.get( m.world() ) ).id() );
             return true;
         case JMAPGEN_SETMAP_CREATURE_REMOVE:
             ccb::domains::maps::kill_creature( m, target_pos, true );
@@ -339,26 +339,27 @@ bool apply_setmap_line_op( const jmapgen_setmap &self, const mapgendata &dat, ma
 
     switch( self.op ) {
         case JMAPGEN_SETMAP_LINE_TER:
-            ccb::domains::maps::draw_line_ter( m, ter_id( self.val.get() ),
+            ccb::domains::maps::draw_line_ter( m, ter_id( self.val.get( m.world() ) ),
                                                point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
                                                point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
                                                z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
             return true;
         case JMAPGEN_SETMAP_LINE_FURN:
-            ccb::domains::maps::draw_line_furn( m, furn_id( self.val.get() ),
+            ccb::domains::maps::draw_line_furn( m, furn_id( self.val.get( m.world() ) ),
                                                 point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
                                                 point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
                                                 z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
             return true;
         case JMAPGEN_SETMAP_LINE_TRAP:
             for( const point_bub_ms &pt : line_pts() ) {
-                mtrap_set( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( self.val.get() ),
+                mtrap_set( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( self.val.get( m.world() ) ),
                            dat.has_flag( jmapgen_flags::avoid_creatures ) );
             }
             return true;
         case JMAPGEN_SETMAP_LINE_TRAP_REMOVE:
             for( const point_bub_ms &pt : line_pts() ) {
-                mremove_trap( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( self.val.get() ).id() );
+                mremove_trap( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ),
+                              trap_id( self.val.get( m.world() ) ).id() );
             }
             return true;
         case JMAPGEN_SETMAP_LINE_CREATURE_REMOVE:
@@ -384,7 +385,7 @@ bool apply_setmap_line_op( const jmapgen_setmap &self, const mapgendata &dat, ma
         case JMAPGEN_SETMAP_LINE_RADIATION:
             for( const point_bub_ms &pt : line_pts() ) {
                 ccb::domains::maps::set_radiation( m, tripoint_bub_ms( pt.x(), pt.y(), z_level ),
-                                                   static_cast<int>( self.val.get() ) );
+                                                   static_cast<int>( self.val.get( m.world() ) ) );
             }
             return true;
         default:
@@ -408,26 +409,26 @@ void apply_setmap_square_op( const jmapgen_setmap &self, const mapgendata &dat, 
 
     switch( self.op ) {
         case JMAPGEN_SETMAP_SQUARE_TER:
-            ccb::domains::maps::draw_square_ter( m, ter_id( self.val.get() ),
+            ccb::domains::maps::draw_square_ter( m, ter_id( self.val.get( m.world() ) ),
                                                  point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
                                                  point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
                                                  z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
             break;
         case JMAPGEN_SETMAP_SQUARE_FURN:
-            ccb::domains::maps::draw_square_furn( m, furn_id( self.val.get() ),
+            ccb::domains::maps::draw_square_furn( m, furn_id( self.val.get( m.world() ) ),
                                                   point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
                                                   point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
                                                   z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
             break;
         case JMAPGEN_SETMAP_SQUARE_TRAP:
             for_square( [&]( const tripoint_bub_ms & pt ) {
-                mtrap_set( &m, pt, trap_id( self.val.get() ),
+                mtrap_set( &m, pt, trap_id( self.val.get( m.world() ) ),
                            dat.has_flag( jmapgen_flags::avoid_creatures ) );
             } );
             break;
         case JMAPGEN_SETMAP_SQUARE_TRAP_REMOVE:
             for_square( [&]( const tripoint_bub_ms & pt ) {
-                mremove_trap( &m, pt, trap_id( self.val.get() ).id() );
+                mremove_trap( &m, pt, trap_id( self.val.get( m.world() ) ).id() );
             } );
             break;
         case JMAPGEN_SETMAP_SQUARE_CREATURE_REMOVE:
@@ -452,7 +453,7 @@ void apply_setmap_square_op( const jmapgen_setmap &self, const mapgendata &dat, 
             break;
         case JMAPGEN_SETMAP_SQUARE_RADIATION:
             for_square( [&]( const tripoint_bub_ms & pt ) {
-                ccb::domains::maps::set_radiation( m, pt, static_cast<int>( self.val.get() ) );
+                ccb::domains::maps::set_radiation( m, pt, static_cast<int>( self.val.get( m.world() ) ) );
             } );
             break;
         default:
@@ -464,12 +465,12 @@ void apply_setmap_square_op( const jmapgen_setmap &self, const mapgendata &dat, 
 
 bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset ) const
 {
-    if( chance != 1 && !one_in( chance ) ) {
+    if( chance != 1 && !ccb::sim::random::chance( dat.m.world(),  chance ) ) {
         return true;
     }
 
     map &m = dat.m;
-    const int trepeat = repeat.get();
+    const int trepeat = repeat.get( m.world() );
     const tripoint_bub_ms target_pos( offset_coord( x, offset.x() ), offset_coord( y, offset.y() ),
                                       dat.zlevel() + offset_coord( z, offset.z() ) );
     const int z_level = dat.zlevel() + offset_coord( z, offset.z() );

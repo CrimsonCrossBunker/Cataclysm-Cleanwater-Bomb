@@ -6,6 +6,11 @@
 
 struct point;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace CellularAutomata
 {
 
@@ -39,7 +44,8 @@ int neighbor_count( const std::vector<std::vector<int>> &cells, int width,
 */
 std::vector<std::vector<int>> generate_cellular_automaton(
                                int width, int height, int alive, int iterations,
-                               int birth_limit, int stasis_limit );
+                               int birth_limit, int stasis_limit,
+                               const ccb::sim::WorldRuntime *world = nullptr );
 
 } // namespace CellularAutomata
 

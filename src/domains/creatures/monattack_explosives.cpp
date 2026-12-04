@@ -2,6 +2,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 namespace
 {
@@ -67,9 +68,9 @@ static find_empty_neighbors( const Creature &c )
 /**
  * Get a size_t value in the closed interval [0, size]; a convenience to avoid messy casting.
   */
-static size_t get_random_index( const size_t size )
+static size_t get_random_index( const size_t size, const ccb::sim::WorldRuntime *world )
 {
-    return static_cast<size_t>( rng( 0, static_cast<int>( size - 1 ) ) );
+    return static_cast<size_t>( ccb::sim::random::range( world, 0, static_cast<int>( size - 1 ) ) );
 }
 
 //--------------------------------------------------------------------------------------------------
@@ -77,9 +78,9 @@ static size_t get_random_index( const size_t size )
  * Get a size_t value in the closed interval [0, c.size() - 1]; a convenience to avoid messy casting.
  */
 template <typename Container>
-static size_t get_random_index( const Container &c )
+static size_t get_random_index( const Container &c, const ccb::sim::WorldRuntime *world )
 {
-    return get_random_index( c.size() );
+    return get_random_index( c.size(), world );
 }
 
 bool mattack::suicide( monster *z )
@@ -263,7 +264,8 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
             possible_attacks.add( amm.first, 1.0 / data[amm.first].chance );
         }
     }
-    itype_id att = *possible_attacks.pick();
+    itype_id att = *possible_attacks.pick( ccb::sim::random::bits( ( target != nullptr ? target->world()
+                                           : nullptr ) ) );
 
     z->mod_moves( -moves );
     z->ammo[att]--;
@@ -297,7 +299,7 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
         return -1;
     }
 
-    const tripoint_bub_ms where{ empty_neighbors.first[get_random_index( empty_neighbor_count )] };
+    const tripoint_bub_ms where{ empty_neighbors.first[get_random_index( empty_neighbor_count, z->world() )] };
 
     if( monster *const hack = g->place_critter_at( *mon_type, where ) ) {
         hack->make_ally( *z );

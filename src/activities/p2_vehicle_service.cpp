@@ -539,11 +539,11 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
         const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
         for( item salvage : part.get_salvageable( calendar::now( here.world() ) ) ) {
             if( salvage.count_by_charges() ) {
-                salvage.charges *= rng_float( charges_min, charges_max );
+                salvage.charges *= rng_float( who.world(),  charges_min, charges_max );
                 if( salvage.charges > 0 ) {
                     outputs.push_back( std::move( salvage ) );
                 }
-            } else if( component_success_chance > rng_float( 0.0, 1.0 ) ) {
+            } else if( component_success_chance > rng_float( who.world(),  0.0, 1.0 ) ) {
                 outputs.push_back( std::move( salvage ) );
             }
         }

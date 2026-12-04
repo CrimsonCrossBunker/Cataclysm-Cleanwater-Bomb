@@ -211,7 +211,7 @@ void spell_effect::short_range_teleport( const spell &sp, Creature &caster,
         }
 
         std::set<tripoint_bub_ms> potential_targets = calculate_spell_effect_area( sp, target, caster );
-        tripoint_bub_ms where = random_entry( potential_targets );
+        tripoint_bub_ms where = random_entry( caster.world(),  potential_targets );
         teleport::teleport_to_point( caster, where, safe, false );
         return;
     }
@@ -645,19 +645,19 @@ static void damage_targets( const spell &sp, Creature &caster,
             // 5% per point (linear) ranging from 0-33%, capped at block score
             double damage_mitigation_multiplier = 1.0;
             if( const int spell_block = cr->get_block_bonus() - spell_accuracy > 0 ) {
-                const int roll = std::round( rng( 1, 20 ) );
+                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
                 damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_block ) ) / 3.0;
             }
 
             if( cr->dodge_check( spell_accuracy ) ) {
                 const int spell_dodge = cr->get_dodge() - spell_accuracy;
-                const int roll = std::round( rng( 1, 20 ) );
+                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
                 damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_dodge ) ) / 3.0;
             }
 
             if( const int spell_resist = cr->get_spell_resist() - spell_accuracy > 0 &&
                                          !sp.has_flag( spell_flag::NON_MAGICAL ) ) {
-                const int roll = std::round( rng( 1, 20 ) );
+                const int roll = std::round( ccb::sim::random::range( caster.world(),  1, 20 ) );
                 damage_mitigation_multiplier -= ( 1 - 0.05 * std::max( roll, spell_resist ) ) / 3.0;
             }
 
@@ -680,7 +680,7 @@ static void damage_targets( const spell &sp, Creature &caster,
 
                 if( multishot > 1 ) {
                     for( damage_unit &val : atk.proj.impact.damage_units ) {
-                        val.amount = roll_remainder( val.amount / multishot );
+                        val.amount = roll_remainder( caster.world(),  val.amount / multishot );
                     }
                     for( int i = 0; i < multishot; ++i ) {
                         cr->deal_projectile_attack( &here, cr, atk, atk.missed_by, true );
@@ -688,7 +688,7 @@ static void damage_targets( const spell &sp, Creature &caster,
                 } else if( sp.has_flag( spell_flag::SPLIT_DAMAGE ) ) {
                     int amount_of_bp = target_bdpts.size();
                     for( damage_unit &val : atk.proj.impact.damage_units ) {
-                        val.amount = roll_remainder( val.amount / amount_of_bp );
+                        val.amount = roll_remainder( caster.world(),  val.amount / amount_of_bp );
                     }
                     for( bodypart_id bp_id : target_bdpts ) {
                         cr->deal_damage( cr, bp_id, atk.proj.impact );
@@ -696,7 +696,7 @@ static void damage_targets( const spell &sp, Creature &caster,
                 } else if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
                     for( bodypart_id bp_id : target_bdpts ) {
                         for( damage_unit &val : atk.proj.impact.damage_units ) {
-                            val.amount = roll_remainder( cr->get_hp( bp_id ) * sp.damage( caster ) / 100.0 );
+                            val.amount = roll_remainder( caster.world(),  cr->get_hp( bp_id ) * sp.damage( caster ) / 100.0 );
                             cr->deal_damage( cr, bp_id, atk.proj.impact );
                         }
                     }
@@ -785,7 +785,7 @@ static void magical_polymorph( monster &victim, Creature &caster, const spell &s
 
     if( sp.has_flag( spell_flag::POLYMORPH_GROUP ) ) {
         const mongroup_id group_id( sp.effect_data() );
-        new_id = MonsterGroupManager::GetRandomMonsterFromGroup( group_id );
+        new_id = MonsterGroupManager::GetRandomMonsterFromGroup( group_id, caster.world() );
     }
 
     // if effect_str is empty, we become a random monster of close difficulty
@@ -793,7 +793,7 @@ static void magical_polymorph( monster &victim, Creature &caster, const spell &s
         int victim_diff = victim.type->get_total_difficulty();
         const std::vector<mtype> &mtypes = MonsterGenerator::generator().get_all_mtypes();
         for( int difficulty_variance = 1; difficulty_variance < 2048; difficulty_variance *= 2 ) {
-            unsigned int random_entry = rng( 0, mtypes.size() );
+            unsigned int random_entry = ccb::sim::random::range( caster.world(),  0, mtypes.size() );
             unsigned int iter = random_entry + 1;
             while( iter != random_entry && new_id.is_empty() ) {
                 if( iter >= mtypes.size() ) {
@@ -1403,12 +1403,12 @@ void spell_effect::timed_event( const spell &sp, Creature &caster, const tripoin
             calendar::now( caster.world() ) + sp.duration_turns( caster ) );
 }
 
-static bool is_summon_friendly( const spell &sp )
+static bool is_summon_friendly( const spell &sp, const ccb::sim::WorldRuntime *world )
 {
     const bool hostile = sp.has_flag( spell_flag::HOSTILE_SUMMON );
     bool friendly = !hostile;
     if( sp.has_flag( spell_flag::HOSTILE_50 ) ) {
-        friendly = friendly && rng( 0, 1000 ) < 500;
+        friendly = friendly && ccb::sim::random::range( world,  0, 1000 ) < 500;
     }
     return friendly;
 }
@@ -1421,7 +1421,7 @@ static bool add_summoned_mon( const tripoint_bub_ms &pos, const time_duration &t
     // Spawn a monster from a group, or a specific monster ID
     if( sp.has_flag( spell_flag::SPAWN_GROUP ) ) {
         const mongroup_id group_id( sp.effect_data() );
-        monster_id = MonsterGroupManager::GetRandomMonsterFromGroup( group_id ).str();
+        monster_id = MonsterGroupManager::GetRandomMonsterFromGroup( group_id, caster.world() ).str();
     }
 
     const mtype_id mon_id( monster_id );
@@ -1432,7 +1432,7 @@ static bool add_summoned_mon( const tripoint_bub_ms &pos, const time_duration &t
     }
     const bool permanent = sp.has_flag( spell_flag::PERMANENT );
     monster &spawned_mon = *mon_ptr;
-    if( is_summon_friendly( sp ) ) {
+    if( is_summon_friendly( sp, spawned_mon.world() ) ) {
         spawned_mon.friendly = INT_MAX;
     } else {
         spawned_mon.friendly = 0;
@@ -1454,7 +1454,7 @@ void spell_effect::spawn_summoned_monster( const spell &sp, Creature &caster,
     size_t num_mons = std::abs( sp.damage( caster ) );
     const time_duration summon_time = sp.duration_turns( caster );
     while( num_mons > 0 && !area.empty() ) {
-        const size_t mon_spot = rng( 0, area.size() - 1 );
+        const size_t mon_spot = ccb::sim::random::range( caster.world(),  0, area.size() - 1 );
         auto iter = area.begin();
         std::advance( iter, mon_spot );
         if( add_summoned_mon( *iter, summon_time, sp, caster ) ) {
@@ -1603,7 +1603,7 @@ void spell_effect::transform_blast( const spell &sp, Creature &caster,
     ter_furn_transform_id transform( sp.effect_data() );
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     for( const tripoint_bub_ms &location : area ) {
-        if( one_in( sp.damage( caster ) ) ) {
+        if( ccb::sim::random::chance( caster.world(),  sp.damage( caster ) ) ) {
             transform->transform( target_map( &caster ), location );
         }
     }
@@ -1811,7 +1811,7 @@ void spell_effect::upgrade( const spell &sp, Creature &caster, const tripoint_bu
                                        g->runtime() ).creatures() );
     for( const tripoint_bub_ms &aoe : area ) {
         monster *mon = creatures.creature_at<monster>( aoe );
-        if( mon != nullptr && rng( 1, 10000 ) < sp.damage( caster ) ) {
+        if( mon != nullptr && ccb::sim::random::range( caster.world(),  1, 10000 ) < sp.damage( caster ) ) {
             mon->allow_upgrade();
             mon->try_upgrade( false );
         }
@@ -1961,7 +1961,8 @@ void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub
             continue;
         }
         // 10000 represents 100.00% to increase granularity without swapping everything to a float
-        if( sp.damage( caster ) < rng( 1, 10000 ) ) {
+        if( sp.damage( caster ) < ccb::sim::random::range( ( guy != nullptr ? guy->world() : nullptr ),  1,
+                10000 ) ) {
             // chance failure! but keep trying for other targets
             continue;
         }
@@ -2105,7 +2106,7 @@ void spell_effect::banishment( const spell &sp, Creature &caster, const tripoint
                 for( const bodypart_id &part : caster.get_all_body_parts( get_body_part_flags::only_main ) ) {
                     const int cur_part_hp = caster.get_part_hp_cur( part );
                     if( cur_part_hp > std::ceil( damage_per_part ) ) {
-                        const int rolled_dam = roll_remainder( damage_per_part );
+                        const int rolled_dam = roll_remainder( caster.world(),  damage_per_part );
                         caster.mod_part_hp_cur( part, -rolled_dam );
                         overflow -= rolled_dam;
                     } else {
@@ -2196,10 +2197,10 @@ void spell_effect::slime_split_on_death( const spell &sp, Creature &caster,
         for( const tripoint_bub_ms &dest : pts ) {
             // Fall back to small slimes if no bigger smile is chosen
             mtype_id slime_id = mon_blob_small;
-            if( mass > mon_blob_large->speed + 20 && one_in( 3 ) ) {
+            if( mass > mon_blob_large->speed + 20 && ccb::sim::random::chance( caster.world(),  3 ) ) {
                 // 33% chance of spawning a big slime if enough mass
                 slime_id = mon_blob_large;
-            } else if( mass > mon_blob->speed + 20 && one_in( 2 ) ) {
+            } else if( mass > mon_blob->speed + 20 && ccb::sim::random::chance( caster.world(),  2 ) ) {
                 // 50% chance of spawning a slime if enough mass
                 slime_id = mon_blob;
             }

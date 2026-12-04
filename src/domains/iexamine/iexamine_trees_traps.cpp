@@ -262,7 +262,7 @@ std::optional<farming_command> query_maple_work( Character &who,
     }
     // All previews and menus are display work; the caller executes only after
     // this scope has restored gameplay RNG.
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     map &here = target_map( who );
     const auto context = here.get_context_reference();
@@ -510,7 +510,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
         const float mean_roll = ( ( traps_skill_level + traps_knowledge_level ) / 2 ) +
                                 ( weighted_stat_average / 4.0f ) + proficiency_effect;
 
-        int roll = std::round( normal_roll( mean_roll, 3 ) );
+        int roll = std::round( normal_roll( player_character.world(),  mean_roll, 3 ) );
 
         add_msg_debug( debugmode::DF_IEXAMINE, "Rolled %i, mean_roll %g. difficulty %i.", roll,
                        mean_roll, difficulty );

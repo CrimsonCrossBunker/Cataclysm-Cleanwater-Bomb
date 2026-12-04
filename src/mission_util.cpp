@@ -47,7 +47,7 @@ static tripoint_abs_omt reveal_destination( const std::string &type, const Chara
                          *who.world()->overmaps() : *g->runtime().overmaps();
     const tripoint_abs_omt your_pos = who.pos_abs_omt();
     const tripoint_abs_omt center_pos =
-        omb.find_random( your_pos, type, rng( 40, 80 ), false );
+        omb.find_random( your_pos, type, ccb::sim::random::range( who.world(),  40, 80 ), false );
 
     if( !center_pos.is_invalid() ) {
         omb.reveal( center_pos, 2 );
@@ -93,7 +93,7 @@ static void reveal_target( mission *miss, const std::string &omter_id, const Cha
         who.add_msg_if_player( _( "%s has marked the only %s known to them on your map." ), p->get_name(),
                                oter->get_name( om_vision_level::full ) );
         miss->set_target( destination );
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( who.world(),  3 ) ) {
             reveal_route( miss, destination, who );
         }
     }
@@ -102,7 +102,7 @@ static void reveal_target( mission *miss, const std::string &omter_id, const Cha
 static void reveal_any_target( mission *miss, const std::vector<std::string> &omter_ids,
                                const Character &who )
 {
-    reveal_target( miss, random_entry( omter_ids ), who );
+    reveal_target( miss, random_entry( who.world(),  omter_ids ), who );
 }
 
 bool mission_util::reveal_road( const tripoint_abs_omt &source, const tripoint_abs_omt &dest,
@@ -144,7 +144,8 @@ static tripoint_abs_omt random_house_in_city( const city_reference &cref, overma
             valid.push_back( p );
         }
     }
-    return random_entry( valid, city_center_omt ); // center of the city is a good fallback
+    return random_entry( omb.world(),  valid,
+                         city_center_omt ); // center of the city is a good fallback
 }
 
 tripoint_abs_omt mission_util::random_house_in_closest_city()
@@ -386,7 +387,7 @@ tripoint_abs_omt mission_util::target_om_ter_random( const std::string &omter, i
         }
     }
 
-    const tripoint_abs_omt place = random_entry( places_om );
+    const tripoint_abs_omt place = random_entry( player_character.world(),  places_om );
     if( reveal_rad >= 0 ) {
         omb.reveal( place, reveal_rad );
     }

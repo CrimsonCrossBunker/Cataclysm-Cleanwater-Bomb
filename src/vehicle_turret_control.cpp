@@ -121,7 +121,7 @@ bool can_aim( const Character &who, bool direct )
 std::vector<vehicle_part *> aim_options( vehicle &target, const std::string &operation,
         const tripoint_abs_ms &position )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( target.world() ) );
     std::vector<vehicle_part *> result;
     for( vehicle_part *part : ccb::domains::vehicles::interaction::turrets( target ) ) {
         if( ( operation == "aim_manual" && part->enabled ) ||
@@ -185,7 +185,7 @@ void vehicle_turret_selection::deserialize( const JsonObject &data )
 
 vehicle_turret_choice capture_vehicle_turret( vehicle &target, vehicle_part &part )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( target.world() ) );
     const turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  part );
     return { part.get_base().uid().get_value(), target.abs_part_pos( part ),
              ccb::domains::items::gun_get_mode_id( part.get_base() ), data ? data.ammo_current() : itype_id::NULL_ID(), part.enabled };
@@ -194,7 +194,7 @@ vehicle_turret_choice capture_vehicle_turret( vehicle &target, vehicle_part &par
 bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
                                    const vehicle_turret_selection &choice )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const bool aim = aiming( choice.operation );
     const bool direct = choice.operation == "fire_direct";
     if( who.is_dead_state() || who.has_effect( effect_incorporeal ) ||
@@ -535,7 +535,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
         ( sweeping && cata_mp::is_client_mode() ) ) {
         return std::nullopt;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     std::string selected_operation = operation;
     if( selected_operation.empty() ) {
         const std::optional<std::string> picked = choose_turret_operation();

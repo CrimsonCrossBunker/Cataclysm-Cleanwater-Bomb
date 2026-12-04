@@ -231,7 +231,9 @@ void ccb::domains::vehicles::autopilot::autopilot_patrol( vehicle &veh_self,  ma
         max.z() = std::max( box.z(), max.z() );
     }
     const bool x_side = ( max.x() - min.x() ) < ( max.y() - min.y() );
-    const int point_along = x_side ? rng( min.x(), max.x() ) : rng( min.y(), max.y() );
+    const int point_along = x_side ? ccb::sim::random::range( ( here != nullptr ? here->world() :
+                            nullptr ),  min.x(), max.x() ) : ccb::sim::random::range( ( here != nullptr ? here->world() :
+                                    nullptr ),  min.y(), max.y() );
     const tripoint_abs_ms max_tri = x_side ? tripoint_abs_ms( point_along, max.y(), min.z() ) :
                                     tripoint_abs_ms( max.x(), point_along, min.z() );
     const tripoint_abs_ms min_tri = x_side ? tripoint_abs_ms( point_along, min.y(), min.z() ) :

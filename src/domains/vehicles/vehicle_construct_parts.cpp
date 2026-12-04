@@ -475,7 +475,8 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
         // Note: this can spawn items on the other side of the wall!
         // TODO: fix this ^^
         if( !veh_self.magic ) {
-            tripoint_bub_ms dest( part_loc + point( rng( -3, 3 ), rng( -3, 3 ) ) );
+            tripoint_bub_ms dest( part_loc + point( ccb::sim::random::range( veh_self.world(),  -3, 3 ),
+                                                    ccb::sim::random::range( veh_self.world(),  -3, 3 ) ) );
             // This new point might be out of the map bounds.  It's not
             // reasonable to try to spawn it outside the currently valid map,
             // so we pass true here to cause such points to be clamped to the

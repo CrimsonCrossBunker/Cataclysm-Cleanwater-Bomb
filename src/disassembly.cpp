@@ -154,7 +154,7 @@ item_location resolve_disassembly( Character &who, const disassembly_selection &
 std::optional<disassembly_selection> query_disassembly_selection( Character &who,
         item_location target, bool interactive, bool all_charges )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     if( !accessible_disassembly( who, target ) ) {
         return std::nullopt;
     }
@@ -225,7 +225,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
 std::optional<disassembly_preparation> query_disassembly_preparation( Character &who,
         const disassembly_selection &selected )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const item_location target = resolve_disassembly( who, selected );
     if( !target ) {
         return std::nullopt;

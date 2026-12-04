@@ -505,7 +505,8 @@ void ccb::domains::items::set_saved_recipes( item &item_self,  const std::set<re
     item_self.set_var( "EIPC_RECIPES_count", ccb::internal::item_core_split::count_valid_recipes( csv ) );
 }
 
-void ccb::domains::items::generate_recipes( item &item_self )
+void ccb::domains::items::generate_recipes( item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     const memory_card_info *mmd = item_self.type->memory_card_data ? &*item_self.type->memory_card_data : nullptr;
     std::set<recipe_id> saved_recipes = ccb::domains::items::get_saved_recipes( item_self );
@@ -520,9 +521,9 @@ void ccb::domains::items::generate_recipes( item &item_self )
             }
             candidates.emplace( rid );
         }
-        const int recipe_num = rng( 1, mmd->recipes_amount );
+        const int recipe_num = ccb::sim::random::range( world,  1, mmd->recipes_amount );
         for( int i = 0; i < recipe_num && !candidates.empty(); i++ ) {
-            const recipe_id rid = random_entry_removed( candidates );
+            const recipe_id rid = random_entry_removed( world,  candidates );
             saved_recipes.emplace( rid );
         }
         ccb::domains::items::set_saved_recipes( item_self,  saved_recipes );
@@ -553,7 +554,8 @@ std::vector<std::pair<const recipe *, int>> ccb::domains::items::get_available_r
     return recipe_entries;
 }
 
-const material_type &ccb::domains::items::get_random_material( const item &item_self )
+const material_type &ccb::domains::items::get_random_material( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     std::vector<material_id> matlist;
     const std::map<material_id, int> &mats = item_self.made_of();
@@ -561,7 +563,7 @@ const material_type &ccb::domains::items::get_random_material( const item &item_
     for( const std::pair<const material_id, int> &mat : mats ) {
         matlist.emplace_back( mat.first );
     }
-    return *random_entry( matlist, material_id::NULL_ID() );
+    return *random_entry( world,  matlist, material_id::NULL_ID() );
 }
 
 const material_type &ccb::domains::items::get_base_material( const item &item_self )

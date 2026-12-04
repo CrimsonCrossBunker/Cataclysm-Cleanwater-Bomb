@@ -156,7 +156,7 @@ using ccb::internal::iexamine_split::submit_smoking_rack_choice;
 static std::optional<comp_selection<item_comp>> choose_mill_input(
     Character &who, map &here, units::volume remaining )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
@@ -316,7 +316,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     }
     switch( ret ) {
         case 0: {
-            const restore_on_out_of_scope restore_rng( rng_get_engine() );
+            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
             std::string details = colorize( active ? _( "There's a mill here.  It is turning and milling." ) :
                                             _( "There's a mill here." ), c_green ) + "\n";
             if( active && time_left > 0_turns ) {

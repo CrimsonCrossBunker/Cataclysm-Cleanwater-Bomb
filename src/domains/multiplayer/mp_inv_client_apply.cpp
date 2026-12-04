@@ -301,8 +301,8 @@ bool apply_inventory_activity_result( const JsonObject &response )
     if( response.get_string( "type", "" ) != "inventory_activity_result" ) {
         return false;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
     world_session &session = g->multiplayer_session();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( session.world() ) );
     inventory_activity_client_state &view = session.client_inventory_activity;
     avatar &u = g->runtime().u();
 

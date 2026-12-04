@@ -1291,9 +1291,10 @@ void apply_eat_post_effects( Character &you, const item &food, bool will_vomit )
     // Chance to become parasitised
     if( !will_vomit && !you.has_flag( json_flag_PARAIMMUNE ) ) {
         if( food.get_comestible()->parasites > 0 && !food.has_flag( flag_NO_PARASITES ) &&
-            one_in( food.get_comestible()->parasites ) && ( !food.has_flag( flag_HEMOVORE_FUN ) ||
-                    ( !you.has_flag( json_flag_HEMOVORE ) && !you.has_flag( json_flag_BLOODFEEDER ) ) ) ) {
-            switch( rng( 0, 3 ) ) {
+            ccb::sim::random::chance( you.world(),  food.get_comestible()->parasites ) &&
+            ( !food.has_flag( flag_HEMOVORE_FUN ) ||
+              ( !you.has_flag( json_flag_HEMOVORE ) && !you.has_flag( json_flag_BLOODFEEDER ) ) ) ) {
+            switch( ccb::sim::random::range( you.world(),  0, 3 ) ) {
                 case 0:
                     if( !you.has_trait( trait_EATHEALTH ) ) {
                         you.add_effect( effect_tapeworm, 1_turns, true );
@@ -1314,7 +1315,7 @@ void apply_eat_post_effects( Character &you, const item &food, bool will_vomit )
     }
 
     for( const std::pair<const diseasetype_id, float> &elem : food.get_comestible()->contamination ) {
-        if( rng_float( 0, 100 ) < elem.second ) {
+        if( rng_float( you.world(),  0, 100 ) < elem.second ) {
             ccb::domains::character::expose_to_disease( you, elem.first );
         }
     }
@@ -1374,14 +1375,16 @@ static bool eat( item &food, Character &you, bool force )
     }
 
     const bool will_vomit = you.metabolism().stomach.stomach_remaining( you ) < food.volume() &&
-                            rng( units::to_milliliter( you.metabolism().stomach.capacity( you ) ) / 2,
-                                 units::to_milliliter( you.metabolism().stomach.contains() ) ) > units::to_milliliter(
+                            ccb::sim::random::range( you.world(),
+                                    units::to_milliliter( you.metabolism().stomach.capacity( you ) ) / 2,
+                                    units::to_milliliter( you.metabolism().stomach.contains() ) ) > units::to_milliliter(
                                 you.metabolism().stomach.capacity( you ) );
     const bool saprophage = you.has_trait( trait_SAPROPHAGE );
     if( spoiled && !saprophage ) {
         you.add_msg_if_player( m_bad, _( "Ick, this %s doesn't taste so good…" ), food.tname() );
         if( !you.has_flag( json_flag_IMMUNE_SPOIL ) ) {
-            you.add_effect( effect_foodpoison, rng( 6_minutes, ( nutr + 1 ) * 6_minutes ) );
+            you.add_effect( effect_foodpoison, ccb::sim::random::range( you.world(),  6_minutes,
+                            ( nutr + 1 ) * 6_minutes ) );
         }
     } else if( spoiled && saprophage ) {
         you.add_msg_if_player( m_good, _( "Mmm, this %s tastes delicious…" ), food.tname() );
@@ -1399,7 +1402,7 @@ static bool eat( item &food, Character &you, bool force )
     // TODO: Move this to a flag
     if( food.poison > 0 &&
         !you.has_trait( trait_EATDEAD ) ) {
-        if( food.poison >= rng( 2, 4 ) ) {
+        if( food.poison >= ccb::sim::random::range( you.world(),  2, 4 ) ) {
             you.add_effect( effect_poison, food.poison * 10_minutes );
         }
 
@@ -1482,8 +1485,9 @@ void ccb::domains::character::modify_stimulation( Character &char_self,  const i
           comest.addictions.count( addiction_crack ) ) ) {
         int hallu_duration = ( current_stim - comest.stim < 30 ) ? current_stim - 30 : comest.stim;
         char_self.add_effect( effect_visuals, hallu_duration * 30_minutes );
-        char_self.add_msg_if_player( m_bad, SNIPPET.random_from_category( "comest_stimulant" ).value_or(
-                               translation() ).translated() );
+        char_self.add_msg_if_player( m_bad, SNIPPET.random_from_category( "comest_stimulant",
+                                     char_self.world() ).value_or(
+                                         translation() ).translated() );
     }
 }
 
@@ -1617,7 +1621,7 @@ void modify_morale_predator_and_allergies( Character &char_self, const item &foo
                 char_self.add_morale( morale_sweettooth, 5, 30, 30_minutes, 24_minutes );
             }
             if( char_self.has_trait( trait_PROJUNK2 ) ) {
-                if( !one_in( 100 ) ) {
+                if( !ccb::sim::random::chance( char_self.world(),  100 ) ) {
                     char_self.add_msg_if_player( m_good, _( "When life's got you down, there's always sugar." ) );
                 } else {
                     char_self.add_msg_if_player( m_good, _( "They may do what they must… you've already won." ) );
@@ -1806,7 +1810,7 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
         if( ( nutr > 0 && char_self.get_hunger() < -60 ) || ( comest.quench > 0 && char_self.get_thirst() < -60 ) ) {
             // Tell the player what's going on
             char_self.add_msg_if_player( _( "You gorge yourself, preparing to hibernate." ) );
-            if( one_in( 2 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                 // 50% chance of the food tiring you
                 char_self.mod_sleepiness( nutr );
             }
@@ -1814,7 +1818,7 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
         if( ( nutr > 0 && char_self.get_hunger() < -200 ) || ( comest.quench > 0 && char_self.get_thirst() < -200 ) ) {
             // Hibernation should cut burn to 60/day
             char_self.add_msg_if_player( _( "You feel stocked for a day or two.  Got your bed all ready and secured?" ) );
-            if( one_in( 2 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                 // And another 50%, intended cumulative
                 char_self.mod_sleepiness( nutr );
             }
@@ -1823,7 +1827,7 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
         if( ( nutr > 0 && char_self.get_hunger() < -400 ) || ( comest.quench > 0 && char_self.get_thirst() < -400 ) ) {
             char_self.add_msg_if_player(
                 _( "Mmm.  You can still fit some more in… but maybe you should get comfortable and sleep." ) );
-            if( !one_in( 3 ) ) {
+            if( !ccb::sim::random::chance( char_self.world(),  3 ) ) {
                 // Third check, this one at 66%
                 char_self.mod_sleepiness( nutr );
             }

@@ -144,7 +144,7 @@ void client_update_inventory_activity_view()
         send_inventory_activity( "cancel" );
     } else if( view.dialogue_prompt && !is_client_waiting_for_ack() &&
                g->runtime().u().get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( mp_session().world() ) );
         const auto prompt = view.dialogue_prompt;
         const auto send_choice = [&]( const auto & write_choice ) {
             if( view.active && !view.cancel_requested && view.pending_request == 0 &&
@@ -235,7 +235,7 @@ void client_update_inventory_activity_view()
     } else if( handle_client_pre_construction_prompts( view ) ) {
         return;
     } else if( !view.construction_decision.empty() && !is_client_waiting_for_ack() ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( mp_session().world() ) );
         std::string text;
         bool answer = false;
         if( view.construction_text ) {

@@ -280,7 +280,7 @@ bool firestarter_actor::resolve_firestarter_use( Character *p, map *here,
         if( !ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
             p->add_msg_if_player( _( "You successfully light a fire." ) );
         } else {
-            if( one_in( 4 ) ) {
+            if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  4 ) ) {
                 p->add_msg_if_player( m_mixed,
                                       _( "You light a fire, but it isn't enough.  You need to light more." ) );
             } else {
@@ -397,7 +397,7 @@ bool firestarter_actor::valid_activation_choices( const item_activation_choices 
 bool firestarter_actor::query_fire_choices( Character &who, const item &tool, map &here,
         tripoint_bub_ms &position, item_activation_choices &choices ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     choices = {};
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();

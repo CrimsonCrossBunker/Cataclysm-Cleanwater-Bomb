@@ -115,8 +115,10 @@ void basecamp::choose_new_leader()
     std::vector<std::pair<shared_ptr_fast<npc>, int>> followers;
     // You is still a nullptr! We never want to actually call the first value, this will crash.
     shared_ptr_fast<npc> you;
-    followers.emplace_back( you, rng( 0, 5 ) +
-                            rng( 0, u.get_skill_level( skill_speech ) * 2 ) );
+    followers.emplace_back( you, ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),
+                            0, 5 ) +
+                            ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+                                    u.get_skill_level( skill_speech ) * 2 ) );
     int charnum = 0;
     overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
                          *world()->overmaps() : *g->runtime().overmaps();
@@ -124,7 +126,9 @@ void basecamp::choose_new_leader()
         shared_ptr_fast<npc> follower = omb.find_npc( elem );
         if( follower ) {
             // Yes this is a very barren representation of who gets elected in a democracy. Too bad!
-            int popularity = rng( 0, 5 ) + rng( 0, follower->get_skill_level( skill_speech ) * 2 );
+            int popularity = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+                             5 ) + ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+                                     follower->get_skill_level( skill_speech ) * 2 );
             followers.emplace_back( follower, popularity );
             charnum++;
         }
@@ -136,7 +140,7 @@ void basecamp::choose_new_leader()
                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) ) ) {
             return;
         }
-        int selected = rng( 0, charnum );
+        int selected = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, charnum );
         // Vector starts at 0, we inserted 'you' first, 0 will always be 'you' pre-sort (that's why we don't sort unless democracy is called)
         if( selected == 0 ) {
             ccb::sim::prompts::notify_gameplay_popup(

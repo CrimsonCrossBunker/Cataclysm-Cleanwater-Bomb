@@ -428,6 +428,11 @@ enum class report_color_error {
     no, yes
 };
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class color_manager
 {
     private:
@@ -467,7 +472,7 @@ class color_manager
 
         nc_color get_invert( const nc_color &color ) const;
         nc_color get_highlight( const nc_color &color, hl_enum bg ) const;
-        nc_color get_random() const;
+        nc_color get_random( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         color_id color_to_id( const nc_color &color ) const;
         color_id name_to_id( const std::string &name,

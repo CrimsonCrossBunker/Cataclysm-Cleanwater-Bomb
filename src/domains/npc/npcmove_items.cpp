@@ -8,6 +8,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -28,7 +29,7 @@ void npc::see_item_say_smth( const itype_id &object, const std::string &smth )
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
             for( const item &it : here.i_at( p ) ) {
-                if( one_in( 100 ) && ( it.typeId() == object ) ) {
+                if( ccb::sim::random::chance( here.world(),  100 ) && ( it.typeId() == object ) ) {
                     say( smth );
                 }
             }

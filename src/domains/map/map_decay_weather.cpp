@@ -6,6 +6,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_tree_birch( "t_tree_birch" );
@@ -38,7 +39,8 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
         return;
     }
     int decayed_weight_grams = to_gram( dead_monster->weight ); // corpse might have stuff in it!
-    decayed_weight_grams += std::round( decayed_weight_grams * rng_float( -0.1, 0.1 ) );
+    decayed_weight_grams += std::round( decayed_weight_grams * rng_float( map_self.world(),  -0.1,
+                                        0.1 ) );
     bool notify_player = false;
     if( calendar::once_every( map_self.world(), 30_minutes ) ) {
         //one corpse max in 30 minutes will notify if seen, for *all* the items it left
@@ -48,7 +50,8 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
     bool anything_left = false;
     for( const harvest_entry &entry : *dead_monster->decay ) {
         item harvest = item( itype_id( entry.drop ) );
-        const float random_decay_modifier = rng_float( 0.0f, static_cast<float>( MAX_SKILL ) );
+        const float random_decay_modifier = rng_float( map_self.world(),  0.0f,
+                                            static_cast<float>( MAX_SKILL ) );
         const float min_num = entry.scale_num.first * random_decay_modifier + entry.base_num.first;
         const float max_num = entry.scale_num.second * random_decay_modifier + entry.base_num.second;
         int roll = 0;
@@ -56,7 +59,7 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
             roll = static_cast<int>( std::round( entry.mass_ratio * decayed_weight_grams ) );
             roll = std::ceil( static_cast<double>( roll ) / to_gram( harvest.type->weight ) );
         } else {
-            roll = std::min<int>( entry.max, std::round( rng_float( min_num, max_num ) ) );
+            roll = std::min<int>( entry.max, std::round( rng_float( map_self.world(),  min_num, max_num ) ) );
         }
         anything_left = roll > 0;
         for( int i = 0; i < roll; i++ ) {
@@ -91,16 +94,18 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
         return;
     }
 
-    if( rng( 0, 100 ) < comest->rot_spawn.rot_spawn_chance ) {
+    if( ccb::sim::random::range( map_self.world(),  0, 100 ) < comest->rot_spawn.rot_spawn_chance ) {
         if( !mgroup.is_null() ) {
-            std::vector<MonsterGroupResult> spawn_details = MonsterGroupManager::GetResultFromGroup( mgroup );
+            std::vector<MonsterGroupResult> spawn_details = MonsterGroupManager::GetResultFromGroup( mgroup,
+                    nullptr, nullptr, false, nullptr, false, map_self.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 map_self.add_spawn( mgr, tripoint_bub_ms( pnt ) );
             }
         }
         if( !monster.is_null() ) {
-            map_self.add_spawn( monster, rng( comest->rot_spawn.rot_spawn_monster_amount.first,
-                                     comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
+            map_self.add_spawn( monster, ccb::sim::random::range( map_self.world(),
+                                comest->rot_spawn.rot_spawn_monster_amount.first,
+                                comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
         }
         const viewer &player_view = ( map_self.world() != nullptr &&
                                       map_self.world()->player_view() != nullptr ) ?
@@ -153,7 +158,8 @@ void ccb::domains::maps::rad_scorch( map &map_self,  const tripoint_bub_ms &p,
     }
 
     // TODO: More interesting rad scorch chance - base on season length?
-    if( !x_in_y( 1.0 * rads * rads * time_since_last_actualize, 91_days ) ) {
+    if( !ccb::sim::random::ratio( map_self.world(),  1.0 * rads * rads * time_since_last_actualize,
+                                  91_days ) ) {
         return;
     }
 
@@ -202,7 +208,8 @@ void ccb::domains::maps::decay_cosmetic_fields( map &map_self,  const tripoint_b
             continue;
         }
 
-        const time_duration added_age = 2 * time_since_last_actualize / rng( 2, 4 );
+        const time_duration added_age = 2 * time_since_last_actualize / ccb::sim::random::range(
+                                            map_self.world(),  2, 4 );
         fd.mod_field_age( added_age );
         const int intensity_drop = fd.get_field_age() / hl;
         if( intensity_drop > 0 ) {

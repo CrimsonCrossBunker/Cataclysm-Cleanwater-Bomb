@@ -1769,7 +1769,7 @@ void enchant_cache::activate_passive( Character &guy ) const
     for( const std::pair<const time_duration, std::vector<fake_spell>> &activation :
          intermittent_activation ) {
         // a random approximation!
-        if( one_in( to_seconds<int>( activation.first ) ) ) {
+        if( ccb::sim::random::chance( guy.world(),  to_seconds<int>( activation.first ) ) ) {
             for( const fake_spell &fake : activation.second ) {
                 fake.get_spell( guy, 0 ).cast_all_effects( guy, guy.pos_bub() );
             }
@@ -1809,7 +1809,7 @@ void enchant_cache::cast_enchantment_spell( Creature &caster, const Creature *ta
         const fake_spell &sp ) const
 {
     // check the chances
-    if( !one_in( sp.trigger_once_in ) ) {
+    if( !ccb::sim::random::chance( caster.world(),  sp.trigger_once_in ) ) {
         return;
     }
 

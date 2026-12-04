@@ -7,6 +7,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -143,7 +144,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
     }
     if( who.attitude_to( critter ) == Creature::Attitude::HOSTILE ) {
         if( !no_bashing ) {
-            who.warn_about( "cant_flee", 5_turns + rng( 0, 5 ) * 1_turns );
+            who.warn_about( "cant_flee", 5_turns + ccb::sim::random::range( who.world(),  0, 5 ) * 1_turns );
             who.melee_attack( critter, true );
         } else {
             who.move_pause();
@@ -213,8 +214,8 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
 
     body_state_.recoil = MAX_RECOIL;
     if( has_effect( effect_stunned ) || has_effect( effect_psi_stunned ) ) {
-        p.x() = rng( pos.x() - 1, pos.x() + 1 );
-        p.y() = rng( pos.y() - 1, pos.y() + 1 );
+        p.x() = ccb::sim::random::range( here.world(),  pos.x() - 1, pos.x() + 1 );
+        p.y() = ccb::sim::random::range( here.world(),  pos.y() - 1, pos.y() + 1 );
         p.z() = pos.z();
     }
     if( nomove != nullptr && nomove->find( p ) != nomove->end() ) {
@@ -359,7 +360,8 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
             best_pos = p;
             best = val;
             chance = 2;
-        } else if( ( val == best && one_in( chance ) ) && can_move_to( p, no_bash_atk ) ) {
+        } else if( ( val == best && ccb::sim::random::chance( here.world(),  chance ) ) &&
+                   can_move_to( p, no_bash_atk ) ) {
             best_pos = p;
             best = val;
             chance++;

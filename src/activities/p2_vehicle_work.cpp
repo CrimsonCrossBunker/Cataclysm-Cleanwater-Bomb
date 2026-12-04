@@ -488,7 +488,7 @@ std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &
                      calendar::now( you.world() != nullptr ? you.world() : here.world() ) ) ) {
                 if( it.count_by_charges() ) {
                     const int charges_befor = it.charges;
-                    it.charges *= rng_float( charges_min, charges_max );
+                    it.charges *= rng_float( you.world(),  charges_min, charges_max );
                     const int charges_destroyed = charges_befor - it.charges;
                     if( charges_destroyed > 0 ) {
                         you.add_msg_player_or_npc( m_bad,
@@ -500,7 +500,7 @@ std::list<item> collect_removed_part_items( Character &you, map &here, vehicle &
                     if( it.charges > 0 ) {
                         resulting_items.push_back( it );
                     }
-                } else if( component_success_chance > rng_float( 0, 1 ) ) {
+                } else if( component_success_chance > rng_float( you.world(),  0, 1 ) ) {
                     resulting_items.push_back( it );
                 } else {
                     you.add_msg_player_or_npc( m_bad,

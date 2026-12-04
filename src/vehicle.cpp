@@ -216,18 +216,19 @@ void roll_non_mint_vehicle_variety( vehicle &veh, int init_veh_fuel, vehicle_ini
     //chance decays from 1 in 4 vehicles on day 0 to 1 in (day + 4) in the future.
     int current_day = std::max( to_days<int>( calendar::now( veh.world() ) - calendar::turn_zero ), 0 );
     if( init_veh_fuel != 0 && !veh.engines.empty() &&
-        one_in( current_day + 4 ) && !flags.destroy_engine && !flags.has_no_key &&
+        ccb::sim::random::chance( veh.world(),  current_day + 4 ) && !flags.destroy_engine &&
+        !flags.has_no_key &&
         ccb::domains::vehicles::fuel::has_engine_type_not( veh, fuel_type_muscle, true ) ) {
         veh.engine_on = true;
     }
 
-    bool light_head  = one_in( 20 );
-    bool light_whead  = one_in( 20 ); // wide-angle headlight
-    bool light_dome  = one_in( 16 );
-    bool light_aisle = one_in( 8 );
-    bool light_hoverh = one_in( 4 ); // half circle overhead light
-    bool light_overh = one_in( 4 );
-    bool light_atom  = one_in( 2 );
+    bool light_head  = ccb::sim::random::chance( veh.world(),  20 );
+    bool light_whead  = ccb::sim::random::chance( veh.world(),  20 ); // wide-angle headlight
+    bool light_dome  = ccb::sim::random::chance( veh.world(),  16 );
+    bool light_aisle = ccb::sim::random::chance( veh.world(),  8 );
+    bool light_hoverh = ccb::sim::random::chance( veh.world(),  4 ); // half circle overhead light
+    bool light_overh = ccb::sim::random::chance( veh.world(),  4 );
+    bool light_atom  = ccb::sim::random::chance( veh.world(),  2 );
     for( vehicle_part &vp : veh.parts ) {
         const vpart_info vpi = vp.info();
         if( vpi.has_flag( VPFLAG_CONE_LIGHT ) ) {
@@ -247,10 +248,10 @@ void roll_non_mint_vehicle_variety( vehicle &veh, int init_veh_fuel, vehicle_ini
         }
     }
 
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( veh.world(),  10 ) ) {
         flags.blood_covered = true;
     }
-    if( one_in( 8 ) ) {
+    if( ccb::sim::random::chance( veh.world(),  8 ) ) {
         flags.blood_inside = true;
     }
 
@@ -273,7 +274,7 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
     //clamp 4d8 to the range of [8,20]. 8=broken, 20=undamaged.
     int broken = 8;
     int unhurt = 20;
-    int roll = dice( 4, 8 );
+    int roll = dice( veh.world(),  4, 8 );
     if( roll < unhurt ) {
         if( roll <= broken ) {
             veh.set_hp( pt, 0, false );
@@ -293,7 +294,7 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
         } else if( flags.destroy_engine ) {
             do {
                 ccb::domains::items::set_random_fault_of_type( pt.base, "engine_maintenance" );
-            } while( one_in( 3 ) );
+            } while( ccb::sim::random::chance( veh.world(),  3 ) );
         }
 
     } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) || vp.has_feature( "SEATBELT" ) ) ) ||
@@ -309,7 +310,7 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
     }
 
     //Solar panels have 25% of being destroyed
-    if( vp.has_feature( "SOLAR_PANEL" ) && one_in( 4 ) &&
+    if( vp.has_feature( "SOLAR_PANEL" ) && ccb::sim::random::chance( veh.world(),  4 ) &&
         init_veh_status != veh_spawn_status::PRISTINE ) {
         veh.set_hp( pt, 0, false );
     }
@@ -319,12 +320,12 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
     * We'll be generous with the blood, since some may disappear before
     * the player gets a chance to see the vehicle. */
     if( flags.blood_covered && vp.mount_pos().x() > 0 ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( veh.world(),  3 ) ) {
             //Loads of blood. (200 = completely red vehicle part)
-            pt.blood = rng( 200, 600 );
+            pt.blood = ccb::sim::random::range( veh.world(),  200, 600 );
         } else {
             //Some blood
-            pt.blood = rng( 50, 200 );
+            pt.blood = ccb::sim::random::range( veh.world(),  50, 200 );
         }
     }
 
@@ -335,7 +336,7 @@ void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle
             const int distSq = std::pow( blood_inside_pos->x() - vp.mount_pos().x(), 2 ) +
                                std::pow( blood_inside_pos->y() - vp.mount_pos().y(), 2 );
             if( distSq <= 1 ) {
-                pt.blood = rng( 200, 400 ) - distSq * 100;
+                pt.blood = ccb::sim::random::range( veh.world(),  200, 400 ) - distSq * 100;
             }
         } else if( vp.has_feature( "SEAT" ) ) {
             // Set the center of the bloody mess inside
@@ -349,8 +350,10 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
                                const vehicle_init_flags &flags )
 {
     std::map<itype_id, double> fuels; // lets tanks of same fuel type have even contents
-    const time_point now = calendar::now( veh.world() != nullptr ? veh.world() : placed_on.world() );
-    const auto rng_fuel_amount = [&fuels, init_veh_fuel, now]( vehicle_part & vp,
+    const ccb::sim::WorldRuntime *const fuel_world = ( veh.world() != nullptr ? veh.world() :
+            placed_on.world() );
+    const time_point now = calendar::now( fuel_world );
+    const auto rng_fuel_amount = [&fuels, init_veh_fuel, now, fuel_world]( vehicle_part & vp,
     const itype_id & fuel ) {
         if( !fuel ) {
             vp.ammo_unset(); // clear if no valid fuel
@@ -359,7 +362,7 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
         const int max = vp.item_capacity( fuel );
         if( init_veh_fuel < 0 ) {
             // map.emplace(...).first returns iterator to the new or existing element
-            const double roll = fuels.emplace( fuel, normal_roll( 0.3, 0.15 ) ).first->second;
+            const double roll = fuels.emplace( fuel, normal_roll( fuel_world, 0.3, 0.15 ) ).first->second;
             vp.ammo_set( fuel, max * std::clamp( roll, 0.05, 0.95 ), now );
         } else if( init_veh_fuel == 0 ) {
             vp.ammo_unset();
@@ -389,7 +392,7 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
         }
 
         if( vp.has_feature( "OPENABLE" ) ) { // doors are closed
-            if( !pt.open && one_in( 4 ) ) {
+            if( !pt.open && ccb::sim::random::chance( fuel_world,  4 ) ) {
                 ccb::domains::vehicles::interaction::open( veh, placed_on, p );
             }
         }
@@ -408,7 +411,7 @@ void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
         if( vp.has_feature( "SECURITY" ) && flags.has_no_key && pt.is_available() ) {
             veh.is_locked = true;
 
-            if( one_in( 2 ) ) {
+            if( ccb::sim::random::chance( fuel_world,  2 ) ) {
                 // if vehicle has immobilizer 50% chance to add additional fault
                 pt.fault_set( fault_engine_immobiliser );
             }
@@ -449,7 +452,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     if( init_veh_status == veh_spawn_status::DISABLED ) {
         veh_status = veh_spawn_status::DISABLED;
 
-        const int rand = rng( 1, 5 );
+        const int rand = ccb::sim::random::range( placed_on.world(),  1, 5 );
         switch( rand ) {
             case 1:
                 flags.destroy_seats = true;
@@ -469,17 +472,17 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         }
     }
 
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( placed_on.world(),  3 ) ) {
         //33% chance for a locked vehicle
         flags.has_no_key = true;
     }
 
-    if( !one_in( 3 ) ) {
+    if( !ccb::sim::random::chance( placed_on.world(),  3 ) ) {
         //most cars should have a destroyed alarm
         flags.destroy_alarm = true;
     }
     // Make engine faults more likely
-    flags.destroy_engine = flags.destroy_engine || one_in( 3 );
+    flags.destroy_engine = flags.destroy_engine || ccb::sim::random::chance( placed_on.world(),  3 );
 
     if( init_veh_status == veh_spawn_status::PRISTINE ) {
         veh_status = veh_spawn_status::UNDAMAGED;
@@ -500,13 +503,14 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         int tries = 0;
         while( ccb::domains::vehicles::kinematics::valid_wheel_config( *this, placed_on ) && tries < 100 ) {
             // wheel config is still valid, destroy the tire.
-            set_hp( parts[random_entry( wheelcache )], 0, false );
+            set_hp( parts[random_entry( placed_on.world(),  wheelcache )], 0, false );
             tries++;
         }
     }
 
     // Additional 50% chance for heavy damage to disabled vehicles
-    if( veh_status == veh_spawn_status::DISABLED && one_in( 2 ) ) {
+    if( veh_status == veh_spawn_status::DISABLED &&
+        ccb::sim::random::chance( placed_on.world(),  2 ) ) {
         ccb::domains::vehicles::collision::damage_all_parts( *this, 0.5 );
     }
 

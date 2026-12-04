@@ -28,6 +28,11 @@ class Creature;
 class JsonObject;
 class JsonValue;
 class item;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 class map;
 
 namespace trapfunc
@@ -369,7 +374,8 @@ struct trap {
          */
         bool has_sound_trigger() const;
         static const std::vector<const trap *> &get_sound_triggered_traps();
-        bool triggered_by_sound( int vol, int dist ) const;
+        bool triggered_by_sound( int vol, int dist,
+                                 const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         /*@{*/
         /**

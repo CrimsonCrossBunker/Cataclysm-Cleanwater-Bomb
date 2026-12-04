@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "coords_fwd.h"
+#include "rng.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
 
@@ -19,6 +20,11 @@ class map;
 class vehicle;
 struct dealt_projectile_attack;
 struct projectile;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 /** Aim result for a single projectile attack */
 struct projectile_attack_aim {
@@ -34,7 +40,7 @@ struct projectile_attack_aim {
  * Evaluates dispersion sources, range, and target to determine attack trajectory.
  **/
 projectile_attack_aim projectile_attack_roll( const dispersion_sources &dispersion, double range,
-        double target_size );
+        double target_size, const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  *  Fires a projectile at the target point from the source point with total_dispersion
@@ -135,7 +141,8 @@ class targeting_graph
             }
         }
 
-        T select( const double range_min, const double range_max, double value ) const {
+        T select( const double range_min, const double range_max, double value,
+                  const ccb::sim::WorldRuntime *world = nullptr ) const {
             // First, find the path we will follow
             // That is, what body parts we will hit with less and less accurate shots
             std::list<const node *> path;
@@ -149,7 +156,7 @@ class targeting_graph
                 for( size_t i = 0; i < connections.size(); ++i ) {
                     next.add( i, connections[i]->weight );
                 }
-                path.push_back( connections[*next.pick()] );
+                path.push_back( connections[*next.pick( ccb::sim::random::bits( world ) )] );
             }
 
             // This will make the lowest possible value of 'value' 0,

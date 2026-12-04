@@ -62,7 +62,7 @@ std::string npc::get_epilogue() const
 {
     return SNIPPET.random_from_category(
                identity_.male ? "epilogue_npc_male" : "epilogue_npc_female"
-           ).value_or( translation() ).translated();
+               , world() ).value_or( translation() ).translated();
 }
 
 std::pair<std::string, nc_color> npc::hp_description() const

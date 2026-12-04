@@ -155,14 +155,15 @@ std::vector<int> platform_random_weights( const sol::table &weights )
 }
 
 sol::optional<std::int64_t> platform_random_weighted_index(
-    const std::vector<int> &weights )
+    const std::vector<int> &weights,
+    const ccb::sim::WorldRuntime *world )
 {
     weighted_int_list<std::size_t> weighted_entries;
     for( std::size_t index = 0; index < weights.size(); ++index ) {
         // Keep the original 1-based row after the native list drops nonpositive weights.
         weighted_entries.add( index + 1, weights[index] );
     }
-    const std::size_t *picked = weighted_entries.pick();
+    const std::size_t *picked = weighted_entries.pick( ccb::sim::random::bits( world ) );
     if( picked == nullptr ) {
         return sol::nullopt;
     }
@@ -190,13 +191,14 @@ unsigned int next_snippet_seed( const std::weak_ptr<runtime> &weak )
     return static_cast<unsigned int>( owner->random_engine() );
 }
 
-void require_native_snippet_callback( const std::weak_ptr<runtime> &weak )
+const ccb::sim::WorldRuntime *require_native_snippet_world( const std::weak_ptr<runtime> &weak )
 {
     const std::shared_ptr<runtime> owner = weak.lock();
     if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
         throw std::runtime_error(
             "Native snippet randomness is only available inside a runtime callback" );
     }
+    return owner->world_runtime;
 }
 
 sol::table snippet_record( sol::state_view state, const snippet_id &id )
@@ -297,24 +299,24 @@ void install_snippets_service( sol::state &lua, sol::table &services,
     snippets.set_function( "native_random", [require_read, weak](
     sol::this_state state, const std::string & category ) {
         require_read();
-        require_native_snippet_callback( weak );
+        const ccb::sim::WorldRuntime *const world = require_native_snippet_world( weak );
         sol::state_view lua_state( state );
-        const std::optional<translation> selected = SNIPPET.random_from_category( category );
+        const std::optional<translation> selected = SNIPPET.random_from_category( category, world );
         if( !selected ) {
             return sol::make_object( lua_state, sol::lua_nil );
         }
-        return sol::make_object( lua_state, SNIPPET.expand( selected->translated() ) );
+        return sol::make_object( lua_state, SNIPPET.expand( selected->translated(), world ) );
     } );
     snippets.set_function( "native_random_id", [require_read, weak](
     const std::string & category ) {
         require_read();
-        require_native_snippet_callback( weak );
-        return std::string( SNIPPET.random_id_from_category( category ).str() );
+        const ccb::sim::WorldRuntime *const world = require_native_snippet_world( weak );
+        return std::string( SNIPPET.random_id_from_category( category, world ).str() );
     } );
     snippets.set_function( "native_expand", [require_read, weak]( const std::string & text ) {
         require_read();
-        require_native_snippet_callback( weak );
-        return SNIPPET.expand( text );
+        const ccb::sim::WorldRuntime *const world = require_native_snippet_world( weak );
+        return SNIPPET.expand( text, world );
     } );
     snippets.set_function( "random_named", [require_read, weak](
     sol::this_state state, const std::string & category ) {
@@ -562,25 +564,26 @@ void install_random_core_functions( sol::table &random,
             throw std::invalid_argument(
                 "services.random.native_int requires an ordered range within native integer bounds" );
         }
-        static_cast<void>( require_random_runtime( weak, true ) );
-        return rng( static_cast<int>( minimum ), static_cast<int>( maximum ) );
+        const std::shared_ptr<runtime> owner = require_random_runtime( weak, true );
+        return ccb::sim::random::range( owner->world_runtime, static_cast<int>( minimum ),
+                                        static_cast<int>( maximum ) );
     } );
     random.set_function( "native_float", [weak]( const double minimum,
     const double maximum ) {
-        static_cast<void>( require_random_runtime( weak, true ) );
+        const std::shared_ptr<runtime> owner = require_random_runtime( weak, true );
         // Reuse the native distribution, reversed-range handling, diagnostics
         // and draw count instead of advancing the Mod's isolated stream.
-        return rng_float( minimum, maximum );
+        return rng_float( owner->world_runtime, minimum, maximum );
     } );
     random.set_function( "native_probability", [weak]( const double numerator,
     const double denominator ) {
-        static_cast<void>( require_random_runtime( weak, true ) );
-        return x_in_y( numerator, denominator );
+        const std::shared_ptr<runtime> owner = require_random_runtime( weak, true );
+        return ccb::sim::random::ratio( owner->world_runtime, numerator, denominator );
     } );
     random.set_function( "weighted_index", [weak]( const sol::table & weights ) {
         const std::vector<int> native_weights = platform_random_weights( weights );
-        static_cast<void>( require_random_runtime( weak ) );
-        return platform_random_weighted_index( native_weights );
+        const std::shared_ptr<runtime> owner = require_random_runtime( weak );
+        return platform_random_weighted_index( native_weights, owner->world_runtime );
     } );
     random.set_function( "chance", [weak]( const std::int64_t numerator,
     const std::int64_t denominator ) {
@@ -741,9 +744,9 @@ void install_progression_service( sol::state &lua, sol::table &services,
         sol::table result = lua_state.create_table();
         result["granted"] = false;
         if( !missing.empty() ) {
-            static_cast<void>( require_random_runtime( weak ) );
+            const std::shared_ptr<runtime> owner = require_random_runtime( weak );
             const std::size_t selected_index = static_cast<std::size_t>(
-                                                   rng( 0, static_cast<int>( missing.size() - 1 ) ) );
+                                                   ccb::sim::random::range( owner->world_runtime, 0, static_cast<int>( missing.size() - 1 ) ) );
             const std::string &selected_id = candidates[missing[selected_index]];
             const std::string name = grant_progression_candidate( *target, kind, selected_id );
             result["granted"] = true;

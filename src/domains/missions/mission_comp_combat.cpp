@@ -88,8 +88,10 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     if( attacker.empty() || group.empty() ) {
         return;
     }
-    const auto att = random_entry( attacker );
-    monster *def = random_entry( group );
+    const ccb::sim::WorldRuntime *world = !attacker.empty() &&
+                                          attacker.front() ? attacker.front()->world() : nullptr;
+    const auto att = random_entry( world, attacker );
+    monster *def = random_entry( world, group );
     ccb::domains::character::melee_attack_abstract( *(att),  *def, false, matec_id( "" ) );
     if( def->get_hp() <= 0 ) {
         ccb::sim::prompts::notify_gameplay_popup(
@@ -105,8 +107,10 @@ void talk_function::attack_random( const std::vector< monster * > &group,
     if( defender.empty() || group.empty() ) {
         return;
     }
-    monster *att = random_entry( group );
-    const auto def = random_entry( defender );
+    const ccb::sim::WorldRuntime *world = !defender.empty() &&
+                                          defender.front() ? defender.front()->world() : nullptr;
+    monster *att = random_entry( world, group );
+    const auto def = random_entry( world, defender );
     att->melee_attack( *def );
     //monster mon;
     if( def->get_part_hp_cur( bodypart_id( "torso" ) ) <= 0 || def->is_dead() ) {
@@ -123,15 +127,18 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     if( attacker.empty() || defender.empty() ) {
         return;
     }
-    const auto att = random_entry( attacker );
-    const auto def = random_entry( defender );
+    const ccb::sim::WorldRuntime *world = !attacker.empty() &&
+                                          attacker.front() ? attacker.front()->world() : nullptr;
+    const auto att = random_entry( world, attacker );
+    const auto def = random_entry( world, defender );
     const skill_id best = att->best_combat_skill( combat_skills::NO_GENERAL ).first;
     int best_score = 1;
     if( best ) {
         best_score = att->get_skill_level( best );
     }
     ///\EFFECT_DODGE_NPC increases avoidance of random attacks
-    if( rng( -1, best_score ) >= rng( 0, def->get_skill_level( skill_dodge ) ) ) {
+    if( ccb::sim::random::range( world,  -1, best_score ) >= ccb::sim::random::range( world,  0,
+            def->get_skill_level( skill_dodge ) ) ) {
         def->set_part_hp_cur( bodypart_id( "torso" ), 0 );
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::attack_random",
@@ -231,7 +238,7 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
             continue;
         }
         int d_modifier = avg_survival - mons->type->get_total_difficulty();
-        int roll = rng( 1, 20 ) + d_modifier;
+        int roll = ccb::sim::random::range( mon.world(),  1, 20 ) + d_modifier;
         if( roll > 10 ) {
             if( try_engage ) {
                 mons->death_drops = false;
@@ -245,7 +252,7 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
 
     if( !monsters_fighting.empty() ) {
         bool outcome = force_on_force( group, "Patrol", monsters_fighting, "attacking monsters",
-                                       rng( -1, 2 ) );
+                                       ccb::sim::random::range( mon.world(),  -1, 2 ) );
         for( monster *mons : monsters_fighting ) {
             mons->death_drops = true;
         }
@@ -320,8 +327,8 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             }
             return true;
         } else {
-            def_init = rng( 1, 6 ) + advantage;
-            att_init = rng( 1, 6 );
+            def_init = ccb::sim::random::range( player_character.world(),  1, 6 ) + advantage;
+            att_init = ccb::sim::random::range( player_character.world(),  1, 6 );
             if( def_init >= att_init ) {
                 attack_random( remaining_mon, remaining_def );
             }
@@ -348,6 +355,9 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
         string_format( _( "Engagement between %d members of %s %s and %d members of %s %s%s!" ),
                        defender.size(), defender[0]->get_faction()->get_name(), def_desc, attacker.size(),
                        attacker[0]->get_faction()->get_name(), att_desc, adv ) );
+    const ccb::sim::WorldRuntime *world = !defender.empty() &&
+                                          defender.front() ? defender.front()->world() :
+                                          ( !attacker.empty() && attacker.front() ? attacker.front()->world() : nullptr );
     int defense = 0;
     int attack = 0;
     int att_init = 0;
@@ -395,8 +405,8 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             }
             return;
         } else {
-            def_init = rng( 1, 6 ) + advantage;
-            att_init = rng( 1, 6 );
+            def_init = ccb::sim::random::range( world,  1, 6 ) + advantage;
+            att_init = ccb::sim::random::range( world,  1, 6 );
             if( def_init >= att_init ) {
                 attack_random( remaining_att, remaining_def );
             }
@@ -442,7 +452,7 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
             bay.ter_set( p, ter_t_door_metal_o );
         } else if( t == ter_t_door_glass_c ) {
             bay.ter_set( p, ter_t_door_glass_o );
-        } else if( t == ter_t_wall && one_in( 25 ) ) {
+        } else if( t == ter_t_wall && ccb::sim::random::chance( creatures.world(),  25 ) ) {
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
@@ -452,19 +462,22 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         }
         //Smash easily breakable stuff
         else if( const std::unordered_set<ter_str_id> weak_window_ters = {ter_t_window, ter_t_window_taped, ter_t_window_domestic, ter_t_window_boarded_noglass, ter_t_window_domestic_taped, ter_t_window_alarm_taped, ter_t_window_boarded, ter_t_curtains, ter_t_window_alarm, ter_t_window_no_curtains, ter_t_window_no_curtains_taped };
-                 weak_window_ters.find( t.id() ) != weak_window_ters.end() && one_in( 4 ) ) {
+                 weak_window_ters.find( t.id() ) != weak_window_ters.end() &&
+                 ccb::sim::random::chance( creatures.world(),  4 ) ) {
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
                 bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
             }
-        } else if( ( t == ter_t_wall_glass || t == ter_t_wall_glass_alarm ) && one_in( 3 ) ) {
+        } else if( ( t == ter_t_wall_glass || t == ter_t_wall_glass_alarm ) &&
+                   ccb::sim::random::chance( creatures.world(),  3 ) ) {
             const std::optional<map_ter_bash_info> &bash = bay.ter( p ).obj().bash;
             if( bash ) {
                 bay.ter_set( p, bash->ter_set );
                 bay.spawn_items( p, item_group::items_from( bash->drop_group, calendar::now( bay.world() ) ) );
             }
-        } else if( bay.has_furn( p ) && bay.furn( p ).obj().bash && one_in( 10 ) ) {
+        } else if( bay.has_furn( p ) && bay.furn( p ).obj().bash &&
+                   ccb::sim::random::chance( creatures.world(),  10 ) ) {
             const std::optional<map_furn_bash_info> &bash = bay.furn( p ).obj().bash;
             if( bash ) {
                 bay.furn_set( p, bash->furn_set );
@@ -481,8 +494,11 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         map_stack items = bay.i_at( p );
         for( map_stack::iterator it = items.begin(); it != items.end(); ) {
             if( !it->made_of( phase_id::LIQUID ) &&
-                ( ( ( it->is_food() || ccb::domains::items::is_food_container( *(it) ) ) && !one_in( 8 ) ) ||
-                  ( ccb::domains::items::price( *(it),  true ) > 1000 && !one_in( 4 ) ) || one_in( 5 ) ) ) {
+                ( ( ( it->is_food() || ccb::domains::items::is_food_container( *( it ) ) ) &&
+                    !ccb::sim::random::chance( creatures.world(),  8 ) ) ||
+                  ( ccb::domains::items::price( *( it ),  true ) > 1000 &&
+                    !ccb::sim::random::chance( creatures.world(),  4 ) ) ||
+                  ccb::sim::random::chance( creatures.world(),  5 ) ) ) {
                 return_items.insert( *it );
                 it = items.erase( it );
             } else {

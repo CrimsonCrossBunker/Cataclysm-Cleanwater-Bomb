@@ -190,7 +190,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    if( bktype.value() == book_type::martial_art && one_in( 3 ) ) {
+    if( bktype.value() == book_type::martial_art && ccb::sim::random::chance( who.world(),  3 ) ) {
         ccb::domains::character::burn_energy_all( who,  -1 );
     }
 
@@ -500,12 +500,12 @@ bool read_activity_actor::player_readma( Character &you )
     difficulty = std::max( 1, 20 + difficulty * 2 - you.get_knowledge_level( skill_used ) * 2 );
     add_msg_debug( debugmode::DF_ACT_READ, "Chance to learn one in: %d", difficulty );
 
-    if( one_in( difficulty ) ) {
+    if( ccb::sim::random::chance( you.world(),  difficulty ) ) {
         // learn martial art
         mart_iter->second.call( &you, *book, you.pos_bub() );
         return true;
     } else if( continuous ) {
-        switch( rng( 1, 5 ) ) {
+        switch( ccb::sim::random::range( you.world(),  1, 5 ) ) {
             case 1:
                 you.add_msg_if_player( m_info,
                                        _( "You train the moves according to the book, but can't get a grasp of the style, so you start from the beginning." ) );

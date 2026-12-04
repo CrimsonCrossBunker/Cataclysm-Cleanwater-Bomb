@@ -88,7 +88,7 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
             debugmsg( "Failed adding a nemesis mission" );
             return;
         }
-        int range = rng( 40, 80 ) * attempts_multipliers[attempt - 1];
+        int range = ccb::sim::random::range( who.world(),  40, 80 ) * attempts_multipliers[attempt - 1];
         overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
                              *who.world()->overmaps() : *g->runtime().overmaps();
         site = omb.find_random( center, "field", range, false );
@@ -161,9 +161,10 @@ static tripoint_omt_ms find_potential_computer_point( const tinymap &compmap )
         used = &last_resort;
     }
     // if there's no possible location, then we have to overwrite an existing console...
-    const tripoint_omt_ms fallback( rng( rng_x_min, rng_x_max ), rng( rng_y_min, rng_y_max ),
+    const tripoint_omt_ms fallback( ccb::sim::random::range( compmap.world(),  rng_x_min, rng_x_max ),
+                                    ccb::sim::random::range( compmap.world(),  rng_y_min, rng_y_max ),
                                     compmap.get_abs_sub().z() );
-    return random_entry( *used, fallback );
+    return random_entry( compmap.world(),  *used, fallback );
 }
 
 void mission_start::place_npc_software( mission *miss, Character &who )
@@ -191,7 +192,7 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     if( dev->myclass == NC_DOCTOR ) {
         miss->item_id = itype_software_medical;
         static const std::set<std::string> pharmacies = { "s_pharm", "s_pharm_1" };
-        type = random_entry( pharmacies );
+        type = random_entry( who.world(),  pharmacies );
         miss->follow_up = mission_MISSION_GET_ZOMBIE_BLOOD_ANAL;
     } else {
         miss->item_id = itype_software_useless;
@@ -269,8 +270,10 @@ void mission_start::place_deposit_box( mission *miss, Character & )
             }
         }
     }
-    const tripoint_omt_ms fallback = rng_map_point<tripoint_omt_ms>( 6, site.z() );
-    const tripoint_omt_ms comppoint = random_entry( valid, fallback );
+    const tripoint_omt_ms fallback = rng_map_point<tripoint_omt_ms>( ( p != nullptr ? p->world() :
+                                     nullptr ), 6, site.z() );
+    const tripoint_omt_ms comppoint = random_entry( ( p != nullptr ? p->world() : nullptr ),  valid,
+                                      fallback );
     compmap.spawn_item( comppoint, itype_safe_box );
     compmap.save();
 }
@@ -280,7 +283,8 @@ void mission_start::find_safety( mission *miss, Character &who )
     const tripoint_abs_omt place = who.pos_abs_omt();
     for( int radius = 0; radius <= 20; radius++ ) {
         for( int dist = 0 - radius; dist <= radius; dist++ ) {
-            int offset = rng( 0, 3 ); // Randomizes the direction we check first
+            int offset = ccb::sim::random::range( who.world(),  0,
+                                                  3 ); // Randomizes the direction we check first
             for( int i = 0; i <= 3; i++ ) { // Which direction?
                 tripoint_abs_omt check = place;
                 switch( ( offset + i ) % 4 ) {
@@ -311,7 +315,7 @@ void mission_start::find_safety( mission *miss, Character &who )
         }
     }
     // Couldn't find safety; so just set the target to far away
-    switch( rng( 0, 3 ) ) {
+    switch( ccb::sim::random::range( who.world(),  0, 3 ) ) {
         case 0:
             miss->target = place + point( -20, -20 );
             break;

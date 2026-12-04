@@ -2,6 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
@@ -54,7 +55,7 @@ healing_options npc::patient_assessment( const Character &c )
 static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache &ai_cache,
         const map &here )
 {
-    if( who.is_player_ally() || one_in( 3 ) ) {
+    if( who.is_player_ally() || ccb::sim::random::chance( who.world(),  3 ) ) {
         const healing_options try_to_fix_me = who.patient_assessment( who );
         if( try_to_fix_me.any_true() ) {
             if( !who.use_bionic_by_id( bio_nanobots ) ) {
@@ -96,7 +97,7 @@ static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache
         }
     }
 
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( who.world(),  3 ) ) {
         if( who.get_perceived_pain() >= 15 ) {
             if( !who.activate_bionic_by_id( bio_painkiller ) && who.has_painkiller() &&
                 !who.took_painkiller() ) {
@@ -107,11 +108,12 @@ static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache
         }
     }
 
-    if( ( who.is_player_ally() || one_in( 3 ) ) && who.can_reload_current() ) {
+    if( ( who.is_player_ally() || ccb::sim::random::chance( who.world(),  3 ) ) &&
+        who.can_reload_current() ) {
         return npc_reload;
     }
 
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( who.world(),  3 ) ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s decided to look into reloading items.",
                        who.identity().name );
         const item_location reloadable = who.find_reloadable();
@@ -214,7 +216,7 @@ static npc_action address_npc_safe_needs( npc &who, map &here, const float dange
             return act;
         }
     }
-    if( ccb::domains::character::needs_food( who ) && one_in( 3 ) &&
+    if( ccb::domains::character::needs_food( who ) && ccb::sim::random::chance( who.world(),  3 ) &&
         ( who.get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ||
           who.get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ) ) {
         if( who.consume_food_from_camp() || who.consume_food() ) {
@@ -225,7 +227,8 @@ static npc_action address_npc_safe_needs( npc &who, map &here, const float dange
             return act;
         }
     }
-    if( one_in( 3 ) && who.wants_to_recharge_cbm() && who.recharge_cbm() ) {
+    if( ccb::sim::random::chance( who.world(),  3 ) && who.wants_to_recharge_cbm() &&
+        who.recharge_cbm() ) {
         return npc_noop;
     }
     if( who.can_do_pulp() ) {
@@ -238,7 +241,7 @@ static npc_action address_npc_safe_needs( npc &who, map &here, const float dange
         who.move_to_next();
         return npc_noop;
     }
-    if( one_in( 3 ) && who.adjust_worn() ) {
+    if( ccb::sim::random::chance( who.world(),  3 ) && who.adjust_worn() ) {
         return npc_noop;
     }
 
@@ -288,7 +291,7 @@ npc_action npc::address_needs( float danger )
         act != npc_undecided ) {
         return act;
     }
-    if( is_hallucination() && one_in( 25 ) ) {
+    if( is_hallucination() && ccb::sim::random::chance( here.world(),  25 ) ) {
         die( &here, nullptr );
     }
     if( danger > NPC_DANGER_VERY_LOW ) {
@@ -313,7 +316,7 @@ npc_action npc::address_player()
         if( rl_dist( pos_abs(), player_character.pos_abs() ) <= 6 ) {
             return npc_talk_to_player;    // Close enough to talk to you
         } else {
-            if( one_in( 10 ) ) {
+            if( ccb::sim::random::chance( player_character.world(),  10 ) ) {
                 say( chat_snippets().snip_lets_talk.translated() );
             }
             return npc_follow_player;
@@ -321,7 +324,7 @@ npc_action npc::address_player()
     }
 
     if( attitude == NPCATT_MUG && sees( here, player_character ) ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
             say( chat_snippets().snip_mug_dontmove.translated() );
         }
         return npc_mug_player;

@@ -55,6 +55,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "player_control.h"
+#include "rng.h"
 
 namespace ccb::domains::movement
 {
@@ -442,7 +443,8 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
         }
     }
     if( here.ter( stairs ) == ter_t_manhole_cover ) {
-        here.spawn_item( stairs + point( rng( -1, 1 ), rng( -1, 1 ) ), itype_manhole_cover );
+        here.spawn_item( stairs + point( ccb::sim::random::range( who.world(),  -1, 1 ),
+                                         ccb::sim::random::range( who.world(),  -1, 1 ) ), itype_manhole_cover );
         here.ter_set( stairs, ter_t_manhole );
     }
     if( !lifetime ) {

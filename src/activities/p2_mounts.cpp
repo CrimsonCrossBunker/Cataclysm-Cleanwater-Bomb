@@ -40,9 +40,9 @@ static const json_character_flag json_flag_NUMB( "NUMB" );
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const morale_type morale_play_with_pet( "morale_play_with_pet" );
 
-void play_with_pet_activity_actor::start( player_activity &act, Character & )
+void play_with_pet_activity_actor::start( player_activity &act, Character &who )
 {
-    act.moves_total = rng( 50, 125 ) * 100;
+    act.moves_total = ccb::sim::random::range( who.world(), 50, 125 ) * 100;
     act.moves_left = act.moves_total;
 }
 
@@ -53,7 +53,8 @@ void play_with_pet_activity_actor::finish( player_activity &act, Character &who 
     }
 
     if( !who.has_flag( json_flag_PSYCHOPATH ) && !who.has_flag( json_flag_NUMB ) ) {
-        who.add_morale( morale_play_with_pet, rng( 3, 10 ), 10, 5_hours, 25_minutes );
+        who.add_morale( morale_play_with_pet, ccb::sim::random::range( who.world(),  3, 10 ), 10, 5_hours,
+                        25_minutes );
         who.add_msg_if_player( m_good, _( "Playing with your %s has lifted your spirits a bit." ),
                                pet_name );
     } else {

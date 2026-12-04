@@ -2,6 +2,7 @@
 #include "string_input_params.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -76,7 +77,8 @@ talk_effect_fun_t::func f_set_string_var( const JsonObject &jo, std::string_view
         return ::dialogue_action::set_translated_string( std::move( var ), std::move( i18n_vals ), parse );
     }
     return [i18n, input_params, str_vals, i18n_vals, var, parse]( dialogue & d ) {
-        int index = rng( 0, ( i18n ? i18n_vals.size() : str_vals.size() ) - 1 );
+        int index = ccb::sim::random::range( d.world(),  0,
+                                             ( i18n ? i18n_vals.size() : str_vals.size() ) - 1 );
         std::string str =
             i18n ? i18n_vals[index].evaluate( d ).translated() : str_vals[index].evaluate( d );
 
@@ -149,7 +151,7 @@ talk_effect_fun_t::func f_sample_range( const JsonObject &jo, std::string_view m
         samples.reserve( sample_count );
         if( replace ) {
             for( int i = 0; i < sample_count; ++i ) {
-                samples.push_back( rng( range_min, range_max ) );
+                samples.push_back( ccb::sim::random::range( d.world(),  range_min, range_max ) );
             }
         } else {
             std::vector < int > values;
@@ -158,7 +160,7 @@ talk_effect_fun_t::func f_sample_range( const JsonObject &jo, std::string_view m
                 values.push_back( value );
             }
             for( int i = 0; i < sample_count; ++i ) {
-                const int swap_index = rng( i, population - 1 );
+                const int swap_index = ccb::sim::random::range( d.world(),  i, population - 1 );
                 std::swap( values[i], values[swap_index] );
                 samples.push_back( values[i] );
             }
@@ -531,7 +533,7 @@ talk_effect_fun_t::func f_roll_remainder( const JsonObject &jo,
             }
         }
         if( !not_had.empty() ) {
-            int index = rng( 0, not_had.size() - 1 );
+            int index = ccb::sim::random::range( d.world(),  0, not_had.size() - 1 );
             std::string cur_choice = not_had[index];
             std::string name;
             if( type.evaluate( d ) == "bionic" ) {

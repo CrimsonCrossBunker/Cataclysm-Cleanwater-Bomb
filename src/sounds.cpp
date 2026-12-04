@@ -386,7 +386,7 @@ static void vector_quick_remove( std::vector<C> &source, int index )
 
 static std::vector<centroid> cluster_sounds(
     std::vector<std::pair<tripoint_bub_ms, monster_sound_event>>
-    input_sounds, bool preview = false )
+    input_sounds, bool preview = false, const ccb::sim::WorldRuntime *world = nullptr )
 {
     // If there are too many monsters and too many noise sources (which can be monsters, go figure),
     // applying sound events to monsters can dominate processing time for the whole game,
@@ -404,7 +404,7 @@ static std::vector<centroid> cluster_sounds(
     { MAPSIZE_X, MAPSIZE_Y, OVERMAP_HEIGHT } );
     // Randomly choose cluster seeds.
     for( size_t i = input_sounds.size(); i > stopping_point; i-- ) {
-        size_t index = preview ? rng_visual( 0, i - 1 ) : rng( 0, i - 1 );
+        size_t index = preview ? rng_visual( 0, i - 1 ) : ccb::sim::random::range( world,  0, i - 1 );
         // The volume and cluster weight are the same for the first element.
         sound_clusters.push_back(
             // Assure the compiler that these int->float conversions are safe.
@@ -561,7 +561,7 @@ void sounds::process_sounds()
         }
         // Clustering is local to one coordinate frame. A distant event cannot
         // pull a cluster centroid away from its own region.
-        for( const centroid &cluster : cluster_sounds( std::move( local ) ) ) {
+        for( const centroid &cluster : cluster_sounds( std::move( local ), false, terrain.world() ) ) {
             const tripoint_bub_ms pos( cluster.x, cluster.y, cluster.z );
             deliver_sound( cluster, terrain.get_abs( pos ), primary, views,
                            regions ? &*regions : nullptr );
@@ -571,7 +571,8 @@ void sounds::process_sounds()
 }
 
 // skip some sounds to avoid message spam
-static bool describe_sound( sounds::sound_t category, bool from_player_position )
+static bool describe_sound( sounds::sound_t category, bool from_player_position,
+                            const ccb::sim::WorldRuntime *world )
 {
     if( from_player_position ) {
         switch( category ) {
@@ -604,7 +605,7 @@ static bool describe_sound( sounds::sound_t category, bool from_player_position 
             case sounds::sound_t::movement:
             case sounds::sound_t::activity:
             case sounds::sound_t::destructive_activity:
-                return one_in( 100 );
+                return ccb::sim::random::chance( world,  100 );
             case sounds::sound_t::speech:
             case sounds::sound_t::electronic_speech:
             case sounds::sound_t::alarm:
@@ -627,7 +628,8 @@ bool apply_sound_deafening( Character *you, int felt_volume, bool &is_deaf )
 {
     // Deafening is based on the felt volume, as a player may be too deaf to
     // hear the deafening sound but still suffer additional hearing loss.
-    const bool is_sound_deafening = rng( felt_volume / 2, felt_volume ) >= 150;
+    const bool is_sound_deafening = ccb::sim::random::range( ( you != nullptr ? you->world() :
+                                    nullptr ),  felt_volume / 2, felt_volume ) >= 150;
 
     // Deaf players hear no sound, but still are at risk of additional hearing loss.
     if( is_deaf ) {
@@ -637,7 +639,7 @@ bool apply_sound_deafening( Character *you, int felt_volume, bool &is_deaf )
             if( !you->has_flag( json_flag_PAIN_IMMUNE ) ) {
                 you->add_msg_if_player( m_bad, _( "Your eardrums suddenly ache!" ) );
                 if( you->get_pain() < 10 ) {
-                    you->mod_pain( rng( 0, 2 ) );
+                    you->mod_pain( ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 2 ) );
                 }
             }
         }
@@ -678,7 +680,7 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
     // skip some sounds to avoid message spam
     const bool from_player = pos == you->pos_bub() || ( sound.category == sounds::sound_t::movement &&
                              distance_to_sound <= 1 );
-    if( describe_sound( sound.category, from_player ) ) {
+    if( describe_sound( sound.category, from_player, here.world() ) ) {
         game_message_type severity = m_info;
         if( sound.category == sounds::sound_t::combat || sound.category == sounds::sound_t::alarm ) {
             severity = m_warning;
@@ -748,22 +750,22 @@ void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms 
 
     int err_offset;
     if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
-        err_offset = rng( 0, 3 );
+        err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 3 );
     } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
-        err_offset = rng( 0, 2 );
+        err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 2 );
     } else {
-        err_offset = rng( 0, 1 );
+        err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 1 );
     }
 
     // Echolocation has to be fairly precise or it's worse than useless.
     // However, it is never perfect.
     if( sound.category == sounds::sound_t::sensory ) {
         if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
-            err_offset = rng( 0, 3 );
+            err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 3 );
         } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
-            err_offset = rng( 0, 2 );
-        } else if( one_in( 3 ) ) {
-            err_offset = rng( 0, 1 );
+            err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 2 );
+        } else if( ccb::sim::random::chance( ( you != nullptr ? you->world() : nullptr ),  3 ) ) {
+            err_offset = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, 1 );
         } else {
             err_offset = 0;
         }
@@ -784,7 +786,8 @@ void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms 
 
     // Then place the sound marker in a random one.
     if( !unseen_points.empty() ) {
-        sound_markers.emplace( random_entry( unseen_points ), sound );
+        sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),  unseen_points ),
+                               sound );
     }
 }
 
@@ -855,9 +858,12 @@ void sounds::process_sound_markers( Character *you )
         // See if we need to wake someone up
         if( you->in_sleep_state() ) {
             if( ( ( !( you->has_trait( trait_HEAVYSLEEPER ) ||
-                       you->has_trait( trait_HEAVYSLEEPER2 ) ) && dice( 2, 15 ) < heard_volume ) ||
-                  ( you->has_trait( trait_HEAVYSLEEPER ) && dice( 3, 15 ) < heard_volume ) ||
-                  ( you->has_trait( trait_HEAVYSLEEPER2 ) && dice( 6, 15 ) < heard_volume ) ) &&
+                       you->has_trait( trait_HEAVYSLEEPER2 ) ) &&
+                    dice( ( you != nullptr ? you->world() : nullptr ),  2, 15 ) < heard_volume ) ||
+                  ( you->has_trait( trait_HEAVYSLEEPER ) &&
+                    dice( ( you != nullptr ? you->world() : nullptr ),  3, 15 ) < heard_volume ) ||
+                  ( you->has_trait( trait_HEAVYSLEEPER2 ) &&
+                    dice( ( you != nullptr ? you->world() : nullptr ),  6, 15 ) < heard_volume ) ) &&
                 !you->has_effect( effect_narcosis ) &&
                 !you->has_bionic( bio_sleep_shutdown ) ) {
                 //Not kidding about sleep-through-firefight

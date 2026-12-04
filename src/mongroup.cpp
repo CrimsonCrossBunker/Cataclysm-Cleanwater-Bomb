@@ -217,16 +217,17 @@ static bool is_spawn_valid(
 // is_recursive is only true when called recursively from this function
 std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     const mongroup_id &group_name, int *quantity, bool *mon_found, bool is_recursive,
-    bool *returned_default, bool use_pack_size )
+    bool *returned_default, bool use_pack_size, const ccb::sim::WorldRuntime *world )
 {
+    const ccb::sim::WorldRuntime *effective_world = world != nullptr ? world : mongroup_world();
     const MonsterGroup &group = GetMonsterGroup( group_name );
-    int spawn_chance = rng( 1, group.event_adjusted_freq_total() );
+    int spawn_chance = ccb::sim::random::range( effective_world, 1, group.event_adjusted_freq_total() );
     //Our spawn details specify, by default, a single instance of the default monster
     std::vector<MonsterGroupResult> spawn_details;
 
     bool monster_found = false;
     // Loop invariant values
-    const ccb::sim::WorldRuntime *world = mongroup_world();
+    world = effective_world;
     const time_point now = calendar::now( world );
     const time_point sunset = ::sunset( now );
     const time_point sunrise = ::sunrise( now );
@@ -249,13 +250,14 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
         }
 
         const int pack_size =
-            entry.pack_maximum > 1 ? rng( entry.pack_minimum, entry.pack_maximum ) : 1;
+            entry.pack_maximum > 1 ? ccb::sim::random::range( effective_world,  entry.pack_minimum,
+                    entry.pack_maximum ) : 1;
 
         if( entry.is_group() ) {
             // Check for monsters within subgroup
             for( int i = 0; i < pack_size; i++ ) {
                 std::vector<MonsterGroupResult> tmp_grp =
-                    GetResultFromGroup( entry.group, quantity, &monster_found, true );
+                    GetResultFromGroup( entry.group, quantity, &monster_found, true, nullptr, false, effective_world );
                 spawn_details.insert( spawn_details.end(), tmp_grp.begin(), tmp_grp.end() );
             }
         } else {
@@ -828,12 +830,15 @@ void MonsterGroupManager::check_group_definitions()
     }
 }
 
-const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_id &group )
+const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_id &group,
+        const ccb::sim::WorldRuntime *world )
 {
-    int spawn_chance = rng( 1, group->event_adjusted_freq_total() );
-    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
-        ? ::g->runtime().options() :
-        nullptr, "EVENT_SPAWNS" );
+    const ccb::sim::WorldRuntime *effective_world = world != nullptr ? world : mongroup_world();
+    int spawn_chance = ccb::sim::random::range( effective_world, 1,
+                       group->event_adjusted_freq_total() );
+    std::string opt = options_manager::get_option<std::string>( effective_world != nullptr
+                      ? effective_world->options() :
+                      nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
     for( const MonsterGroupEntry &monster_type : group->monsters ) {
         if( monster_type.event != holiday::none && ( !can_spawn_events ||
@@ -842,7 +847,7 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
         }
         if( monster_type.frequency >= spawn_chance ) {
             if( monster_type.is_group() ) {
-                return GetRandomMonsterFromGroup( monster_type.group );
+                return GetRandomMonsterFromGroup( monster_type.group, effective_world );
             }
             return monster_type.mtype;
         } else {

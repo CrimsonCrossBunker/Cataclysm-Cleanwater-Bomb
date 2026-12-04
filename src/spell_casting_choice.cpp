@@ -95,7 +95,7 @@ std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who 
         !preview.id().is_valid() ) {
         return std::nullopt;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     // Restoring experience does not emit level-up events from a display copy.
     spell selected = preview;

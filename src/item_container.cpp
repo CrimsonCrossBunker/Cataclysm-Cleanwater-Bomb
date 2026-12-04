@@ -62,14 +62,18 @@ class map;
 
 static const item_category_id item_category_container( "container" );
 
-item ccb::domains::items::in_its_container( const item &item_self,  int qty )
+item ccb::domains::items::in_its_container( const item &item_self, int qty,
+        const ccb::sim::WorldRuntime *const world )
 {
-    return ccb::domains::items::in_container( item_self,  item_self.type->default_container.value_or( itype_id::NULL_ID() ), qty,
-                         item_self.type->default_container_sealed, item_self.type->default_container_variant.value_or( "" ) );
+    return ccb::domains::items::in_container( item_self,
+            item_self.type->default_container.value_or( itype_id::NULL_ID() ), qty,
+            item_self.type->default_container_sealed, item_self.type->default_container_variant.value_or( "" ),
+            world );
 }
 
-item ccb::domains::items::in_container( const item &item_self,  const itype_id &cont, int qty, bool sealed,
-                         const std::string &variant )
+item ccb::domains::items::in_container( const item &item_self,  const itype_id &cont, int qty,
+                                        bool sealed,
+                                        const std::string &variant, const ccb::sim::WorldRuntime *const world )
 {
     if( cont.is_null() ) {
         return item_self;
@@ -78,9 +82,9 @@ item ccb::domains::items::in_container( const item &item_self,  const itype_id &
     if( qty <= 0 ) {
         qty = item_self.count();
     }
-    item container( cont, ccb::domains::items::birthday( item_self ) );
+    item container( cont, ccb::domains::items::birthday( item_self ), -1, world );
     if( !variant.empty() ) {
-        ccb::domains::items::set_itype_variant( container,  variant );
+        ccb::domains::items::set_itype_variant( container,  variant, world );
     }
     if( container.is_container() || ccb::domains::items::is_estorage( container ) ) {
         ccb::domains::items::fill_with( container,  item_self, qty );

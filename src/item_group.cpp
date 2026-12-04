@@ -78,16 +78,18 @@ static Item_spawn_data *get_local_spawn_group( const item_group_id &id )
 }
 
 std::size_t Item_spawn_data::create( ItemList &list,
-                                     const time_point &birthday, spawn_flags flags ) const
+                                     const time_point &birthday, spawn_flags flags,
+                                     const ccb::sim::WorldRuntime *world ) const
 {
     RecursionList rec;
-    return create( list, birthday, rec, flags );
+    return create( list, birthday, rec, flags, world );
 }
 
-item Item_spawn_data::create_single( const time_point &birthday ) const
+item Item_spawn_data::create_single( const time_point &birthday,
+                                     const ccb::sim::WorldRuntime *world ) const
 {
     RecursionList rec;
-    return create_single( birthday, rec );
+    return create_single( birthday, rec, world );
 }
 
 void Item_spawn_data::check_consistency( bool actually_spawn ) const
@@ -111,9 +113,10 @@ void Item_spawn_data::relic_generator::load( const JsonObject &jo )
     mandatory( jo, was_loaded, "procgen_id", id );
 }
 
-relic Item_spawn_data::relic_generator::generate_relic( const itype_id &it_id ) const
+relic Item_spawn_data::relic_generator::generate_relic( const itype_id &it_id,
+        const ccb::sim::WorldRuntime *world ) const
 {
-    return id->generate( rules, it_id );
+    return id->generate( rules, it_id, world );
 }
 
 namespace io
@@ -157,7 +160,7 @@ static void put_into_container(
     const std::optional<itype_id> &container_type, const std::optional<std::string> &container_variant,
     const bool sealed,
     time_point birthday, Item_spawn_data::overflow_behaviour on_overflow,
-    const std::string &context )
+    const std::string &context, const ccb::sim::WorldRuntime *world )
 {
     if( !container_type ) {
         return;
@@ -166,11 +169,11 @@ static void put_into_container(
     // Randomly permute the list of items so that when some don't fit it's
     // not always the ones at the end which are rejected.
     cata_assert( items.size() >= num_items );
-    std::shuffle( items.end() - num_items, items.end(), rng_get_engine() );
+    std::shuffle( items.end() - num_items, items.end(), ccb::sim::random::engine( world ) );
 
-    item ctr( *container_type, birthday );
+    item ctr( *container_type, birthday, -1, world );
     if( container_variant ) {
-        ccb::domains::items::set_itype_variant( ctr,  *container_variant );
+        ccb::domains::items::set_itype_variant( ctr,  *container_variant, world );
     }
     Item_spawn_data::ItemList excess;
     // ctr is a fresh, isolated container; nothing else touches its contents
@@ -227,18 +230,19 @@ Single_item_creator::Single_item_creator( const std::string &_id, Type _type, in
     , type( _type )
 {
 }
-item Single_item_creator::create_single( const time_point &birthday, RecursionList &rec ) const
+item Single_item_creator::create_single( const time_point &birthday, RecursionList &rec,
+        const ccb::sim::WorldRuntime *world ) const
 {
-    item tmp = create_single_without_container( birthday, rec );
+    item tmp = create_single_without_container( birthday, rec, world );
     if( container_item ) {
-        tmp = ccb::domains::items::in_container( tmp,  *container_item, tmp.count(), sealed,
-                                container_item_variant.value_or( "" ) );
+        tmp = ccb::domains::items::in_container( tmp, *container_item, tmp.count(), sealed,
+                container_item_variant.value_or( "" ), world );
     }
     return tmp;
 }
 
 item Single_item_creator::create_single_without_container( const time_point &birthday,
-        RecursionList &rec ) const
+        RecursionList &rec, const ccb::sim::WorldRuntime *world ) const
 {
     // Check direct return conditions first.
     if( type == S_NONE ) {
@@ -266,19 +270,19 @@ item Single_item_creator::create_single_without_container( const time_point &bir
                 [&]{
                     rec.erase( rec.end() - 1 );
                 }} ;
-            return isd->create_single( birthday, rec );
+            return isd->create_single( birthday, rec, world );
         } else
         {
             cata_assert( type == S_ITEM );
             if( id == "corpse" ) {
-                return item::make_corpse( mtype_id::NULL_ID(), birthday );
+                return item::make_corpse( mtype_id::NULL_ID(), birthday, "", -1, world );
             } else {
-                return item( itype_id( id ), birthday );
+                return item( itype_id( id ), birthday, -1, world );
             }
         }
     } )();
 
-    if( one_in( 3 ) && tmp.has_flag( flag_VARSIZE ) ) {
+    if( ccb::sim::random::chance( world,  3 ) && tmp.has_flag( flag_VARSIZE ) ) {
         tmp.set_flag( flag_FIT );
     }
 
@@ -293,30 +297,31 @@ item Single_item_creator::create_single_without_container( const time_point &bir
                           component_id.c_str(), context() );
                 continue;
             }
-            item component = item( component_id, birthday );
+            item component = item( component_id, birthday, -1, world );
             tmp.components.add( component );
         }
     }
     if( modifier ) {
-        modifier->modify( tmp, "modifier for " + context() );
+        modifier->modify( tmp, "modifier for " + context(), world );
     } else {
         int qty = tmp.count();
         if( modifier ) {
-            qty = rng( modifier->charges.first, modifier->charges.second );
+            qty = ccb::sim::random::range( world,  modifier->charges.first, modifier->charges.second );
         } else if( tmp.made_of_from_type( phase_id::LIQUID ) ) {
             qty = item::INFINITE_CHARGES;
         }
         // TODO: change the spawn lists to contain proper references to containers
-        tmp = ccb::domains::items::in_its_container( tmp,  qty );
+        tmp = ccb::domains::items::in_its_container( tmp, qty, world );
     }
     if( artifact ) {
-        ccb::domains::items::overwrite_relic( tmp,  artifact->generate_relic( tmp.typeId() ) );
+        ccb::domains::items::overwrite_relic( tmp,  artifact->generate_relic( tmp.typeId(), world ) );
     }
     return tmp;
 }
 
 std::size_t Single_item_creator::create( ItemList &list,
-        const time_point &birthday, RecursionList &rec, spawn_flags flags ) const
+        const time_point &birthday, RecursionList &rec, spawn_flags flags,
+        const ccb::sim::WorldRuntime *world ) const
 {
     std::size_t prev_list_size = list.size();
     int cnt = 1;
@@ -325,17 +330,18 @@ std::size_t Single_item_creator::create( ItemList &list,
         if( flags & spawn_flags::maximized ) {
             cnt = modifier_count.second;
         } else {
-            cnt = ( modifier_count.first == modifier_count.second ) ? modifier_count.first : rng(
-                      modifier_count.first, modifier_count.second );
+            cnt = ( modifier_count.first == modifier_count.second ) ? modifier_count.first :
+                  ccb::sim::random::range( world,
+                                           modifier_count.first, modifier_count.second );
         }
     }
     float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
         nullptr ),  "ITEM_SPAWNRATE" );
     for( ; cnt > 0; cnt-- ) {
         if( type == S_ITEM ) {
-            item itm = create_single_without_container( birthday, rec );
+            item itm = create_single_without_container( birthday, rec, world );
             if( flags & spawn_flags::use_spawn_rate && !itm.has_flag( json_flag_MISSION_ITEM ) &&
-                rng_float( 0, 1 ) > spawn_rate ) {
+                rng_float( world,  0, 1 ) > spawn_rate ) {
                 continue;
             }
             if( !itm.is_null() ) {
@@ -353,24 +359,24 @@ std::size_t Single_item_creator::create( ItemList &list,
                 debugmsg( "unknown item spawn list %s", id.c_str() );
                 return list.size() - prev_list_size;
             }
-            std::size_t tmp_list_size = isd->create( list, birthday, rec, flags );
+            std::size_t tmp_list_size = isd->create( list, birthday, rec, flags, world );
             cata_assert( list.size() >= tmp_list_size );
             rec.pop_back();
             if( modifier ) {
                 for( auto it = list.end() - tmp_list_size; it != list.end(); ++it ) {
-                    modifier->modify( *it, "modifier for " + context() );
+                    modifier->modify( *it, "modifier for " + context(), world );
                 }
             }
         }
     }
     if( artifact ) {
         for( auto it = list.begin() + prev_list_size; it != list.end(); ++it ) {
-            ccb::domains::items::overwrite_relic( *(it),  artifact->generate_relic( it->typeId() ) );
+            ccb::domains::items::overwrite_relic( *( it ),  artifact->generate_relic( it->typeId(), world ) );
         }
     }
     const std::size_t items_created = list.size() - prev_list_size;
     put_into_container( list, items_created, container_item, container_item_variant, sealed, birthday,
-                        on_overflow, context() );
+                        on_overflow, context(), world );
     return list.size() - prev_list_size;
 }
 
@@ -552,7 +558,8 @@ namespace
 {
 
 int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
-                              const std::optional<item> &cont )
+                              const std::optional<item> &cont,
+                              const ccb::sim::WorldRuntime *world )
 {
     int max_capacity = -1;
     if( mod.charges.first != -1 && mod.charges.second == -1 && ( new_item.is_magazine() ||
@@ -604,7 +611,8 @@ int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
         if( charges_min > charges_max ) {
             charges_min = charges_max;
         }
-        ch = charges_min == charges_max ? charges_min : rng( charges_min, charges_max );
+        ch = charges_min == charges_max ? charges_min : ccb::sim::random::range( world,  charges_min,
+                charges_max );
     } else if( cont.has_value() && !cont->is_null() && new_item.made_of( phase_id::LIQUID ) ) {
         new_item.charges = std::max( 1, max_capacity );
     }
@@ -612,7 +620,8 @@ int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
 }
 
 void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
-                             const std::string &context )
+                             const std::string &context,
+                             const ccb::sim::WorldRuntime *world )
 {
     if( ch != -1 ) {
         if( new_item.count_by_charges() || new_item.made_of( phase_id::LIQUID ) ) {
@@ -641,7 +650,7 @@ void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
     if( ch > 0 && ( new_item.is_gun() || new_item.is_magazine() ) ) {
         itype_id ammo_id;
         if( mod.ammo ) {
-            ammo_id = mod.ammo->create_single( ccb::domains::items::birthday( new_item ) ).typeId();
+            ammo_id = mod.ammo->create_single( ccb::domains::items::birthday( new_item ), world ).typeId();
         } else if( new_item.ammo_default() ) {
             ammo_id = new_item.ammo_default();
         } else if( ccb::domains::items::magazine_default( new_item ) &&
@@ -665,14 +674,15 @@ void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
 }
 
 void apply_modifier_magazine_and_ammo( const Item_modifier &mod, item &new_item, int ch,
-                                       bool is_multi_well )
+                                       bool is_multi_well,
+                                       const ccb::sim::WorldRuntime *world )
 {
     if( !new_item.is_magazine() &&
         !ccb::domains::items::has_pocket_type( new_item, pocket_type::MAGAZINE_WELL ) ) {
         return;
     }
-    bool spawn_ammo = rng( 0, 99 ) < mod.with_ammo && ch == -1;
-    bool spawn_mag = rng( 0, 99 ) < mod.with_magazine &&
+    bool spawn_ammo = ccb::sim::random::range( world,  0, 99 ) < mod.with_ammo && ch == -1;
+    bool spawn_mag = ccb::sim::random::range( world,  0, 99 ) < mod.with_magazine &&
                      !ccb::domains::items::magazine_integral( new_item );
     if( !is_multi_well ) {
         spawn_ammo = spawn_ammo && new_item.ammo_remaining() == 0;
@@ -691,7 +701,7 @@ void apply_modifier_magazine_and_ammo( const Item_modifier &mod, item &new_item,
         new_item.put_in( mag, pocket_type::MAGAZINE_WELL );
     } else if( spawn_ammo && !new_item.ammo_default().is_null() ) {
         if( mod.ammo ) {
-            const item am = mod.ammo->create_single( ccb::domains::items::birthday( new_item ) );
+            const item am = mod.ammo->create_single( ccb::domains::items::birthday( new_item ), world );
             new_item.ammo_set( am.typeId() );
         } else {
             new_item.ammo_set( new_item.ammo_default() );
@@ -699,10 +709,12 @@ void apply_modifier_magazine_and_ammo( const Item_modifier &mod, item &new_item,
     }
 }
 
-void apply_modifier_contents( const Item_modifier &mod, item &new_item, const std::string &context )
+void apply_modifier_contents( const Item_modifier &mod, item &new_item, const std::string &context,
+                              const ccb::sim::WorldRuntime *world )
 {
     Item_spawn_data::ItemList contentitems;
-    mod.contents->create( contentitems, ccb::domains::items::birthday( new_item ) );
+    mod.contents->create( contentitems, ccb::domains::items::birthday( new_item ), spawn_flags::none,
+                          world );
     for( item &it : contentitems ) {
         // custom code for directly attaching pockets to MOLLE vests
         const use_function *action = new_item.get_use( "attach_molle" );
@@ -710,8 +722,8 @@ void apply_modifier_contents( const Item_modifier &mod, item &new_item, const st
             if( const std::optional<int> capacity = action->get_actor_ptr()->molle_pocket_capacity() ) {
                 const int vacancies = *capacity - new_item.get_contents().get_additional_space_used();
                 if( ccb::domains::items::get_pocket_size( it ) <= vacancies ) {
-                    it.set_damage( rng( mod.damage.first, mod.damage.second ) );
-                    ccb::domains::items::rand_degradation( it );
+                    it.set_damage( ccb::sim::random::range( world,  mod.damage.first, mod.damage.second ) );
+                    ccb::domains::items::rand_degradation( it, world );
                     new_item.get_contents().add_pocket( it );
                 }
             }
@@ -738,37 +750,38 @@ void apply_modifier_contents( const Item_modifier &mod, item &new_item, const st
 
 } // namespace
 
-void Item_modifier::modify( item &new_item, const std::string &context ) const
+void Item_modifier::modify( item &new_item, const std::string &context,
+                            const ccb::sim::WorldRuntime *world ) const
 {
     if( new_item.is_null() ) {
         return;
     }
 
-    new_item.set_damage( rng( damage.first, damage.second ) );
-    ccb::domains::items::rand_degradation( new_item );
+    new_item.set_damage( ccb::sim::random::range( world,  damage.first, damage.second ) );
+    ccb::domains::items::rand_degradation( new_item, world );
     // Apply damage to any already-attached MOLLE pockets
     for( item *pocket : new_item.get_contents().get_added_pockets_mutable() ) {
-        pocket->set_damage( rng( damage.first, damage.second ) );
-        ccb::domains::items::rand_degradation( *( pocket ) );
+        pocket->set_damage( ccb::sim::random::range( world, damage.first, damage.second ) );
+        ccb::domains::items::rand_degradation( *( pocket ), world );
     }
     // no need for dirt if it's a bow
     if( new_item.is_gun() && !new_item.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) &&
         !new_item.has_flag( flag_NON_FOULING ) ) {
-        int random_dirt = rng( dirt.first, dirt.second );
+        int random_dirt = ccb::sim::random::range( world, dirt.first, dirt.second );
         if( random_dirt > 0 ) {
             new_item.set_var( "dirt", random_dirt );
-            ccb::domains::items::set_fault( new_item, fault_gun_dirt, false, nullptr, true );
-        } else if( one_in( 10 ) && !new_item.has_flag( flag_NEEDS_NO_LUBE ) ) {
+            ccb::domains::items::set_fault( new_item, fault_gun_dirt, false, nullptr, true, world );
+        } else if( ccb::sim::random::chance( world, 10 ) && !new_item.has_flag( flag_NEEDS_NO_LUBE ) ) {
             new_item.faults.emplace( fault_gun_unlubricated );
         }
     }
 
-    ccb::domains::items::set_itype_variant( new_item, variant );
+    ccb::domains::items::set_itype_variant( new_item, variant, world );
 
     if( !faults.empty() ) {
         for( const std::pair<fault_id, int> &f : faults ) {
-            if( x_in_y( f.second, 100 ) ) {
-                ccb::domains::items::set_fault( new_item, f.first, false, nullptr, true );
+            if( ccb::sim::random::ratio( world, f.second, 100 ) ) {
+                ccb::domains::items::set_fault( new_item, f.first, false, nullptr, true, world );
             }
         }
     }
@@ -783,16 +796,18 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
         // create container here from modifier or from default to get max charges later
         std::optional<item> cont;
         if( container != nullptr ) {
-            cont = container->create_single( ccb::domains::items::birthday( new_item ) );
+            cont = container->create_single( ccb::domains::items::birthday( new_item ), world );
         } else if( new_item.type->default_container.has_value() &&
                    !new_item.type->default_container->is_null() ) {
-            cont = item( *new_item.type->default_container, ccb::domains::items::birthday( new_item ) );
+            cont = item( *new_item.type->default_container, ccb::domains::items::birthday( new_item ), -1,
+                         world );
             if( new_item.type->default_container_variant.has_value() ) {
-                ccb::domains::items::set_itype_variant( *( cont ), *new_item.type->default_container_variant );
+                ccb::domains::items::set_itype_variant( *( cont ), *new_item.type->default_container_variant,
+                                                        world );
             }
         }
 
-        int ch = resolve_modifier_charges( *this, new_item, cont );
+        int ch = resolve_modifier_charges( *this, new_item, cont, world );
         const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( new_item );
         const bool is_multi_well = well_defaults.size() > 1;
         if( ch != -1 && is_multi_well ) {
@@ -802,8 +817,8 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
             ch = -1;
         }
 
-        apply_modifier_charges( *this, new_item, ch, context );
-        apply_modifier_magazine_and_ammo( *this, new_item, ch, is_multi_well );
+        apply_modifier_charges( *this, new_item, ch, context, world );
+        apply_modifier_magazine_and_ammo( *this, new_item, ch, is_multi_well, world );
 
         if( cont.has_value() && !cont->is_null() ) {
             const pocket_type pk_type = guess_pocket_for( *cont, new_item );
@@ -817,7 +832,7 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
     }
 
     if( contents != nullptr ) {
-        apply_modifier_contents( *this, new_item, context );
+        apply_modifier_contents( *this, new_item, context, world );
     }
 
     for( const flag_id &flag : custom_flags ) {
@@ -825,7 +840,7 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
     }
 
     if( !snippets.empty() ) {
-        new_item.snip_id = random_entry( snippets );
+        new_item.snip_id = random_entry( world,  snippets );
     }
 }
 
@@ -958,46 +973,50 @@ void Item_group::truncate_entries( const std::size_t retained_entries )
 }
 
 std::size_t Item_group::create( Item_spawn_data::ItemList &list,
-                                const time_point &birthday, RecursionList &rec, spawn_flags flags ) const
+                                const time_point &birthday, RecursionList &rec, spawn_flags flags,
+                                const ccb::sim::WorldRuntime *world ) const
 {
     std::size_t prev_list_size = list.size();
     if( type == G_COLLECTION ) {
         for( const auto &elem : items ) {
-            if( !( flags & spawn_flags::maximized ) && rng( 0, 99 ) >= elem->get_probability( false ) ) {
+            if( !( flags & spawn_flags::maximized ) &&
+                ccb::sim::random::range( world, 0, 99 ) >= elem->get_probability( false ) ) {
                 continue;
             }
-            elem->create( list, birthday, rec, flags );
+            elem->create( list, birthday, rec, flags, world );
         }
     } else if( type == G_DISTRIBUTION ) {
-        if( const Item_spawn_data *elem = pick_distribution_entry() ) {
-            elem->create( list, birthday, rec, flags );
+        if( const Item_spawn_data *elem = pick_distribution_entry( world ) ) {
+            elem->create( list, birthday, rec, flags, world );
         }
     }
     const std::size_t items_created = list.size() - prev_list_size;
     put_into_container( list, items_created, container_item, container_item_variant, sealed, birthday,
-                        on_overflow, context() );
+                        on_overflow, context(), world );
 
     return list.size() - prev_list_size;
 }
 
-item Item_group::create_single( const time_point &birthday, RecursionList &rec ) const
+item Item_group::create_single( const time_point &birthday, RecursionList &rec,
+                                const ccb::sim::WorldRuntime *world ) const
 {
     if( type == G_COLLECTION ) {
         for( const auto &elem : items ) {
-            if( rng( 0, 99 ) >= elem->get_probability( false ) ) {
+            if( ccb::sim::random::range( world, 0, 99 ) >= elem->get_probability( false ) ) {
                 continue;
             }
-            return elem->create_single( birthday, rec );
+            return elem->create_single( birthday, rec, world );
         }
     } else if( type == G_DISTRIBUTION ) {
-        if( const Item_spawn_data *elem = pick_distribution_entry() ) {
-            return elem->create_single( birthday, rec );
+        if( const Item_spawn_data *elem = pick_distribution_entry( world ) ) {
+            return elem->create_single( birthday, rec, world );
         }
     }
     return item( itype_id::NULL_ID(), birthday );
 }
 
-const Item_spawn_data *Item_group::pick_distribution_entry() const
+const Item_spawn_data *Item_group::pick_distribution_entry(
+    const ccb::sim::WorldRuntime *world ) const
 {
     if( sum_prob <= 0 || items.empty() ) {
         return nullptr;
@@ -1012,7 +1031,7 @@ const Item_spawn_data *Item_group::pick_distribution_entry() const
             cached_cum_prob.push_back( acc );
         }
     }
-    const int picked = rng( 1, sum_prob );
+    const int picked = ccb::sim::random::range( world,  1, sum_prob );
     const auto it = std::lower_bound( cached_cum_prob.begin(), cached_cum_prob.end(), picked );
     if( it == cached_cum_prob.end() ) {
         return nullptr;
@@ -1146,7 +1165,7 @@ std::string item_group::potential_items( const item_group_id &group_id )
 }
 
 item_group::ItemList item_group::items_from( const item_group_id &group_id,
-        const time_point &birthday, spawn_flags flags )
+        const time_point &birthday, spawn_flags flags, const ccb::sim::WorldRuntime *world )
 {
     const Item_spawn_data *group = get_local_spawn_group( group_id );
     if( group == nullptr ) {
@@ -1154,27 +1173,29 @@ item_group::ItemList item_group::items_from( const item_group_id &group_id,
     }
     ItemList result;
     result.reserve( 20 );
-    group->create( result, birthday, flags );
+    group->create( result, birthday, flags, world );
     return result;
 }
 
-item_group::ItemList item_group::items_from( const item_group_id &group_id )
+item_group::ItemList item_group::items_from( const item_group_id &group_id,
+        const ccb::sim::WorldRuntime *world )
 {
-    return items_from( group_id, calendar::turn_zero );
+    return items_from( group_id, calendar::turn_zero, spawn_flags::none, world );
 }
 
-item item_group::item_from( const item_group_id &group_id, const time_point &birthday )
+item item_group::item_from( const item_group_id &group_id, const time_point &birthday,
+                            const ccb::sim::WorldRuntime *world )
 {
     const Item_spawn_data *group = get_local_spawn_group( group_id );
     if( group == nullptr ) {
         return item();
     }
-    return group->create_single( birthday );
+    return group->create_single( birthday, world );
 }
 
-item item_group::item_from( const item_group_id &group_id )
+item item_group::item_from( const item_group_id &group_id, const ccb::sim::WorldRuntime *world )
 {
-    return item_from( group_id, calendar::turn_zero );
+    return item_from( group_id, calendar::turn_zero, world );
 }
 
 bool item_group::group_is_defined( const item_group_id &group_id )

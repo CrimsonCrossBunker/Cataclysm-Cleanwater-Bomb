@@ -222,7 +222,10 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         skill_offset += p->get_skill_level( sk ) / 2.0f;
     }
     /** @EFFECT_INT increases chance of a placed turret being friendly */
-    if( difficulty < 0 || rng( 0, p->get_int() / 2 ) + skill_offset < rng( 0, difficulty ) ) {
+    if( difficulty < 0 ||
+        ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0,
+                                 p->get_int() / 2 ) + skill_offset < ccb::sim::random::range( ( p != nullptr ? p->world() :
+                                         nullptr ),  0, difficulty ) ) {
         if( hostile_msg.empty() ) {
             p->add_msg_if_player( m_bad, _( "You deploy the %s wrong.  It is hostile!" ), newmon.name() );
         } else {
@@ -273,7 +276,8 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
     const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
-    random_point( target_range, [here, p]( const tripoint_bub_ms & t ) {
+        random_point( ( p != nullptr ? p->world() : nullptr ),  target_range, [here,
+    p]( const tripoint_bub_ms & t ) {
         return here->passable_through( t ) &&
                !( *( p->world() != nullptr &&
                      p->world()->creatures() != nullptr ? p->world()->creatures() :

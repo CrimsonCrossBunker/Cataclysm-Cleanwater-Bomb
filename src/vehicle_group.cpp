@@ -19,6 +19,7 @@
 #include "point.h"
 #include "units.h"
 #include "vpart_position.h"
+#include "rng.h"
 
 using vplacement_id = string_id<VehiclePlacement>;
 
@@ -110,9 +111,9 @@ const VehicleGroup &string_id<VehicleGroup>::obj() const
     return iter->second;
 }
 
-point_bub_ms VehicleLocation::pick_point() const
+point_bub_ms VehicleLocation::pick_point( const ccb::sim::WorldRuntime *world ) const
 {
-    return point_bub_ms( x.get(), y.get() );
+    return point_bub_ms( x.get( world ), y.get( world ) );
 }
 
 /** @relates string_id */
@@ -190,9 +191,9 @@ void VehiclePlacement::reset()
     vplacements.clear();
 }
 
-const VehicleLocation *VehiclePlacement::pick() const
+const VehicleLocation *VehiclePlacement::pick( const ccb::sim::WorldRuntime *world ) const
 {
-    if( const auto chosen = random_entry_opt( locations ) ) {
+    if( const auto chosen = random_entry_opt( world,  locations ) ) {
         return &chosen->get();
     }
     debugmsg( "vehicleplacement has no locations" );
@@ -223,24 +224,24 @@ VehicleFunction_json::VehicleFunction_json(
 
 void VehicleFunction_json::apply( map &m, const std::string &terrain_name ) const
 {
-    for( int i = number.get(); i > 0; i-- ) {
+    for( int i = number.get( m.world() ); i > 0; i-- ) {
         if( !location ) {
             const size_t replace = placement.find( "%t" );
             const VehicleLocation *loc = vplacement_id( replace != std::string::npos ?
                                          placement.substr( 0, replace ) + terrain_name +
                                          placement.substr( replace + 2 ) :
-                                         placement ).obj().pick();
+                                         placement ).obj().pick( m.world() );
 
             if( !loc ) {
                 debugmsg( "vehiclefunction_json: unable to get location to place vehicle." );
                 return;
             }
-            const tripoint_bub_ms pos{ loc->pick_point(), m.get_abs_sub().z() };
-            m.add_vehicle( vehicle->pick(), pos, loc->pick_facing(), fuel,
+            const tripoint_bub_ms pos{ loc->pick_point( m.world() ), m.get_abs_sub().z() };
+            m.add_vehicle( vehicle->pick( m.world() ), pos, loc->pick_facing( m.world() ), fuel,
                            static_cast<veh_spawn_status>( status ) );
         } else {
-            const tripoint_bub_ms pos{ location->pick_point(), m.get_abs_sub().z()};
-            m.add_vehicle( vehicle->pick(), pos, location->pick_facing(), fuel,
+            const tripoint_bub_ms pos{ location->pick_point( m.world() ), m.get_abs_sub().z()};
+            m.add_vehicle( vehicle->pick( m.world() ), pos, location->pick_facing( m.world() ), fuel,
                            static_cast<veh_spawn_status>( status ) );
         }
     }
@@ -309,7 +310,7 @@ std::shared_ptr<VehicleFunction> VehicleSpawn::make_builtin( const std::string &
 
 void VehicleSpawn::apply( map &m, const std::string &terrain_name ) const
 {
-    const std::shared_ptr<VehicleFunction> *func = types.pick();
+    const std::shared_ptr<VehicleFunction> *func = types.pick( ccb::sim::random::bits( m.world() ) );
     if( func == nullptr ) {
         debugmsg( "unable to find valid function for vehicle spawn" );
     } else {
@@ -330,20 +331,22 @@ static void builtin_no_vehicles( map &, std::string_view )
 
 static void builtin_parkinglot( map &m, std::string_view )
 {
-    for( int v = 0; v < rng( 1, 4 ); v++ ) {
+    for( int v = 0; v < ccb::sim::random::range( m.world(),  1, 4 ); v++ ) {
         tripoint_bub_ms pos_p;
-        pos_p.x() = rng( 0, 1 ) * 15 + rng( 4, 5 );
-        pos_p.y() = rng( 0, 4 ) * 4 + rng( 2, 4 );
+        pos_p.x() = ccb::sim::random::range( m.world(),  0, 1 ) * 15 + ccb::sim::random::range( m.world(),
+                    4, 5 );
+        pos_p.y() = ccb::sim::random::range( m.world(),  0, 4 ) * 4 + ccb::sim::random::range( m.world(),
+                    2, 4 );
         pos_p.z() = m.get_abs_sub().z();
 
         if( !m.veh_at( pos_p ) ) {
             units::angle facing;
-            if( one_in( 10 ) ) {
-                facing = random_direction();
+            if( ccb::sim::random::chance( m.world(),  10 ) ) {
+                facing = random_direction( m.world() );
             } else {
-                facing = one_in( 2 ) ? 0_degrees : 180_degrees;
+                facing = ccb::sim::random::chance( m.world(),  2 ) ? 0_degrees : 180_degrees;
             }
-            m.add_vehicle( VehicleGroup_parkinglot->pick(), pos_p, facing, -1,
+            m.add_vehicle( VehicleGroup_parkinglot->pick( m.world() ), pos_p, facing, -1,
                            veh_spawn_status::DEFAULT_LIGHT_DMG );
         }
     }

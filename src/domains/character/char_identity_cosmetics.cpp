@@ -173,7 +173,7 @@ void ccb::domains::character::randomize_height( Character &char_self )
 {
     // Height distribution data is taken from CDC distributes statistics for the US population
     // https://github.com/CleverRaven/Cataclysm-DDA/pull/49270#issuecomment-861339732
-    const int x = std::round( normal_roll( 168.35, 15.50 ) );
+    const int x = std::round( normal_roll( char_self.world(),  168.35, 15.50 ) );
     char_self.identity().init_height = clamp( x, Character::min_height(), Character::max_height() );
 }
 
@@ -201,7 +201,7 @@ int Character::get_oxygen_max() const
 void ccb::domains::character::randomize_heartrate( Character &char_self )
 {
     // assume starting character is sedentary so we have some room to go down for cardio hr lowering
-    char_self.body_state().avg_nat_bpm = rng_normal( 70, 90 );
+    char_self.body_state().avg_nat_bpm = rng_normal( char_self.world(),  70, 90 );
 }
 
 void ccb::domains::character::randomize_blood( Character &char_self )
@@ -222,7 +222,7 @@ void ccb::domains::character::randomize_blood( Character &char_self )
             std::make_tuple( 0.0066, blood_type::blood_AB, false )
         }
     };
-    const double x = rng_float( 0.0, 1.0 );
+    const double x = rng_float( char_self.world(),  0.0, 1.0 );
     double cumulative_prob = 0.0;
     for( const std::tuple<double, blood_type, bool> &type : blood_type_distribution ) {
         cumulative_prob += std::get<0>( type );
@@ -242,7 +242,7 @@ void ccb::domains::character::randomize_cosmetics( Character &char_self )
     ccb::domains::character::randomize_cosmetic_trait( char_self,  type_skin_tone );
     ccb::domains::character::randomize_cosmetic_trait( char_self,  type_eye_color );
     //arbitrary 50% chance to add beard to male characters
-    if( char_self.identity().male && one_in( 2 ) ) {
+    if( char_self.identity().male && ccb::sim::random::chance( char_self.world(),  2 ) ) {
         ccb::domains::character::randomize_cosmetic_trait( char_self,  type_facial_hair );
     } else {
         char_self.set_mutation( trait_FACIAL_HAIR_NONE );
@@ -252,13 +252,14 @@ void ccb::domains::character::randomize_cosmetics( Character &char_self )
 void ccb::domains::character::starting_inv_damage_worn( Character &char_self,  int days )
 {
     //damage equipment depending on days passed
-    int chances_to_damage = std::max( days / 14 + rng( -3, 3 ), 0 );
+    int chances_to_damage = std::max( days / 14 + ccb::sim::random::range( char_self.world(),  -3, 3 ),
+                                      0 );
     do {
         std::vector<item *> worn_items;
         char_self.inventory_state().worn.inv_dump( worn_items );
         if( !worn_items.empty() ) {
-            item *to_damage = random_entry( worn_items );
-            int damage_count = rng( 1, 3 );
+            item *to_damage = random_entry( char_self.world(),  worn_items );
+            int damage_count = ccb::sim::random::range( char_self.world(),  1, 3 );
             bool destroy = false;
             do {
                 destroy = ccb::domains::items::inc_damage( *(to_damage) );

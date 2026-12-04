@@ -113,8 +113,8 @@ void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
 void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &name,
                              bool host_in_vehicle, bool host_ctrl_veh )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
     map &m = g->runtime().current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( m.world() ) );
 
     if( !mp_session().client_host_spawned ) {
         shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();

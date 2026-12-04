@@ -292,7 +292,7 @@ std::optional<int> iuse_transform::use( Character *p, item &it, map *here,
 std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
         const tripoint_bub_ms &pos, const item_activation_choices *choices ) const
 {
-    if( !x_in_y( chance, 100 ) ) {
+    if( !ccb::sim::random::ratio( ( p != nullptr ? p->world() : nullptr ),  chance, 100 ) ) {
         return 0;
     }
 
@@ -321,7 +321,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
         }
     }
 
-    if( !ccb::domains::items::activation_success( it ) ) {
+    if( !ccb::domains::items::activation_success( it, ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               damage_failure_msg, it.tname() );
         return std::nullopt;
@@ -359,7 +359,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
     p->mod_moves( -moves );
 
     if( need_fire && ccb::domains::character::has_unfulfilled_pyromania( *(p) ) ) {
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( rt,  2 ) ) {
             p->add_msg_if_player( m_mixed,
                                   _( "You light a fire, but it isn't enough.  You need to light more." ) );
         } else {

@@ -170,7 +170,8 @@ void ccb::domains::character::clear_mounted_charge_stab_multiplier( Character &c
 
 bool ccb::domains::character::scored_crit( const Character &char_self,  float target_dodge, const item &weap )
 {
-    return rng_float( 0, 1.0 ) < ccb::domains::character::crit_chance( char_self,  char_self.hit_roll(), target_dodge, weap );
+    return rng_float( char_self.world(),  0, 1.0 ) < ccb::domains::character::crit_chance( char_self,
+            char_self.hit_roll(), target_dodge, weap );
 }
 
 /**
@@ -309,7 +310,7 @@ float Character::dodge_roll() const
 {
     // if your character has evasion then try rolling that first
     double evasion = enchantment_cache->modify_value( enchant_vals::mod::EVASION, 0.0 );
-    if( rng( 0, 99 ) < evasion * 100.0 ) {
+    if( ccb::sim::random::range( world(),  0, 99 ) < evasion * 100.0 ) {
         // arbitrarily high number without being max float
         return 999999.0f;
     }
@@ -325,7 +326,8 @@ float ccb::domains::character::bonus_damage( const Character &char_self,  bool r
 {
     /** @ARM_STR increases bashing damage */
     if( random ) {
-        return rng_float( ccb::domains::character::get_arm_str( char_self ) / 2.0f, ccb::domains::character::get_arm_str( char_self ) );
+        return rng_float( char_self.world(),  ccb::domains::character::get_arm_str( char_self ) / 2.0f,
+                          ccb::domains::character::get_arm_str( char_self ) );
     }
 
     return ccb::domains::character::get_arm_str( char_self ) * 0.75f;
@@ -369,7 +371,7 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
         /** @ARM_STR boosts low cap on bashing damage */
         const float low_cap = std::min( 1.0f, ccb::domains::character::get_arm_str( u ) / 20.0f );
         const float bash_min = low_cap * dmg;
-        dmg = average ? ( bash_min + dmg ) * 0.5f : rng_float( bash_min, dmg );
+        dmg = average ? ( bash_min + dmg ) * 0.5f : rng_float( u.world(),  bash_min, dmg );
     }
 
     if( unarmed && !ccb::domains::character::natural_attack_restricted_on( u,  contact ) ) {

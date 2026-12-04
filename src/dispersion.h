@@ -5,6 +5,11 @@
 #include <iosfwd>
 #include <vector>
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class dispersion_sources
 {
     private:
@@ -28,7 +33,7 @@ class dispersion_sources
         void add_spread( double new_spread ) {
             spread_sources = new_spread;
         }
-        double roll() const;
+        double roll( const ccb::sim::WorldRuntime *world = nullptr ) const;
         double max() const;
         double avg() const;
 

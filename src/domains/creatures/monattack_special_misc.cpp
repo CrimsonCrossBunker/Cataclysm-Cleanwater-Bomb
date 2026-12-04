@@ -5,6 +5,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -58,7 +59,7 @@ bool mattack::upgrade( monster *z )
     // Takes one turn
     z->mod_moves( -z->type->speed );
 
-    monster *target = random_entry( targets );
+    monster *target = random_entry( ( target != nullptr ? target->world() : nullptr ),  targets );
 
     std::string old_name = target->name();
     viewer &player_view = ( z->world() != nullptr &&
@@ -168,7 +169,7 @@ bool mattack::flesh_golem( monster *z )
     }
 
     if( dist > 1 ) {
-        if( one_in( 12 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  12 ) ) {
             z->mod_moves( -to_moves<int>( 2_seconds ) );
             // It doesn't "nearly deafen you" when it roars from the other side of bubble
             sounds::sound( z->pos_bub( here ), 80, sounds::sound_t::alert, _( "a terrifying roar!" ), false,
@@ -187,7 +188,8 @@ bool mattack::flesh_golem( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_bash, rng( 5, 10 ) );
+    damage_instance dam_inst = damage_instance( damage_bash,
+                               ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  5, 10 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -200,7 +202,7 @@ bool mattack::flesh_golem( monster *z )
     target->block_hit( z, hit, dam_inst );
 
     int dam = target->deal_damage( z, hit, dam_inst ).total_damage();
-    if( one_in( 6 ) ) {
+    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  6 ) ) {
         target->add_effect( effect_downed, 3_minutes );
     }
 
@@ -220,7 +222,7 @@ bool mattack::tindalos_teleport( monster *z )
     if( target == nullptr ) {
         return false;
     }
-    if( one_in( 7 ) ) {
+    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  7 ) ) {
         if( monster *const afterimage = g->place_critter_around( mon_hound_tindalos_afterimage,
             z->pos_bub( here ),
             1 ) ) {
@@ -268,7 +270,7 @@ bool mattack::flesh_tendril( monster *z )
     Creature *target = z->attack_target();
 
     if( target == nullptr || !z->sees( here, *target ) ) {
-        if( one_in( 70 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  70 ) ) {
             ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
                                       _( "The floor trembles underneath your feet." ) );
             z->mod_moves( -to_moves<int>( 2_seconds ) );
@@ -282,9 +284,10 @@ bool mattack::flesh_tendril( monster *z )
     const int distance_to_target = rl_dist( z->pos_abs(), target->pos_abs() );
 
     // the monster summons stuff to fight you
-    if( distance_to_target > 3 && one_in( 12 ) ) {
+    if( distance_to_target > 3 &&
+        ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  12 ) ) {
         mtype_id spawned = mon_zombie_gasbag_crawler;
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  2 ) ) {
             spawned = mon_zombie_gasbag_impaler;
         }
         if( monster *const summoned = g->place_critter_around( spawned, z->pos_bub(), 1 ) ) {
@@ -297,10 +300,11 @@ bool mattack::flesh_tendril( monster *z )
         return true;
     }
 
-    if( ( distance_to_target == 2 || distance_to_target == 3 ) && one_in( 4 ) ) {
+    if( ( distance_to_target == 2 || distance_to_target == 3 ) &&
+        ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
         //it pulls you towards itself and then knocks you away
         bool pulled = z->type->special_attacks.at( "ranged_pull" )->call( *z );
-        if( pulled && one_in( 4 ) ) {
+        if( pulled && ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
             sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alarm, _( "a deafening roar!" ),
                            false, "shout",
                            "roar" );
@@ -309,7 +313,7 @@ bool mattack::flesh_tendril( monster *z )
     }
 
     if( distance_to_target <= 1 ) {
-        if( one_in( 8 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  8 ) ) {
             g->fling_creature( target, coord_to_angle( z->pos_bub(), target->pos_bub() ),
                                z->type->melee_sides * z->type->melee_dice * 3 );
         } else {

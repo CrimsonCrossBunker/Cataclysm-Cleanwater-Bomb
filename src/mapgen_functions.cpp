@@ -103,17 +103,17 @@ building_gen_pointer get_mapgen_cfunction( const std::string &ident )
     return iter == pointers.end() ? nullptr : iter->second;
 }
 
-ter_str_id grass_or_dirt()
+ter_str_id grass_or_dirt( const ccb::sim::WorldRuntime *world )
 {
-    if( one_in( 4 ) ) {
+    if( ccb::sim::random::chance( world,  4 ) ) {
         return ter_t_grass;
     }
     return ter_t_dirt;
 }
 
-ter_str_id clay_or_sand()
+ter_str_id clay_or_sand( const ccb::sim::WorldRuntime *world )
 {
-    if( one_in( 16 ) ) {
+    if( ccb::sim::random::chance( world,  16 ) ) {
         return ter_t_sand;
     }
     return ter_t_clay;
@@ -520,19 +520,20 @@ static void mapgen_river_curved_not_corner( map *const m, int corner )
     // Deep water everywhere except that corner: land right at the corner
     // (circle_edge <= 8), a shallow water ring around it (<= 36) and occasionally
     // clay or sand where the two meet (circle_edge == 9).
-    const int north_edge = rng( 16, 18 );
-    const int east_edge = rng( 4, 8 );
+    const int north_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  16, 18 );
+    const int east_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  4, 8 );
 
     for( int x = north_edge; x < SEEX * 2; x++ ) {
         for( int y = 0; y < east_edge; y++ ) {
             const int circle_edge = ( ( SEEX * 2 - x ) * ( SEEX * 2 - x ) ) + ( y * y );
             if( circle_edge <= 8 ) {
-                m->ter_set( point_bub_ms( x, y ), grass_or_dirt() );
-            } else if( circle_edge == 9 && one_in( 25 ) ) {
+                m->ter_set( point_bub_ms( x, y ), grass_or_dirt( ( m != nullptr ? m->world() : nullptr ) ) );
+            } else if( circle_edge == 9 &&
+                       ccb::sim::random::chance( ( m != nullptr ? m->world() : nullptr ),  25 ) ) {
                 // Has to stay chained to the land branch above: as a standalone `if`
                 // it captured the `else` below, so every land tile of the corner was
                 // immediately overwritten with shallow water.
-                m->ter_set( point_bub_ms( x, y ), clay_or_sand() );
+                m->ter_set( point_bub_ms( x, y ), clay_or_sand( ( m != nullptr ? m->world() : nullptr ) ) );
             } else if( circle_edge <= 36 ) {
                 m->ter_set( point_bub_ms( x, y ), ter_t_water_moving_sh );
             }
@@ -596,11 +597,13 @@ void mapgen_river_straight( mapgendata &dat )
     fill_background( m, ter_t_water_moving_dp );
 
     for( int x = 0; x < SEEX * 2; x++ ) {
-        int ground_edge = rng( 1, 3 );
-        int shallow_edge = rng( 4, 6 );
-        line( m, grass_or_dirt(), point_bub_ms( x, 0 ), point_bub_ms( x, ground_edge ), dat.zlevel() );
-        if( one_in( 25 ) ) {
-            m->ter_set( point_bub_ms( x, ++ground_edge ), clay_or_sand() );
+        int ground_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  1, 3 );
+        int shallow_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  4, 6 );
+        line( m, grass_or_dirt( ( m != nullptr ? m->world() : nullptr ) ), point_bub_ms( x, 0 ),
+              point_bub_ms( x, ground_edge ), dat.zlevel() );
+        if( ccb::sim::random::chance( ( m != nullptr ? m->world() : nullptr ),  25 ) ) {
+            m->ter_set( point_bub_ms( x, ++ground_edge ),
+                        clay_or_sand( ( m != nullptr ? m->world() : nullptr ) ) );
         }
         line( m, ter_t_water_moving_sh, point_bub_ms( x, ++ground_edge ), point_bub_ms( x, shallow_edge ),
               dat.zlevel() );
@@ -629,22 +632,26 @@ void mapgen_river_curved( mapgendata &dat )
     fill_background( m, ter_t_water_moving_dp );
     // NE corner deep, other corners are shallow.  do 2 passes: one x, one y
     for( int x = 0; x < SEEX * 2; x++ ) {
-        int ground_edge = rng( 1, 3 );
-        int shallow_edge = rng( 4, 6 );
-        line( m, grass_or_dirt(), point_bub_ms( x, 0 ), point_bub_ms( x, ground_edge ), dat.zlevel() );
-        if( one_in( 25 ) ) {
-            m->ter_set( point_bub_ms( x, ++ground_edge ), clay_or_sand() );
+        int ground_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  1, 3 );
+        int shallow_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  4, 6 );
+        line( m, grass_or_dirt( ( m != nullptr ? m->world() : nullptr ) ), point_bub_ms( x, 0 ),
+              point_bub_ms( x, ground_edge ), dat.zlevel() );
+        if( ccb::sim::random::chance( ( m != nullptr ? m->world() : nullptr ),  25 ) ) {
+            m->ter_set( point_bub_ms( x, ++ground_edge ),
+                        clay_or_sand( ( m != nullptr ? m->world() : nullptr ) ) );
         }
         line( m, ter_t_water_moving_sh, point_bub_ms( x, ++ground_edge ), point_bub_ms( x, shallow_edge ),
               dat.zlevel() );
     }
     for( int y = 0; y < SEEY * 2; y++ ) {
-        int ground_edge = rng( 19, 21 );
-        int shallow_edge = rng( 16, 18 );
-        line( m, grass_or_dirt(), point_bub_ms( ground_edge, y ), point_bub_ms( SEEX * 2 - 1, y ),
+        int ground_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  19, 21 );
+        int shallow_edge = ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  16, 18 );
+        line( m, grass_or_dirt( ( m != nullptr ? m->world() : nullptr ) ), point_bub_ms( ground_edge, y ),
+              point_bub_ms( SEEX * 2 - 1, y ),
               dat.zlevel() );
-        if( one_in( 25 ) ) {
-            m->ter_set( point_bub_ms( --ground_edge, y ), clay_or_sand() );
+        if( ccb::sim::random::chance( ( m != nullptr ? m->world() : nullptr ),  25 ) ) {
+            m->ter_set( point_bub_ms( --ground_edge, y ),
+                        clay_or_sand( ( m != nullptr ? m->world() : nullptr ) ) );
         }
         line( m, ter_t_water_moving_sh, point_bub_ms( shallow_edge, y ), point_bub_ms( --ground_edge, y ),
               dat.zlevel() );
@@ -721,7 +728,8 @@ std::array<int, forest_perimeter_size> compute_forest_perimeter_depth( const map
         int perimeter_depth_offset = ( SEEX * 2 ) * ( ( edge + 1 ) / 2 ) + ( SEEY * 2 ) * ( edge / 2 );
         int edge_length = edge % 2 == 0 ? SEEX * 2 : SEEY * 2;
         int interediary_crit_point_count = std::round(
-                                               rng_normal( 0, forest_average_extra_critical_points * 2 ) );
+                                               rng_normal( ( m != nullptr ? m->world() : nullptr ),  0,
+                                                       forest_average_extra_critical_points * 2 ) );
         std::vector<int> critical_point_displacements( interediary_crit_point_count + 2 );
         std::vector<int> critical_point_depths( interediary_crit_point_count + 2 );
         critical_point_displacements[0] = 0;
@@ -731,11 +739,13 @@ std::array<int, forest_perimeter_size> compute_forest_perimeter_depth( const map
             border_depth[edge_corner_mappings[edge + 4]];
         for( int ci = 1; ci < interediary_crit_point_count + 1; ci++ ) {
             critical_point_displacements[ci] = clamp<int>( std::abs( static_cast<int>( std::round(
-                                                   normal_roll( static_cast<double>( edge_length * ( ci - 1 ) ) /
+                                                   normal_roll( ( m != nullptr ? m->world() : nullptr ),
+                                                           static_cast<double>( edge_length * ( ci - 1 ) ) /
                                                            ( interediary_crit_point_count + 2 ), forest_border_deviation ) ) ) ),
                                                1, edge_length - 2 );
-            critical_point_depths[ci] = static_cast<int>( std::round( std::abs( normal_roll(
-                                            forest_average_depth, forest_depth_deviation ) ) ) );
+            critical_point_depths[ci] = static_cast<int>( std::round( std::abs( normal_roll( (
+                                            m != nullptr ? m->world() : nullptr ),
+                                        forest_average_depth, forest_depth_deviation ) ) ) );
             if( critical_point_displacements[ci] < critical_point_displacements[ci - 1] ) {
                 std::swap( critical_point_displacements[ci], critical_point_displacements[ci - 1] );
             }
@@ -863,7 +873,7 @@ int pick_forest_feather_direction( const forest_feather_context &ctx, const mapg
                         ( adj_weights[0] * dat.n_fac + adj_weights[1] * dat.e_fac +
                           adj_weights[2] * dat.s_fac + adj_weights[3] * dat.w_fac +
                           self_weight * ctx.factor ) );
-    return *direction_pool.pick();
+    return *direction_pool.pick( ccb::sim::random::bits( dat.m.world() ) );
 }
 
 ter_id pick_feathered_groundcover( const forest_feather_context &ctx, const mapgendata &dat,
@@ -873,17 +883,18 @@ ter_id pick_feathered_groundcover( const forest_feather_context &ctx, const mapg
                                       ctx, dat, p, -forest_groundcover_margin );
     switch( feather_selection ) {
         case -1:
-            return *ctx.self_biome.groundcover.pick();
+            return *ctx.self_biome.groundcover.pick( ccb::sim::random::bits( dat.m.world() ) );
         case -2:
-            return *dat.region.default_groundcover.pick();
+            return *dat.region.default_groundcover.pick( ccb::sim::random::bits( dat.m.world() ) );
         default:
             if( ctx.adjacent_biomes[feather_selection] != nullptr ) {
-                const ter_id *cover = ctx.adjacent_biomes[feather_selection]->groundcover.pick();
+                const ter_id *cover = ctx.adjacent_biomes[feather_selection]->groundcover.pick(
+                                          ccb::sim::random::bits( dat.m.world() ) );
                 if( cover ) {
                     return *cover;
                 }
             }
-            return *dat.region.default_groundcover.pick();
+            return *dat.region.default_groundcover.pick( ccb::sim::random::bits( dat.m.world() ) );
     }
 }
 
@@ -894,12 +905,12 @@ ter_furn_id pick_feathered_feature( const forest_feather_context &ctx, const map
     const int feather_selection = pick_forest_feather_direction( ctx, dat, p, 0.0f );
     switch( feather_selection ) {
         case -1:
-            return ctx.self_biome.pick();
+            return ctx.self_biome.pick( dat.m.world() );
         case -2:
             return no_ter_furn;
         default:
             if( ctx.adjacent_biomes[feather_selection] != nullptr ) {
-                return ctx.adjacent_biomes[feather_selection]->pick();
+                return ctx.adjacent_biomes[feather_selection]->pick( dat.m.world() );
             }
             return no_ter_furn;
     }
@@ -916,8 +927,9 @@ void set_forest_terrain_dependent_furniture( const forest_biome_mapgen &self_bio
     if( tdf.furniture.get_weight() <= 0 ) {
         return;
     }
-    if( one_in( tdf.chance ) ) {
-        const furn_id *fid = tdf.furniture.pick();
+    if( ccb::sim::random::chance( ( m != nullptr ? m->world() : nullptr ),  tdf.chance ) ) {
+        const furn_id *fid = tdf.furniture.pick( ccb::sim::random::bits( ( m != nullptr ? m->world() :
+                             nullptr ) ) );
         m->furn_set( p, *fid );
     }
 }
@@ -1317,11 +1329,12 @@ shore_polygon build_shore_polygon( const shore_neighbors &nb, int sector_length,
 }
 
 point_bub_ms shore_jittered_midpoint( const point_bub_ms &from, const point_bub_ms &to,
-                                      int jitter_divisor )
+                                      int jitter_divisor,
+                                      const ccb::sim::WorldRuntime *world = nullptr )
 {
     const int jitter = rl_dist( from, to ) / jitter_divisor;
-    return point_bub_ms( ( from.x() + to.x() ) / 2 + rng( -jitter, jitter ),
-                         ( from.y() + to.y() ) / 2 + rng( -jitter, jitter ) );
+    return point_bub_ms( ( from.x() + to.x() ) / 2 + ccb::sim::random::range( world,  -jitter, jitter ),
+                         ( from.y() + to.y() ) / 2 + ccb::sim::random::range( world,  -jitter, jitter ) );
 }
 
 void draw_lake_shore_water( map *m, const shore_neighbors &nb, const shore_polygon &poly )
@@ -1340,9 +1353,9 @@ void draw_lake_shore_water( map *m, const shore_neighbors &nb, const shore_polyg
     };
 
     for( const auto &ls : poly.line_segments ) {
-        const point_bub_ms mp1 = shore_jittered_midpoint( ls[0], ls[1], 4 );
-        const point_bub_ms mp2 = shore_jittered_midpoint( ls[0], mp1, 4 );
-        const point_bub_ms mp3 = shore_jittered_midpoint( mp1, ls[1], 4 );
+        const point_bub_ms mp1 = shore_jittered_midpoint( ls[0], ls[1], 4, m->world() );
+        const point_bub_ms mp2 = shore_jittered_midpoint( ls[0], mp1, 4, m->world() );
+        const point_bub_ms mp3 = shore_jittered_midpoint( mp1, ls[1], 4, m->world() );
         draw_shallow_water( ls[0], mp2 );
         draw_shallow_water( mp2, mp1 );
         draw_shallow_water( mp1, mp3 );
@@ -1429,9 +1442,9 @@ void draw_ocean_shore_water( map *m, const shore_neighbors &nb, const shore_poly
     };
 
     for( const auto &ls : poly.line_segments ) {
-        const point_bub_ms mp1 = shore_jittered_midpoint( ls[0], ls[1], 5 );
-        const point_bub_ms mp2 = shore_jittered_midpoint( ls[0], mp1, 5 );
-        const point_bub_ms mp3 = shore_jittered_midpoint( mp1, ls[1], 5 );
+        const point_bub_ms mp1 = shore_jittered_midpoint( ls[0], ls[1], 5, m->world() );
+        const point_bub_ms mp2 = shore_jittered_midpoint( ls[0], mp1, 5, m->world() );
+        const point_bub_ms mp3 = shore_jittered_midpoint( mp1, ls[1], 5, m->world() );
         draw_shallow_water( ls[0], mp2 );
         draw_shallow_water( mp2, mp1 );
         draw_shallow_water( mp1, mp3 );
@@ -1576,7 +1589,7 @@ void mapgen_ravine_edge( mapgendata &dat )
         ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
-            int ground_edge = 12 + rng( 1, 3 );
+            int ground_edge = 12 + ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  1, 3 );
             line( m, ter_str_id::NULL_ID(), point_bub_ms( x, ++ground_edge ), point_bub_ms( x, SEEY * 2 ),
                   dat.zlevel() );
         }
@@ -1603,7 +1616,8 @@ void mapgen_ravine_edge( mapgendata &dat )
         ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
-            int ground_edge = 12 + rng( 1, 3 ) + x;
+            int ground_edge = 12 + ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  1,
+                              3 ) + x;
             line( m, ter_str_id::NULL_ID(), point_bub_ms( x, ++ground_edge ), point_bub_ms( x, SEEY * 2 ),
                   dat.zlevel() );
         }
@@ -1630,7 +1644,8 @@ void mapgen_ravine_edge( mapgendata &dat )
         ccb::domains::maps::rotate( *(m),  4 - rot );
 
         for( int x = 0; x < SEEX * 2; x++ ) {
-            int ground_edge =  12  + rng( 1, 3 ) - x;
+            int ground_edge =  12  + ccb::sim::random::range( ( m != nullptr ? m->world() : nullptr ),  1,
+                               3 ) - x;
             line( m, ter_str_id::NULL_ID(), point_bub_ms( x, --ground_edge ), point_bub_ms( x, SEEY * 2 - 1 ),
                   dat.zlevel() );
         }
@@ -1699,14 +1714,14 @@ void resolve_regional_terrain_and_furniture( const mapgendata &dat, int z_offset
         for( const tripoint_bub_ms &p : dat.m.points_on_zlevel( dat.m.get_abs_sub().z() + z_offset ) ) {
             const ter_id &tid_before = dat.m.ter( p );
             if( !tid_before.id().is_null() && tid_before->has_flag( ter_furn_flag::TFLAG_REGION_PSEUDO ) ) {
-                const ter_id &tid_after = settings_terfurn.resolve( tid_before );
+                const ter_id &tid_after = settings_terfurn.resolve( tid_before, dat.m.world() );
                 if( tid_after != tid_before ) {
                     dat.m.ter_set( p, tid_after );
                 }
             }
             const furn_id &fid_before = dat.m.furn( p );
             if( !fid_before.id().is_null() && fid_before->has_flag( ter_furn_flag::TFLAG_REGION_PSEUDO ) ) {
-                const furn_id &fid_after = settings_terfurn.resolve( fid_before );
+                const furn_id &fid_after = settings_terfurn.resolve( fid_before, dat.m.world() );
                 if( fid_after != fid_before ) {
                     dat.m.furn_set( p, fid_after );
                 }

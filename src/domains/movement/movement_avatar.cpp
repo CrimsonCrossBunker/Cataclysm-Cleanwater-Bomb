@@ -118,8 +118,9 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
 
     const tripoint_bub_ms you_pos = you.pos_bub( m );
     if( d.z() == 0 && ( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) ) {
-        dest_loc = tripoint_bub_ms( rng( you_pos.x() - 1, you_pos.x() + 1 ),
-                                    rng( you_pos.y() - 1, you_pos.y() + 1 ), you.posz() );
+        dest_loc = tripoint_bub_ms( ccb::sim::random::range( you.world(),  you_pos.x() - 1,
+                                    you_pos.x() + 1 ),
+                                    ccb::sim::random::range( you.world(),  you_pos.y() - 1, you_pos.y() + 1 ), you.posz() );
     } else {
         dest_loc = you_pos + d;
     }

@@ -228,7 +228,7 @@ float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid
     double weight_ratio = static_cast<double>( units::to_gram( who.weight_carried() ) ) /
                           units::to_gram(
                               who.weight_capacity() );
-    slip += roll_remainder( 8.0 * weight_ratio );
+    slip += roll_remainder( who.world(),  8.0 * weight_ratio );
     add_msg_debug( debugmode::DF_GAME, "Weight ratio %.2f, slip chance %.0f%%", weight_ratio,
                    slip );
 
@@ -298,7 +298,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
 
     float slip = slip_down_chance( who, maneuver, aid_id, show_chance_messages );
 
-    if( x_in_y( slip, 100 ) ) {
+    if( ccb::sim::random::ratio( who.world(),  slip, 100 ) ) {
         who.add_msg_if_player( m_bad, _( "You slip while climbing and fall down." ) );
         if( slip >= 100 ) {
             who.add_msg_if_player( m_bad, _( "Climbing is impossible in your current state." ) );
@@ -360,7 +360,7 @@ bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
 std::optional<std::string> game::climb_down_prompt( Character &you,
         const tripoint_bub_ms &examp, climbing_aid_id aid_id )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
     if( !can_climb_down_using( you, examp, aid_id ) ) {
         return std::nullopt;
     }

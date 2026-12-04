@@ -124,7 +124,8 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                             worn_item = item( tid );
                             const std::string var = wo.get_string( "v", "" );
                             if( !var.empty() ) {
-                                ccb::domains::items::set_itype_variant( worn_item,  var );
+                                ccb::domains::items::set_itype_variant( worn_item,  var,
+                                                                        ( host_npc != nullptr ? host_npc->world() : nullptr ) );
                             }
                         }
                         mp_log( std::string( "[cdda-mp] host_worn: parse fallback: " )

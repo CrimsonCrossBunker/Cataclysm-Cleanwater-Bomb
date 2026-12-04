@@ -36,11 +36,12 @@ void draw_square( const std::function<void( const point_bub_ms & )> &set, point_
 }
 
 void draw_rough_circle( const std::function<void( const point_bub_ms & )> &set,
-                        const point_bub_ms &p, int rad )
+                        const point_bub_ms &p, int rad,
+                        const ccb::sim::WorldRuntime *world )
 {
     for( int i = p.x() - rad; i <= p.x() + rad; i++ ) {
         for( int j = p.y() - rad; j <= p.y() + rad; j++ ) {
-            if( trig_dist( p, point_bub_ms( i, j ) ) + rng( 0, 3 ) <= rad ) {
+            if( trig_dist( p, point_bub_ms( i, j ) ) + ccb::sim::random::range( world,  0, 3 ) <= rad ) {
                 set( { i, j } );
             }
         }

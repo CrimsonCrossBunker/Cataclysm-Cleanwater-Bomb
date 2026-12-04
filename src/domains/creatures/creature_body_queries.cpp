@@ -31,7 +31,7 @@ static const json_character_flag json_flag_LIMB_UPPER( "LIMB_UPPER" );
 bodypart_id Creature::get_random_body_part( bool main ) const
 {
     // TODO: Refuse broken limbs, adjust for mutations
-    const bodypart_id &part = get_anatomy()->random_body_part();
+    const bodypart_id &part = get_anatomy()->random_body_part( world() );
     return main ? part->main_part.id() : part;
 }
 
@@ -210,7 +210,7 @@ std::vector<bodypart_id> Creature::get_all_body_parts_of_type(
 
 bodypart_id Creature::get_random_body_part_of_type( bp_type part_type ) const
 {
-    return random_entry( get_all_body_parts_of_type( part_type ) );
+    return random_entry( world(),  get_all_body_parts_of_type( part_type ) );
 }
 
 std::vector<bodypart_id> Creature::get_all_body_parts_with_flag( const json_character_flag &flag )
@@ -373,7 +373,7 @@ bodypart_id Creature::select_body_part( int min_hit, int max_hit, bool can_attac
     }
 
     return anatomy( get_all_body_parts() ).select_body_part( min_hit, max_hit, can_attack_high,
-            hit_roll );
+            hit_roll, world() );
 }
 
 bodypart_id Creature::select_blocking_part( bool arm, bool leg, bool nonstandard ) const
@@ -383,7 +383,7 @@ bodypart_id Creature::select_blocking_part( bool arm, bool leg, bool nonstandard
 
 bodypart_id Creature::random_body_part( bool main_parts_only ) const
 {
-    const bodypart_id &bp = get_anatomy()->random_body_part();
+    const bodypart_id &bp = get_anatomy()->random_body_part( world() );
     return  main_parts_only ? bp->main_part : bp ;
 }
 

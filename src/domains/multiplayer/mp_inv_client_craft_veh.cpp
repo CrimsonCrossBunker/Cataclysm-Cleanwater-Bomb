@@ -130,7 +130,7 @@ void client_resume_craft( const item_location &source )
         who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who ) ) {
         return;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     if( !query_consumption_ownership( *source, who ) ) {
         return;
     }

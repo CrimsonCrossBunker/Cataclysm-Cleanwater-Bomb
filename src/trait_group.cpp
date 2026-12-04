@@ -17,9 +17,10 @@
 
 using namespace trait_group;
 
-Trait_list trait_group::traits_from( const Trait_group_tag &gid )
+Trait_list trait_group::traits_from( const Trait_group_tag &gid,
+                                     const ccb::sim::WorldRuntime *world )
 {
-    return mutation_branch::get_group( gid )->create();
+    return mutation_branch::get_group( gid )->create( world );
 }
 
 bool trait_group::group_contains_trait( const Trait_group_tag &gid, const trait_id &tid )
@@ -132,10 +133,10 @@ void trait_group::debug_spawn()
     }
 }
 
-Trait_list Trait_creation_data::create() const
+Trait_list Trait_creation_data::create( const ccb::sim::WorldRuntime *world ) const
 {
     RecursionList rec;
-    trait_group::Trait_list result = create( rec );
+    trait_group::Trait_list result = create( rec, world );
     return result;
 }
 
@@ -150,7 +151,8 @@ Single_trait_creator::Single_trait_creator( const trait_id &id, const std::strin
 {
 }
 
-Trait_list Single_trait_creator::create( RecursionList & /* rec */ ) const
+Trait_list Single_trait_creator::create( RecursionList & /* rec */,
+        const ccb::sim::WorldRuntime * /* world */ ) const
 {
     return Trait_list { { id, variant } };
 }
@@ -179,7 +181,8 @@ Trait_group_creator::Trait_group_creator( const Trait_group_tag &id, int probabi
 {
 }
 
-Trait_list Trait_group_creator::create( RecursionList &rec ) const
+Trait_list Trait_group_creator::create( RecursionList &rec,
+                                        const ccb::sim::WorldRuntime *world ) const
 {
 
     Trait_list result;
@@ -195,7 +198,7 @@ Trait_list Trait_group_creator::create( RecursionList &rec ) const
     }
     const auto tcd = mutation_branch::get_group( id );
 
-    Trait_list tmplist = tcd->create( rec );
+    Trait_list tmplist = tcd->create( rec, world );
     rec.pop_back();
     result.insert( result.end(), tmplist.begin(), tmplist.end() );
 
@@ -267,14 +270,15 @@ Trait_group_collection::Trait_group_collection( int probability )
     }
 }
 
-Trait_list Trait_group_collection::create( RecursionList &rec ) const
+Trait_list Trait_group_collection::create( RecursionList &rec,
+        const ccb::sim::WorldRuntime *world ) const
 {
     Trait_list result;
     for( const auto &creator : creators ) {
-        if( rng( 0, 99 ) >= creator->probability ) {
+        if( ccb::sim::random::range( world,  0, 99 ) >= creator->probability ) {
             continue;
         }
-        Trait_list tmp = creator->create( rec );
+        Trait_list tmp = creator->create( rec, world );
         result.insert( result.end(), tmp.begin(), tmp.end() );
     }
     return result;
@@ -304,16 +308,17 @@ void Trait_group_distribution::add_entry( std::unique_ptr<Trait_creation_data> p
     creators.push_back( std::move( ptr ) );
 }
 
-Trait_list Trait_group_distribution::create( RecursionList &rec ) const
+Trait_list Trait_group_distribution::create( RecursionList &rec,
+        const ccb::sim::WorldRuntime *world ) const
 {
     Trait_list result;
-    int p = rng( 0, sum_prob - 1 );
+    int p = ccb::sim::random::range( world,  0, sum_prob - 1 );
     for( const auto &creator : creators ) {
         p -= creator->probability;
         if( p >= 0 ) {
             continue;
         }
-        Trait_list tmp = creator->create( rec );
+        Trait_list tmp = creator->create( rec, world );
         result.insert( result.end(), tmp.begin(), tmp.end() );
         break;
     }

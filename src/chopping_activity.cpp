@@ -207,9 +207,10 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
     const character_action_guard lifetime( who );
     const tripoint_bub_ms position = here.get_bub( source->target.position );
     const bool trunk = here.ter( position ) == ter_str_id( "t_trunk" );
-    const int logs = trunk ? rng( 2, 3 ) : rng( 0, 2 );
-    const int sticks = trunk ? rng( 0, 3 ) : 0;
-    const int splinters = trunk ? 0 : rng( 5, 15 );
+    const int logs = trunk ? ccb::sim::random::range( who.world(),  2,
+                     3 ) : ccb::sim::random::range( who.world(),  0, 2 );
+    const int sticks = trunk ? ccb::sim::random::range( who.world(),  0, 3 ) : 0;
+    const int splinters = trunk ? 0 : ccb::sim::random::range( who.world(),  5, 15 );
     std::vector<item_location> results;
     for( const auto &entry : {
     std::pair<itype_id, int> { itype_id( "log" ), logs },
@@ -405,7 +406,7 @@ bool query_lumber_choices( Character &who, item_activation_choices &choices )
         who.is_mounted() ) {
         return false;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     map &here = target_map( who );
     const auto context = here.get_context_reference();
@@ -534,9 +535,9 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
     }
     const int max_planks = 10;
     /** @EFFECT_FABRICATION increases number of planks cut from a log */
-    int planks = normal_roll( 2 + who.get_skill_level( skill_id( "fabrication" ) ), 1 );
+    int planks = normal_roll( who.world(),  2 + who.get_skill_level( skill_id( "fabrication" ) ), 1 );
     const int wasted_planks = max_planks - planks;
-    const int scraps = rng( wasted_planks, wasted_planks * 3 );
+    const int scraps = ccb::sim::random::range( who.world(),  wasted_planks, wasted_planks * 3 );
     planks = std::min( planks, max_planks );
     map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( act.placement );

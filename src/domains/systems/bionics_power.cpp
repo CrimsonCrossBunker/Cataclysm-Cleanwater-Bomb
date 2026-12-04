@@ -480,7 +480,8 @@ void process_bionic_nanobots( Character &ch, const safe_reference<Creature> &cha
     }
     if( calendar::once_every( ch.world(), 60_turns ) ) {
         if( ch.get_stored_kcal() >= 5 && !damaged_hp_parts.empty() ) {
-            const bodypart_id part_to_heal = damaged_hp_parts[ rng( 0, damaged_hp_parts.size() - 1 ) ];
+            const bodypart_id part_to_heal = damaged_hp_parts[ ccb::sim::random::range( ch.world(),  0,
+                                                                      damaged_hp_parts.size() - 1 ) ];
             ch.heal( part_to_heal, 1 );
             if( !character_reference ) {
                 return;

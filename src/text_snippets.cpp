@@ -247,6 +247,12 @@ bool snippet_library::has_snippet_with_id( const snippet_id &id ) const
 
 std::string snippet_library::expand( const std::string &str ) const
 {
+    return expand( str, static_cast<const ccb::sim::WorldRuntime *>( nullptr ) );
+}
+
+std::string snippet_library::expand( const std::string &str,
+                                     const ccb::sim::WorldRuntime *const world ) const
+{
     size_t tag_begin = str.find( '<' );
     if( tag_begin == std::string::npos ) {
         return str;
@@ -257,14 +263,14 @@ std::string snippet_library::expand( const std::string &str ) const
     }
 
     std::string symbol = str.substr( tag_begin, tag_end - tag_begin + 1 );
-    std::optional<translation> replacement = random_from_category( symbol );
+    std::optional<translation> replacement = random_from_category( symbol, world );
     if( !replacement.has_value() ) {
         return str.substr( 0, tag_end + 1 )
-               + expand( str.substr( tag_end + 1 ) );
+               + expand( str.substr( tag_end + 1 ), world );
     }
     return str.substr( 0, tag_begin )
-           + expand( replacement.value().translated() )
-           + expand( str.substr( tag_end + 1 ) );
+           + expand( replacement.value().translated(), world )
+           + expand( str.substr( tag_end + 1 ), world );
 }
 
 std::string snippet_library::expand( const std::string &str, const unsigned int seed ) const
@@ -299,7 +305,13 @@ std::string snippet_library::expand( const std::string &str, const unsigned int 
 
 snippet_id snippet_library::random_id_from_category( const std::string &cat ) const
 {
-    return random_id_from_category( cat, rng_bits() );
+    return random_id_from_category( cat, static_cast<const ccb::sim::WorldRuntime *>( nullptr ) );
+}
+
+snippet_id snippet_library::random_id_from_category( const std::string &cat,
+        const ccb::sim::WorldRuntime *world ) const
+{
+    return random_id_from_category( cat, ccb::sim::random::bits( world ) );
 }
 
 snippet_id snippet_library::random_id_from_category( const std::string &cat,
@@ -334,7 +346,13 @@ snippet_id snippet_library::random_id_from_category( const std::string &cat,
 
 std::optional<translation> snippet_library::random_from_category( const std::string &cat ) const
 {
-    return random_from_category( cat, rng_bits() );
+    return random_from_category( cat, static_cast<const ccb::sim::WorldRuntime *>( nullptr ) );
+}
+
+std::optional<translation> snippet_library::random_from_category( const std::string &cat,
+        const ccb::sim::WorldRuntime *world ) const
+{
+    return random_from_category( cat, ccb::sim::random::bits( world ) );
 }
 
 std::optional<translation> snippet_library::random_from_category( const std::string &cat,

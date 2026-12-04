@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_LASER( "LASER" );
@@ -76,7 +77,7 @@ void map::destroy_vehicle( const tripoint_bub_ms &p, const bool silent )
     // Example: A bashes to B, B bashes to A leads to A->B->A->...
     int count = 0;
     bash_params bsh{
-        {{{damage_bash, 999}}}, silent, true, false, static_cast<float>( rng_float( 0, 1.0f ) ), false, false, false, false
+        {{{damage_bash, 999}}}, silent, true, false, static_cast<float>( rng_float( world(),  0, 1.0f ) ), false, false, false, false
     };
     while( count <= 25 && veh_at( p ) ) {
         ccb::domains::maps::bash_vehicle( *this,  p, bsh );
@@ -112,7 +113,7 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
             crushed_player->add_msg_player_or_npc( m_bad, _( "You are crushed by the falling debris!" ),
                                                    _( "<npcname> is crushed by the falling debris!" ) );
             // TODO: Make this depend on the ceiling material
-            const int dam = rng( 0, 40 );
+            const int dam = ccb::sim::random::range( map_self.world(),  0, 40 );
             // Torso and head take the brunt of the blow
             crushed_player->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_bash,
                     dam * .25 ) );
@@ -137,8 +138,9 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 
     if( monster *const monhit = creatures.creature_at<monster>( p ) ) {
         // 25 ~= 60 * .45 (torso)
-        monhit->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, rng( 0,
-            25 ) ) );
+        monhit->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
+                             ccb::sim::random::range( map_self.world(),  0,
+                                     25 ) ) );
 
         // Pin whoever got hit
         monhit->add_effect( effect_crushed, 1_turns, true );
@@ -147,7 +149,8 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 
     if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
         // Arbitrary number is better than collapsing house roof crushing APCs
-        ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), rng( 100, 1000 ), damage_bash, false );
+        ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(),
+                ccb::sim::random::range( map_self.world(),  100, 1000 ), damage_bash, false );
     }
 }
 
@@ -162,16 +165,17 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
     const map_shoot_info &shoot = *data.shoot;
     bool destroyed = false;
 
-    if( hit_items || x_in_y( shoot.chance_to_hit, 100 ) ) {
+    if( hit_items || ccb::sim::random::ratio( map_self.world(),  shoot.chance_to_hit, 100 ) ) {
         if( laser ) {
-            dam -= rng( shoot.reduce_dmg_min_laser, shoot.reduce_dmg_max_laser );
+            dam -= ccb::sim::random::range( map_self.world(),  shoot.reduce_dmg_min_laser,
+                                            shoot.reduce_dmg_max_laser );
         } else {
-            dam -= rng( shoot.reduce_dmg_min, shoot.reduce_dmg_max );
+            dam -= ccb::sim::random::range( map_self.world(),  shoot.reduce_dmg_min, shoot.reduce_dmg_max );
         }
         if( !laser || !shoot.no_laser_destroy ) {
             const int min_damage = static_cast<int>( initial_damage ) - shoot.destroy_dmg_min;
             const int max_damage = shoot.destroy_dmg_max - shoot.destroy_dmg_min;
-            if( x_in_y( min_damage, max_damage ) ) {
+            if( ccb::sim::random::ratio( map_self.world(),  min_damage, max_damage ) ) {
                 bash_params bsh{ {}, false, true, false, 0.0, false, false, false, false };
                 ccb::domains::maps::bash_ter_furn( map_self, p, bsh );
                 destroyed = true;
@@ -186,7 +190,7 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
             }
         }
         if( data.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-            if( incendiary && x_in_y( initial_damage, 100 ) ) {
+            if( incendiary && ccb::sim::random::ratio( map_self.world(),  initial_damage, 100 ) ) {
                 map_self.add_field( p, fd_fire, 1 );
             }
             if( ignite ) {
@@ -207,8 +211,10 @@ void apply_shoot_trails_and_fields( map &map_self, const tripoint_bub_ms &p,
 {
     for( const ammo_effect_str_id &ae_str : proj.proj_effects ) {
         for( const trail_field_effect &trail : ae_str.obj().trail_field_types ) {
-            if( !trail.field_type.is_null() && x_in_y( trail.chance, 100 ) ) {
-                map_self.add_field( p, trail.field_type, rng( trail.intensity_min, trail.intensity_max ) );
+            if( !trail.field_type.is_null() &&
+                ccb::sim::random::ratio( map_self.world(),  trail.chance, 100 ) ) {
+                map_self.add_field( p, trail.field_type, ccb::sim::random::range( map_self.world(),
+                                    trail.intensity_min, trail.intensity_max ) );
             }
         }
     }
@@ -222,8 +228,8 @@ void apply_shoot_trails_and_fields( map &map_self, const tripoint_bub_ms &p,
                 if( incendiary ) {
                     map_self.add_field( p, fd_fire, fd.second.get_field_intensity() - 1 );
                 } else if( dam > 5 + fd.second.get_field_intensity() * 5 &&
-                           one_in( 5 - fd.second.get_field_intensity() ) ) {
-                    dam -= rng( 1, 2 + fd.second.get_field_intensity() * 2 );
+                           ccb::sim::random::chance( map_self.world(),  5 - fd.second.get_field_intensity() ) ) {
+                    dam -= ccb::sim::random::range( map_self.world(),  1, 2 + fd.second.get_field_intensity() * 2 );
                     map_self.remove_field( p, fd.first );
                 }
             }
@@ -324,7 +330,7 @@ bool ccb::domains::maps::hit_with_acid( map &map_self,  const tripoint_bub_ms &p
         map_self.ter_set( p, ter_t_floor );
     } else if( t == ter_t_door_c || t == ter_t_door_locked || t == ter_t_door_locked_peep ||
                t == ter_t_door_locked_alarm ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( map_self.world(),  3 ) ) {
             map_self.ter_set( p, ter_t_door_b );
         }
     } else if( t == ter_t_door_bar_c || t == ter_t_door_bar_o || t == ter_t_door_bar_locked ||
@@ -333,7 +339,7 @@ bool ccb::domains::maps::hit_with_acid( map &map_self,  const tripoint_bub_ms &p
         map_self.ter_set( p, ter_t_floor );
         add_msg_if_player_sees( p, m_warning, _( "The metal bars melt!" ) );
     } else if( t == ter_t_door_b ) {
-        if( one_in( 4 ) ) {
+        if( ccb::sim::random::chance( map_self.world(),  4 ) ) {
             map_self.ter_set( p, ter_t_door_frame );
         } else {
             return false;

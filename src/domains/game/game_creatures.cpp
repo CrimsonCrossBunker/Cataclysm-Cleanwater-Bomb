@@ -345,7 +345,8 @@ void game::assign_revive_form( item &it, tripoint_bub_ms p )
                 return;
             }
             if( !rev_type.revive_monster_group.is_null() ) {
-                mtype_id mon = MonsterGroupManager::GetRandomMonsterFromGroup( rev_type.revive_monster_group );
+                mtype_id mon = MonsterGroupManager::GetRandomMonsterFromGroup( rev_type.revive_monster_group,
+                               &runtime() );
                 it.set_var( "zombie_form", mon.str() );
             }
         }
@@ -373,7 +374,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     }
 
     int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
-    int success = chance_of_success - rng( 1, 100 );
+    int success = chance_of_success - ccb::sim::random::range( here.world(),  1, 100 );
 
     if( !ccb::sim::prompts::confirm_gameplay_yn(
             "game::save_cyborg",
@@ -398,7 +399,8 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         tmp->spawn_at_precise( here.get_abs( couch_pos ) );
         runtime().overmaps()->insert_npc( tmp );
         tmp->hurtall( dmg_lvl * 10, nullptr );
-        tmp->add_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
+        tmp->add_effect( effect_downed, ccb::sim::random::range( here.world(),  1_turns, 4_turns ), false,
+                         0, true );
         load_npcs();
         ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
             *tmp, "cyborg" );

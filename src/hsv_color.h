@@ -23,6 +23,11 @@
 #include "hash_utils.h"
 #include "json.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /**
  * Simple 32-bit RGBA color, used for vehicle part tinting.
  *
@@ -57,7 +62,8 @@ struct RGBColor {
      *  - a named color loaded from named_colors.json (e.g. "Cataclysm Red")
      */
     static std::optional<RGBColor> try_parse( const std::string &str );
-    static std::pair<RGBColor, std::string> random_named( std::string fuzzy_match = "" );
+    static std::pair<RGBColor, std::string> random_named( std::string fuzzy_match = "",
+            const ccb::sim::WorldRuntime *world = nullptr );
     static std::unordered_map<RGBColor, std::string> get_all_named_colors();
 
     static void load_named_color( const JsonObject &jo, std::string_view src );

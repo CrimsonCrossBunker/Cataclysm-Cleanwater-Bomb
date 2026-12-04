@@ -509,5 +509,6 @@ void iexamine::practice_survival_while_foraging( Character &who )
     const int max_exp = 2 * ( max_forage_skill - static_cast<int>( who.get_skill_level(
             skill_survival ) ) );
     // Award experience for foraging attempt regardless of success
-    who.practice( skill_survival, rng( 1, max_exp ), max_forage_skill );
+    who.practice( skill_survival, ccb::sim::random::range( who.world(),  1, max_exp ),
+                  max_forage_skill );
 }

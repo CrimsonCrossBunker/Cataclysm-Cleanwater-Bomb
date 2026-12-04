@@ -271,7 +271,7 @@ double player_difficulty::calc_armor_value( const Character &u )
 
     // check any other items the character has on them
     if( u.identity().prof ) {
-        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
+        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>(), u.world() ) ) {
             armor_val += head_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "head" ) );
             armor_val += torso_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "torso" ) );
             armor_val += arms_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "arm_r" ) );
@@ -346,7 +346,7 @@ double player_difficulty::calc_dps_value( const Character &u )
 
     // check any other items the character has on them
     if( u.identity().prof ) {
-        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
+        for( const item &i : u.identity().prof->items( true, std::vector<trait_id>(), u.world() ) ) {
             baseline = std::max( baseline, ccb::domains::character::evaluate_weapon( u,  i, true ) );
         }
     }

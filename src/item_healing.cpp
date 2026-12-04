@@ -133,7 +133,8 @@ void select_client_healing( Character &healer, const item_location &source,
     if( !use ) {
         return;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( (
+                patient != nullptr ? patient->world() : nullptr ) ) );
     if( !patient ) {
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
         std::vector<std::string> labels{ _( "Yourself" ) };

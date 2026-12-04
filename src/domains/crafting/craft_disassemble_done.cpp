@@ -198,8 +198,9 @@ disassembly_roll_output roll_disassembly_recovery(
             const int component_count = newit.count();
             for( int unit = 0; unit < component_count; ++unit ) {
                 const bool comp_success = dis.difficulty == 0 ||
-                                          dice( skill_dice, skill_sides ) > dice( diff_dice, diff_sides );
-                const bool dmg_success = component_success_chance > rng_float( 0, 1 );
+                                          dice( char_self.world(),  skill_dice, skill_sides ) > dice( char_self.world(),  diff_dice,
+                                                  diff_sides );
+                const bool dmg_success = component_success_chance > rng_float( char_self.world(),  0, 1 );
                 if( comp_success && dmg_success ) {
                     recovered_count++;
                 }
@@ -392,7 +393,7 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
 
     if( !dis.learn_by_disassembly.empty() && !char_self.knows_recipe( &dis ) ) {
         if( ccb::domains::character::can_decomp_learn( char_self, dis ) ) {
-            if( one_in( 4 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  4 ) ) {
                 char_self.learn_recipe( &dis.ident().obj() );
                 if( !continuing() ) {
                     return liquids;

@@ -314,7 +314,8 @@ bool body_part_type::has_flag( const json_character_flag &flag ) const
     return flags.count( flag ) > 0;
 }
 
-sub_bodypart_id body_part_type::random_sub_part( bool secondary ) const
+sub_bodypart_id body_part_type::random_sub_part( bool secondary,
+        const ccb::sim::WorldRuntime *world ) const
 {
     int total_weight = 0;
     for( const sub_bodypart_str_id &bp : sub_parts ) {
@@ -323,7 +324,7 @@ sub_bodypart_id body_part_type::random_sub_part( bool secondary ) const
             total_weight += bp->max_coverage;
         }
     }
-    int roll = rng( 1, total_weight );
+    int roll = ccb::sim::random::range( world,  1, total_weight );
     for( const sub_bodypart_str_id &bp : sub_parts ) {
         // filter for secondary sub locations
         if( secondary == bp->secondary ) {
@@ -1062,7 +1063,8 @@ bool bodypart::has_conditional_flag( const Creature &mon, const json_character_f
 std::set<matec_id> bodypart::get_limb_techs( const Creature &mon ) const
 {
     std::set<matec_id> result;
-    if( !x_in_y( get_final_encumbrance( mon ), id->technique_enc_limit ) &&
+    if( !ccb::sim::random::ratio( mon.world(),  get_final_encumbrance( mon ),
+                                  id->technique_enc_limit ) &&
         hp_cur > id->health_limit ) {
         result.insert( id->techniques.begin(), id->techniques.end() );
     }
@@ -1161,24 +1163,26 @@ std::vector<wound> &bodypart::get_wounds()
     return wounds;
 }
 
-void bodypart::add_or_worsen_wound( const wound_type_id wd )
+void bodypart::add_or_worsen_wound( const wound_type_id wd,
+                                    const ccb::sim::WorldRuntime *world )
 {
-    wound wo = wound( wd );
-    add_or_worsen_wound( wo );
+    wound wo = wound( wd, world );
+    add_or_worsen_wound( wo, world );
 }
 
-void bodypart::add_or_worsen_wound( const wound &wd )
+void bodypart::add_or_worsen_wound( const wound &wd,
+                                    const ccb::sim::WorldRuntime *world )
 {
     const std::vector<wound_progress> &wound_progression = wd.type->wound_progression;
 
     // todo: move one_in( 2 ) to something more reasonable
     // maybe checking hit_size of a limb against some new wound size property?
-    if( has_wound( wd.type ) && !wound_progression.empty() && one_in( 2 ) ) {
+    if( has_wound( wd.type ) && !wound_progression.empty() && ccb::sim::random::chance( world,  2 ) ) {
         for( const wound_progress &wdp : wound_progression ) {
-            if( x_in_y( wdp.chance, 100 ) ) {
+            if( ccb::sim::random::ratio( world,  wdp.chance, 100 ) ) {
 
                 const wound *old_wound = get_wound( wd.type );
-                wound new_wound = wound( wdp.id );
+                wound new_wound = wound( wdp.id, world );
                 new_wound += *old_wound;
 
                 add_msg_debug( debugmode::DF_WOUNDS,

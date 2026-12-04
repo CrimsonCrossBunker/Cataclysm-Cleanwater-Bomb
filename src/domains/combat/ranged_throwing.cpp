@@ -422,7 +422,9 @@ int ccb::domains::character::thrown_item_total_damage_raw( const Character &char
     const units::volume volume = thrown.volume() * glass_fraction;
     // Item will shatter upon landing, destroying the item, dealing damage, and making noise
     if( !thrown.active && glass_portion &&
-        rng( 0, units::to_milliliter( 2_liter - volume ) ) < ccb::domains::character::get_arm_str( char_self ) * 100 ) {
+        ccb::sim::random::range( char_self.world(),  0,
+                                 units::to_milliliter( 2_liter - volume ) ) < ccb::domains::character::get_arm_str(
+            char_self ) * 100 ) {
         proj.impact.add_damage( damage_cut, units::to_milliliter( volume ) / 500.0f );
     }
     // Some minor (skill/2) armor piercing for skillful throws
@@ -474,7 +476,7 @@ static void configure_thrown_projectile( Character &thrower, const enchant_cache
     const float glass_fraction = glass_portion / static_cast<float>( thrown.type->mat_portion_total );
     const units::volume glass_vol = volume * glass_fraction;
     const bool shatter = !thrown.active && glass_portion &&
-                         rng( 0, units::to_milliliter( 2_liter - glass_vol ) ) <
+                         ccb::sim::random::range( thrower.world(),  0, units::to_milliliter( 2_liter - glass_vol ) ) <
                          ccb::domains::character::get_arm_str( thrower ) * 100;
 
     const bool burst = ccb::domains::items::has_property( thrown, "burst_when_filled" ) &&

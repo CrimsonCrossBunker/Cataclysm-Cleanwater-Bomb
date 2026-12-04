@@ -1,4 +1,5 @@
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <climits>
 #include <optional>

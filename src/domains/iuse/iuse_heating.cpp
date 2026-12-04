@@ -656,7 +656,7 @@ std::optional<int> iuse::heatpack( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to activate your %s." ), it->tname() );
         return std::nullopt;
     }

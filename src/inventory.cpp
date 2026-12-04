@@ -623,7 +623,8 @@ item inventory::remove_item( const int position )
     return item();
 }
 
-std::list<item> inventory::remove_randomly_by_volume( const units::volume &volume )
+std::list<item> inventory::remove_randomly_by_volume( const units::volume &volume,
+        const ccb::sim::WorldRuntime *world )
 {
     std::list<item> result;
     units::volume volume_dropped = 0_ml;
@@ -634,7 +635,7 @@ std::list<item> inventory::remove_randomly_by_volume( const units::volume &volum
         for( auto stack = items.begin(); stack != items.end(); ++stack ) {
             for( auto stack_it = stack->begin(); stack_it != stack->end(); ++stack_it ) {
                 cumulative_volume += stack_it->volume();
-                if( x_in_y( stack_it->volume().value(), cumulative_volume.value() ) ) {
+                if( ccb::sim::random::ratio( world,  stack_it->volume().value(), cumulative_volume.value() ) ) {
                     chosen_item = stack_it;
                     chosen_stack = stack;
                 }
@@ -822,14 +823,14 @@ void inventory::rust_iron_items()
                 !elem_stack_iter.has_flag( flag_WATERPROOF ) &&
                 elem_stack_iter.damage() < elem_stack_iter.max_damage() / 2 &&
                 //Passivation layer prevents further rusting
-                one_in( 500 ) &&
+                ccb::sim::random::chance( player_character.world(),  500 ) &&
                 //Scale with volume, bigger = slower (see #24204)
-                one_in(
-                    static_cast<int>(
-                        14 * std::cbrt(
-                            0.5 * std::max(
-                                0.05, static_cast<double>(
-                                    ccb::domains::items::base_volume( elem_stack_iter ).value() ) / 250 ) ) ) ) &&
+                ccb::sim::random::chance( player_character.world(),
+                                          static_cast<int>(
+                                              14 * std::cbrt(
+                                                  0.5 * std::max(
+                                                          0.05, static_cast<double>(
+                                                                  ccb::domains::items::base_volume( elem_stack_iter ).value() ) / 250 ) ) ) ) &&
                 //                       ^season length   ^14/5*0.75/pi (from volume of sphere)
                 //Freshwater without oxygen rusts slower than air
                 ccb::domains::maps::liquid_from( here,  player_character.pos_bub() ).typeId() == itype_salt_water ) {

@@ -148,7 +148,7 @@ bool ccb::domains::vehicles::fuel::do_environmental_effects( const vehicle &veh_
 void ccb::domains::vehicles::fuel::spew_field( const vehicle &veh_self,  map &here, double joules, int part, field_type_id type,
                           int intensity )
 {
-    if( rng( 1, 10000 ) > joules ) {
+    if( ccb::sim::random::range( here.world(),  1, 10000 ) > joules ) {
         return;
     }
     intensity = std::max( joules / 10000, static_cast<double>( intensity ) );
@@ -200,7 +200,8 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
                 if( vp.has_fault_flag( "ENG_BACKFIRE" ) ) {
                     health = 0.0;
                 }
-                if( health < vp.info().engine_info->backfire_threshold && one_in( 50 + 150 * health ) ) {
+                if( health < vp.info().engine_info->backfire_threshold &&
+                    ccb::sim::random::chance( here.world(),  50 + 150 * health ) ) {
                     ccb::domains::vehicles::fuel::backfire( veh_self,  &here, vp );
                 }
                 double j = cur_stress * to_turns<int>( time ) * muffle * 1000;
@@ -237,7 +238,8 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
     // Even a vehicle with engines off will make noise traveling at high speeds
     noise = std::max( noise, static_cast<double>( std::fabs( veh_self.velocity / 500.0 ) ) );
     int lvl = 0;
-    if( one_in( 4 ) && rng( 0, 30 ) < noise ) {
+    if( ccb::sim::random::chance( here.world(),  4 ) &&
+        ccb::sim::random::range( here.world(),  0, 30 ) < noise ) {
         while( noise > sounds[lvl].second ) {
             lvl++;
         }
@@ -267,7 +269,7 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
                            //~Sound of a vehicle's tire rapidly losing air.
                            string_format( _( "hissssssss!" ) ) );
 
-            if( one_in( vp.info().durability ) ) {
+            if( ccb::sim::random::chance( here.world(),  vp.info().durability ) ) {
                 if( vp.fault_set( fault_flat_tire_riding_on_rims ) ) {
                     ccb::domains::items::remove_fault( vp.base,  fault_punctured_tires );
                     ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  here );
@@ -280,7 +282,7 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
                            //~Sound of a vehicle's wheel rim grinding against the ground after the rubber tire has gone entirely flat.
                            string_format( _( "sccchrrrrrk!" ) ) );
 
-            if( one_in( vp.info().durability ) ) {
+            if( ccb::sim::random::chance( here.world(),  vp.info().durability ) ) {
                 Character *driver = veh_self.get_driver( here );
                 Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
                                   ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );

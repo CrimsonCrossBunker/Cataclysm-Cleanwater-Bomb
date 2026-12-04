@@ -26,6 +26,11 @@
 class JsonObject;
 class JsonOut;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform::detail
 {
 struct platform_blacklist_data;
@@ -298,7 +303,8 @@ class MonsterGroupManager
         static void FinalizeMonsterGroups();
         static std::vector<MonsterGroupResult> GetResultFromGroup( const mongroup_id &group,
                 int *quantity = nullptr, bool *mon_found = nullptr, bool is_recursive = false,
-                bool *returned_default = nullptr, bool use_pack_size = false );
+                bool *returned_default = nullptr, bool use_pack_size = false,
+                const ccb::sim::WorldRuntime *world = nullptr );
         static bool IsMonsterInGroup( const mongroup_id &group, const mtype_id &monster );
         static bool isValidMonsterGroup( const mongroup_id &group );
         static const mongroup_id &Monster2Group( const mtype_id &monster );
@@ -308,7 +314,8 @@ class MonsterGroupManager
          * Gets a random monster, weighted by frequency.
          * Ignores cost multiplier.
          */
-        static const mtype_id &GetRandomMonsterFromGroup( const mongroup_id &group );
+        static const mtype_id &GetRandomMonsterFromGroup( const mongroup_id &group,
+                const ccb::sim::WorldRuntime *world = nullptr );
 
         static void check_group_definitions();
 

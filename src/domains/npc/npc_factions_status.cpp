@@ -438,7 +438,7 @@ float npc::average_damage_dealt()
 
 bool npc::bravery_check( int diff ) const
 {
-    return dice( 10 + personality.bravery, 6 ) >= dice( diff, 4 );
+    return dice( world(),  10 + personality.bravery, 6 ) >= dice( world(),  diff, 4 );
 }
 
 bool npc::emergency() const

@@ -324,12 +324,14 @@ int item::degradation() const
     return ret;
 }
 
-void ccb::domains::items::rand_degradation( item &item_self )
+void ccb::domains::items::rand_degradation( item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     if( item_self.type->degrade_increments() == 0 ) {
         return; // likely count_by_charges
     }
-    item_self.set_degradation( rng( 0, item_self.damage() ) * 50.0f / item_self.type->degrade_increments() );
+    item_self.set_degradation( ccb::sim::random::range( world,  0,
+                               item_self.damage() ) * 50.0f / item_self.type->degrade_increments() );
 }
 
 int item::damage_level( bool precise ) const
@@ -337,10 +339,11 @@ int item::damage_level( bool precise ) const
     return precise ? runtime_state_.damage_ : type->damage_level( runtime_state_.damage_ );
 }
 
-bool ccb::domains::items::activation_success( const item &item_self )
+bool ccb::domains::items::activation_success( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     // Should be itype::damage_max_ - 1, but for some reason it's private.
-    return rng( 0, 3999 ) - item_self.runtime_state().damage_ >= 0;
+    return ccb::sim::random::range( world,  0, 3999 ) - item_self.runtime_state().damage_ >= 0;
 }
 
 float ccb::domains::items::damage_adjusted_melee_weapon_damage( const item &item_self,  float value, const damage_type_id &dt )
@@ -514,15 +517,17 @@ float fault_rate_multiplier( const item &it )
 }
 } // namespace
 
-bool ccb::domains::items::set_fault( item &item_self,  const fault_id &f_id, bool force, const Character *holder,
-                      bool skip_rate_mult )
+bool ccb::domains::items::set_fault( item &item_self,  const fault_id &f_id, bool force,
+                                     const Character *holder,
+                                     bool skip_rate_mult, const ccb::sim::WorldRuntime *world )
 {
+    const ccb::sim::WorldRuntime *effective_world = holder != nullptr ? holder->world() : world;
     if( !force && !ccb::domains::items::can_have_fault( item_self,  f_id ) ) {
         return false;
     }
     if( !skip_rate_mult ) {
         const float mult = fault_rate_multiplier( item_self );
-        if( mult < 1.0f && !x_in_y( mult, 1.0 ) ) {
+        if( mult < 1.0f && !ccb::sim::random::ratio( effective_world, mult, 1.0 ) ) {
             return false;
         }
     }
@@ -545,12 +550,15 @@ bool ccb::domains::items::set_fault( item &item_self,  const fault_id &f_id, boo
     return true;
 }
 
-void ccb::domains::items::set_random_fault_of_type( item &item_self,  const std::string &fault_type, bool force,
-                                     const Character *holder, bool skip_rate_mult )
+void ccb::domains::items::set_random_fault_of_type( item &item_self,  const std::string &fault_type,
+        bool force,
+        const Character *holder, bool skip_rate_mult, const ccb::sim::WorldRuntime *world )
 {
+    const ccb::sim::WorldRuntime *effective_world = holder != nullptr ? holder->world() : world;
     if( force ) {
-        ccb::domains::items::set_fault( item_self,  random_entry( faults::all_of_type( fault_type ) ), true, holder,
-                   skip_rate_mult );
+        ccb::domains::items::set_fault( item_self,  random_entry( effective_world,
+                                        faults::all_of_type( fault_type ) ), true, holder,
+                                        skip_rate_mult, effective_world );
         return;
     }
 
@@ -573,7 +581,8 @@ void ccb::domains::items::set_random_fault_of_type( item &item_self,  const std:
     }
 
     if( !faults_by_type.empty() ) {
-        ccb::domains::items::set_fault( item_self,  *faults_by_type.pick(), force, holder, skip_rate_mult );
+        ccb::domains::items::set_fault( item_self,
+                                        *faults_by_type.pick( ccb::sim::random::bits( effective_world ) ), force, holder, skip_rate_mult );
     }
 
 }
@@ -652,13 +661,14 @@ void ccb::domains::items::set_rot( item &item_self,  time_duration val )
     item_self.runtime_state().rot = val;
 }
 
-void ccb::domains::items::randomize_rot( item &item_self, const time_point &now )
+void ccb::domains::items::randomize_rot( item &item_self, const time_point &now,
+        const ccb::sim::WorldRuntime *world )
 {
     if( item_self.is_comestible() && item_self.get_comestible()->spoils > 0_turns ) {
         const time_duration age_from_zero = now - calendar::start_of_cataclysm;
         const time_duration cap = ccb::domains::items::get_shelf_life( item_self ) * 2;
         time_duration base_rot = std::min( age_from_zero, cap );
-        const double x_input = rng_float( 0.0, 1.0 );
+        const double x_input = rng_float( world,  0.0, 1.0 );
         const double k_rot = ( 1.0 - x_input ) / ( 1.0 + 2.0 * x_input );
         time_duration extra = ccb::domains::items::get_shelf_life( item_self ) * 0.25 * k_rot;
         ccb::domains::items::set_rot( item_self,  std::min( base_rot + extra, cap ) );
@@ -672,7 +682,7 @@ void ccb::domains::items::randomize_rot( item &item_self, const time_point &now 
     for( item_pocket *pocket : item_self.get_contents().get_container_pockets() ) {
         if( pocket->spoil_multiplier() > 0.0f ) {
             for( item *subitem : pocket->all_items_top() ) {
-                ccb::domains::items::randomize_rot( *( subitem ), now );
+                ccb::domains::items::randomize_rot( *( subitem ), now, world );
             }
         }
     }
@@ -830,7 +840,7 @@ bool ccb::domains::items::process_decay_in_air( item &item_self,  map &here, Cha
     if( !item_self.has_own_flag( flag_FROZEN ) ) {
         double environment_multiplier = here.is_outside( pos ) ? 2.0 : 1.0;
         time_duration new_air_exposure = time_duration::from_seconds( item_self.item_counter ) + time_delta *
-                                         rng_normal( 0.9, 1.1 ) * environment_multiplier;
+                                         rng_normal( here.world(),  0.9, 1.1 ) * environment_multiplier;
         if( new_air_exposure >= time_duration::from_hours( max_air_exposure_hours ) ) {
             item_self.type->transform_into.value().transform( carrier, item_self, true );
             return true;
@@ -851,9 +861,10 @@ bool ccb::domains::items::damage_type_can_damage_items( const item & /*item_self
 }
 
 template<typename bodypart_target>
-float ccb::domains::items::resist( const item &item_self,  const damage_type_id &dmg_type, const bool to_self,
-                    const bodypart_target &bp,
-                    const int resist_value )
+float ccb::domains::items::resist( const item &item_self,  const damage_type_id &dmg_type,
+                                   const bool to_self,
+                                   const bodypart_target &bp,
+                                   const int resist_value, const ccb::sim::WorldRuntime *world )
 {
     if( item_self.is_null() ) {
         return 0.0f;
@@ -876,19 +887,27 @@ float ccb::domains::items::resist( const item &item_self,  const damage_type_id 
     }
 
     const bool bp_null = bp == bodypart_target();
-    const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of( item_self, bp );
-    const float avg_thickness = bp_null ? ccb::domains::items::get_thickness( item_self ) : ccb::domains::items::get_thickness( item_self, bp );
-    return ccb::domains::items::_resist( item_self,  dmg_type, to_self, resist_value, bp_null, armor_mats, avg_thickness );
+    const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of(
+                item_self, bp );
+    const float avg_thickness = bp_null ? ccb::domains::items::get_thickness(
+                                    item_self ) : ccb::domains::items::get_thickness( item_self, bp );
+    return ccb::domains::items::_resist( item_self,  dmg_type, to_self, resist_value, bp_null,
+                                         armor_mats, avg_thickness, world );
 }
-template float ccb::domains::items::resist<bodypart_id>( const item &item_self, const damage_type_id &dmg_type,
-        const bool to_self, const bodypart_id &bp, const int resist_value );
-template float ccb::domains::items::resist<sub_bodypart_id>( const item &item_self, const damage_type_id &dmg_type,
-        const bool to_self, const sub_bodypart_id &bp, const int resist_value );
+template float ccb::domains::items::resist<bodypart_id>( const item &item_self,
+        const damage_type_id &dmg_type,
+        const bool to_self, const bodypart_id &bp, const int resist_value,
+        const ccb::sim::WorldRuntime *world );
+template float ccb::domains::items::resist<sub_bodypart_id>( const item &item_self,
+        const damage_type_id &dmg_type,
+        const bool to_self, const sub_bodypart_id &bp, const int resist_value,
+        const ccb::sim::WorldRuntime *world );
 
-float ccb::domains::items::_resist( const item &item_self,  const damage_type_id &dmg_type, bool to_self, int resist_value,
-                     const bool bp_null,
-                     const std::vector<const part_material *> &armor_mats,
-                     const float avg_thickness )
+float ccb::domains::items::_resist( const item &item_self,  const damage_type_id &dmg_type,
+                                    bool to_self, int resist_value,
+                                    const bool bp_null,
+                                    const std::vector<const part_material *> &armor_mats,
+                                    const float avg_thickness, const ccb::sim::WorldRuntime *world )
 {
     if( dmg_type->env ) {
         return ccb::domains::items::_environmental_resist( item_self,  dmg_type, to_self, resist_value, bp_null, armor_mats );
@@ -912,7 +931,8 @@ float ccb::domains::items::_resist( const item &item_self,  const damage_type_id
 
                 // if roll is -1 each material is rolled at this point individually
                 int internal_roll;
-                resist_value < 0 ? internal_roll = rng( 0, 99 ) : internal_roll = resist_value;
+                resist_value < 0 ? internal_roll = ccb::sim::random::range( world,  0,
+                                                   99 ) : internal_roll = resist_value;
                 if( internal_roll < m->cover ) {
                     float tmp_add = 0.f;
                     if( derived.has_value() && !m->id->has_dedicated_resist( dmg_type ) ) {
@@ -1078,7 +1098,9 @@ bool ccb::domains::items::mod_damage( item &item_self,  int qty, const Character
         // TODO: think about better way to telling the game what faults should be applied when
         if( qty > 0 ) {
             for( int i = 0; i < qty; i += itype::damage_scale ) {
-                ccb::domains::items::set_random_fault_of_type( item_self,  "mechanical_damage", false, holder );
+                ccb::domains::items::set_random_fault_of_type( item_self,  "mechanical_damage", false, holder,
+                        false,
+                        holder != nullptr ? holder->world() : nullptr );
             }
         }
 
@@ -1158,22 +1180,27 @@ item::armor_status ccb::domains::items::damage_armor_durability( item &item_self
                    item_self.tname(), damage_chance * 100.0 );
     if( item_self.has_flag( flag_STURDY ) && premitigated.amount < armors_own_resist ) {
         return item::armor_status::UNDAMAGED;
-    } else if( x_in_y( damage_chance, 1.0 ) ) {
-        return ccb::domains::items::mod_damage( item_self,  itype::damage_scale * enchant_multiplier, holder ) ? item::armor_status::DESTROYED :
+    } else if( ccb::sim::random::ratio( ( holder != nullptr ? holder->world() : nullptr ),
+                                        damage_chance, 1.0 ) ) {
+        return ccb::domains::items::mod_damage( item_self,  itype::damage_scale * enchant_multiplier,
+                                                holder ) ? item::armor_status::DESTROYED :
                item::armor_status::DAMAGED;
     }
     return item::armor_status::UNDAMAGED;
 }
 
 
-item::armor_status ccb::domains::items::damage_armor_transforms( const item &item_self,  damage_unit &du, double enchant_multiplier )
+item::armor_status ccb::domains::items::damage_armor_transforms( const item &item_self,
+        damage_unit &du, double enchant_multiplier,
+        const ccb::sim::WorldRuntime *world )
 {
     if( enchant_multiplier <= 0.0f ) {
         return item::armor_status::UNDAMAGED;
     }
 
     // We want armor's own resistance to this type, not the resistance it grants
-    const float armors_own_resist = ccb::domains::items::resist( item_self,  du.type, true );
+    const float armors_own_resist = ccb::domains::items::resist( item_self,  du.type, true,
+                                    bodypart_id(), 0, world );
 
     // to avoid dumb chip damage plates shouldn't ever transform if they take less than
     // 20% of their protection in damage
@@ -1185,7 +1212,7 @@ item::armor_status ccb::domains::items::damage_armor_transforms( const item &ite
     // linearly scale off the scale value to find the chance it breaks
     float break_chance = 33.3f * ( du.amount / armors_own_resist ) * enchant_multiplier;
 
-    float roll_to_break = rng_float( 0.0, 100.0 );
+    float roll_to_break = rng_float( world,  0.0, 100.0 );
 
     if( roll_to_break < break_chance ) {
         //the plate is broken
@@ -1321,7 +1348,8 @@ std::set<fault_id> ccb::domains::items::faults_potential_of_type( const item &it
     return res;
 }
 
-float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd )
+float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd,
+        const ccb::sim::WorldRuntime *world )
 {
     const std::map<material_id, int> &mats = item_self.made_of();
     float smoke_added = 0.0f;
@@ -1357,7 +1385,7 @@ float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd
     // ever set from type->phase, so a null item can never be LIQUID and this
     // stays equivalent to made_of( phase_id::LIQUID ).
     if( item_self.runtime_state().current_phase == phase_id::LIQUID && time_added < 200 ) {
-        time_added -= rng( 400.0 * to_liter( vol ), 1200.0 * to_liter( vol ) );
+        time_added -= ccb::sim::random::range( world,  400.0 * to_liter( vol ), 1200.0 * to_liter( vol ) );
     } else if( mats.size() > 1 ) {
         // Average the materials
         time_added /= mat_total;
@@ -1381,13 +1409,14 @@ float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd
     return burn_added;
 }
 
-bool ccb::domains::items::burn( item &item_self,  fire_data &frd, const time_point &now )
+bool ccb::domains::items::burn( item &item_self,  fire_data &frd, const time_point &now,
+                                const ccb::sim::WorldRuntime *world )
 {
     constexpr uint64_t unbreakable_bit = static_cast<uint64_t>( hot_flag_bit::UNBREAKABLE );
     if( item_self.combined_hot_flags() & unbreakable_bit ) {
         return false;
     }
-    float burn_added = ccb::domains::items::simulate_burn( item_self,  frd );
+    float burn_added = ccb::domains::items::simulate_burn( item_self,  frd, world );
 
     if( burn_added <= 0 ) {
         return false;
@@ -1397,7 +1426,7 @@ bool ccb::domains::items::burn( item &item_self,  fire_data &frd, const time_poi
         if( item_self.type->volume == 0_ml ) {
             item_self.charges = 0;
         } else {
-            item_self.charges -= roll_remainder( burn_added * 250_ml * item_self.type->stack_size /
+            item_self.charges -= roll_remainder( world,  burn_added * 250_ml * item_self.type->stack_size /
                                        ( 3.0 * item_self.type->volume ) );
         }
 
@@ -1420,7 +1449,7 @@ bool ccb::domains::items::burn( item &item_self,  fire_data &frd, const time_poi
 
     item_self.get_contents().heat_up();
 
-    item_self.burnt += roll_remainder( burn_added );
+    item_self.burnt += roll_remainder( world,  burn_added );
 
     const int vol = ccb::domains::items::base_volume( item_self ) / 250_ml;
     return item_self.burnt >= vol * 3;

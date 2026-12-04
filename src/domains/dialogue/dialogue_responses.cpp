@@ -3,6 +3,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_narcosis( "narcosis" );
@@ -14,7 +15,7 @@ using namespace ccb::internal::dialogue_split;
 
 std::string dialogue::dynamic_line( const talk_topic &the_topic )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
     bool native_line = false;
     return make_dynamic_line( the_topic, native_line );
 }
@@ -92,7 +93,7 @@ std::string make_native_dynamic_line( dialogue &d, const std::string &topic )
             return "";
         }
         if( topic == "TALK_MISSION_SUCCESS" && miss->has_follow_up() ) {
-            switch( rng( 1, 3 ) ) {
+            switch( ccb::sim::random::range( d.world(),  1, 3 ) ) {
                 case 1:
                     return ret + _( "  And I have more I'd like you to do." );
                 case 2:
@@ -468,7 +469,7 @@ void dialogue::gen_responses( const talk_topic &the_topic )
         responses_pending_ = !done && mission_dialogue::participants_live( *this ) &&
                              !responses.empty();
     } );
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
 
     if( ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
             ( g != nullptr ? &g->runtime() : nullptr ) ) ).gen_lua_dialogue_responses( *this, the_topic ) ||

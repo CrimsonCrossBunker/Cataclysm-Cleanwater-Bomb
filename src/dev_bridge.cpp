@@ -739,18 +739,25 @@ void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, J
     const int count = std::clamp( params.get_int( "count", 1 ), 1, 100 );
     const int charges = params.get_int( "charges", -1 );
     const bool in_container = params.get_bool( "in_container", true );
+    const bool wear = params.get_bool( "wear", false );
     for( int i = 0; i < count; ++i ) {
-        item it( iid, calendar::now( you.world() ) );
+        item it( iid, calendar::now( you.world() ), -1, you.world() );
         if( charges >= 0 ) {
             it.charges = charges;
         }
         if( it.made_of( phase_id::LIQUID ) ) {
             if( in_container ) {
-                it = ccb::domains::items::in_its_container( it );
+                it = ccb::domains::items::in_its_container( it, 0, you.world() );
             } else {
                 here.add_item_or_charges( you.pos_bub(), std::move( it ) );
                 continue;
             }
+        }
+        if( wear && it.is_armor() ) {
+            if( !you.wear_item( it, false, true ).has_value() ) {
+                throw std::runtime_error( "Failed to wear item: " + item_id_str );
+            }
+            continue;
         }
         you.i_add( std::move( it ), true, nullptr, nullptr, /*allow_drop=*/true,
                    /*allow_wield=*/false );

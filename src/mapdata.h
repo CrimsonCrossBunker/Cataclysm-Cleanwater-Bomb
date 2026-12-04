@@ -37,6 +37,11 @@ struct furn_t;
 struct itype;
 struct ter_t;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -448,7 +453,7 @@ struct activity_byproduct {
     int random_min = 0;
     int random_max = 0;
 
-    int roll() const;
+    int roll( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     bool was_loaded = false;
     void load( const JsonObject &jo );

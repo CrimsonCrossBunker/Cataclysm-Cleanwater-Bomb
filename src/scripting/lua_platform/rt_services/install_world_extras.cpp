@@ -326,7 +326,7 @@ void install_services_sound_extras( sol::table &services,
             }
         }
         if( native_direction ) {
-            sfx::play_variant_sound( id, variant, volume, random_direction() );
+            sfx::play_variant_sound( id, variant, volume, random_direction( owner->world_runtime ) );
         } else {
             std::uniform_real_distribution<double> direction( 0.0, 360.0 );
             sfx::play_variant_sound(

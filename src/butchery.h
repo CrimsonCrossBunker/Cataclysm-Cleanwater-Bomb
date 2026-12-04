@@ -14,6 +14,11 @@ class Character;
 class item;
 class player_activity;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 enum class butcher_type : int {
     BLEED,          // bleeding a corpse
     QUICK,          // quick butchery
@@ -80,7 +85,8 @@ butcher_type get_butcher_type( player_activity *act );
 
 bool set_up_butchery( Character &you, const butchery_data &bd );
 
-int roll_butchery_dissect( int skill_level, int dex, int tool_quality );
+int roll_butchery_dissect( int skill_level, int dex, int tool_quality,
+                           const ccb::sim::WorldRuntime *world = nullptr );
 
 // Returns real blood stacks awaiting the operator's destination choice.
 std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you );

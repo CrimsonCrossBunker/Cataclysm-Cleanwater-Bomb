@@ -828,14 +828,17 @@ std::string calendar::name_season( season_type s )
     return _( season_names_untranslated[ 4 ] );
 }
 
-time_duration rng( time_duration lo, time_duration hi )
+time_duration ccb::sim::random::range( const ccb::sim::WorldRuntime *const world,
+                                       const time_duration lo, const time_duration hi )
 {
-    return time_duration( rng( lo.turns_, hi.turns_ ) );
+    return time_duration::from_turns(
+               ccb::sim::random::range( world, to_turns<int>( lo ), to_turns<int>( hi ) ) );
 }
 
-bool x_in_y( const time_duration &a, const time_duration &b )
+bool ccb::sim::random::ratio( const ccb::sim::WorldRuntime *const world,
+                              const time_duration &a, const time_duration &b )
 {
-    return ::x_in_y( to_turns<int>( a ), to_turns<int>( b ) );
+    return ccb::sim::random::ratio( world, to_turns<int>( a ), to_turns<int>( b ) );
 }
 
 constexpr const std::array<std::pair<std::string_view, time_duration>, 15> time_duration::units

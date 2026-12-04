@@ -535,7 +535,7 @@ void finish_place_construction(
     }
     const construction &con = *valid.find( pnt )->second;
     const auto selected = [&]() {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( player_character.world() ) );
         return construction_selection::prepare( player_character, con, here.get_abs( pnt ) );
     }
     ();

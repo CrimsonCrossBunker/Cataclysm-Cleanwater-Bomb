@@ -81,8 +81,8 @@ static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObje
     const int counter = std::clamp( po.get_int( "counter", 0 ), 0, 10000000 );
     int64_t uid = 0;
     po.read( "uid", uid );
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
     map &m = g->runtime().current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( m.world() ) );
     if( partial_con *existing = ccb::domains::maps::partial_con_at( m,  bub ) ) {
         if( existing->uid == uid && existing->id == con_sid.id() ) {
             existing->counter = counter;

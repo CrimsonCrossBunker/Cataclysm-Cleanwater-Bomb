@@ -23,6 +23,11 @@ class generic_factory;
 
 struct scen_blacklist;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -127,7 +132,7 @@ class scenario
         // these should be the only ways used to get at scenario
         static const scenario *generic(); // points to the generic, default profession
         // return a random scenario, weighted for use w/ random character creation
-        static const scenario *weighted_random();
+        static const scenario *weighted_random( const ccb::sim::WorldRuntime *world = nullptr );
         static const std::vector<scenario> &get_all();
 
         // clear scenario map, every scenario pointer becomes invalid!
@@ -143,7 +148,7 @@ class scenario
         std::string gender_appropriate_name( bool male ) const;
         std::string description( bool male ) const;
         start_location_id start_location() const;
-        start_location_id random_start_location() const;
+        start_location_id random_start_location( const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::string start_name() const;
         int start_location_count() const;
         int start_location_targets_count() const;
@@ -164,7 +169,8 @@ class scenario
 
         vproto_id vehicle() const;
 
-        const profession *weighted_random_profession( bool is_npc = false ) const;
+        const profession *weighted_random_profession( bool is_npc = false,
+                const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::vector<string_id<profession>> permitted_professions( bool is_npc = false ) const;
         std::vector<string_id<profession>> permitted_hobbies( bool is_npc = false ) const;
 

@@ -285,7 +285,7 @@ bool leap_actor::call( monster &z ) const
     z.mod_moves( -move_cost );
     viewer &player_view = ( z.world() != nullptr && z.world()->player_view() != nullptr ) ?
                           *z.world()->player_view() : *g->runtime().player_view();
-    const tripoint_bub_ms chosen = random_entry( options );
+    const tripoint_bub_ms chosen = random_entry( here.world(),  options );
     bool seen = player_view.sees( here, z ); // We can see them jump...
     z.setpos( here, chosen );
     seen |= player_view.sees( here, z ); // ... or we can see them land
@@ -296,10 +296,11 @@ bool leap_actor::call( monster &z ) const
     }
 
     for( const mon_effect_data &eff : self_effects ) {
-        if( x_in_y( eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
+        if( ccb::sim::random::ratio( here.world(),  eff.chance, 100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( here.world(),
+                          eff.duration.first, eff.duration.second ) ),
                           eff.permanent,
-                          rng( eff.intensity.first, eff.intensity.second ) );
+                          ccb::sim::random::range( here.world(),  eff.intensity.first, eff.intensity.second ) );
         }
     }
 
@@ -678,7 +679,8 @@ int execute_grab_pull_phase( map &here, monster &z, Creature *target, Character 
     if( grab_data.pull_chance <= -1 ) {
         return 1;
     }
-    if( !x_in_y( grab_data.pull_chance, 100 ) ) {
+    if( !ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),
+                                  grab_data.pull_chance, 100 ) ) {
         add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll failed.", grab_data.pull_chance );
         return -1;
     }
@@ -744,7 +746,8 @@ int execute_grab_drag_phase( map &here, monster &z, Creature *target, Character 
         std::set<tripoint_bub_ms> intersect;
         std::set_intersection( neighbors.begin(), neighbors.end(), candidates.begin(), candidates.end(),
                                std::inserter( intersect, intersect.begin() ) );
-        const tripoint_bub_ms target_square = random_entry<std::set<tripoint_bub_ms>>( intersect );
+        const tripoint_bub_ms target_square = random_entry<std::set<tripoint_bub_ms>>( z.world(),
+                                              intersect );
         if( intersect.empty() || !z.can_move_to( target_square ) ) {
             target->add_msg_player_or_npc( m_good, _( "You resist the %s as it tries to drag you!" ),
                                            _( "<npcname> resist the %s as it tries to drag them!" ), z.name() );
@@ -828,7 +831,8 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
                                grabber->name() );
                 continue;
             }
-            if( !x_in_y( eff_grab_strength / 2.0f, eff.get_intensity() ) ) {
+            if( !ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),
+                                          eff_grab_strength / 2.0f, eff.get_intensity() ) ) {
                 target->add_msg_player_or_npc( msg_type,
                                                _( "%1s tries to drag you, but something holds you in place!" ),
                                                _( "%1s tries to drag <npcname>, but something holds them in place!" ),
@@ -873,9 +877,12 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
                                  const game_message_type msg_type, const std::string &mon_name )
 {
     for( const mon_effect_data &eff : actor.self_effects_onhit ) {
-        if( x_in_y( eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
-                          eff.permanent, rng( eff.intensity.first, eff.intensity.second ) );
+        if( ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),  eff.chance,
+                                     100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( (
+                              target != nullptr ? target->world() : nullptr ),  eff.duration.first, eff.duration.second ) ),
+                          eff.permanent, ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),
+                                  eff.intensity.first, eff.intensity.second ) );
             target->add_msg_if_player( msg_type, eff.message, mon_name );
         }
     }
@@ -894,13 +901,16 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
                                        mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
         if( !actor.effects_require_dmg ) {
             for( const mon_effect_data &eff : actor.effects ) {
-                if( x_in_y( eff.chance, 100 ) ) {
+                if( ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),  eff.chance,
+                                             100 ) ) {
                     for( const bodypart_id &bp_id : bodyparts_hit ) {
                         const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
                         if( !( actor.effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
-                            target->add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
+                            target->add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( (
+                                                    target != nullptr ? target->world() : nullptr ),  eff.duration.first,
                                                 eff.duration.second ) ), affected_bp, eff.permanent,
-                                                rng( eff.intensity.first, eff.intensity.second ) );
+                                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  eff.intensity.first,
+                                                        eff.intensity.second ) );
                         }
                     }
                 }
@@ -1022,7 +1032,8 @@ std::vector<bodypart_id> melee_actor::pick_bodyparts_hit( const Creature *target
         const int hitspread ) const
 {
     std::vector<bodypart_id> bodyparts_hit;
-    const int attack_amt = rng( attack_amount.first, attack_amount.second );
+    const int attack_amt = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),
+                           attack_amount.first, attack_amount.second );
 
     // if damage is spread, just grab all possible bodyparts
     if( spread_damage ) {
@@ -1041,7 +1052,8 @@ std::vector<bodypart_id> melee_actor::pick_bodyparts_hit( const Creature *target
 
         if( !potential_bps.empty() ) {
             for( int i = 0; i < attack_amt; i++ ) {
-                const bodypart_id bp = *potential_bps.pick();
+                const bodypart_id bp = *potential_bps.pick( ccb::sim::random::bits( ( target != nullptr ?
+                                       target->world() : nullptr ) ) );
                 bodyparts_hit.emplace_back( bp );
             }
             return bodyparts_hit;
@@ -1089,9 +1101,12 @@ bool melee_actor::call( monster &z ) const
                                  z.disp_name( false, true ) : _( "Something" );
 
     for( const mon_effect_data &eff : self_effects_always ) {
-        if( x_in_y( eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
-                          eff.permanent, rng( eff.intensity.first, eff.intensity.second ) );
+        if( ccb::sim::random::ratio( ( target != nullptr ? target->world() : nullptr ),  eff.chance,
+                                     100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( (
+                              target != nullptr ? target->world() : nullptr ),  eff.duration.first, eff.duration.second ) ),
+                          eff.permanent, ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),
+                                  eff.intensity.first, eff.intensity.second ) );
             target->add_msg_if_player( m_mixed, eff.message, mon_name );
         }
     }
@@ -1165,7 +1180,8 @@ bool melee_actor::call( monster &z ) const
     }
 
     damage_instance damage = damage_max_instance;
-    const double multiplier = rng_float( min_mul, max_mul );
+    const double multiplier = rng_float( ( target != nullptr ? target->world() : nullptr ),  min_mul,
+                                         max_mul );
     add_msg_debug( debugmode::DF_MATTACK, "Damage multiplier %.1f (range %.1f - %.1f)", multiplier,
                    min_mul, max_mul );
     damage.mult_damage( multiplier );
@@ -1213,22 +1229,25 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
                                   mon_name, body_part_name_accusative( bp ) );
 
     for( const mon_effect_data &eff : effects ) {
-        if( x_in_y( eff.chance, 100 ) ) {
+        if( ccb::sim::random::ratio( player_character.world(),  eff.chance, 100 ) ) {
             const bodypart_id affected_bp = eff.affect_hit_bp ? bp : eff.bp.id();
             if( !( effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
-                target.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
-                        eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
-                                eff.intensity.second ) );
+                target.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range(
+                                       player_character.world(),  eff.duration.first,
+                                       eff.duration.second ) ), affected_bp, eff.permanent,
+                                   ccb::sim::random::range( player_character.world(),  eff.intensity.first,
+                                           eff.intensity.second ) );
             }
         }
     }
 
     // Apply ondmg self effects
     for( const mon_effect_data &eff : self_effects_ondmg ) {
-        if( x_in_y( eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
+        if( ccb::sim::random::ratio( player_character.world(),  eff.chance, 100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range( player_character.world(),
+                          eff.duration.first, eff.duration.second ) ),
                           eff.permanent,
-                          rng( eff.intensity.first, eff.intensity.second ) );
+                          ccb::sim::random::range( player_character.world(),  eff.intensity.first, eff.intensity.second ) );
             target.add_msg_if_player( m_mixed, eff.message, mon_name );
         }
     }
@@ -1272,7 +1291,7 @@ void bite_actor::on_damage( monster &z, Creature &target, dealt_damage_instance 
     // only do bitey things if the limb is fleshy
     if( !hit->has_flag( json_flag_BIONIC_LIMB ) ) {
         // first, do regular zombie infections
-        if( x_in_y( infection_chance, 100 ) ) {
+        if( ccb::sim::random::ratio( target.world(),  infection_chance, 100 ) ) {
             if( target.has_effect( effect_bite, hit.id() ) ) {
                 add_msg_debug( debugmode::DF_MATTACK, "Incrementing bitten effect on %s", hit->name );
                 target.add_effect( effect_bite, 40_minutes, hit, true );
@@ -1285,7 +1304,7 @@ void bite_actor::on_damage( monster &z, Creature &target, dealt_damage_instance 
             }
         }
         // Flag only set for zombies in the deadly_bites mod
-        if( x_in_y( infection_chance, 20 ) ) {
+        if( ccb::sim::random::ratio( target.world(),  infection_chance, 20 ) ) {
             if( z.has_flag( mon_flag_DEADLY_VIRUS ) && !target.has_effect( effect_zombie_virus ) ) {
                 target.add_effect( effect_zombie_virus, 1_turns, bodypart_str_id::NULL_ID(), true );
             } else if( z.has_flag( mon_flag_VAMP_VIRUS ) && !target.has_trait( trait_VAMPIRE ) ) {
@@ -1444,7 +1463,8 @@ bool gun_actor::call( monster &z ) const
             if( moving_veh_parts.empty() ) {
                 return false;
             }
-            aim_at = random_entry( moving_veh_parts, tripoint_bub_ms() );
+            aim_at = random_entry( ( target != nullptr ? target->world() : nullptr ),  moving_veh_parts,
+                                   tripoint_bub_ms() );
         }
     }
 
@@ -1474,7 +1494,7 @@ bool gun_actor::try_target( monster &z, Creature &target ) const
 {
     if( require_sunlight && !g->is_in_sunlight( z.pos_bub() ) ) {
         add_msg_debug( debugmode::DF_MATTACK, "Requires sunlight" );
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( target.world(),  3 ) ) {
             add_msg_if_player_sees( z, failure_msg.translated(), z.name() );
         }
         return false;
@@ -1675,11 +1695,11 @@ void avatar::on_grab_throw_pocket_spill( const monster &z )
 {
     std::vector<item_pocket *> pd = inventory_state().worn.grab_drop_pockets();
     if( !pd.empty() ) {
-        int index = rng( 0, pd.size() - 1 );
-        int chance = rng( 0, z.type->melee_sides * z.type->melee_dice );
-        int sturdiness = rng( 0, pd[index]->get_pocket_data()->ripoff );
+        int index = ccb::sim::random::range( z.world(),  0, pd.size() - 1 );
+        int chance = ccb::sim::random::range( z.world(),  0, z.type->melee_sides * z.type->melee_dice );
+        int sturdiness = ccb::sim::random::range( z.world(),  0, pd[index]->get_pocket_data()->ripoff );
         if( sturdiness < chance ) {
-            float path_distance = rng_float( 0, 1.0 );
+            float path_distance = rng_float( z.world(),  0, 1.0 );
             tripoint_rel_ms vector = pos_bub() - z.pos_bub();
             vector = { vector.x() * path_distance, vector.y() * path_distance, vector.z() * path_distance };
             pd[index]->spill_contents( z.pos_bub() + vector );

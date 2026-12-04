@@ -77,12 +77,12 @@ class jmapgen_alternatively : public jmapgen_piece_with_has_vehicle_collision
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &context ) const override {
             if( !cumulative_weights_.empty() ) {
-                const int slot = rng( 0, cumulative_weights_.back() - 1 );
+                const int slot = ccb::sim::random::range( dat.m.world(),  0, cumulative_weights_.back() - 1 );
                 const auto selected = std::upper_bound( cumulative_weights_.begin(),
                                                         cumulative_weights_.end(), slot );
                 alternatives[std::distance( cumulative_weights_.begin(), selected )].apply(
                     dat, x, y, z, context );
-            } else if( const auto chosen = random_entry_opt( alternatives ) ) {
+            } else if( const auto chosen = random_entry_opt( dat.m.world(),  alternatives ) ) {
                 chosen->get().apply( dat, x, y, z, context );
             }
         }
@@ -110,7 +110,7 @@ class jmapgen_trap : public jmapgen_piece_with_has_vehicle_collision
             if( chosen_id.id().is_null() ) {
                 return;
             }
-            const tripoint_bub_ms actual_loc{ x.get(), y.get(), dat.zlevel() + z.get() };
+            const tripoint_bub_ms actual_loc{ x.get( dat.m.world() ), y.get( dat.m.world() ), dat.zlevel() + z.get( dat.m.world() ) };
             dat.m.trap_set( actual_loc, chosen_id );
         }
 
@@ -150,8 +150,10 @@ class jmapgen_furniture : public jmapgen_piece_with_has_vehicle_collision
             if( chosen_id.id().is_null() ) {
                 return;
             }
-            const tripoint_bub_ms p( x.get(), y.get(), dat.zlevel() + z.get() );
-            if( dat.has_flag( jmapgen_flags::skip_on_open_air ) && ccb::domains::maps::is_open_air( dat.m,  p ) ) {
+            const tripoint_bub_ms p( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
+            if( dat.has_flag( jmapgen_flags::skip_on_open_air ) &&
+                ccb::domains::maps::is_open_air( dat.m,  p ) ) {
                 return;
             }
             if( !dat.m.furn_set( p, chosen_id ) ) {
@@ -207,7 +209,8 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
             if( chosen_id.id().is_null() ) {
                 return;
             }
-            tripoint_bub_ms p( x.get(), y.get(), dat.zlevel() + z.get() );
+            tripoint_bub_ms p( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                               dat.zlevel() + z.get( dat.m.world() ) );
 
             const ter_id &terrain_here = dat.m.ter( p );
             const ter_t &chosen_ter = *chosen_id;
@@ -278,7 +281,7 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
                             dat.m.furn_set( p, f.deconstruct->furn_set );
                         }
                         dat.m.spawn_items( p, item_group::items_from( f.deconstruct->drop_group,
-                                           calendar::now( dat.m.world() ) ) );
+                                           calendar::now( dat.m.world() ), spawn_flags::none, dat.m.world() ) );
                     } else {
                         const std::optional<map_furn_bash_info> &furn_bash = f.bash;
                         if( furn_bash ) {
@@ -367,7 +370,7 @@ class jmapgen_ter_furn_transform : public jmapgen_piece
             }
             for( int ix = x.val; ix <= x.valmax; ix++ ) {
                 for( int iy = y.val; iy <= y.valmax; iy++ ) {
-                    chosen_id->transform( dat.m, tripoint_bub_ms( ix, iy, dat.zlevel() + z.get() ) );
+                    chosen_id->transform( dat.m, tripoint_bub_ms( ix, iy, dat.zlevel() + z.get( dat.m.world() ) ) );
                 }
             }
         }
@@ -415,7 +418,8 @@ class jmapgen_make_rubble : public jmapgen_piece
                 debugmsg( "null floor type when making rubble" );
                 chosen_floor_type = ccb::internal::mapgen_split::ter_t_dirt;
             }
-            dat.m.make_rubble( tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ),
+            dat.m.make_rubble( tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                                dat.zlevel() + z.get( dat.m.world() ) ),
                                chosen_rubble_type, items, chosen_floor_type, overwrite );
         }
 

@@ -304,7 +304,8 @@ void retroactively_fill_from_funnel( const weather_manager &weather, item &it, c
 
     // Technically 0.0 division is OK, but it will be cleaner without it
     if( data.rain_amount > 0 ) {
-        const int rain = roll_remainder( 1.0 / tr.funnel_turns_per_charge( data.rain_amount ) );
+        const int rain = roll_remainder( weather.world(),
+                                         1.0 / tr.funnel_turns_per_charge( data.rain_amount ) );
         ccb::domains::items::add_rain_to_container( it,  rain, end );
         // add_msg_debug( "Retroactively adding %d water from turn %d to %d", rain, startturn, endturn);
     }
@@ -404,7 +405,7 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
             continue;
         }
         units::volume maxcontains = 0_ml;
-        if( turns_per_charge > 0.0 && x_in_y( 1.0, turns_per_charge ) ) {
+        if( turns_per_charge > 0.0 && ccb::sim::random::ratio( here.world(),  1.0, turns_per_charge ) ) {
             // FIXME:
             //add_msg("%d mm/h %d tps %.4f: fill",int(calendar::turn),rain_depth_mm_per_hour,turns_per_charge);
             // This funnel has collected some rain! Put the rain in the largest
@@ -458,7 +459,8 @@ void wet_character( Character &target, int amount )
     item_location weapon = target.get_wielded_item();
     if( amount <= 0 || target.has_trait( trait_FEATHERS ) ||
         ( weapon && weapon->has_flag( json_flag_RAIN_PROTECT ) ) ||
-        ( !one_in( 50 ) && target.worn_with_flag( json_flag_RAINPROOF ) ) ) {
+        ( !ccb::sim::random::chance( target.world(),  50 ) &&
+          target.worn_with_flag( json_flag_RAINPROOF ) ) ) {
         return;
     }
     // Coarse correction to get us back to previously intended soaking rate.
@@ -468,7 +470,7 @@ void wet_character( Character &target, int amount )
     std::map<bodypart_id, int> warmth_bp = target.inventory_state().worn.warmth( target );
     const int warmth_delay = warmth_bp[body_part_torso] * 0.8 +
                              warmth_bp[body_part_head] * 0.2;
-    if( rng( 0, 100 - amount + warmth_delay ) > 10 ) {
+    if( ccb::sim::random::range( target.world(),  0, 100 - amount + warmth_delay ) > 10 ) {
         // Thick clothing slows down (but doesn't cap) soaking
         return;
     }
@@ -493,16 +495,18 @@ void weather_sound( const translation &sound_message, std::string_view sound_eff
         if( here.get_abs_sub().z() >= 0 ) {
             ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
-                sfx::play_variant_sound( "environment", sound_effect, 80, random_direction() );
+                sfx::play_variant_sound( "environment", sound_effect, 80,
+                                         random_direction( player_character.world() ) );
             }
-        } else if( one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() /
-                player_character.hearing_ability() ), 1 ) ) ) {
+        } else if( ccb::sim::random::chance( player_character.world(),
+                                             std::max( roll_remainder( player_character.world(),  2.0f * here.get_abs_sub().z() /
+                                                     player_character.hearing_ability() ), 1 ) ) ) {
             ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
                 sfx::play_variant_sound(
                     "environment", sound_effect,
                     ( 80 * player_character.hearing_ability() ),
-                    random_direction() );
+                    random_direction( player_character.world() ) );
             }
         }
     }
@@ -1189,7 +1193,7 @@ void weather_manager::update_weather()
         regional_climate::set_calendar_location( weather_gen.climate_location(
                     player_character.pos_abs() ) );
         w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( world() ),
-                                        g->get_seed() );
+                                        g->get_seed(), true, nullptr, world() );
         weather_type_id old_weather = weather_id;
         climate_precipitation_mm_per_hour.reset();
         std::string eternal_weather_option = options_manager::get_option<std::string>( (
@@ -1213,7 +1217,8 @@ void weather_manager::update_weather()
         winddirection = wind_direction_override ? *wind_direction_override : w.winddirection;
         windspeed = windspeed_override ? *windspeed_override : w.windpower;
         lightning_active = false;
-        nextweather = calendar::now( world() ) + rng( weather_id->duration_min, weather_id->duration_max );
+        nextweather = calendar::now( world() ) + ccb::sim::random::range( player_character.world(),
+                      weather_id->duration_min, weather_id->duration_max );
         if( w.climate_precipitation_mm_per_hour && eternal_weather_option == "normal" &&
             weather_override == WEATHER_NULL ) {
             // Climate events start and end on hourly boundaries.

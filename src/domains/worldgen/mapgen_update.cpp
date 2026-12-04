@@ -70,12 +70,13 @@ class jmapgen_patch_stamp final : public jmapgen_piece
 
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y,
                     const jmapgen_int &z, const std::string &context ) const override {
-            const bool *selected = selection_.pick();
+            const bool *selected = selection_.pick( ccb::sim::random::bits( dat.m.world() ) );
             if( !selected || !*selected ) {
                 return;
             }
-            static_cast<void>( rng_bits() );
-            const tripoint_rel_ms offset( x.get(), y.get(), z.get() );
+            static_cast<void>( ccb::sim::random::bits( dat.m.world() ) );
+            const tripoint_rel_ms offset( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                          z.get( dat.m.world() ) );
             const mapgendata nested( dat, {}, flags_ );
             ccb::internal::mapgen_split::apply_mapgen_in_phases(
                 nested, setmap_, placements_, offset, context );

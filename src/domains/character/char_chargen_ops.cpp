@@ -296,7 +296,7 @@ void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault 
         char_self.identity().name = options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" );
     } else {
         char_self.identity().name = SNIPPET.expand( char_self.identity().male ? "<male_full_name>" :
-                                    "<female_full_name>" );
+                                    "<female_full_name>", char_self.world() );
     }
 }
 
@@ -309,10 +309,10 @@ void balance_random_chargen_points( Character &who, int max_trait_points, int &n
         point_pool_status p( who );
         const bool is_valid = p.stat_points_left >= 0 && p.trait_points_left >= 0 &&
                               p.skill_points_left >= 0;
-        if( is_valid && rng( -3, 20 ) <= p.skill_points_left ) {
+        if( is_valid && ccb::sim::random::range( who.world(),  -3, 20 ) <= p.skill_points_left ) {
             break;
         }
-        if( num_btraits < max_trait_points && one_in( 3 ) ) {
+        if( num_btraits < max_trait_points && ccb::sim::random::chance( who.world(),  3 ) ) {
             trait_id rn;
             int tries = 0;
             do {
@@ -326,7 +326,7 @@ void balance_random_chargen_points( Character &who, int max_trait_points, int &n
                 num_btraits -= rn->points;
             }
         } else {
-            switch( rng( 1, 4 ) ) {
+            switch( ccb::sim::random::range( who.world(),  1, 4 ) ) {
                 case 1:
                     if( who.get_str_base() > 5 ) {
                         who.set_str_base( who.get_str_base() - 1 );
@@ -360,7 +360,7 @@ void spend_random_chargen_points( Character &who, int max_trait_points, int &num
         point_pool_status p( who );
         const bool allow_stats = p.stat_points_left > 0;
         const bool allow_traits = p.trait_points_left > 0 && num_gtraits < max_trait_points;
-        switch( rng( 1, 9 ) ) {
+        switch( ccb::sim::random::range( who.world(),  1, 9 ) ) {
             case 1:
             case 2:
             case 3:
@@ -379,7 +379,7 @@ void spend_random_chargen_points( Character &who, int max_trait_points, int &num
                 [[fallthrough]];
             case 5:
                 if( allow_stats ) {
-                    switch( rng( 1, 4 ) ) {
+                    switch( ccb::sim::random::range( who.world(),  1, 4 ) ) {
                         case 1:
                             who.set_str_base( who.get_str_base() + 1 );
                             break;
@@ -400,7 +400,7 @@ void spend_random_chargen_points( Character &who, int max_trait_points, int &num
             case 7:
             case 8:
             case 9: {
-                const skill_id aSkill = Skill::random_skill();
+                const skill_id aSkill = Skill::random_skill( who.world() );
                 const int level = who.get_skill_level( aSkill );
                 if( level < p.skill_points_left && level < MAX_SKILL && loops > 10000 ) {
                     who.set_skill_level( aSkill, ( level == 0 ? 2 : level + 1 ) );
@@ -421,10 +421,10 @@ void Character::randomize( const bool random_scenario, bool play_now )
                                      "MAX_TRAIT_POINTS" );
     reset_for_chargen();
 
-    const bool gender_selection = one_in( 2 );
+    const bool gender_selection = ccb::sim::random::chance( world(),  2 );
     identity_.male = gender_selection;
     bool &outfit = ccb::domains::character::chargen_outfit_gender();
-    outfit = one_in( 10 ) ? !gender_selection : gender_selection;
+    outfit = ccb::sim::random::chance( world(),  10 ) ? !gender_selection : gender_selection;
 
     if( !MAP_SHARING::isSharing() ) {
         play_now ? ccb::domains::character::pick_name( *this ) :
@@ -445,7 +445,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
                 scenarios.emplace_back( &scen );
             }
         }
-        const scenario *selected_scenario = random_entry( scenarios );
+        const scenario *selected_scenario = random_entry( world(),  scenarios );
         if( selected_scenario ) {
             ( world() != nullptr ? *world() : g->runtime() ).set_scenario( selected_scenario );
         } else {
@@ -456,11 +456,12 @@ void Character::randomize( const bool random_scenario, bool play_now )
     const scenario *scenario_from = !uses_npc_chargen_tables() ? ( world() != nullptr ? *world() :
         g->runtime() ).scenario() :
                                     scenario::generic();
-    identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables() );
+    identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables(), world() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
     ccb::domains::character::zero_all_skills( *this );
 
-    identity_.init_age = rng( this->identity().prof->age_lower, this->identity().prof->age_upper );
+    identity_.init_age = ccb::sim::random::range( world(),  this->identity().prof->age_lower,
+                         this->identity().prof->age_upper );
     if( identity_.init_age < NPC_RAND_AGE_MIN ) {
         identity_.init_age = NPC_RAND_AGE_MIN;
     }
@@ -470,15 +471,15 @@ void Character::randomize( const bool random_scenario, bool play_now )
     identity_.world_origin = std::nullopt;
     identity_.random_start_location = true;
 
-    set_str_base( rng( 6, HIGH_STAT - 2 ) );
-    set_dex_base( rng( 6, HIGH_STAT - 2 ) );
-    set_int_base( rng( 6, HIGH_STAT - 2 ) );
-    set_per_base( rng( 6, HIGH_STAT - 2 ) );
+    set_str_base( ccb::sim::random::range( world(),  6, HIGH_STAT - 2 ) );
+    set_dex_base( ccb::sim::random::range( world(),  6, HIGH_STAT - 2 ) );
+    set_int_base( ccb::sim::random::range( world(),  6, HIGH_STAT - 2 ) );
+    set_per_base( ccb::sim::random::range( world(),  6, HIGH_STAT - 2 ) );
 
     set_body();
     ccb::domains::character::randomize_hobbies( *this );
     if( uses_npc_chargen_tables() ) {
-        const trait_id background = identity_.prof->pick_background();
+        const trait_id background = identity_.prof->pick_background( world() );
         if( !background.is_empty() ) {
             set_mutation( background );
         }
@@ -506,7 +507,8 @@ void Character::randomize( const bool random_scenario, bool play_now )
     ccb::domains::character::reset_cardio_acc( *this );
 
     if( uses_npc_chargen_tables() ) {
-        for( const trait_and_var &cur : trait_group::traits_from( Trait_group_NPC_starting_traits ) ) {
+        for( const trait_and_var &cur : trait_group::traits_from( Trait_group_NPC_starting_traits,
+                world() ) ) {
             if( !ccb::domains::character::has_conflicting_trait( *this, cur.trait ) ) {
                 set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
             }
@@ -524,7 +526,8 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
 
     std::list<item> prof_items = char_self.identity().prof->items(
                                      ccb::domains::character::chargen_outfit_gender(),
-                                     char_self.get_mutations() );
+                                     char_self.get_mutations(),
+                                     char_self.world() );
     std::list<item> try_adding_again;
 
     auto attempt_add_items = [&char_self, identify_books]( std::list<item> &items_in,
@@ -604,7 +607,7 @@ void ccb::domains::character::randomize_hobbies( Character &char_self )
         choices = profession::get_all_hobbies();
     }
 
-    const int random = rng( 0, 5 );
+    const int random = ccb::sim::random::range( char_self.world(),  0, 5 );
 
     if( random >= 1 ) {
         ccb::domains::character::add_random_hobby( char_self, choices );
@@ -624,7 +627,7 @@ void ccb::domains::character::add_random_hobby( Character &char_self,
         return;
     }
 
-    const profession_id hobby = random_entry_removed( choices );
+    const profession_id hobby = random_entry_removed( char_self.world(),  choices );
     char_self.identity().hobbies.insert( &*hobby );
 
     for( const trait_and_var &cur : hobby->get_locked_traits() ) {
@@ -651,7 +654,8 @@ void Character::initialize( bool learn_recipes )
 
     ccb::domains::character::set_skills_from_hobbies( *this );
 
-    identity_.cash = identity_.prof->starting_cash().value_or( rng( -200000, 200000 ) );
+    identity_.cash = identity_.prof->starting_cash().value_or( ccb::sim::random::range( world(),
+                     -200000, 200000 ) );
 
     ccb::domains::character::randomize_heartrate( *this );
 
@@ -776,5 +780,5 @@ trait_id ccb::domains::character::get_random_trait( Character &char_self,
         }
     }
 
-    return random_entry( vTraits );
+    return random_entry( char_self.world(),  vTraits );
 }

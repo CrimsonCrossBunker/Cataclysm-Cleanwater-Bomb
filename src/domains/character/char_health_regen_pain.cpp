@@ -116,16 +116,17 @@ int ccb::domains::character::get_max_healthy( const Character &char_self )
 
 void ccb::domains::character::regen( Character &char_self,  int rate_multiplier )
 {
-    int pain_ticks = std::max( 1, roll_remainder( char_self.enchantment_cache->modify_value(
-            enchant_vals::mod::PAIN_REMOVE, rate_multiplier ) ) );
+    int pain_ticks = std::max( 1, roll_remainder( char_self.world(),
+                               char_self.enchantment_cache->modify_value(
+                                   enchant_vals::mod::PAIN_REMOVE, rate_multiplier ) ) );
     while( char_self.get_pain() > 0 && pain_ticks-- > 0 ) {
-        char_self.mod_pain( -roll_remainder( 0.2f + char_self.get_pain() / 50.0f ) );
+        char_self.mod_pain( -roll_remainder( char_self.world(),  0.2f + char_self.get_pain() / 50.0f ) );
     }
 
     float rest = ccb::domains::character::rest_quality( char_self );
     float heal_rate = ccb::domains::character::healing_rate( char_self,  rest ) * to_turns<int>( 5_minutes );
     if( heal_rate > 0.0f ) {
-        int healing_apply = roll_remainder( rate_multiplier * heal_rate );
+        int healing_apply = roll_remainder( char_self.world(),  rate_multiplier * heal_rate );
         if( healing_apply > 0 ) {
             for( const bodypart_id &healed_part : char_self.get_all_body_parts() ) {
                 int part_healing = std::min( healing_apply,
@@ -140,7 +141,7 @@ void ccb::domains::character::regen( Character &char_self,  int rate_multiplier 
             }
         }
     } else if( heal_rate < 0.0f ) {
-        int rot_rate = roll_remainder( rate_multiplier * -heal_rate );
+        int rot_rate = roll_remainder( char_self.world(),  rate_multiplier * -heal_rate );
         // Has to be in loop because some effects depend on rounding
         while( rot_rate-- > 0 ) {
             char_self.hurtall( 1, nullptr, false );
@@ -150,7 +151,7 @@ void ccb::domains::character::regen( Character &char_self,  int rate_multiplier 
     // include healing effects
     for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
         float healing = char_self.healing_rate_medicine( rest, bp ) * to_turns<int>( 5_minutes );
-        int healing_apply = roll_remainder( healing );
+        int healing_apply = roll_remainder( char_self.world(),  healing );
         char_self.mod_part_healed_total( bp, healing_apply );
         char_self.heal( bp, healing_apply );
         if( char_self.get_part_damage_bandaged( bp ) > 0 ) {
@@ -184,7 +185,7 @@ void ccb::domains::character::regen( Character &char_self,  int rate_multiplier 
     }
 
     if( char_self.get_rad() > 0 ) {
-        char_self.mod_rad( -roll_remainder( rate_multiplier / 50.0f ) );
+        char_self.mod_rad( -roll_remainder( char_self.world(),  rate_multiplier / 50.0f ) );
     }
 }
 
@@ -612,17 +613,18 @@ int Character::mod_pain( int npain, const bodypart_id bp )
         }
         // if there is a positive multiplier we always want to add at least 1 pain
         if( mult > 0 ) {
-            npain += std::max( 1, roll_remainder( npain * mult ) );
+            npain += std::max( 1, roll_remainder( world(),  npain * mult ) );
         }
         if( mult < 0 ) {
-            npain = roll_remainder( npain * ( 1 + mult ) );
+            npain = roll_remainder( world(),  npain * ( 1 + mult ) );
         }
         npain += enchantment_cache->get_value_add( enchant_vals::mod::PAIN );
 
         npain *= bp->pain_mod;
 
         // Sensitivity scales the pain actually gained.
-        npain = roll_remainder( npain * ccb::domains::character::sensitive_pain_multiplier( *this ) );
+        npain = roll_remainder( world(),
+                                npain * ccb::domains::character::sensitive_pain_multiplier( *this ) );
 
         // no matter how powerful the enchantment if we are gaining pain we don't lose any
         npain = std::max( 0, npain );

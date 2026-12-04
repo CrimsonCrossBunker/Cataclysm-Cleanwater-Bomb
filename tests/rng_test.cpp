@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "rng.h"
 #include "test_statistics.h"
 

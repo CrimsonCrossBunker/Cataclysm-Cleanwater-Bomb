@@ -19,6 +19,11 @@ class JsonObject;
 class JsonValue;
 class avatar;
 class tinymap;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 enum class ot_match_type : int;
 struct city;
 template<typename T> class generic_factory;
@@ -78,7 +83,8 @@ class start_location
 
         std::string name() const;
         int targets_count() const;
-        omt_types_parameters random_target() const;
+        omt_types_parameters random_target(
+            const ccb::sim::WorldRuntime *world = nullptr ) const;
         const std::set<std::string> &flags() const;
 
         /**
@@ -131,7 +137,8 @@ class start_location
          * @param expected_points Expected value of "monster points" (map tiles times density from @ref map::place_spawns).
          */
         void surround_with_monsters( const tripoint_abs_omt &omtstart, const mongroup_id &type,
-                                     float expected_points ) const;
+                                     float expected_points,
+                                     const ccb::sim::WorldRuntime *world = nullptr ) const;
         const start_location_placement_constraints &get_constraints() const {
             return constraints_;
         }

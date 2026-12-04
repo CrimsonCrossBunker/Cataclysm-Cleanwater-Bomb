@@ -445,7 +445,7 @@ bool Character::install_bionics( const itype &type, Character &installer, bool a
         upbio_uid = ( *upbio )->get_uid();
     }
 
-    int success = chance_of_success - rng( 0, 99 );
+    int success = chance_of_success - ccb::sim::random::range( installer.world(),  0, 99 );
     if( installer.has_trait( trait_DEBUG_BIONICS ) ||
         installer.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         perform_install( bioid, upbio_uid, difficulty, success, pl_skill, "NOT_MED",
@@ -580,7 +580,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         // In addition to the bonus, medical residents know enough OR protocol to avoid botching.
         // Take MD and be immune to faulty bionics.
         if( fail_type > 3 ) {
-            fail_type = rng( 1, 3 );
+            fail_type = ccb::sim::random::range( char_self.world(),  1, 3 );
         }
     }
     if( fail_type <= 0 ) {
@@ -594,7 +594,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
             case 1:
                 if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
                     char_self.add_msg_if_player( m_bad, _( "It really hurts!" ) );
-                    char_self.mod_pain( rng( 10, 30 ) );
+                    char_self.mod_pain( ccb::sim::random::range( char_self.world(),  10, 30 ) );
                 }
                 drop_cbm = true;
                 break;
@@ -622,7 +622,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
                     // Shouldn't happen unless no faulty bionic has allow_dupes=true
                     debugmsg( "Couldn't find any faulty bionics to install!" );
                 } else {
-                    const bionic_id &id = random_entry( valid );
+                    const bionic_id &id = random_entry( char_self.world(),  valid );
                     char_self.add_bionic( id );
                     if( !character_reference ) {
                         return;
@@ -650,7 +650,8 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
                         }
                         bp_hurt.emplace( bp->main_part );
 
-                        char_self.apply_damage( &char_self, bp, rng( 25, 50 ), true );
+                        char_self.apply_damage( &char_self, bp, ccb::sim::random::range( char_self.world(),  25, 50 ),
+                                                true );
                         if( !character_reference ) {
                             return;
                         }

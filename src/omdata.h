@@ -46,6 +46,11 @@ struct MonsterGroup;
 struct city;
 struct mutable_overmap_terrain_join;
 struct mutable_overmap_placement_rule_remainder;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 template <typename E> struct enum_traits;
 template <typename T> class generic_factory;
 
@@ -207,13 +212,13 @@ type add( type dir1, type dir2 );
 /** Turn by 90 degrees to the left, to the right, or randomly (either left or right). */
 type turn_left( type dir );
 type turn_right( type dir );
-type turn_random( type dir );
+type turn_random( type dir, const ccb::sim::WorldRuntime *world = nullptr );
 
 /** Returns an opposite direction. */
 type opposite( type dir );
 
 /** Returns a random direction. */
-type random();
+type random( const ccb::sim::WorldRuntime *world = nullptr );
 
 /** Whether these directions are parallel. */
 bool are_parallel( type dir1, type dir2 );
@@ -1083,7 +1088,8 @@ struct mutable_overmap_placement_rule {
     void finalize( const std::string &context,
                    const std::unordered_map<std::string, mutable_overmap_terrain> &special_overmaps );
     void check( const std::string &context ) const;
-    mutable_overmap_placement_rule_remainder realise() const;
+    mutable_overmap_placement_rule_remainder realise(
+        const ccb::sim::WorldRuntime *world = nullptr ) const;
     void deserialize( const JsonObject &jo );
 };
 
@@ -1182,7 +1188,7 @@ class joins_tracker
             const mutable_overmap_terrain &ter, const tripoint_om_omt &pos,
             om_direction::type rot, const std::vector<om_pos_dir> &suppressed_joins );
 
-        tripoint_om_omt pick_top_priority() const;
+        tripoint_om_omt pick_top_priority( const ccb::sim::WorldRuntime *world = nullptr ) const;
         void postpone( const tripoint_om_omt &pos );
         void restore_postponed_at( const tripoint_om_omt &pos );
         void restore_postponed();
@@ -1335,11 +1341,11 @@ struct mutable_overmap_phase_remainder {
 struct mutable_overmap_phase {
     std::vector<mutable_overmap_placement_rule> rules;
 
-    mutable_overmap_phase_remainder realise() const {
+    mutable_overmap_phase_remainder realise( const ccb::sim::WorldRuntime *world = nullptr ) const {
         std::vector<mutable_overmap_placement_rule_remainder> realised_rules;
         realised_rules.reserve( rules.size() );
         for( const mutable_overmap_placement_rule &rule : rules ) {
-            realised_rules.push_back( rule.realise() );
+            realised_rules.push_back( rule.realise( world ) );
         }
         return { realised_rules };
     }

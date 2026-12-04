@@ -99,10 +99,11 @@ static bool char_cmp_ignore_case( const char a, const char b )
            == std::tolower( static_cast<unsigned char>( b ) );
 }
 
-std::pair<RGBColor, std::string> RGBColor::random_named( std::string fuzzy_match )
+std::pair<RGBColor, std::string> RGBColor::random_named( std::string fuzzy_match,
+        const ccb::sim::WorldRuntime *world )
 {
     if( fuzzy_match.empty() ) {
-        return random_entry( named_colors );
+        return random_entry( world,  named_colors );
     }
 
     std::vector<decltype( named_colors )::value_type> candidates;
@@ -112,7 +113,7 @@ std::pair<RGBColor, std::string> RGBColor::random_named( std::string fuzzy_match
             fuzzy_match.begin(), fuzzy_match.end(), char_cmp_ignore_case );
         return it != c.second.end();
     } );
-    return random_entry( candidates );
+    return random_entry( world,  candidates );
 }
 
 std::unordered_map<RGBColor, std::string> RGBColor::get_all_named_colors()

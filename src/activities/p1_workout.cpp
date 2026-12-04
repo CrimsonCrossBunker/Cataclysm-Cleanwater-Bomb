@@ -194,7 +194,7 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
     }
     if( !rest_mode && who.get_stamina() > who.get_stamina_max() / 3 ) {
         who.mod_stamina( -25 - intensity_modifier );
-        if( one_in( 180 / intensity_modifier ) ) {
+        if( ccb::sim::random::chance( who.world(),  180 / intensity_modifier ) ) {
             who.mod_sleepiness( 1 );
             who.mod_thirst( 1 );
         }

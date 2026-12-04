@@ -429,9 +429,11 @@ void pickaxe_activity_actor::mining_strain( Character &who )
             // Tunneling through solid rock is sweaty, backbreaking work
             // Betcha wish you'd opted for the J-Hammer
             if( who.has_trait( trait_STOCKY_TROGLO ) ) {
-                who.mod_pain( std::max( 0, ( 1 * static_cast<int>( rng( 0, 3 ) ) ) - helpersize ) );
+                who.mod_pain( std::max( 0, ( 1 * static_cast<int>( ccb::sim::random::range( who.world(),  0,
+                                             3 ) ) ) - helpersize ) );
             } else {
-                who.mod_pain( std::max( 0, ( 2 * static_cast<int>( rng( 1, 3 ) ) ) - helpersize ) );
+                who.mod_pain( std::max( 0, ( 2 * static_cast<int>( ccb::sim::random::range( who.world(),  1,
+                                             3 ) ) ) - helpersize ) );
             }
         }
     }

@@ -285,7 +285,9 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
     }
     if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, dest_loc ) && !who.body_state().in_vehicle &&
         !who.is_mounted() && !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) ) {
-        if( one_in( 5 ) && who.get_armor_type( damage_bash, bodypart_id( "foot_l" ) ) < rng( 2, 5 ) ) {
+        if( ccb::sim::random::chance( who.world(),  5 ) &&
+            who.get_armor_type( damage_bash, bodypart_id( "foot_l" ) ) < ccb::sim::random::range( who.world(),
+                    2, 5 ) ) {
             who.add_msg_if_player( m_bad, _( "You hurt your left foot on the %s!" ),
                                    here.has_flag_ter( ter_furn_flag::TFLAG_ROUGH, dest_loc ) ?
                                    here.tername( dest_loc ) : here.furnname( dest_loc ) );
@@ -294,7 +296,9 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
                 return false;
             }
         }
-        if( one_in( 5 ) && who.get_armor_type( damage_bash, bodypart_id( "foot_r" ) ) < rng( 2, 5 ) ) {
+        if( ccb::sim::random::chance( who.world(),  5 ) &&
+            who.get_armor_type( damage_bash, bodypart_id( "foot_r" ) ) < ccb::sim::random::range( who.world(),
+                    2, 5 ) ) {
             who.add_msg_if_player( m_bad, _( "You hurt your right foot on the %s!" ),
                                    here.has_flag_ter( ter_furn_flag::TFLAG_ROUGH, dest_loc ) ?
                                    here.tername( dest_loc ) : here.furnname( dest_loc ) );
@@ -308,13 +312,15 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
         return false;
     }
     ///\EFFECT_DEX increases chance of avoiding cuts on sharp terrain
-    if( here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) && !one_in( 3 ) &&
+    if( here.has_flag( ter_furn_flag::TFLAG_SHARP, dest_loc ) &&
+        !ccb::sim::random::chance( who.world(),  3 ) &&
         !who.has_flag( json_flag_ALL_TERRAIN_NAVIGATION ) &&
-        !x_in_y( 1 + who.get_dex() / 2.0, 40 ) &&
+        !ccb::sim::random::ratio( who.world(),  1 + who.get_dex() / 2.0, 40 ) &&
         ( !who.body_state().in_vehicle && !here.veh_at( dest_loc ) ) &&
-        ( !who.has_proficiency( proficiency_prof_parkour ) || one_in( 4 ) ) &&
-        ( who.has_trait( trait_THICKSKIN ) ? !one_in( 8 ) : true ) ) {
-        const int sharp_damage = rng( 1, 10 );
+        ( !who.has_proficiency( proficiency_prof_parkour ) ||
+          ccb::sim::random::chance( who.world(),  4 ) ) &&
+        ( who.has_trait( trait_THICKSKIN ) ? !ccb::sim::random::chance( who.world(),  8 ) : true ) ) {
+        const int sharp_damage = ccb::sim::random::range( who.world(),  1, 10 );
         if( who.is_mounted() ) {
             if( who.body_state().mounted_creature->get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
                 who.body_state().mounted_creature->get_hp() > sharp_damage ) {
@@ -334,7 +340,7 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
                                        here.tername( dest_loc ) : here.furnname( dest_loc ) );
                 if( !who.has_flag( json_flag_INFECTION_IMMUNE ) ) {
                     const int chance_in = who.has_trait( trait_INFRESIST ) ? 1024 : 256;
-                    if( one_in( chance_in ) ) {
+                    if( ccb::sim::random::chance( who.world(),  chance_in ) ) {
                         who.add_effect( effect_tetanus, 1_turns, true );
                     }
                 }
@@ -394,7 +400,7 @@ bool displace_monster_at_dest( game &gm, map &here, Character &who, const tripoi
             }
             bool moved = false;
             while( !maybe_valid.empty() ) {
-                if( critter.move_to( random_entry_removed( maybe_valid ) ) ) {
+                if( critter.move_to( random_entry_removed( who.world(),  maybe_valid ) ) ) {
                     who.add_msg_if_player( _( "You push the %s out of the way." ), critter.name() );
                     moved = true;
                 }

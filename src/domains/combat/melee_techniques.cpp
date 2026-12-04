@@ -169,7 +169,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
         }
     }
 
-    return random_entry( possible, std::make_tuple( tec_none, attack_vector_id::NULL_ID(),
+    return random_entry( t.world(),  possible, std::make_tuple( tec_none, attack_vector_id::NULL_ID(),
                          sub_bodypart_str_id::NULL_ID() ) );
 }
 

@@ -288,16 +288,18 @@ void disarm_npc( Character &actor, npc &target )
     /** @ARM_STR increases chance to disarm, primary stat */
     /** @EFFECT_DEX increases chance to disarm, secondary stat */
     /** Grip strength modifies all disarm rolls */
-    int my_roll = dice( 3, actor.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( actor ) +
+    int my_roll = dice( actor.world(),  3,
+                        actor.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( actor ) +
                         actor.get_dex() );
 
     /** @EFFECT_MELEE increases chance to disarm */
-    my_roll += dice( 3, round( actor.get_skill_level( skill_melee ) ) );
+    my_roll += dice( actor.world(),  3, round( actor.get_skill_level( skill_melee ) ) );
 
-    int their_roll = dice( 3, target.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( target ) +
+    int their_roll = dice( actor.world(),  3,
+                           target.get_limb_score( limb_score_grip ) * ccb::domains::character::get_arm_str( target ) +
                            target.get_dex() );
     their_roll *= target.get_limb_score( limb_score_reaction );
-    their_roll += dice( 3, round( target.get_skill_level( skill_melee ) ) );
+    their_roll += dice( actor.world(),  3, round( target.get_skill_level( skill_melee ) ) );
 
     item_location it = target.get_wielded_item();
     const item_location weapon = actor.get_wielded_item();
@@ -320,7 +322,7 @@ void disarm_npc( Character &actor, npc &target )
     // hitspread >= 0, which means we are going to disarm by grabbing target by their weapon
     if( !actor.is_armed() ) {
         /** @EFFECT_UNARMED increases chance to disarm, bonus when nothing wielded */
-        my_roll += dice( 3, round( actor.get_skill_level( skill_unarmed ) ) );
+        my_roll += dice( actor.world(),  3, round( actor.get_skill_level( skill_unarmed ) ) );
 
         if( my_roll >= their_roll ) {
             //~ %s: weapon name
@@ -332,7 +334,8 @@ void disarm_npc( Character &actor, npc &target )
         } else if( my_roll >= their_roll / 2 ) {
             actor.add_msg_if_player( _( "You grab at %s and pull with all your force, but it drops nearby!" ),
                                      it->tname() );
-            const tripoint_bub_ms tp = target.pos_bub() + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
+            const tripoint_bub_ms tp = target.pos_bub() + tripoint( ccb::sim::random::range( actor.world(),  -1,
+                                       1 ), ccb::sim::random::range( actor.world(),  -1, 1 ), 0 );
             here.add_item_or_charges( tp, target.i_rem( &*it ) );
             actor.mod_moves( -100 );
         } else {
@@ -346,9 +349,11 @@ void disarm_npc( Character &actor, npc &target )
         // Make their weapon fall on floor if we've rolled enough.
         actor.mod_moves( -100 - actor.attack_speed( *actor.get_wielded_item() ) );
         if( my_roll >= their_roll ) {
-            actor.add_msg_if_player( _( "You smash %s with all your might forcing their %s to drop down nearby!" ),
-                                     target.get_name(), it->tname() );
-            const tripoint_bub_ms tp = target.pos_bub() + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
+            actor.add_msg_if_player(
+                _( "You smash %s with all your might forcing their %s to drop down nearby!" ),
+                target.get_name(), it->tname() );
+            const tripoint_bub_ms tp = target.pos_bub() + tripoint( ccb::sim::random::range( actor.world(),  -1,
+                                       1 ), ccb::sim::random::range( actor.world(),  -1, 1 ), 0 );
             here.add_item_or_charges( tp, target.i_rem( &*it ) );
         } else {
             actor.add_msg_if_player( _( "You smash %s with all your might but %s remains in their hands!" ),
@@ -392,20 +397,20 @@ void steal_from_npc( Character &actor, npc &target )
     }
 
     /** @EFFECT_DEX defines the chance to steal */
-    int my_roll = dice( 3, actor.get_dex() );
+    int my_roll = dice( actor.world(),  3, actor.get_dex() );
 
     /** @EFFECT_UNARMED adds bonus to stealing when wielding nothing */
     if( !actor.is_armed() ) {
-        my_roll += dice( 4, 3 );
+        my_roll += dice( actor.world(),  4, 3 );
     }
     if( actor.has_trait( trait_DEFT ) ) {
-        my_roll += dice( 2, 6 );
+        my_roll += dice( actor.world(),  2, 6 );
     }
     if( actor.has_trait( trait_CLUMSY ) ) {
-        my_roll -= dice( 4, 6 );
+        my_roll -= dice( actor.world(),  4, 6 );
     }
 
-    int their_roll = dice( 5, target.get_per() );
+    int their_roll = dice( actor.world(),  5, target.get_per() );
 
     const item *it = loc.get_item();
     if( my_roll >= their_roll && !target.is_hallucination() ) {

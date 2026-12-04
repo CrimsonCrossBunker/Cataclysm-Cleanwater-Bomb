@@ -367,7 +367,7 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
               ( char_self.has_flag( json_flag_PRED4 ) &&
                 calendar::once_every( char_self.world(), 3_hours ) ) ) ) {
             // Their brain is optimized to remember this
-            if( one_in( 13 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  13 ) ) {
                 // They've already passed the roll to avoid rust at
                 // this point, but print a message about it now and
                 // then.

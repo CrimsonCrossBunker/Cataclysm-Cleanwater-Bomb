@@ -292,12 +292,12 @@ item &map::add_item_or_charges( const tripoint_bub_ms &pos, item obj, int &copie
 }
 
 
-float ccb::domains::maps::item_category_spawn_rate( map &/*map_self*/, const item &itm )
+float ccb::domains::maps::item_category_spawn_rate( map &map_self, const item &itm )
 {
     const item_category_id &cat = ccb::domains::items::get_category_of_contents( itm ).id;
     const float spawn_rate = cat.obj().get_spawn_rate();
 
-    return spawn_rate > 1.0f ? roll_remainder( spawn_rate ) : spawn_rate;
+    return spawn_rate > 1.0f ? roll_remainder( map_self.world(), spawn_rate ) : spawn_rate;
 }
 
 

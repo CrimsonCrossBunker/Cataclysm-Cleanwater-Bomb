@@ -218,7 +218,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        if( !ccb::domains::items::activation_success( *(it) ) ) {
+        if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             p->add_msg_if_player( m_bad,
                                   _( "The screen of the %s remains blank." ), it->tname() );
             return std::nullopt;
@@ -491,7 +491,8 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             // A weaker monster is easier to capture.
             // If the monster is friendly, then put it in the item
             // without checking if it rolled a success.
-            if( f.friendly != 0 || one_in( chance ) ) {
+            if( f.friendly != 0 ||
+                ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  chance ) ) {
                 p->add_msg_if_player( _( "You capture the %1$s in your %2$s." ),
                                       f.type->nname(), it->tname() );
                 p->invalidate_weight_carried_cache();

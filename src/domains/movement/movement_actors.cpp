@@ -218,14 +218,15 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
         }
     } else if( who.get_dex() > 1 && here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_CLIMBABLE, p ) ) {
         const int climb = who.get_dex();
-        if( one_in( climb ) ) {
+        if( ccb::sim::random::chance( who.world(),  climb ) ) {
             who.add_msg_if_npc( m_neutral, _( "%1$s tries to climb the %2$s but slips." ), who.get_name(),
                                 here.tername( p ) );
             who.mod_moves( -who.get_speed() * 4 );
         } else {
             who.add_msg_if_npc( m_neutral, _( "%1$s climbs over the %2$s." ), who.get_name(),
                                 here.tername( p ) );
-            who.mod_moves( ( -who.get_speed() * 5 ) - ( rng( 0, climb ) * 20 ) );
+            who.mod_moves( ( -who.get_speed() * 5 ) - ( ccb::sim::random::range( who.world(),  0,
+                           climb ) * 20 ) );
             moved = true;
         }
     } else if( !no_bashing && !who.smash_ability().empty() && ccb::domains::maps::is_bashable( here,  p ) &&

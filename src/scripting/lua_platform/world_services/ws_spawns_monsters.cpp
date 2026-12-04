@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -316,8 +317,9 @@ static sol::table spawn_monster_population(
     }
     const auto lifespan = [&]() -> std::optional<time_duration> {
         const time_duration duration = request.ranged_lifespan ? time_duration::from_turns(
-            rng( to_turns<int>( request.minimum_lifespan ),
-                 to_turns<int>( request.maximum_lifespan ) ) ) :
+            ccb::sim::random::range( here != nullptr ? here->world() : nullptr,
+                                     to_turns<int>( request.minimum_lifespan ),
+                                     to_turns<int>( request.maximum_lifespan ) ) ) :
         request.minimum_lifespan;
         return duration == 0_turns ? std::nullopt : std::optional<time_duration>( duration );
     };
@@ -325,7 +327,8 @@ static sol::table spawn_monster_population(
         if( from_group )
         {
             prototype = monster( MonsterGroupManager::GetRandomMonsterFromGroup(
-                                     mongroup_id( requested_type.value() ) ) );
+                                     mongroup_id( requested_type.value() ),
+                                     here != nullptr ? here->world() : nullptr ) );
         }
         return prototype.type->id;
     };
@@ -403,7 +406,8 @@ static bool spawn_hostile_hallucination(
     if( candidates.empty() ) {
         return false;
     }
-    const int choice = candidates.size() == 1 ? 0 : rng( 0, candidates.size() - 1 );
+    const int choice = candidates.size() == 1 ? 0 : ccb::sim::random::range( here.world(),  0,
+                       candidates.size() - 1 );
     const mtype_id type = *candidates[choice]->monster_type_id();
     const std::optional<time_duration> lifespan = duration == 0_turns ?
         std::nullopt : std::optional<time_duration>( duration );
@@ -512,7 +516,8 @@ static sol::table spawn_configured_monster(
 }
 
 static script_game_id random_monster_from_group(
-    const script_game_id &requested_group )
+    const script_game_id &requested_group,
+    const ccb::sim::WorldRuntime *const world = nullptr )
 {
     constexpr std::string_view api_name =
         "services.spawns.monster_from_group";
@@ -520,7 +525,7 @@ static script_game_id random_monster_from_group(
         requested_group, "monster_group", api_name );
     const mtype_id type =
         MonsterGroupManager::GetRandomMonsterFromGroup(
-            mongroup_id( requested_group.value() ) );
+            mongroup_id( requested_group.value() ), world );
     if( type.is_null() || !type.is_valid() ) {
         throw std::runtime_error(
             "services.spawns.monster_from_group could not select a valid monster" );
@@ -580,7 +585,9 @@ void register_monster_spawn_services(
         "choose_monster_from_group",
     [require_read]( const script_game_id & monster_group ) {
         require_read();
-        return random_monster_from_group( monster_group );
+        return random_monster_from_group(
+                   monster_group,
+                   require_active_map( "services.spawns.choose_monster_from_group" ).world() );
     } );
     spawns.set_function(
         "monster",
@@ -651,7 +658,9 @@ void register_monster_spawn_services(
             "services.spawns.monster_from_group" );
         return spawn_configured_monster(
                    lua,
-                   random_monster_from_group( monster_group ),
+                   random_monster_from_group(
+                       monster_group,
+                       require_active_map( "services.spawns.monster_from_group" ).world() ),
                    position, options,
                    current_runtime_generation(),
                    current_world_generation() );

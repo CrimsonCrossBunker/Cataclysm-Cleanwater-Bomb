@@ -7,6 +7,11 @@
 class item;
 class map;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /*
  * statistics data for melee attacks, used for test purposes
  */
@@ -25,7 +30,7 @@ namespace melee
 {
 
 bool has_revivable_corpse( map &here, const tripoint_bub_ms &target );
-float melee_hit_range( float accuracy );
+float melee_hit_range( float accuracy, const ccb::sim::WorldRuntime *world = nullptr );
 melee_statistic_data combat_stats();
 void clear_stats();
 int blocking_ability( const item &shield );

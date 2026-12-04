@@ -79,9 +79,9 @@ jmapgen_int::jmapgen_int( const JsonObject &jo, std::string_view tag, const int 
     }
 }
 
-int jmapgen_int::get() const
+int jmapgen_int::get( const ccb::sim::WorldRuntime *world ) const
 {
-    return val == valmax ? val : rng( val, valmax );
+    return val == valmax ? val : ccb::sim::random::range( world,  val, valmax );
 }
 
 jmapgen_place::jmapgen_place( const JsonObject &jsi )

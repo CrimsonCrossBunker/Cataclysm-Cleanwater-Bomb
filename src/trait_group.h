@@ -13,6 +13,11 @@ class JsonValue;
 class Trait_group;
 struct trait_and_var;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace trait_group
 {
 
@@ -22,7 +27,8 @@ using Trait_list = std::vector<trait_and_var>;
 /**
  * Returns a randomized list of traits from the given trait group.
  */
-Trait_list traits_from( const Trait_group_tag &gid );
+Trait_list traits_from( const Trait_group_tag &gid,
+                        const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  * Check whether a particular trait is a member of the given group.
@@ -80,8 +86,9 @@ class Trait_creation_data
          * Create a list of traits. The resulting list might be empty.
          * @param[out] rec Recursion list, output goes here
          */
-        virtual trait_group::Trait_list create( RecursionList &rec ) const = 0;
-        trait_group::Trait_list create() const;
+        virtual trait_group::Trait_list create( RecursionList &rec,
+                                                const ccb::sim::WorldRuntime *world = nullptr ) const = 0;
+        trait_group::Trait_list create( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         /**
          * Check the trait templates for consistency (valid trait types, etc).
@@ -123,7 +130,8 @@ class Single_trait_creator : public Trait_creation_data
         trait_id id;
         std::string variant;
 
-        trait_group::Trait_list create( RecursionList &rec ) const override;
+        trait_group::Trait_list create( RecursionList &rec,
+                                        const ccb::sim::WorldRuntime *world = nullptr ) const override;
         void check_consistency() const override;
         bool remove_trait( const trait_id &tid ) override;
         bool has_trait( const trait_id &tid ) const override;
@@ -141,7 +149,8 @@ class Trait_group_creator : public Trait_creation_data
 
         trait_group::Trait_group_tag id;
 
-        trait_group::Trait_list create( RecursionList &rec ) const override;
+        trait_group::Trait_list create( RecursionList &rec,
+                                        const ccb::sim::WorldRuntime *world = nullptr ) const override;
         void check_consistency() const override;
         bool remove_trait( const trait_id &tid ) override;
         bool has_trait( const trait_id &tid ) const override;
@@ -189,7 +198,8 @@ class Trait_group_collection : public Trait_group
         explicit Trait_group_collection( int probability );
         ~Trait_group_collection() override = default;
 
-        trait_group::Trait_list create( RecursionList &rec ) const override;
+        trait_group::Trait_list create( RecursionList &rec,
+                                        const ccb::sim::WorldRuntime *world = nullptr ) const override;
         void add_entry( std::unique_ptr<Trait_creation_data> ptr ) override;
         bool is_collection_group() const override {
             return true;
@@ -208,7 +218,8 @@ class Trait_group_distribution : public Trait_group
             Trait_group( probability ) {}
         ~Trait_group_distribution() override = default;
 
-        trait_group::Trait_list create( RecursionList &rec ) const override;
+        trait_group::Trait_list create( RecursionList &rec,
+                                        const ccb::sim::WorldRuntime *world = nullptr ) const override;
         void add_entry( std::unique_ptr<Trait_creation_data> ptr ) override;
         bool is_distribution_group() const override {
             return true;

@@ -135,8 +135,8 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
             } else {
                 who.add_morale( morale_tree_communion, 1, 15, 2_hours, 1_hours );
             }
-            if( one_in( 128 ) ) {
-                if( one_in( 256 ) ) {
+            if( ccb::sim::random::chance( who.world(),  128 ) ) {
+                if( ccb::sim::random::chance( who.world(),  256 ) ) {
                     if( who.has_effect( effect_social_dissatisfied ) ) {
                         who.remove_effect( effect_social_dissatisfied );
                     }
@@ -149,7 +149,7 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
                         who.add_effect( effect_asocial_dissatisfied, 3_hours, false, 1 );
                     }
                 }
-                who.add_msg_if_player( "%s", SNIPPET.random_from_category( "tree_communion" ).value_or(
+                who.add_msg_if_player( "%s", SNIPPET.random_from_category( "tree_communion", who.world() ).value_or(
                                            translation() ) );
             }
             return;
@@ -197,8 +197,8 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
         ( g != nullptr && &who == &g->runtime().player() ) ) {
         npc *valid_socialize_partner = g->critter_by_id<npc>( socialize_partner );
         if( valid_socialize_partner ) {
-            if( one_in( 3 ) ) {
-                valid_socialize_partner->say( SNIPPET.random_from_category( "npc_socialize" ).value_or(
+            if( ccb::sim::random::chance( who.world(),  3 ) ) {
+                valid_socialize_partner->say( SNIPPET.random_from_category( "npc_socialize", who.world() ).value_or(
                                                   translation() ).translated() );
             }
             ccb::sim::messages::push( who.world(),  m_good, _( "That was a pleasant conversation with %s." ),
@@ -250,22 +250,22 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                 }
 
                 int value_change = 0;
-                switch( rng( 1, 3 ) ) {
+                switch( ccb::sim::random::range( who.world(),  1, 3 ) ) {
                     case 1: {
-                        const int base = rng( 0, 1 );
+                        const int base = ccb::sim::random::range( who.world(),  0, 1 );
                         value_change = static_cast<int>( std::round( base * mood_modifier ) );
                         valid_socialize_partner->op_of_u.trust += value_change;
                         break;
                     }
                     case 2: {
-                        const int base = rng( 0, 1 );
+                        const int base = ccb::sim::random::range( who.world(),  0, 1 );
                         value_change = static_cast<int>( std::round( base * mood_modifier ) );
                         valid_socialize_partner->op_of_u.value += value_change;
                         break;
                     }
                     case 3:
                         if( valid_socialize_partner->op_of_u.anger > 0 ) {
-                            const int base = rng( -1, 0 );
+                            const int base = ccb::sim::random::range( who.world(),  -1, 0 );
                             value_change = static_cast<int>( std::round( base * mood_modifier ) );
                             valid_socialize_partner->op_of_u.anger += value_change;
                         }
@@ -288,7 +288,8 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
             who.add_msg_if_player( _( "%s finishes chatting with you." ),
                                    valid_socialize_partner->disp_name() );
         }
-        who.add_morale( morale_chat, rng( 3, 10 ), 10, 200_minutes, 5_minutes / 2 );
+        who.add_morale( morale_chat, ccb::sim::random::range( who.world(),  3, 10 ), 10, 200_minutes,
+                        5_minutes / 2 );
     }
     act.set_to_null();
 }
@@ -377,7 +378,7 @@ void training_activity_actor::train_spell( Character &who, spell_id trained_spel
             expert_multiplier = knows ? temp_spell.get_level() -
                                 who.progression().magic->get_spell( sp_id ).get_level() : 1;
         }
-        const int xp = roll_remainder( studying.exp_modifier( who ) * expert_multiplier );
+        const int xp = roll_remainder( who.world(),  studying.exp_modifier( who ) * expert_multiplier );
         studying.gain_exp( who, xp );
         who.add_msg_player_or_npc( m_good, _( "You learn a little about the spell: %s" ),
                                    _( "<npcname> learns a little about the spell: %s" ), sp_id->name );

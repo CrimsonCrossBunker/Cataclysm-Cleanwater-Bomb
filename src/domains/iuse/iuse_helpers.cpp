@@ -162,10 +162,10 @@ void do_purify( Character &p )
         p.add_msg_if_player( _( "You feel cleansed." ) );
         return;
     }
-    int num_cured = rng( 1, valid.size() );
+    int num_cured = ccb::sim::random::range( p.world(),  1, valid.size() );
     num_cured = std::min( 4, num_cured );
     for( int i = 0; i < num_cured && !valid.empty(); i++ ) {
-        const trait_id id = random_entry_removed( valid );
+        const trait_id id = random_entry_removed( p.world(),  valid );
         if( p.purifiable( id ) ) {
             ccb::domains::character::remove_mutation( p,  id );
         } else {

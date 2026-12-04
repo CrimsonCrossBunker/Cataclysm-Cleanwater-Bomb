@@ -850,15 +850,16 @@ void groundcover_extra::finalize()   // FIXME: return bool for failure
     boosted_percent_str.clear();
 }
 
-ter_furn_id groundcover_extra::pick( bool boosted ) const
+ter_furn_id groundcover_extra::pick( bool boosted,
+                                     const ccb::sim::WorldRuntime *world ) const
 {
     if( boosted ) {
-        return boosted_weightlist.lower_bound( rng( 0, 1000000 ) )->second;
+        return boosted_weightlist.lower_bound( ccb::sim::random::range( world,  0, 1000000 ) )->second;
     }
-    return weightlist.lower_bound( rng( 0, 1000000 ) )->second;
+    return weightlist.lower_bound( ccb::sim::random::range( world,  0, 1000000 ) )->second;
 }
 
-ter_furn_id forest_biome_mapgen::pick() const
+ter_furn_id forest_biome_mapgen::pick( const ccb::sim::WorldRuntime *world ) const
 {
     // Iterate through the biome components (which have already been put into sequence), roll for the
     // one_in chance that component contributes a feature, and if so pick that feature and return it.
@@ -866,8 +867,8 @@ ter_furn_id forest_biome_mapgen::pick() const
     // a feature is picked or none are picked, in which case an empty feature is returned.
     const ter_furn_id *result = nullptr;
     for( const forest_biome_component_id &pr : biome_components ) {
-        if( one_in( pr->chance ) ) {
-            result = pr->types.pick();
+        if( ccb::sim::random::chance( world,  pr->chance ) ) {
+            result = pr->types.pick( ccb::sim::random::bits( world ) );
             break;
         }
     }
@@ -971,7 +972,8 @@ map_extra_collection map_extra_collection::filtered_by( const mapgendata &dat ) 
     return result;
 }
 
-ter_id region_settings_terrain_furniture::resolve( const ter_id &tid ) const
+ter_id region_settings_terrain_furniture::resolve( const ter_id &tid,
+        const ccb::sim::WorldRuntime *world ) const
 {
     if( tid.id().is_null() ) {
         return tid;
@@ -983,13 +985,14 @@ ter_id region_settings_terrain_furniture::resolve( const ter_id &tid ) const
     auto found_tfid = std::find_if( ter_furn.begin(), ter_furn.end(), predicate );
     while( found_tfid != ter_furn.end() ) {
         const region_terrain_furniture_id &rtf_id = *found_tfid;
-        result = *rtf_id->terrain.pick();
+        result = *rtf_id->terrain.pick( ccb::sim::random::bits( world ) );
         found_tfid = std::find_if( ter_furn.begin(), ter_furn.end(), predicate );
     }
     return result;
 }
 
-furn_id region_settings_terrain_furniture::resolve( const furn_id &fid ) const
+furn_id region_settings_terrain_furniture::resolve( const furn_id &fid,
+        const ccb::sim::WorldRuntime *world ) const
 {
     if( fid.id().is_null() ) {
         return fid;
@@ -1001,7 +1004,7 @@ furn_id region_settings_terrain_furniture::resolve( const furn_id &fid ) const
     auto found_tfid = std::find_if( ter_furn.begin(), ter_furn.end(), predicate );
     while( found_tfid != ter_furn.end() ) {
         const region_terrain_furniture_id &rtf_id = *found_tfid;
-        result = *rtf_id->furniture.pick();
+        result = *rtf_id->furniture.pick( ccb::sim::random::bits( world ) );
         found_tfid = std::find_if( ter_furn.begin(), ter_furn.end(), predicate );
     }
     return result;
@@ -1017,7 +1020,7 @@ void building_bin::add( const overmap_special_id &building, int weight )
     buildings.add( building, weight );
 }
 
-overmap_special_id building_bin::pick() const
+overmap_special_id building_bin::pick( const ccb::sim::WorldRuntime *world ) const
 {
     if( !finalized ) {
         debugmsg( "Tried to pick a special out of a non-finalized bin" );
@@ -1025,7 +1028,7 @@ overmap_special_id building_bin::pick() const
         return null_special;
     }
 
-    return *buildings.pick();
+    return *buildings.pick( ccb::sim::random::bits( world ) );
 }
 
 void building_bin::clear()

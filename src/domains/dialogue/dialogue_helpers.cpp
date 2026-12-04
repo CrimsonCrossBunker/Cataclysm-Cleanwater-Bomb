@@ -3,6 +3,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
@@ -266,7 +267,7 @@ std::string bye_message( const npc *npc_actor )
         return "";
     }
     const std::optional < translation > &bye_message = SNIPPET.random_from_category(
-            bye_snippet.value() );
+                bye_snippet.value(), ( npc_actor != nullptr ? npc_actor->world() : nullptr ) );
     return bye_message.value_or( no_translation( string_format( "No snippet value for %s",
             bye_snippet.value() ) ) ).translated();
 }
@@ -357,7 +358,8 @@ void run_item_eocs( const dialogue &d, bool is_npc,
         }
     } else if( option == "random" ) {
         if( !true_items.empty() ) {
-            std::shuffle( true_items.begin(), true_items.end(), rng_get_engine() );
+            std::shuffle( true_items.begin(), true_items.end(),
+                          ccb::sim::random::engine( ( guy != nullptr ? guy->world() : nullptr ) ) );
             run_eoc( true_items.back(), true_eocs );
             true_items.pop_back();
         } else {

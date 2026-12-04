@@ -300,7 +300,8 @@ item craft_command::preview_start() const
     if( empty() ) {
         return item();
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine(
+                crafter != nullptr ? crafter->world() : nullptr ) );
     const auto components = ccb::domains::character::preview_crafting_components( *( crafter ),
                             item_selections, batch_size,
                             rec->get_component_filter( flags ) );
@@ -398,7 +399,7 @@ void craft_command::execute( bool only_cache_comps )
 {
     if( crafter && cata_mp::is_client_mode() &&
         crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( crafter->world() ) );
         if( select_components( only_cache_comps ) && !only_cache_comps && prepare_owned_start() ) {
             cata_mp::client_start_craft( *this );
             record_selection();

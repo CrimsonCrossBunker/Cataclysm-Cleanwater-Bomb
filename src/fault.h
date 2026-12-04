@@ -20,6 +20,11 @@
 
 class JsonObject;
 class item;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 template <typename T> class generic_factory;
 template <typename E> struct enum_traits;
 
@@ -66,7 +71,8 @@ void check_consistency();
 
 std::vector<fault_id> all_of_type( const std::string &type );
 
-const fault_id &random_of_type( const std::string &type );
+const fault_id &random_of_type( const std::string &type,
+                                const ccb::sim::WorldRuntime *world = nullptr );
 const fault_id &random_of_type_item_has( const item &it, const std::string &type );
 } // namespace faults
 

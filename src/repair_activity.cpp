@@ -188,7 +188,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
     if( who.is_dead_state() || source.method.empty() ) {
         return std::nullopt;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     map &here = target_map( who );
     prepared_tool result;
     if( source.vehicle_id ) {
@@ -559,7 +559,7 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
 
 std::optional<repair_activity_choice> repair_activity_actor::query_choice( Character &who ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     auto tool = prepare_tool( who, source );
     if( !tool ) {
         return std::nullopt;

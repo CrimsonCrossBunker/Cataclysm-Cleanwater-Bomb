@@ -2014,7 +2014,7 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
     }
 
     // generate a single roll for determining if hit
-    int roll = rng( 1, 100 );
+    int roll = ccb::sim::random::range( guy.world(),  1, 100 );
 
     // Only the outermost armor can be set on fire
     bool outermost = true;
@@ -2039,7 +2039,7 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             fire_data frd{ 2 };
             destroy = !armor.has_flag( flag_INTEGRATED ) &&
                       ccb::domains::items::burn( armor,  frd, calendar::now( guy.world() ) );
-            int fuel = roll_remainder( frd.fuel_produced );
+            int fuel = roll_remainder( guy.world(),  frd.fuel_produced );
             if( fuel > 0 ) {
                 guy.add_effect( effect_onfire, time_duration::from_turns( fuel + 1 ), bp, false, 0, false,
                                 true );
@@ -2914,7 +2914,7 @@ void outfit::deserialize( const JsonObject &jo )
     jo.read( "worn", worn );
 }
 
-int outfit::clatter_sound() const
+int outfit::clatter_sound( const ccb::sim::WorldRuntime *world ) const
 {
     int max_volume = 0;
     for( const item &i : worn ) {
@@ -2925,7 +2925,7 @@ int outfit::clatter_sound() const
                 int volume = pocket->get_pocket_data()->activity_noise.volume;
                 if( noise_chance > 0 && !pocket->empty() ) {
                     // if this pocket causes more volume and it triggers noise
-                    if( volume > max_volume && rng( 1, 100 ) < noise_chance ) {
+                    if( volume > max_volume && ccb::sim::random::range( world,  1, 100 ) < noise_chance ) {
                         max_volume = volume;
                     }
                 }

@@ -433,7 +433,7 @@ tripoint_om_omt overmap::find_random_omt( const std::pair<std::string, ot_match_
             }
         }
     }
-    return random_entry( valid, tripoint_om_omt::invalid );
+    return random_entry( world(),  valid, tripoint_om_omt::invalid );
 }
 
 void overmap::clear_overmap_special_placements()

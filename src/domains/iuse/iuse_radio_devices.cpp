@@ -374,7 +374,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
         return std::nullopt;
     }
     // Report direction.
-    if( ccb::domains::items::activation_success( *(it) ) ) {
+    if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         const tripoint_abs_sm player_pos = p->pos_abs_sm();
         direction angle = direction_from( player_pos.xy(), tref.abs_sm_pos );
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
@@ -437,11 +437,13 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         replace_city_tag( message, cityname );
         int static_chance = radio_static_chance( tref );
         add_msg_debug( debugmode::DF_RADIO, "Message: '%s' at %d%% noise", message, static_chance );
-        message = obscure_message( message, [&static_chance]() -> obscure_message_action {
-            if( x_in_y( static_chance, 100 ) )
-        {
-            // Gradually replace random characters with noise as distance increases
-            if( one_in( 3 ) && static_chance - rng( 0, 25 ) < 50 ) {
+        const ccb::sim::WorldRuntime *const radio_world = ( p != nullptr ? p->world() : nullptr );
+        message = obscure_message( message, [&static_chance, radio_world]() -> obscure_message_action {
+            if( ccb::sim::random::ratio( radio_world, static_chance, 100 ) )
+            {
+                // Gradually replace random characters with noise as distance increases
+                if( ccb::sim::random::chance( radio_world, 3 ) &&
+                    static_chance - ccb::sim::random::range( radio_world, 0, 25 ) < 50 ) {
                     // Replace with random character
                     return replace_character_randomly{};
                 }
@@ -450,14 +452,14 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
             }
             // Leave unchanged
             return do_not_replace_character{};
-        } );
+        }, radio_world );
 
         std::vector<std::string> segments = foldstring( message, RADIO_PER_TURN );
         int index = to_turn<int>( calendar::now( p ? p->world() : nullptr ) ) % segments.size();
         message = string_format( _( "radio: %s" ), segments[index] );
     }
 
-    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
                                   _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
@@ -465,9 +467,9 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
 
     sounds::ambient_sound( pos, 6, sounds::sound_t::electronic_speech, message );
     if( !sfx::is_channel_playing( sfx::channel::radio ) ) {
-        if( one_in( 10 ) ) {
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
             sfx::play_ambient_variant_sound( "radio", "static", 100, sfx::channel::radio, 300, -1, 0 );
-        } else if( one_in( 10 ) ) {
+        } else if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
             sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio, 300, -1,
                                              0 );
         }
@@ -479,31 +481,32 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
 {
     const ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         ccb::sim::messages::push(
             world, m_bad, _( "Your %s doesn't seem to do anything when you try to scan frequencies." ),
             it->tname() );
         return std::nullopt;
     }
 
-    const auto tower_desc = []( const int noise ) {
+    const auto tower_desc = [world]( const int noise ) {
         if( noise == 0 ) {
-            return SNIPPET.random_from_category( "radio_station_desc_noise_0" )->translated();
+            return SNIPPET.random_from_category( "radio_station_desc_noise_0", world )->translated();
         } else if( noise <= 20 ) {
-            return SNIPPET.random_from_category( "radio_station_desc_noise_20" )->translated();
+            return SNIPPET.random_from_category( "radio_station_desc_noise_20", world )->translated();
         } else if( noise <= 40 ) {
-            return SNIPPET.random_from_category( "radio_station_desc_noise_40" )->translated();
+            return SNIPPET.random_from_category( "radio_station_desc_noise_40", world )->translated();
         } else if( noise <= 60 ) {
-            return SNIPPET.random_from_category( "radio_station_desc_noise_60" )->translated();
+            return SNIPPET.random_from_category( "radio_station_desc_noise_60", world )->translated();
         } else if( noise <= 80 ) {
-            return SNIPPET.random_from_category( "radio_station_desc_noise_80" )->translated();
+            return SNIPPET.random_from_category( "radio_station_desc_noise_80", world )->translated();
         }
-        return SNIPPET.random_from_category( "radio_station_desc_noise_max" )->translated();
+        return SNIPPET.random_from_category( "radio_station_desc_noise_max", world )->translated();
     };
 
     std::vector<radio_tower_reference> options = radio_overmaps( nullptr ).find_all_radio_stations();
     if( options.empty() ) {
-        const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
+        const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations",
+                                world )->translated();
         ccb::sim::messages::push( world, m_info, "%s", msg );
         return 1;
     }
@@ -553,7 +556,7 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
 std::optional<int> iuse::noise_emitter_on( Character *const p, item *it,
         const tripoint_bub_ms &pos )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         ccb::sim::messages::push( p != nullptr ? p->world() : nullptr, m_bad,
                                   _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
@@ -566,7 +569,7 @@ std::optional<int> iuse::noise_emitter_on( Character *const p, item *it,
 
 std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         ccb::sim::messages::push( p != nullptr ? p->world() : nullptr, m_bad,
                                   _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;

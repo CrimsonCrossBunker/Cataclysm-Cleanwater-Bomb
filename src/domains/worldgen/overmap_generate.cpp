@@ -554,8 +554,8 @@ void overmap::polish_river( const std::vector<const overmap *> &neighbor_overmap
 
 void overmap::place_radios()
 {
-    auto strength = []() {
-        return rng( RADIO_MIN_STRENGTH, RADIO_MAX_STRENGTH );
+    auto strength = [this]() {
+        return ccb::sim::random::range( world(), RADIO_MIN_STRENGTH, RADIO_MAX_STRENGTH );
     };
     std::string message;
     for( int i = 0; i < OMAPX; i++ ) {
@@ -564,22 +564,22 @@ void overmap::place_radios()
             point_om_sm pos_sm = project_to<coords::sm>( pos_omt.xy() );
             // Since location have id such as "radio_tower_1_north", we must check the beginning of the id
             if( is_ot_match( "radio_tower", ter( pos_omt ), ot_match_type::prefix ) ) {
-                if( one_in( 3 ) ) {
-                    radios.emplace_back( pos_sm, strength(), "", radio_type::WEATHER_RADIO );
+                if( ccb::sim::random::chance( world(), 3 ) ) {
+                    radios.emplace_back( pos_sm, strength(), "", radio_type::WEATHER_RADIO, world() );
                 } else {
-                    message = SNIPPET.expand( SNIPPET.random_from_category( "radio_archive" ).value_or(
-                                                  translation() ).translated() );
-                    radios.emplace_back( pos_sm, strength(), message );
+                    message = SNIPPET.expand( SNIPPET.random_from_category( "radio_archive", world() ).value_or(
+                                                  translation() ).translated(), world() );
+                    radios.emplace_back( pos_sm, strength(), message, radio_type::MESSAGE_BROADCAST, world() );
                 }
             } else if( is_ot_match( "lmoe", ter( pos_omt ), ot_match_type::prefix ) ) {
                 message = string_format( _( "This is automated emergency shelter beacon %d%d."
                                             "  Supplies, amenities and shelter are stocked." ), i, j );
-                radios.emplace_back( pos_sm, strength() / 2, message );
+                radios.emplace_back( pos_sm, strength() / 2, message, radio_type::MESSAGE_BROADCAST, world() );
             } else if( is_ot_match( "fema_entrance", ter( pos_omt ), ot_match_type::prefix ) ) {
                 message = string_format( _( "This is FEMA camp %d%d."
                                             "  Supplies are limited, please bring supplemental food, water, and bedding."
                                             "  This is FEMA camp %d%d.  A designated long-term emergency shelter." ), i, j, i, j );
-                radios.emplace_back( pos_sm, strength(), message );
+                radios.emplace_back( pos_sm, strength(), message, radio_type::MESSAGE_BROADCAST, world() );
             }
         }
     }

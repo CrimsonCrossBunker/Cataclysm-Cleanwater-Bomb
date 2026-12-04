@@ -284,7 +284,7 @@ point_bub_ms ccb::domains::maps::random_outdoor_tile( const map &map_self )
             options.emplace_back( temp );
         }
     }
-    return random_entry( options, point_bub_ms::zero );
+    return random_entry( map_self.world(),  options, point_bub_ms::zero );
 }
 
 

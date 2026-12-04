@@ -21,6 +21,7 @@
 #include "regional_settings.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_world_ops.h"
+#include "rng.h"
 
 void mapgen_arguments::merge( const mapgen_arguments &other )
 {
@@ -269,7 +270,7 @@ bool mapgendata::has_flag( jmapgen_flags f ) const
 
 ter_id mapgendata::groundcover() const
 {
-    const ter_id *tid = default_groundcover.pick();
+    const ter_id *tid = default_groundcover.pick( ccb::sim::random::bits( m.world() ) );
     return tid != nullptr ? *tid : ter_str_id::NULL_ID().id();
 }
 

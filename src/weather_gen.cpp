@@ -255,8 +255,9 @@ units::temperature weather_generator::get_ground_temperature( const tripoint_abs
 
 w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
         const time_point &real_t,
-                                        unsigned seed, bool randomize_wind,
-                                        const std::optional<regional_climate::normals> *known_climate ) const
+        unsigned seed, bool randomize_wind,
+        const std::optional<regional_climate::normals> *known_climate,
+        const ccb::sim::WorldRuntime *world ) const
 {
     season_effective_time t( real_t );
     const weather_gen_common common = get_common_data( *this, location, real_t, seed, false,
@@ -303,11 +304,12 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
     // Wind power
     if( randomize_wind ) {
         const double variation = base_wind_season_variation == 0 ? 0 :
-                                 cyf * base_wind_season_variation * rng_float( 0, 2 );
-        W = std::max( 0, static_cast<int>( base_wind * rng( 1, 2 ) / std::pow( ( P + W ) / 1014.78, rng( 9,
-                                           base_wind_distrib_peaks ) ) + variation ) );
-        if( current_winddir == 1000 || one_in( W * 2160 ) ) {
-            current_winddir = convert_winddir( get_wind_direction( season ) );
+                                 cyf * base_wind_season_variation * rng_float( world,  0, 2 );
+        W = std::max( 0, static_cast<int>( base_wind * ccb::sim::random::range( world,  1,
+                                           2 ) / std::pow( ( P + W ) / 1014.78, ccb::sim::random::range( world,  9,
+                                                   base_wind_distrib_peaks ) ) + variation ) );
+        if( current_winddir == 1000 || ccb::sim::random::chance( world,  W * 2160 ) ) {
+            current_winddir = convert_winddir( get_wind_direction( season, world ) );
         }
     } else {
         // Background queries must not consume the gameplay RNG or steer the wind.
@@ -405,9 +407,10 @@ weather_type_id weather_generator::get_weather_conditions( const w_point &w ) co
     return current_conditions;
 }
 
-int weather_generator::get_wind_direction( const season_type season ) const
+int weather_generator::get_wind_direction( const season_type season,
+        const ccb::sim::WorldRuntime *world ) const
 {
-    cata_default_random_engine &wind_dir_gen = rng_get_engine();
+    cata_default_random_engine &wind_dir_gen = ccb::sim::random::engine( world );
     // Assign chance to angle direction
     if( season == SPRING ) {
         //TODO: Unhardcode?

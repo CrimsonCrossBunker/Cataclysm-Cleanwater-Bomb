@@ -16,6 +16,11 @@
 
 class Creature;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /**
  * An active or passive effect existing on a tile.
  * Each effect can vary in intensity and age (usually used as a time to live).
@@ -89,8 +94,8 @@ class field_entry
             return is_field_alive() && type.obj().phase == phase_id::GAS && type.obj().percent_spread > 0;
         }
 
-        void initialize_decay( const time_point &now );
-        void do_decay( const time_point &now );
+        void initialize_decay( const time_point &now, const ccb::sim::WorldRuntime *world = nullptr );
+        void do_decay( const time_point &now, const ccb::sim::WorldRuntime *world = nullptr );
 
         std::vector<field_effect> field_effects() const;
 

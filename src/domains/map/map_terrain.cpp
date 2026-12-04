@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "rng.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
 static const flag_id json_flag_FLAT( "FLAT" );
@@ -357,7 +358,8 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         if( !current_submap->has_finite_liquid( l ) ) {
             const int initial = legacy_charges > 0 ?
                                 std::min( legacy_charges, new_t.liquid_source_count.second ) :
-                                rng( new_t.liquid_source_count.first, new_t.liquid_source_count.second );
+                                ccb::sim::random::range( world(), new_t.liquid_source_count.first,
+                                        new_t.liquid_source_count.second );
             current_submap->set_finite_liquid( l, initial );
         }
     } else if( !new_t.liquid_source_item_id.is_null() &&
@@ -384,7 +386,8 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
         if( !has_liquid ) {
             item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm );
-            water.charges = rng( new_t.liquid_source_count.first, new_t.liquid_source_count.second );
+            water.charges = ccb::sim::random::range( world(), new_t.liquid_source_count.first,
+                            new_t.liquid_source_count.second );
             // A terrain's own configured finite liquid must actually exist on the tile.
             // Bypass the generic rule that rejects liquid items on SWIMMABLE tiles,
             // otherwise finite water on water surfaces could never be generated.

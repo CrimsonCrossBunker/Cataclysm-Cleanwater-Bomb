@@ -113,7 +113,7 @@ bool try_apply_firearm_result( const std::string &msg, avatar &you )
             view.bionic == ( message.has_member( "bionic" ) ? message.get_int64( "bionic" ) : 0 ) &&
             view.pending_request == ( message.has_member( "request" ) ? message.get_int64( "request" ) : 0 ) ) {
             if( view.bionic && message.has_object( "bionic_preview" ) ) {
-                const restore_on_out_of_scope restore_rng( rng_get_engine() );
+                const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( mp_session().world() ) );
                 view.bionic_preview = std::make_shared<item>();
                 message.read( "bionic_preview", *view.bionic_preview, true );
             }
@@ -693,7 +693,7 @@ bool client_apply_message( const std::string &msg )
     if( !is_client_mode() || rt.sim_world()->uquit != QUIT_NO ) {
         return false;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     avatar &you = rt.u();
     if( try_apply_action_result_message( msg, you ) ) {
         return true;

@@ -23,6 +23,11 @@
 
 #include "enums.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class JsonOut;
 class JsonValue;
 class cata_path;
@@ -433,7 +438,8 @@ using obscure_message_action =
     std::variant<do_not_replace_character, replace_character_with, replace_character_randomly>;
 
 std::string obscure_message( std::string_view str,
-                             const std::function<obscure_message_action()> &f );
+                             const std::function<obscure_message_action()> &f,
+                             const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  * @group JSON (de)serialization wrappers.
@@ -747,7 +753,8 @@ holiday get_holiday_from_time( std::time_t time = 0, bool force_refresh = false 
  * @param weights vector with a list of int weights
  * @return random bucket index
  */
-int bucket_index_from_weight_list( const std::vector<int> &weights );
+int bucket_index_from_weight_list( const std::vector<int> &weights,
+                                   const ccb::sim::WorldRuntime *world = nullptr );
 
 /**
  * Set the game window title.

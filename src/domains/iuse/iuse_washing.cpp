@@ -334,7 +334,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
     const std::optional<tripoint_bub_ms> pnt_ = here.get_bub( tripoint_abs_ms(
         mop_ans->target_coord->x, mop_ans->target_coord->y, mop_ans->target_coord->z ) );
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "The handle of your %s disconnects, so you push it back into the socket." ), it->tname() );
         return std::nullopt;
@@ -353,7 +353,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
     if( p->is_blind() ) {
         p->add_msg_if_player( m_info, _( "You move the mop around, unsure whether it's doing any good." ) );
         p->mod_moves( -to_moves<int>( 1_seconds ) * 0.15 );
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  3 ) ) {
             ccb::domains::maps::mop_spills( here,  pnt );
         }
     } else if( ccb::domains::maps::mop_spills( here,  pnt ) ) {

@@ -5,6 +5,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -62,7 +63,7 @@ bool mattack::growplants( monster *z )
             continue;
         }
 
-        if( ccb::domains::maps::is_bashable( here,  p ) && one_in( 3 ) ) {
+        if( ccb::domains::maps::is_bashable( here,  p ) && ccb::sim::random::chance( here.world(),  3 ) ) {
             // Destroy everything
             ccb::domains::maps::destroy( here,  p );
             // And then make the ground fertile
@@ -71,8 +72,8 @@ bool mattack::growplants( monster *z )
         }
 
         // 1 in 4 chance to grow a tree
-        if( !one_in( 4 ) ) {
-            if( one_in( 3 ) ) {
+        if( !ccb::sim::random::chance( here.world(),  4 ) ) {
+            if( ccb::sim::random::chance( here.world(),  3 ) ) {
                 // If no tree, perhaps underbrush
                 here.ter_set( p, ter_t_underbrush );
             }
@@ -93,18 +94,19 @@ bool mattack::growplants( monster *z )
             continue;
         }
 
-        const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant();
+        const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant( z->world() );
         critter->add_msg_player_or_npc( m_bad,
                                         //~ %s is bodypart name in accusative.
                                         _( "A tree bursts forth from the earth and pierces your %s!" ),
                                         //~ %s is bodypart name in accusative.
                                         _( "A tree bursts forth from the earth and pierces <npcname>'s %s!" ),
                                         body_part_name_accusative( hit ) );
-        critter->deal_damage( z, hit, damage_instance( damage_stab, rng( 10, 30 ) ) );
+        critter->deal_damage( z, hit, damage_instance( damage_stab, ccb::sim::random::range( here.world(),
+                              10, 30 ) ) );
     }
 
     // 1 in 5 chance of making existing vegetation grow larger
-    if( !one_in( 5 ) ) {
+    if( !ccb::sim::random::chance( here.world(),  5 ) ) {
         return true;
     }
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 5 ) ) {
@@ -128,14 +130,15 @@ bool mattack::growplants( monster *z )
             // Underbrush => young tree
             here.ter_set( p, ter_t_tree_young );
             if( critter != nullptr && !critter->uncanny_dodge() ) {
-                const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant();
+                const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant( z->world() );
                 critter->add_msg_player_or_npc( m_bad,
                                                 //~ %s is bodypart name in accusative.
                                                 _( "The underbrush beneath your feet grows and pierces your %s!" ),
                                                 //~ %s is bodypart name in accusative.
                                                 _( "Underbrush grows into a tree, and it pierces <npcname>'s %s!" ),
                                                 body_part_name_accusative( hit ) );
-                critter->deal_damage( z, hit, damage_instance( damage_stab, rng( 10, 30 ) ) );
+                critter->deal_damage( z, hit, damage_instance( damage_stab, ccb::sim::random::range( here.world(),
+                                      10, 30 ) ) );
             }
         }
     }
@@ -155,7 +158,8 @@ bool mattack::grow_vine( monster *z )
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) );
     // Attempt to fill up to 8 surrounding tiles.
-    for( int i = 0; i < rng( 1, 8 ); ++i ) {
+    for( int i = 0; i < ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  1, 8 );
+         ++i ) {
         if( monster *const vine = g->place_critter_around( mon_creeper_vine, z->pos_bub(), 1 ) ) {
             vine->make_ally( *z );
             // Store position of parent hub in vine goal point.
@@ -220,8 +224,9 @@ bool mattack::vine( monster *z )
     }
     // Calculate distance from nearest hub
     int dist_from_hub = rl_dist( z->pos_abs(), z->get_dest() );
-    if( dist_from_hub > 20 || vine_neighbors > 5 || one_in( 7 - vine_neighbors ) ||
-        !one_in( dist_from_hub ) ) {
+    if( dist_from_hub > 20 || vine_neighbors > 5 ||
+        ccb::sim::random::chance( here.world(),  7 - vine_neighbors ) ||
+        !ccb::sim::random::chance( here.world(),  dist_from_hub ) ) {
         return true;
     }
     if( monster *const vine = g->place_critter_around( mon_creeper_vine, z->pos_bub(), 1 ) ) {
@@ -255,7 +260,8 @@ bool mattack::spit_sap( monster *z )
     proj.speed = 10;
     proj.range = 12;
     proj.proj_effects.insert( ammo_effect_APPLY_SAP );
-    proj.impact.add_damage( damage_acid, rng( 5, 10 ) );
+    proj.impact.add_damage( damage_acid,
+                            ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  5, 10 ) );
     dealt_projectile_attack atk;
     projectile_attack( atk, proj, z->pos_bub(), target->pos_bub(), dispersion_sources{ 150 }, z );
 
@@ -291,9 +297,10 @@ bool mattack::triffid_heartbeat( monster *z )
         ccb::sim::messages::push( player_character.world(),  m_warning,
                                   _( "The root walls creak around you." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 3 ) ) {
-            if( g->is_empty( dest ) && one_in( 4 ) ) {
+            if( g->is_empty( dest ) && ccb::sim::random::chance( player_character.world(),  4 ) ) {
                 here.ter_set( dest, ter_t_root_wall );
-            } else if( here.ter( dest ) == ter_t_root_wall && one_in( 10 ) ) {
+            } else if( here.ter( dest ) == ter_t_root_wall &&
+                       ccb::sim::random::chance( player_character.world(),  10 ) ) {
                 here.ter_set( dest, ter_t_dirt );
             }
         }
@@ -301,17 +308,18 @@ bool mattack::triffid_heartbeat( monster *z )
         int tries = 0;
         while( ccb::domains::maps::route( here,  pos, pf_t, root_pathfind ).empty() &&
                tries < 20 ) {
-            point_bub_ms p( rng( pos.x(), z_pos.x() - 3 ),
-                            rng( pos.y(), z_pos.y() - 3 ) );
+            point_bub_ms p( ccb::sim::random::range( player_character.world(),  pos.x(), z_pos.x() - 3 ),
+                            ccb::sim::random::range( player_character.world(),  pos.y(), z_pos.y() - 3 ) );
             tripoint_bub_ms dest( p, z->posz() );
             tries++;
             here.ter_set( dest, ter_t_dirt );
             if( rl_dist( dest, pos ) > 3 && g->num_creatures() < 30 &&
-                !creatures.creature_at( dest ) && one_in( 20 ) ) { // Spawn an extra monster
+                !creatures.creature_at( dest ) &&
+                ccb::sim::random::chance( player_character.world(),  20 ) ) { // Spawn an extra monster
                 mtype_id montype = mon_triffid;
-                if( one_in( 4 ) ) {
+                if( ccb::sim::random::chance( player_character.world(),  4 ) ) {
                     montype = mon_creeper_hub;
-                } else if( one_in( 3 ) ) {
+                } else if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
                     montype = mon_biollante;
                 }
                 if( monster *const plant = g->place_critter_at( montype, dest ) ) {
@@ -358,7 +366,7 @@ bool mattack::fungus( monster *z )
         // 75  : 17
         // 100 : 13
         spore_chance *= ( 25.0 / g->num_creatures() ) * ( 25.0 / g->num_creatures() );
-        if( x_in_y( g->num_creatures(), 100 ) ) {
+        if( ccb::sim::random::ratio( ( z != nullptr ? z->world() : nullptr ),  g->num_creatures(), 100 ) ) {
             // Don't make the increased radius spawn more spores
             const double old_area = ( ( 2 * radius + 1 ) * ( 2 * radius + 1 ) ) - 1;
             radius++;
@@ -374,7 +382,7 @@ bool mattack::fungus( monster *z )
             continue;
         }
         const int dist = rl_dist( z->pos_bub(), sporep );
-        if( !one_in( dist ) ||
+        if( !ccb::sim::random::chance( here.world(),  dist ) ||
             here.impassable( sporep ) ||
             ( dist > 1 && !here.clear_path( z->pos_bub(), sporep, 2, 1, 10 ) ) ) {
             continue;
@@ -390,7 +398,7 @@ bool mattack::fungus_corporate( monster *z )
 {
     map &here = target_map( z );
 
-    if( x_in_y( 1, 20 ) ) {
+    if( ccb::sim::random::ratio( here.world(),  1, 20 ) ) {
         sounds::sound( z->pos_bub(), 10, sounds::sound_t::speech, _( "\"Buy SpOreos™ now!\"" ) );
         const viewer &player_view = ( z->world() != nullptr &&
                                       z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
@@ -414,7 +422,7 @@ bool mattack::fungus_haze( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
     map &here = target_map( z );
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 3 ) ) {
-        here.add_field( dest, fd_fungal_haze, rng( 1, 2 ) );
+        here.add_field( dest, fd_fungal_haze, ccb::sim::random::range( here.world(),  1, 2 ) );
     }
 
     return true;
@@ -465,7 +473,7 @@ bool mattack::fungus_big_blossom( monster *z )
         }
         z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 12 ) ) {
-            here.add_field( dest, fd_fungal_haze, rng( 1, 2 ) );
+            here.add_field( dest, fd_fungal_haze, ccb::sim::random::range( here.world(),  1, 2 ) );
         }
     }
 
@@ -505,7 +513,8 @@ bool mattack::fungus_inject( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_cut, rng( 5, 11 ) );
+    damage_instance dam_inst = damage_instance( damage_cut,
+                               ccb::sim::random::range( player_character.world(),  5, 11 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -524,7 +533,8 @@ bool mattack::fungus_inject( monster *z )
                                   _( "The %1$s sinks its point into your %2$s!" ), z->name(),
                                   body_part_name_accusative( hit ) );
         // do not fungal infect a bionic limb
-        if( !hit->has_flag( json_flag_BIONIC_LIMB ) && one_in( 10 - dam ) ) {
+        if( !hit->has_flag( json_flag_BIONIC_LIMB ) &&
+            ccb::sim::random::chance( player_character.world(),  10 - dam ) ) {
             player_character.add_effect( effect_fungus, 10_minutes, true );
             ccb::sim::messages::push( player_character.world(),  m_warning,
                                       _( "You feel thousands of live spores pumping into you…" ) );
@@ -567,7 +577,8 @@ bool mattack::fungus_bristle( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_cut, rng( 7, 16 ) );
+    damage_instance dam_inst = damage_instance( damage_cut,
+                               ccb::sim::random::range( player_character.world(),  7, 16 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -585,7 +596,8 @@ bool mattack::fungus_bristle( monster *z )
         target->add_msg_if_player( m_bad, _( "The %1$s sinks several needlelike barbs into your %2$s!" ),
                                    z->name(), body_part_name_accusative( hit ) );
         // no fungal infection if it is a bionic limb
-        if( !hit->has_flag( json_flag_BIONIC_LIMB ) && one_in( 15 - dam ) ) {
+        if( !hit->has_flag( json_flag_BIONIC_LIMB ) &&
+            ccb::sim::random::chance( player_character.world(),  15 - dam ) ) {
             target->add_effect( effect_fungus, 20_minutes, true );
             target->add_msg_if_player( m_warning,
                                        _( "You feel thousands of live spores pumping into you…" ) );
@@ -627,7 +639,8 @@ bool mattack::fungus_sprout( monster *z )
         const units::angle angle = coord_to_angle( z->pos_bub(), player_character.pos_bub() );
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "You're shoved away as a fungal wall grows!" ) );
-        g->fling_creature( &player_character, angle, rng( 10, 50 ) );
+        g->fling_creature( &player_character, angle, ccb::sim::random::range( player_character.world(),  10,
+                           50 ) );
     }
 
     return true;
@@ -648,7 +661,7 @@ bool mattack::plant( monster *z )
     const bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, monster_position );
     // Spores taking seed and growing into a fungaloid
     fe.spread_fungus( monster_position );
-    if( is_fungi && one_in( 10 + g->num_creatures() / 5 ) ) {
+    if( is_fungi && ccb::sim::random::chance( here.world(),  10 + g->num_creatures() / 5 ) ) {
         add_msg_if_player_sees( *z, m_warning, _( "The %s takes seed and becomes a young fungaloid!" ),
                                 z->name() );
 
@@ -690,15 +703,16 @@ bool mattack::leech_spawner( monster *z )
     if( allies.size() > 45 ) {
         return true;
     }
-    const int monsters_spawned = rng( 1, 4 );
-    const mtype_id monster_type = one_in( 3 ) ? mon_leech_root_runner : mon_leech_root_drone;
+    const int monsters_spawned = ccb::sim::random::range( here.world(),  1, 4 );
+    const mtype_id monster_type = ccb::sim::random::chance( here.world(),
+                                  3 ) ? mon_leech_root_runner : mon_leech_root_drone;
     for( int i = 0; i < monsters_spawned; i++ ) {
         if( monster *const new_mon = g->place_critter_around( monster_type, z->pos_bub( here ), 1 ) ) {
             if( u_see ) {
                 ccb::sim::messages::push( here.world(),  m_warning,
                          _( "An egg pod ruptures and a %s crawls out from the remains!" ), new_mon->name() );
             }
-            if( one_in( 25 ) ) {
+            if( ccb::sim::random::chance( here.world(),  25 ) ) {
                 z->poly( mon_leech_stalk );
                 if( u_see ) {
                     ccb::sim::messages::push( here.world(),  m_warning,

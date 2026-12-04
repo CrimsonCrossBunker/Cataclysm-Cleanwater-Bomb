@@ -408,7 +408,8 @@ class effect
         std::vector<efftype_id> get_blocks_effects() const;
 
         /** Returns the matching modifier type from an effect, used for getting actual effect effects. */
-        int get_mod( const std::string &arg, bool reduced = false ) const;
+        int get_mod( const std::string &arg, bool reduced = false,
+                     const ccb::sim::WorldRuntime *world = nullptr ) const;
         /** Returns the average return of get_mod for a modifier type. Used in effect description displays. */
         int get_avg_mod( const std::string &arg, bool reduced = false ) const;
         /** Returns the amount of a modifier type applied when a new effect is first added. */
@@ -424,7 +425,8 @@ class effect
         /** Checks to see if a given modifier type can activate, and performs any rolls required to do so. mod is a direct
          *  multiplier on the overall chance of a modifier type activating. */
         bool activated( const time_point &when, const std::string &arg, int val,
-                        bool reduced = false, double mod = 1 ) const;
+                        bool reduced = false, double mod = 1,
+                        const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         /** Check if the effect has the specified flag */
         bool has_flag( const flag_id &flag ) const;
@@ -434,7 +436,8 @@ class effect
 
         std::vector<effect_dur_mod> get_effect_dur_scaling() const;
 
-        bool kill_roll( bool reduced, bool is_monster = false ) const;
+        bool kill_roll( bool reduced, bool is_monster = false,
+                        const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::string get_death_message() const;
         std::optional<event_type> death_event() const;
 

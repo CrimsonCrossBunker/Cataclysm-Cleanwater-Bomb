@@ -765,7 +765,8 @@ sol::table inventory_matching_items(
         return !location || !matches_item( *character, *location );
     } ), matches.end() );
     if( shuffle && !matches.empty() ) {
-        std::shuffle( matches.begin(), matches.end(), rng_get_engine() );
+        std::shuffle( matches.begin(), matches.end(),
+                      ccb::sim::random::engine( ( character != nullptr ? character->world() : nullptr ) ) );
     }
 
     const tripoint_abs_ms position = character->pos_abs();

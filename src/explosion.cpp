@@ -244,7 +244,8 @@ static void propagate_blast_wave( map *m, const tripoint_bub_ms &p, const float 
     dist_map[p] = 0.0f;
 
     while( !open.empty() ) {
-        const float distance = open.top().first * rng_float( 1.0f, 1.2f );
+        const float distance = open.top().first * rng_float( ( m != nullptr ? m->world() : nullptr ),  1.0f,
+                               1.2f );
         const tripoint_bub_ms pt = open.top().second;
         open.pop();
         if( closed.count( pt ) != 0 ) {
@@ -354,7 +355,8 @@ static void apply_blast_character_damage( Character &pl, Creature *mutable_sourc
         }
     };
     for( const blastable_part &blp : blast_parts ) {
-        const int part_dam = rng( force * blp.low_mul, force * blp.high_mul );
+        const int part_dam = ccb::sim::random::range( ( bubble_map != nullptr ? bubble_map->world() :
+                             nullptr ),  force * blp.low_mul, force * blp.high_mul );
         const std::string hit_part_name = body_part_name_accusative( blp.bp );
         const damage_instance dmg_instance = damage_instance( damage_bash, part_dam, 0, blp.armor_mul );
         const dealt_damage_instance result = pl.deal_damage( mutable_source, blp.bp, dmg_instance );
@@ -391,7 +393,8 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
             ccb::domains::maps::smash_items( *m, pt, force, _( "force of the explosion" ) );
         }
         if( fire ) {
-            const bool random_ignite = !( force > 10.0f ) && x_in_y( force, 10.0f );
+            const bool random_ignite = !( force > 10.0f ) &&
+                                       ccb::sim::random::ratio( ( source != nullptr ? source->world() : nullptr ),  force, 10.0f );
             const int intensity = ccb::sim::combat::DamagePlan::blast_fire_intensity( force, random_ignite );
             m->add_field( pt, fd_fire, intensity );
         }
@@ -410,7 +413,8 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         if( !critter->apply_blast_character_if_applicable( mutable_source, pt_abs, force ) ) {
             const double dmg = ccb::sim::combat::DamagePlan::blast_non_character_damage_base(
                                    force, critter->get_armor_type( damage_bash, bodypart_id( "torso" ) ) );
-            const int actual_dmg = rng_float( dmg * 2, dmg * 3 );
+            const int actual_dmg = rng_float( ( source != nullptr ? source->world() : nullptr ),  dmg * 2,
+                                              dmg * 3 );
             critter->apply_damage( mutable_source, bodypart_id( "torso" ), actual_dmg );
             critter->check_dead_state( m );
             add_msg_debug( debugmode::DF_EXPLOSION, "Blast hits %s for %d damage", critter->disp_name(),
@@ -492,7 +496,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
         Creature *critter = creatures.creature_at( abs_target );
         if( damage > 0 && critter && !critter->is_dead_state() ) {
             std::poisson_distribution<> d( cloud.density );
-            int hits = d( rng_get_engine() );
+            int hits = d( ccb::sim::random::engine( ( source != nullptr ? source->world() : nullptr ) ) );
             dealt_projectile_attack frag;
             frag.proj = proj;
             frag.shrapnel = true;
@@ -505,7 +509,8 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
             wp_attack.accuracy = 0.f;
 
             for( int i = 0; i < hits; ++i ) {
-                frag.missed_by = rng_float( 0.05, 1.0 / critter->ranged_target_size() );
+                frag.missed_by = rng_float( ( source != nullptr ? source->world() : nullptr ),  0.05,
+                                            1.0 / critter->ranged_target_size() );
                 critter->deal_projectile_attack( m, mutable_source, frag, frag.missed_by, false, wp_attack );
 
                 add_msg_debug( debugmode::DF_EXPLOSION, "Shrapnel hit %s at %d m/s at a distance of %d",
@@ -656,7 +661,8 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
             int qty = shr.casing_mass * std::min( 1.0, shr.recovery / 100.0 ) /
                       to_gram( fragment_drop->weight );
             // Truncate to a random selection
-            std::shuffle( tiles.begin(), tiles.end(), rng_get_engine() );
+            std::shuffle( tiles.begin(), tiles.end(),
+                          ccb::sim::random::engine( ( source != nullptr ? source->world() : nullptr ) ) );
             tiles.resize( std::min( static_cast<int>( tiles.size() ), qty ) );
 
             for( const tripoint_bub_ms &e : tiles ) {
@@ -684,7 +690,7 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
                 int flash_mod = 0;
                 int dur_mod = 1;
                 if( guy.has_trait( trait_PER_SLIME ) ) {
-                    if( one_in( 2 ) ) {
+                    if( ccb::sim::random::chance( guy.world(),  2 ) ) {
                         flash_mod = radius / 2.6f; // Yay, you weren't looking!
                     }
                 } else if( guy.has_trait( trait_PER_SLIME_OK ) ) {
@@ -817,7 +823,8 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
                                 ( critter.get_size() == creature_size::small ? 1 : 2 );
         const int deact_chance = ccb::sim::combat::DamagePlan::emp_deactivation_chance( size_bucket );
         const itype_id mon_item_id = critter.type->revert_to_itype;
-        if( !mon_item_id.is_empty() && deact_chance != 0 && one_in( deact_chance ) ) {
+        if( !mon_item_id.is_empty() && deact_chance != 0 &&
+            ccb::sim::random::chance( here.world(),  deact_chance ) ) {
             if( sight ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s beeps erratically and deactivates!" ),
                                           critter.name() );
@@ -833,10 +840,10 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
             if( sight ) {
                 ccb::sim::messages::push( here.world(),  _( "The EMP blast fries the %s!" ), critter.name() );
             }
-            const int dam = dice( 10, 10 );
+            const int dam = dice( here.world(),  10, 10 );
             critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
             critter.check_dead_state( &here );
-            if( !critter.is_dead() && one_in( 6 ) ) {
+            if( !critter.is_dead() && ccb::sim::random::chance( here.world(),  6 ) ) {
                 critter.make_friendly();
             }
         }
@@ -848,7 +855,7 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
             }
             critter.add_effect( effect_emp, 3_minutes );
         } else {
-            const int dam = dice( 3, 5 );
+            const int dam = dice( here.world(),  3, 5 );
             if( sight ) {
                 ccb::sim::messages::push( here.world(),  m_good,
                                           _( "The %s's disabled electrical field reverses polarity!" ),
@@ -876,7 +883,8 @@ static void emp_affect_character( Character &affected )
         const int max_drain = affected.get_power_level() > 1000_kJ ? 1000 :
                               units::to_kilojoule( affected.get_power_level() );
         ccb::domains::character::mod_power_level( affected,
-                units::from_kilojoule( static_cast<std::int64_t>( -rng( 1 + max_drain / 3, max_drain ) ) ) );
+                units::from_kilojoule( static_cast<std::int64_t>( -ccb::sim::random::range( affected.world(),
+                                       1 + max_drain / 3, max_drain ) ) ) );
     }
     item_location weapon = affected.get_wielded_item();
     if( weapon && weapon->typeId() == itype_e_handcuffs && weapon->charges > 0 ) {
@@ -931,7 +939,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
     }
     const ter_id &t = here.ter( p );
     if( t == ter_t_card_science || t == ter_t_card_military || t == ter_t_card_industrial ) {
-        const int rn = rng( 1, 100 );
+        const int rn = ccb::sim::random::range( &rt,  1, 100 );
         if( rn > 92 || rn < 40 ) {
             if( sight ) {
                 ccb::sim::messages::push( &rt,  _( "The card reader is rendered non-functional." ) );
@@ -991,7 +999,8 @@ void resonance_cascade( const tripoint_bub_ms &p )
     if( maxglow > 0_turns ) {
         const time_duration minglow = std::max( 0_turns, time_duration::from_turns( 60 - 5 * trig_dist( p,
                                                 player_character.pos_bub() ) ) );
-        player_character.add_effect( effect_teleglow, rng( minglow, maxglow ) * 100 );
+        player_character.add_effect( effect_teleglow, ccb::sim::random::range( player_character.world(),
+                                     minglow, maxglow ) * 100 );
     }
     int startx = p.x() < 8 ? 0 : p.x() - 8;
     int endx = p.x() + 8 >= SEEX * 3 ? SEEX * 3 - 1 : p.x() + 8;
@@ -1001,7 +1010,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
     map &here = g->runtime().current_map();
     for( int &i = dest.x(); i <= endx; i++ ) {
         for( int &j = dest.y(); j <= endy; j++ ) {
-            switch( rng( 1, 80 ) ) {
+            switch( ccb::sim::random::range( player_character.world(),  1, 80 ) ) {
                 case 1:
                 case 2:
                     emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), dest );
@@ -1012,7 +1021,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
                     for( int k = i - 1; k <= i + 1; k++ ) {
                         for( int l = j - 1; l <= j + 1; l++ ) {
                             field_type_id type = fd_null;
-                            switch( rng( 1, 7 ) ) {
+                            switch( ccb::sim::random::range( player_character.world(),  1, 7 ) ) {
                                 case 1:
                                     type = fd_blood;
                                     break;
@@ -1031,7 +1040,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
                                     type = fd_nuke_gas;
                                     break;
                             }
-                            if( !one_in( 3 ) ) {
+                            if( !ccb::sim::random::chance( player_character.world(),  3 ) ) {
                                 here.add_field( { k, l, p.z()}, type, 3 );
                             }
                         }
@@ -1052,7 +1061,8 @@ void resonance_cascade( const tripoint_bub_ms &p )
                 case 14:
                 case 15: {
                     std::vector<MonsterGroupResult> spawn_details =
-                        MonsterGroupManager::GetResultFromGroup( GROUP_NETHER );
+                        MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr, nullptr, false, nullptr, false,
+                                player_character.world() );
                     for( const MonsterGroupResult &mgr : spawn_details ) {
                         g->place_critter_at( mgr.id, dest );
                     }
@@ -1064,7 +1074,10 @@ void resonance_cascade( const tripoint_bub_ms &p )
                     ccb::domains::maps::destroy( here,  dest );
                     break;
                 case 19:
-                    explosion( &player_character, dest, rng( 1, 10 ), rng( 0, 1 ) * rng( 0, 6 ), one_in( 4 ) );
+                    explosion( &player_character, dest, ccb::sim::random::range( player_character.world(),  1, 10 ),
+                               ccb::sim::random::range( player_character.world(),  0,
+                                                        1 ) * ccb::sim::random::range( player_character.world(),  0, 6 ),
+                               ccb::sim::random::chance( player_character.world(),  4 ) );
                     break;
                 default:
                     break;

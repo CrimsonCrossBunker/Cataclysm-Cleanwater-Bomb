@@ -648,7 +648,8 @@ bool read_from_zzip_optional( const std::shared_ptr<zzip_stack> &z,
 }
 
 std::string obscure_message( const std::string_view str,
-                             const std::function<obscure_message_action()> &f )
+                             const std::function<obscure_message_action()> &f,
+                             const ccb::sim::WorldRuntime *world )
 {
     //~ translators: place some random 1-width characters here in your language if possible, or leave it as is
     std::string gibberish_narrow = _( "abcdefghijklmnopqrstuvwxyz" );
@@ -675,9 +676,9 @@ std::string obscure_message( const std::string_view str,
         [&]( replace_character_randomly )
         {
             if( width == 1 ) {
-                u32_result.push_back( random_entry( u32_gibberish_narrow ) );
+                u32_result.push_back( random_entry( world,  u32_gibberish_narrow ) );
             } else if( width == 2 ) {
-                u32_result.push_back( random_entry( u32_gibberish_wide ) );
+                u32_result.push_back( random_entry( world,  u32_gibberish_wide ) );
             }
         }}, f() );
     }
@@ -879,13 +880,14 @@ holiday get_holiday_from_time( std::time_t time, bool force_refresh )
     return cached_holiday;
 }
 
-int bucket_index_from_weight_list( const std::vector<int> &weights )
+int bucket_index_from_weight_list( const std::vector<int> &weights,
+                                   const ccb::sim::WorldRuntime *world )
 {
     int total_weight = std::accumulate( weights.begin(), weights.end(), int( 0 ) );
     if( total_weight < 1 ) {
         return 0;
     }
-    const int roll = rng( 0, total_weight - 1 );
+    const int roll = ccb::sim::random::range( world,  0, total_weight - 1 );
     int index = 0;
     int accum = 0;
     for( int w : weights ) {

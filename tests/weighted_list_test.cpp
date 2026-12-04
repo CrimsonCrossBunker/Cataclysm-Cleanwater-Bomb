@@ -3,6 +3,7 @@
 #include <string>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "test_statistics.h"
 #include "weighted_list.h"
 
@@ -17,7 +18,7 @@ template<typename W, typename T>
 static bool picked_in_trials( const weighted_list<W, T> &list, T value, int trials )
 {
     for( int i = 0; i < trials; ++i ) {
-        const T *picked = list.pick();
+        const T *picked = list.pick( rng_bits() );
         REQUIRE( picked != nullptr );
         if( *picked == value ) {
             return true;
@@ -63,7 +64,7 @@ TEST_CASE( "weighted_list_basic_function", "[weighted_list]" )
 
         CHECK( list.get_weight() == 0 );
         CHECK( list.get_specific_weight( A ) == 0 );
-        CHECK( list.pick() == nullptr );
+        CHECK( list.pick( rng_bits() ) == nullptr );
     }
 
     SECTION( "adding zero weight" ) {
@@ -71,7 +72,7 @@ TEST_CASE( "weighted_list_basic_function", "[weighted_list]" )
 
         CHECK( list.get_weight() == 0 );
         CHECK( list.get_specific_weight( A ) == 0 );
-        CHECK( list.pick() == nullptr );
+        CHECK( list.pick( rng_bits() ) == nullptr );
     }
 
     SECTION( "adding single" ) {
@@ -79,7 +80,7 @@ TEST_CASE( "weighted_list_basic_function", "[weighted_list]" )
 
         CHECK( list.get_weight() == 1 );
         CHECK( list.get_specific_weight( A ) == 1 );
-        int *picked = list.pick();
+        int *picked = list.pick( rng_bits() );
         REQUIRE( picked != nullptr );
         CHECK( *picked == A );
     }
@@ -89,7 +90,7 @@ TEST_CASE( "weighted_list_basic_function", "[weighted_list]" )
 
         // ensure this test fails if clearing the list does not work
         REQUIRE( list.get_weight() == 0 );
-        REQUIRE( list.pick() == nullptr );
+        REQUIRE( list.pick( rng_bits() ) == nullptr );
     }
 
     SECTION( "remove" ) {
@@ -154,7 +155,7 @@ TEST_CASE( "weighted_list_distribution", "[weighted_list]" )
         // outside the band, which would then fail the avg checks below by
         // construction on unlucky seeds.
         do {
-            int *picked = list.pick();
+            int *picked = list.pick( rng_bits() );
             REQUIRE( picked != nullptr );
             H_stats.add( *picked == H );
             I_stats.add( *picked == I );
@@ -200,7 +201,7 @@ TEST_CASE( "weighted_list_distribution", "[weighted_list]" )
         statistics<bool> J_stats;
         statistics<bool> K_stats;
         do {
-            int *picked = list.pick();
+            int *picked = list.pick( rng_bits() );
             REQUIRE( picked != nullptr );
             H_stats.add( *picked == H );
             I_stats.add( *picked == I );
@@ -255,7 +256,7 @@ TEST_CASE( "weighted_list_weights_after_remove", "[weighted_list]" )
         epsilon_threshold S_threshold{ S_weight / total_weight, MARGIN_OF_ERROR };
 
         do {
-            int *picked = list.pick();
+            int *picked = list.pick( rng_bits() );
             REQUIRE( picked != nullptr );
             Q_stats.add( *picked == Q );
             R_stats.add( *picked == R );
@@ -289,7 +290,7 @@ TEST_CASE( "weighted_list_weights_after_remove", "[weighted_list]" )
         epsilon_threshold S_threshold{ S_weight / new_total_weight, MARGIN_OF_ERROR };
 
         do {
-            int *picked = list.pick();
+            int *picked = list.pick( rng_bits() );
             REQUIRE( picked != nullptr );
             Q_stats.add( *picked == Q );
             R_stats.add( *picked == R );
@@ -329,7 +330,7 @@ TEST_CASE( "weighted_int_list_native_eoc_selection_uses_raw_bits_modulo",
     rng_set_engine_seed( seed );
     weighted_int_list<int> singleton;
     singleton.add( 7, 1 );
-    const int *const picked = singleton.pick();
+    const int *const picked = singleton.pick( rng_bits() );
     // Snapshot the native engine to compare draw counts without advancing it.
     // NOLINTNEXTLINE(cata-determinism)
     const cata_default_random_engine after_singleton_pick = rng_get_engine();
@@ -355,7 +356,7 @@ TEST_CASE( "weighted_list_add_or_replace_for_zero", "[weighted_list]" )
     REQUIRE( list.get_specific_weight( VALUE ) == WEIGHT );
     REQUIRE( list.get_weight() == WEIGHT );
 
-    int *picked = list.pick();
+    int *picked = list.pick( rng_bits() );
     REQUIRE( picked != nullptr );
     CHECK( *picked == VALUE );
 
@@ -363,5 +364,5 @@ TEST_CASE( "weighted_list_add_or_replace_for_zero", "[weighted_list]" )
 
     CHECK( list.get_weight() == 0 );
     CHECK( list.get_specific_weight( VALUE ) == 0 );
-    CHECK( list.pick() == nullptr );
+    CHECK( list.pick( rng_bits() ) == nullptr );
 }

@@ -9,6 +9,7 @@
 #include "sim/world/world_runtime.h"
 #include "memorial_logger.h"
 #include "messages.h"
+#include "rng.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -103,7 +104,7 @@ bool mattack::fungus_fortify( monster *z )
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "You're shoved away as a fungal hedgerow grows!" ) );
         g->fling_creature( &player_character, coord_to_angle( z->pos_bub(), player_character.pos_bub() ),
-                           rng( 10,
+                           ccb::sim::random::range( player_character.world(),  10,
                                 50 ) );
     }
     if( fortified || mycus || peaceful ) {
@@ -120,14 +121,16 @@ bool mattack::fungus_fortify( monster *z )
         // Oops, can't reach. ):
         // How's about we spawn more tendrils? :)
         // Aimed at the player, too?  Sure!
-        const tripoint_bub_ms hit_pos = target->pos_bub() + point( rng( -1, 1 ), rng( -1, 1 ) );
+        const tripoint_bub_ms hit_pos = target->pos_bub() + point( ccb::sim::random::range(
+                                            player_character.world(),  -1, 1 ), ccb::sim::random::range( player_character.world(),  -1, 1 ) );
         if( hit_pos == target->pos_bub() && !target->uncanny_dodge() ) {
-            const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant();
+            const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant( z->world() );
             //~ %s is bodypart name in accusative.
             ccb::sim::messages::push( player_character.world(),  m_bad,
                                       _( "A fungal tendril bursts forth from the earth and pierces your %s!" ),
                                       body_part_name_accusative( hit ) );
-            player_character.deal_damage( z,  hit, damage_instance( damage_cut, rng( 5, 11 ) ) );
+            player_character.deal_damage( z,  hit, damage_instance( damage_cut,
+                                          ccb::sim::random::range( player_character.world(),  5, 11 ) ) );
             player_character.check_dead_state( &here );
             // Probably doesn't have spores available *just* yet.  Let's be nice.
         } else if( monster *const tendril = g->place_critter_at( mon_fungal_tendril, hit_pos ) ) {
@@ -144,7 +147,8 @@ bool mattack::fungus_fortify( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_stab, rng( 15, 21 ) );
+    damage_instance dam_inst = damage_instance( damage_stab,
+                               ccb::sim::random::range( player_character.world(),  15, 21 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -189,7 +193,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
     if( !z->is_adjacent( foe, false ) ) {
         return;
     }
-    if( !one_in( 10 ) ) {
+    if( !ccb::sim::random::chance( here.world(),  10 ) ) {
         foe->add_msg_player_or_npc( _( "The robot carefully scans you." ),
                                     _( "The robot carefully scans <npcname>." ) );
         return;
@@ -203,7 +207,8 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
         { ur_arrest, "arrest", _( "Allow yourself to be arrested." ), true, 'a' },
         { ur_resist, "resist", _( "Resist arrest!" ), true, 'r' }
     };
-    if( foe->get_int() > 12 || ( foe->get_int() > 10 && !one_in( foe->get_int() - 8 ) ) ) {
+    if( foe->get_int() > 12 || ( foe->get_int() > 10 &&
+                                 !ccb::sim::random::chance( here.world(),  foe->get_int() - 8 ) ) ) {
         menu_opts.push_back( { ur_trick, "trick", _( "Feign death." ), true, 't' } );
     }
 
@@ -220,8 +225,9 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
 
         const bool is_uncanny = ccb::domains::character::has_active_bionic( *( foe ), bio_uncanny_dodge ) &&
                                 foe->get_power_level() > bio_uncanny_dodge.obj().power_trigger &&
-                                !one_in( 3 );
-        const bool is_dex = foe->get_dex() > 13 && !one_in( foe->get_dex() - 11 );
+                                !ccb::sim::random::chance( here.world(),  3 );
+        const bool is_dex = foe->get_dex() > 13 &&
+                            !ccb::sim::random::chance( here.world(),  foe->get_dex() - 11 );
         if( is_uncanny || is_dex ) {
             if( is_uncanny ) {
                 ccb::domains::character::mod_power_level( *( foe ), -bio_uncanny_dodge->power_trigger );
@@ -254,11 +260,11 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
 
     bool bad_trick = false;
     if( choice == ur_trick ) {
-        if( !one_in( foe->get_int() - 10 ) ) {
+        if( !ccb::sim::random::chance( here.world(),  foe->get_int() - 10 ) ) {
             ccb::sim::messages::push( here.world(),  m_good,
                      _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
             z->mod_moves( -to_moves<int>( 3_seconds ) );
-            z->anger = -rng( 0, 50 );
+            z->anger = -ccb::sim::random::range( here.world(),  0, 50 );
             return;
         }
         ccb::sim::messages::push( here.world(),  m_bad,
@@ -272,7 +278,7 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
         z->mod_moves( -to_moves<int>( 2_seconds ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 2 ) ) {
             if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
-                here.add_field( dest, fd_tear_gas, rng( 1, 3 ) );
+                here.add_field( dest, fd_tear_gas, ccb::sim::random::range( here.world(),  1, 3 ) );
             }
         }
     }
@@ -282,8 +288,10 @@ void riotbot_fire_flash( monster *z, map &here, const tripoint_bub_ms &z_pos,
                          const tripoint_bub_ms &target_pos, const int delta )
 {
     z->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-    const tripoint_bub_ms dest( target_pos.x() + rng( 0, delta ) - rng( 0, delta ),
-                                target_pos.y() + rng( 0, delta ) - rng( 0, delta ),
+    const tripoint_bub_ms dest( target_pos.x() + ccb::sim::random::range( here.world(),  0,
+                                delta ) - ccb::sim::random::range( here.world(),  0, delta ),
+                                target_pos.y() + ccb::sim::random::range( here.world(),  0,
+                                        delta ) - ccb::sim::random::range( here.world(),  0, delta ),
                                 target_pos.z() );
     sounds::sound( z_pos, 3, sounds::sound_t::combat, _( "fzzzzzt" ), false, "misc", "flash" );
     std::vector<tripoint_bub_ms> traj = line_to( z_pos, dest, 0, 0 );
@@ -315,7 +323,8 @@ bool mattack::riotbot( monster *z )
     if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 1_minutes ) ) {
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 4 ) ) {
             if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
-                here.add_field( dest, fd_relax_gas, rng( 1, 3 ) );
+                here.add_field( dest, fd_relax_gas,
+                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1, 3 ) );
             }
         }
     }
@@ -364,7 +373,8 @@ bool mattack::riotbot( monster *z )
                                _( "Empty your hands and hold your position, citizen!" ),
                                false, "speech", z->type->id.str() );
             }
-            if( plan.flash_in_range && one_in( 10 ) ) {
+            if( plan.flash_in_range &&
+                ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  10 ) ) {
                 riotbot_fire_flash( z, here, z_pos, target_pos, plan.flash_spread_delta );
             }
             return true;

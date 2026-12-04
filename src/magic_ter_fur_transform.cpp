@@ -228,57 +228,57 @@ std::optional<ter_furn_data<T>> ter_furn_transform::find_transform( const
 template<class T, class K>
 std::optional<std::pair<T, std::pair<translation, bool>>> ter_furn_transform::next( const
         std::map<K, ter_furn_data<T>> &list,
-        const K &key ) const
+        const K &key, const ccb::sim::WorldRuntime *world ) const
 {
     const std::optional<ter_furn_data<T>> result = find_transform( list, key );
     if( result.has_value() ) {
-        return std::make_pair( result.value().pick().value(), std::make_pair( result->message,
+        return std::make_pair( result.value().pick( world ).value(), std::make_pair( result->message,
                                result->message_good ) );
     }
     return std::nullopt;
 }
 
 std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> ter_furn_transform::next_ter(
-    const ter_str_id &ter ) const
+    const ter_str_id &ter, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( ter_transform, ter );
+    return next( ter_transform, ter, world );
 }
 
 std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> ter_furn_transform::next_ter(
-    const std::string &flag ) const
+    const std::string &flag, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( ter_flag_transform, flag );
+    return next( ter_flag_transform, flag, world );
 }
 
 std::optional<std::pair<furn_str_id, std::pair<translation, bool>>> ter_furn_transform::next_furn(
-    const furn_str_id &furn ) const
+    const furn_str_id &furn, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( furn_transform, furn );
+    return next( furn_transform, furn, world );
 }
 
 std::optional<std::pair<furn_str_id, std::pair<translation, bool>>> ter_furn_transform::next_furn(
-    const std::string &flag ) const
+    const std::string &flag, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( furn_flag_transform, flag );
+    return next( furn_flag_transform, flag, world );
 }
 
 std::optional<std::pair<field_type_id, std::pair<translation, bool>>>
 ter_furn_transform::next_field(
-    const field_type_id &field ) const
+    const field_type_id &field, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( field_transform, field );
+    return next( field_transform, field, world );
 }
 
 std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> ter_furn_transform::next_trap(
-    const trap_str_id &trap ) const
+    const trap_str_id &trap, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( trap_transform, trap );
+    return next( trap_transform, trap, world );
 }
 
 std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> ter_furn_transform::next_trap(
-    const std::string &flag ) const
+    const std::string &flag, const ccb::sim::WorldRuntime *world ) const
 {
-    return next( trap_flag_transform, flag );
+    return next( trap_flag_transform, flag, world );
 }
 
 void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) const
@@ -286,18 +286,18 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
     avatar &you = ( m.world() != nullptr ? m.world()->u() : g->runtime().u() );
     const ter_id &ter_at_loc = m.ter( location );
     std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> ter_potential = next_ter(
-                ter_at_loc->id );
+                ter_at_loc->id, m.world() );
     const furn_id &furn_at_loc = m.furn( location );
     std::optional<std::pair<furn_str_id, std::pair<translation, bool>>> furn_potential = next_furn(
-                furn_at_loc->id );
+                furn_at_loc->id, m.world() );
     const trap_str_id trap_at_loc = m.maptile_at( location ).get_trap().id();
     std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> trap_potential = next_trap(
-                trap_at_loc );
+                trap_at_loc, m.world() );
 
     const field &field_at_loc = m.field_at( location );
     for( const auto &fld : field_at_loc ) {
         std::optional<std::pair<field_type_id, std::pair<translation, bool>>> field_potential = next_field(
-                    fld.first );
+                    fld.first, m.world() );
         if( field_potential ) {
             m.add_field( location, field_potential->first, fld.second.get_field_intensity(),
                          fld.second.get_field_age(), true );
@@ -313,7 +313,7 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
         for( const std::pair<const std::string, ter_furn_data<ter_str_id>> &flag_result :
              ter_flag_transform )             {
             if( ter_at_loc->has_flag( flag_result.first ) ) {
-                ter_potential = next_ter( flag_result.first );
+                ter_potential = next_ter( flag_result.first, m.world() );
                 if( ter_potential ) {
                     break;
                 }
@@ -325,7 +325,7 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
         for( const std::pair<const std::string, ter_furn_data<furn_str_id>> &flag_result :
              furn_flag_transform ) {
             if( furn_at_loc->has_flag( flag_result.first ) ) {
-                furn_potential = next_furn( flag_result.first );
+                furn_potential = next_furn( flag_result.first, m.world() );
                 if( furn_potential ) {
                     break;
                 }
@@ -337,7 +337,7 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
         for( const std::pair<const std::string, ter_furn_data<trap_str_id>> &flag_result :
              trap_flag_transform ) {
             if( trap_at_loc->has_flag( flag_id( flag_result.first ) ) ) {
-                trap_potential = next_trap( flag_result.first );
+                trap_potential = next_trap( flag_result.first, m.world() );
                 if( trap_potential ) {
                     break;
                 }
@@ -370,9 +370,9 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
 }
 
 template<class T>
-std::optional<T> ter_furn_data<T>::pick() const
+std::optional<T> ter_furn_data<T>::pick( const ccb::sim::WorldRuntime *world ) const
 {
-    const T *picked = list.pick();
+    const T *picked = list.pick( ccb::sim::random::bits( world ) );
     if( picked == nullptr ) {
         return std::nullopt;
     }

@@ -169,7 +169,7 @@ tripoint_abs_omt find_starting_omt(
 #endif
         if( select_starting_city && !north_america::active() && !city::get_all().empty() ) {
             if( !u.identity().starting_city.has_value() ) {
-                u.identity().starting_city = random_entry( city::get_all() );
+                u.identity().starting_city = random_entry( u.world(),  city::get_all() );
                 u.identity().world_origin = u.identity().starting_city->pos_om;
             }
             auto ret = u.identity().start_outskirts ?
@@ -489,7 +489,8 @@ bool game::start_game()
     // Move items from the raw inventory to item_location s. See header TODO.
     ccb::domains::character::migrate_items_to_storage( sim_world().u,  true );
 
-    const start_location &start_loc = sim_world().u.identity().random_start_location ? sim_world().scen->random_start_location().obj() :
+    const start_location &start_loc = sim_world().u.identity().random_start_location ?
+                                      sim_world().scen->random_start_location( omb.world() ).obj() :
                                       sim_world().u.identity().start_location.obj();
     std::unordered_map<std::string, std::string> associated_parameters;
     const tripoint_abs_omt omtstart = find_starting_omt( sim_world().u, start_loc, omb,
@@ -597,8 +598,8 @@ vehicle *game::place_vehicle_nearby(
                     0_degrees, 90_degrees, 180_degrees, 270_degrees
                 }
             };
-            vehicle *veh = target_map.add_vehicle( id, map_center, random_entry( angles ),
-                                                   rng( 50, 80 ), veh_spawn_status::UNDAMAGED, false );
+            vehicle *veh = target_map.add_vehicle( id, map_center, random_entry( here.world(),  angles ),
+                                                   ccb::sim::random::range( here.world(),  50, 80 ), veh_spawn_status::UNDAMAGED, false );
             if( veh ) {
                 const tripoint_abs_ms abs_local = target_map.get_abs( map_center );
                 tripoint_abs_sm quotient;

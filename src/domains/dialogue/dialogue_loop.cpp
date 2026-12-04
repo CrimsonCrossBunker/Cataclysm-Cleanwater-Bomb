@@ -2,6 +2,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -11,7 +12,7 @@ dialogue_option_line talk_response::create_option_line( dialogue &d,
     if( !mission_dialogue::participants_live( d ) ) {
         return {};
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( d.world() ) );
     std::string ftext;
     const bool use_true_text = deferred_text_condition ? deferred_text_condition( d ) :
                                truefalse_condition( d );
@@ -69,7 +70,7 @@ dialogue_option_line talk_response::create_option_line( dialogue &d,
 
 std::set < dialogue_consequence > talk_response::get_consequences( dialogue &d ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( d.world() ) );
     int chance = trial.calc_chance( d );
     if( chance >= 100 ) {
         return { success.get_consequence( d ) };
@@ -135,7 +136,7 @@ std::optional < talk_topic > dialogue::select_response( const std::size_t index,
                 ( g != nullptr ? &g->runtime() : nullptr ) ) ).clear_dialogue_response_callbacks( *this );
     } );
     if( !debug_allow_unavailable ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
         if( chosen.ignore_conditionals ||
             ( index < response_condition_exists.size() && response_condition_exists[index] &&
               index < response_condition_eval.size() && !response_condition_eval[index] ) ||

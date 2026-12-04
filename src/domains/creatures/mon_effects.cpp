@@ -7,6 +7,7 @@
 #include "game.h"
 #include "options.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -72,7 +73,9 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
                                  mon.type->in_species( species_MOLLUSK ) ||
                                  mon.type->in_species( species_ROBOT ) ||
                                  mon.type->bodytype == "snake" || mon.type->bodytype == "blob";
-    if( !immediate_break && rng( 0, 900 ) > mon.type->melee_dice * mon.type->melee_sides * 1.5 ) {
+    if( !immediate_break &&
+        ccb::sim::random::range( here.world(),  0,
+                                 900 ) > mon.type->melee_dice * mon.type->melee_sides * 1.5 ) {
         if( u_see_me &&
             options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
                                                ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
@@ -92,8 +95,9 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
         }
     } else {
         if( mon.tied_item ) {
-            const bool broken = rng( mon.type->melee_dice * mon.type->melee_sides,
-                                     std::min( 10000, mon.type->melee_dice * mon.type->melee_sides * 250 ) ) > 800;
+            const bool broken = ccb::sim::random::range( here.world(),
+                                mon.type->melee_dice * mon.type->melee_sides,
+                                std::min( 10000, mon.type->melee_dice * mon.type->melee_sides * 250 ) ) > 800;
             if( !broken ) {
                 here.add_item_or_charges( mon.pos_bub(), *mon.tied_item );
             }
@@ -142,7 +146,7 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
         const int grab_str = mon.get_effect_int( grab.get_id() );
         add_msg_debug( debugmode::DF_MONSTER, "%s attempting to break grab %s, success %d in intensity %d",
                        mon.get_name(), grab.get_id().c_str(), mon_power, grab_str );
-        if( !x_in_y( mon_power, grab_str ) ) {
+        if( !ccb::sim::random::ratio( here.world(),  mon_power, grab_str ) ) {
             return false;
         }
         if( u_see_me &&
@@ -178,7 +182,7 @@ bool monster::move_effects( bool )
     }
     const int melee_power = type->melee_dice * type->melee_sides;
     if( has_effect( effect_downed ) ) {
-        if( rng( 0, 40 ) > melee_power * 1.5 ) {
+        if( ccb::sim::random::range( here.world(),  0, 40 ) > melee_power * 1.5 ) {
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
@@ -195,7 +199,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_webbed ) ) {
-        if( x_in_y( melee_power, 6 * get_effect_int( effect_webbed ) ) ) {
+        if( ccb::sim::random::ratio( here.world(),  melee_power, 6 * get_effect_int( effect_webbed ) ) ) {
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
                         ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
@@ -206,7 +210,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_lightsnare ) ) {
-        if( x_in_y( melee_power, 12 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  melee_power, 12 ) ) {
             remove_effect( effect_lightsnare );
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
@@ -217,7 +221,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_heavysnare ) ) {
-        if( melee_power >= 7 && x_in_y( melee_power, 32 ) ) {
+        if( melee_power >= 7 && ccb::sim::random::ratio( here.world(),  melee_power, 32 ) ) {
             remove_effect( effect_heavysnare );
             here.spawn_item( pos_bub(), itype_rope_6 );
             here.spawn_item( pos_bub(), itype_snare_trigger );
@@ -230,7 +234,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_beartrap ) ) {
-        if( melee_power >= 18 && x_in_y( melee_power, 200 ) ) {
+        if( melee_power >= 18 && ccb::sim::random::ratio( here.world(),  melee_power, 200 ) ) {
             remove_effect( effect_beartrap );
             here.spawn_item( pos_bub(), itype_beartrap );
             if( u_see_me &&
@@ -242,7 +246,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_crushed ) ) {
-        if( x_in_y( melee_power, 100 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  melee_power, 100 ) ) {
             remove_effect( effect_crushed );
             if( u_see_me &&
                 options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
@@ -256,7 +260,7 @@ bool monster::move_effects( bool )
         return false;
     }
     if( has_effect( effect_in_pit ) ) {
-        if( rng( 0, 40 ) > melee_power ) {
+        if( ccb::sim::random::range( here.world(),  0, 40 ) > melee_power ) {
             return false;
         }
         if( u_see_me &&
@@ -320,9 +324,9 @@ void monster::process_one_effect( effect &it, bool is_new )
     } else if( id == effect_onfire ) {
         int dam = 0;
         if( made_of( material_veggy ) ) {
-            dam = rng( 10, 20 );
+            dam = ccb::sim::random::range( here.world(),  10, 20 );
         } else if( made_of( material_flesh ) || made_of( material_iflesh ) ) {
-            dam = rng( 5, 10 );
+            dam = ccb::sim::random::range( here.world(),  5, 10 );
         }
 
         dam -= get_armor_type( damage_heat, bodypart_id( "torso" ) );
@@ -337,7 +341,7 @@ void monster::process_one_effect( effect &it, bool is_new )
                has_effect_with_flag( json_flag_BLIND ) ) {
         effect_cache[VISION_IMPAIRED] = true;
     } else if( ( id == effect_bleed || id == effect_dripping_mechanical_fluid ) &&
-               x_in_y( it.get_intensity(), it.get_max_intensity() ) ) {
+               ccb::sim::random::ratio( here.world(),  it.get_intensity(), it.get_max_intensity() ) ) {
         bleed( here );
         if( id == effect_bleed ) {
             // monsters are simplified so they just take damage from bleeding
@@ -345,7 +349,8 @@ void monster::process_one_effect( effect &it, bool is_new )
         }
     } else if( id == effect_fake_common_cold ) {
         if( calendar::once_every( world() != nullptr ? world() : here.world(),
-                                  time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+                                  time_duration::from_seconds( ccb::sim::random::range( here.world(),  30, 300 ) ) ) &&
+            ccb::sim::random::chance( here.world(),  2 ) ) {
             sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
                            "cough" );
         }
@@ -357,7 +362,8 @@ void monster::process_one_effect( effect &it, bool is_new )
     } else if( id == effect_fake_flu ) {
         // Need to define the two separately because it's theoretically (and realistically) possible to have both flu and cold at once, both for players and monsters.
         if( calendar::once_every( world() != nullptr ? world() : here.world(),
-                                  time_duration::from_seconds( rng( 30, 300 ) ) ) && one_in( 2 ) ) {
+                                  time_duration::from_seconds( ccb::sim::random::range( here.world(),  30, 300 ) ) ) &&
+            ccb::sim::random::chance( here.world(),  2 ) ) {
             sounds::sound( pos_bub(), 4, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",
                            "cough" );
         }
@@ -432,7 +438,7 @@ static void monster_apply_regeneration( monster &mon, map &here )
     regeneration_amount = std::max( 0, static_cast<int>( mon.calculate_by_enchantment(
                                         regeneration_amount, enchant_vals::mod::REGEN_HP, true ) ) );
     const int healed_amount = mon.heal( regeneration_amount );
-    if( healed_amount > 0 && one_in( 2 ) ) {
+    if( healed_amount > 0 && ccb::sim::random::chance( here.world(),  2 ) ) {
         std::string healing_format_string;
         if( healed_amount >= 50 ) {
             healing_format_string = _( "The %s is visibly regenerating!" );
@@ -447,7 +453,7 @@ static void monster_apply_regeneration( monster &mon, map &here )
     if( mon.type->regenerates_in_dark && !g->is_in_sunlight( mon.pos_bub() ) ) {
         const float light = here.ambient_light_at( mon.pos_bub() );
         const float dHP = 50.0 * std::exp( -light * light / 10000 );
-        if( mon.heal( static_cast<int>( dHP ) ) > 0 && one_in( 2 ) ) {
+        if( mon.heal( static_cast<int>( dHP ) ) > 0 && ccb::sim::random::chance( here.world(),  2 ) ) {
             add_msg_if_player_sees( mon, m_warning, _( "The %s uses the darkness to regenerate." ),
                                     mon.name() );
         }

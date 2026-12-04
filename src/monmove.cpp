@@ -486,11 +486,13 @@ monster_plan::monster_plan( const monster &mon ) :
     fears_hostile_weak( mon.type->has_fear_trigger( mon_trigger::HOSTILE_WEAK ) ),
     placate_hostile_weak( mon.type->has_placate_trigger( mon_trigger::HOSTILE_WEAK ) ),
     angers_hostile_near( mon.type->has_anger_trigger( mon_trigger::HOSTILE_CLOSE ) ? 5 : 0 ),
-    angers_hostile_seen( mon.type->has_anger_trigger( mon_trigger::HOSTILE_SEEN ) ? rng( 0, 2 ) : 0 ),
+    angers_hostile_seen( mon.type->has_anger_trigger( mon_trigger::HOSTILE_SEEN ) ?
+                         ccb::sim::random::range( mon.world(), 0, 2 ) : 0 ),
     angers_mating_season( mon.type->has_anger_trigger( mon_trigger::MATING_SEASON ) ? 3 : 0 ),
     angers_cub_threatened( mon.type->has_anger_trigger( mon_trigger::PLAYER_NEAR_BABY ) ? 8 : 0 ),
     fears_hostile_near( mon.type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ? 5 : 0 ),
-    fears_hostile_seen( mon.type->has_fear_trigger( mon_trigger::HOSTILE_SEEN ) ? rng( 0, 2 ) : 0 )
+    fears_hostile_seen( mon.type->has_fear_trigger( mon_trigger::HOSTILE_SEEN ) ?
+                        ccb::sim::random::range( mon.world(), 0, 2 ) : 0 )
 {
     smart_planning = mon.has_flag( mon_flag_PRIORITIZE_TARGETS );
     max_sight_range = std::max( mon.type->vision_day, mon.type->vision_night );
@@ -511,7 +513,8 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
     // Decide that the player is too annoying, less likely than the other triggers
     const monster_planning_reaction reaction = react_to_hostile_sighting( { anger, morale },
             mon_plan.angers_hostile_seen, mon_plan.fleeing );
-    if( reaction.draw_aggro && x_in_y( reaction.values.anger, reaction.denominator ) ) {
+    if( reaction.draw_aggro &&
+        ccb::sim::random::ratio( world(),  reaction.values.anger, reaction.denominator ) ) {
         if( g != nullptr &&
             mon_plan.target == &( mon_plan.target->world() != nullptr ? mon_plan.target->world() :
                                   &g->runtime() )->u() ) {
@@ -531,7 +534,7 @@ void monster::anger_mating_season( const monster_plan &mon_plan )
             const monster_planning_reaction reaction = react_to_mating_season( { anger, morale },
                     mon_plan.angers_mating_season, true );
             anger = reaction.values.anger;
-            if( reaction.draw_aggro && x_in_y( anger, reaction.denominator ) ) {
+            if( reaction.draw_aggro && ccb::sim::random::ratio( world(),  anger, reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by season", name() );
                 aggro_character = true;
             }
@@ -623,7 +626,7 @@ static void plan_monster_npc_targets( monster &mon, const std::bitset<OVERMAP_LA
                     accepted = mon.attitude( &who ) == MATT_FOLLOW;
                     break;
                 case monster_target_request::tie_draw:
-                    accepted = one_in( selection.tie_chance() );
+                    accepted = ccb::sim::random::chance( who.world(),  selection.tie_chance() );
                     break;
                 case monster_target_request::none:
                     break;
@@ -641,7 +644,8 @@ static void plan_monster_npc_targets( monster &mon, const std::bitset<OVERMAP_LA
             const monster_planning_reaction near_reaction = react_to_near_hostile( { mon.anger, mon.morale },
                     mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
             mon.anger = near_reaction.values.anger;
-            if( near_reaction.draw_aggro && x_in_y( mon.anger, near_reaction.denominator ) ) {
+            if( near_reaction.draw_aggro &&
+                ccb::sim::random::ratio( who.world(),  mon.anger, near_reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity to %s",
                                mon.name(), who.identity().name );
                 mon.aggro_character = true;
@@ -687,7 +691,7 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
             monster_target_selection selection( { mon_plan.dist, valid_targets, mon_plan.fleeing },
                                                 monster_target_kind::reachable_monster, rating );
             if( selection.request() == monster_target_request::tie_draw ) {
-                selection.answer( one_in( selection.tie_chance() ) );
+                selection.answer( ccb::sim::random::chance( mon.world(),  selection.tie_chance() ) );
             }
             const monster_target_choice choice = selection.result();
             if( choice.selected ) {
@@ -715,7 +719,7 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
         const std::set<tripoint_bub_ms> target_vehicles =
             ccb::domains::maps::get_moving_vehicle_targets( here, mon, MAX_VIEW_DISTANCE );
         if( !target_vehicles.empty() && !mon.get_pathfinding_settings().avoid_dangerous_fields ) {
-            const tripoint_bub_ms target_pt = random_entry( target_vehicles );
+            const tripoint_bub_ms target_pt = random_entry( here.world(),  target_vehicles );
             const optional_vpart_position vp = here.veh_at( target_pt );
             Character *driver = vp ? vp->vehicle().get_driver( here ) : nullptr;
             if( driver ) {
@@ -750,7 +754,8 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
                 if( swarm_action == monster_swarm_action::disperse ) {
                     mon.wander_pos = mon.pos_abs();
                     while( mon.wander_pos == mon.pos_abs() ) {
-                        mon.wander_pos += point( rng( -3, 3 ), rng( -3, 3 ) );
+                        mon.wander_pos += point( ccb::sim::random::range( mon.world(),  -3, 3 ),
+                                                 ccb::sim::random::range( mon.world(),  -3, 3 ) );
                     }
                     mon.wandf = 2;
                     mon_plan.target = nullptr;
@@ -816,7 +821,8 @@ static void commit_monster_plan_goal( monster &mon, map &here, Character &player
                     mon_plan.placate_hostile_weak );
             mon.anger = reaction.values.anger;
             mon.morale = reaction.values.morale;
-            if( reaction.draw_aggro && x_in_y( mon.anger, reaction.denominator ) ) {
+            if( reaction.draw_aggro &&
+                ccb::sim::random::ratio( player_character.world(),  mon.anger, reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by %s's weakness",
                                mon.name(), mon_plan.target->disp_name() );
                 mon.aggro_character = true;
@@ -834,10 +840,10 @@ static void commit_monster_plan_goal( monster &mon, map &here, Character &player
         if( !follow_goal( player_character ) ) {
             return;
         }
-        if( mon.friendly > 0 && one_in( 3 ) ) {
+        if( mon.friendly > 0 && ccb::sim::random::chance( player_character.world(),  3 ) ) {
             mon.friendly--;
         }
-    } else if( mon.friendly > 0 && one_in( 3 ) ) {
+    } else if( mon.friendly > 0 && ccb::sim::random::chance( player_character.world(),  3 ) ) {
         mon.friendly--;
     } else if( mon.is_pet_follow() && mon.sees( here, player_character ) &&
                ( mon.pos_abs().z() == player_character.pos_abs().z() ||
@@ -873,7 +879,8 @@ void monster::plan()
             const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
                     mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
             anger = near_reaction.values.anger;
-            if( near_reaction.draw_aggro && x_in_y( anger, near_reaction.denominator ) ) {
+            if( near_reaction.draw_aggro &&
+                ccb::sim::random::ratio( player_character.world(),  anger, near_reaction.denominator ) ) {
                 add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity", name() );
                 aggro_character = true;
             }
@@ -950,7 +957,7 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
 {
     map &here = target_map( *this );
 
-    if( is_aquatic_danger( at_pos ) && one_in( chance ) ) {
+    if( is_aquatic_danger( at_pos ) && ccb::sim::random::chance( here.world(),  chance ) ) {
         add_msg_if_player_sees( at_pos, _( "The %s drowns!" ), name() );
         die( &here, nullptr );
         return true;
@@ -1090,7 +1097,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
             propose_monster_step( selection, candidate, staggers, pathed );
         const bool selected = proposal.select_without_draw ||
                               ( proposal.needs_draw &&
-                                x_in_y( proposal.numerator, proposal.next.switch_chance ) );
+                                ccb::sim::random::ratio( here.world(),  proposal.numerator, proposal.next.switch_chance ) );
         selection = resolve_monster_step( proposal, selected );
         return selected && proposal.stop_if_selected;
     };
@@ -1270,7 +1277,7 @@ void monster::move()
     if( wandf > 0 ) {
         wandf--;
     }
-    if( is_hallucination() && one_in( 25 ) ) {
+    if( is_hallucination() && ccb::sim::random::chance( here.world(),  25 ) ) {
         die( &here, nullptr );
         return;
     }
@@ -1455,7 +1462,7 @@ void monster::nursebot_operate( Character *dragged_foe )
 
             const bionic_collection &collec = *dragged_foe->body_state().my_bionics;
             cata_assert( !collec.empty() );
-            const int index = rng( 0, collec.size() - 1 );
+            const int index = ccb::sim::random::range( here.world(),  0, collec.size() - 1 );
             const bionic *const target_cbm = &collec[index];
             const bionic &real_target =
                 target_cbm->is_included()
@@ -1647,7 +1654,7 @@ tripoint_bub_ms monster::scent_move()
         }
     }
 
-    return random_entry( smoves, next );
+    return random_entry( player_character.world(),  smoves, next );
 }
 
 static int calc_monster_filtered_fieldcost( const monster &mon, const field &fld )
@@ -1840,7 +1847,9 @@ bool monster::bash_at( const tripoint_bub_ms &p )
     // Note: Cramped space preventing movement is currently 'turned off', so the chance for them bashing is purposefully low
     // This variable remains for maintenance purposes and the 1-in-1000 chance to prevent clang from complaining.
     const bool cramped = will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) );
-    bool try_bash = !can_move_to( p ) || one_in( 3 ) || ( cramped && one_in( 1000 ) );
+    bool try_bash = !can_move_to( p ) ||
+                    ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  3 ) || ( cramped &&
+                            ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  1000 ) );
     if( !try_bash ) {
         return false;
     }
@@ -1853,7 +1862,8 @@ bool monster::bash_at( const tripoint_bub_ms &p )
         // if the only thing here is road or flat, rarely bash it
         bool flat_ground = here.has_flag( ter_furn_flag::TFLAG_ROAD, p ) ||
                            here.has_flag( ter_furn_flag::TFLAG_FLAT, p );
-        if( !ccb::domains::maps::is_bashable_ter( here,  p ) || ( flat_ground && !one_in( 50 ) ) ) {
+        if( !ccb::domains::maps::is_bashable_ter( here,  p ) || ( flat_ground &&
+                !ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  50 ) ) ) {
             return false;
         }
     }
@@ -2043,7 +2053,7 @@ static void log_monster_water_transition( const monster &mon, const map &here,
         return;
     }
     if( was_water && mon.flies() ) {
-        if( one_in( 4 ) ) {
+        if( ccb::sim::random::chance( here.world(),  4 ) ) {
             add_msg_if_player_sees( mon, m_warning, _( "A %1$s flies over the %2$s!" ),
                                     mon.name(), here.tername( pos ) );
         }
@@ -2085,7 +2095,8 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
         }
         here.add_field( pos, fd_churned_earth, 2 );
         for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 1, 0 ) ) {
-            if( here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, dest ) && one_in( factor ) ) {
+            if( here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, dest ) &&
+                ccb::sim::random::chance( here.world(),  factor ) ) {
                 here.add_field( dest, fd_churned_earth, 2 );
             }
         }
@@ -2093,7 +2104,7 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
     if( mon.has_flag( mon_flag_ACIDTRAIL ) ) {
         here.add_field( pos, fd_acid, 3 );
     }
-    if( mon.has_flag( mon_flag_SHORTACIDTRAIL ) && one_in( 5 ) ) {
+    if( mon.has_flag( mon_flag_SHORTACIDTRAIL ) && ccb::sim::random::chance( here.world(),  5 ) ) {
         here.add_field( pos, fd_acid, 3 );
     }
     if( mon.has_flag( mon_flag_SLUDGETRAIL ) ) {
@@ -2104,16 +2115,16 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
             }
         }
     }
-    if( mon.has_flag( mon_flag_SMALLSLUDGETRAIL ) && one_in( 2 ) ) {
+    if( mon.has_flag( mon_flag_SMALLSLUDGETRAIL ) && ccb::sim::random::chance( here.world(),  2 ) ) {
         here.add_field( pos, fd_sludge, 1 );
     }
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) ) {
-        if( mon.has_flag( mon_flag_DRIPS_NAPALM ) && one_in( 10 ) &&
+        if( mon.has_flag( mon_flag_DRIPS_NAPALM ) && ccb::sim::random::chance( here.world(),  10 ) &&
             mon.ammo[itype_pressurized_tank] > 0 ) {
             here.add_item_or_charges( pos, item( itype_napalm, calendar::now( mon.world() ), 50 ) );
             mon.ammo[itype_pressurized_tank] -= 50;
         }
-        if( mon.has_flag( mon_flag_DRIPS_GASOLINE ) && one_in( 5 ) ) {
+        if( mon.has_flag( mon_flag_DRIPS_GASOLINE ) && ccb::sim::random::chance( here.world(),  5 ) ) {
             here.add_item_or_charges( pos, item( itype_gasoline ) );
         }
     }
@@ -2204,15 +2215,17 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
 
     if( !ccb::domains::maps::has_vehicle_floor( here, destination ) ) {
         if( type->size != creature_size::tiny && on_ground ) {
-            const int sharp_damage = rng( 1, 10 );
-            const int rough_damage = rng( 1, 2 );
-            if( here.has_flag( ter_furn_flag::TFLAG_SHARP, pos ) && !one_in( 4 ) &&
+            const int sharp_damage = ccb::sim::random::range( here.world(),  1, 10 );
+            const int rough_damage = ccb::sim::random::range( here.world(),  1, 2 );
+            if( here.has_flag( ter_furn_flag::TFLAG_SHARP, pos ) &&
+                !ccb::sim::random::chance( here.world(),  4 ) &&
                 get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
                 get_hp() > sharp_damage ) {
                 ccb::domains::maps::bash( here, pos, sharp_damage );
                 apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
             }
-            if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, pos ) && one_in( 6 ) &&
+            if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, pos ) &&
+                ccb::sim::random::chance( here.world(),  6 ) &&
                 get_armor_type( damage_cut, bodypart_id( "torso" ) ) < rough_damage &&
                 get_hp() > rough_damage ) {
                 apply_damage( nullptr, bodypart_id( "torso" ), rough_damage );
@@ -2278,7 +2291,8 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
     add_effect( effect_pushed, 1_turns );
 
     for( size_t i = 0; i < 6; i++ ) {
-        const point_rel_ms d( rng( -1, 1 ), rng( -1, 1 ) );
+        const point_rel_ms d( ccb::sim::random::range( here.world(),  -1, 1 ),
+                              ccb::sim::random::range( here.world(),  -1, 1 ) );
         if( d.x() == 0 && d.y() == 0 ) {
             continue;
         }
@@ -2349,7 +2363,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
     }
 
     g->swap_critters( *critter, *this );
-    critter->add_effect( effect_stunned, rng( 0_turns, 2_turns ) );
+    critter->add_effect( effect_stunned, ccb::sim::random::range( here.world(),  0_turns, 2_turns ) );
     Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     // Only print the message when near player or it can get spammy
     if( rl_dist( player_character.pos_bub(), pos_bub() ) < 4 ) {
@@ -2393,7 +2407,7 @@ void monster::stumble_involuntary()
 void monster::stumble_base( const bool is_voluntary )
 {
     // Only move every 10 turns.
-    if( !one_in( 10 ) ) {
+    if( !ccb::sim::random::chance( world(),  10 ) ) {
         return;
     }
 
@@ -2445,7 +2459,7 @@ void monster::stumble_base( const bool is_voluntary )
 
     creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     while( !valid_stumbles.empty() && !is_dead() ) {
-        const tripoint_bub_ms dest = random_entry_removed( valid_stumbles );
+        const tripoint_bub_ms dest = random_entry_removed( here.world(),  valid_stumbles );
 
         // Stop zombies and other non-breathing monsters wandering INTO water
         // (Unless they can swim/are aquatic)

@@ -71,13 +71,15 @@ class jmapgen_field : public jmapgen_piece
                 return;
             }
             if( remove ) {
-                if( x_in_y( chance, 100 ) ) {
-                    dat.m.remove_field( tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ), chosen_id );
+                if( ccb::sim::random::ratio( dat.m.world(),  chance, 100 ) ) {
+                    dat.m.remove_field( tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                                         dat.zlevel() + z.get( dat.m.world() ) ), chosen_id );
                 }
             } else {
-                if( x_in_y( chance, 100 ) ) {
-                    dat.m.add_field( tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ), chosen_id,
-                                     random_entry( intensities ), age );
+                if( ccb::sim::random::ratio( dat.m.world(),  chance, 100 ) ) {
+                    dat.m.add_field( tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                                      dat.zlevel() + z.get( dat.m.world() ) ), chosen_id,
+                                     random_entry( dat.m.world(),  intensities ), age );
                 }
             }
         }
@@ -144,14 +146,16 @@ class jmapgen_sign : public jmapgen_piece_with_has_vehicle_collision
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
             dat.m.furn_set( r, furn_str_id::NULL_ID() );
             dat.m.furn_set( r, sign_furniture );
 
             std::string signtext;
 
             if( !snippet.empty() ) {
-                signtext = SNIPPET.random_from_category( snippet ).value_or( translation() ).translated();
+                signtext = SNIPPET.random_from_category( snippet,
+                           dat.m.world() ).value_or( translation() ).translated();
             } else if( !signage.empty() ) {
                 signtext = signage.translated();
             }
@@ -164,12 +168,13 @@ class jmapgen_sign : public jmapgen_piece_with_has_vehicle_collision
                 if( c != nullptr ) {
                     cityname = c->name;
                 }
-                signtext = apply_all_tags( signtext, cityname );
+                signtext = apply_all_tags( signtext, cityname, dat.m.world() );
             }
             dat.m.set_signage( r, signtext );
         }
-        std::string apply_all_tags( std::string signtext, const std::string &cityname ) const {
-            signtext = SNIPPET.expand( signtext );
+        std::string apply_all_tags( std::string signtext, const std::string &cityname,
+                                    const ccb::sim::WorldRuntime *const world = nullptr ) const {
+            signtext = SNIPPET.expand( signtext, world );
             replace_city_tag( signtext, cityname );
             return signtext;
         }
@@ -192,12 +197,14 @@ class jmapgen_graffiti : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
 
             std::string graffiti;
 
             if( !snippet.empty() ) {
-                graffiti = SNIPPET.random_from_category( snippet ).value_or( translation() ).translated();
+                graffiti = SNIPPET.random_from_category( snippet,
+                           dat.m.world() ).value_or( translation() ).translated();
             } else if( !text.empty() ) {
                 graffiti = text.translated();
             }
@@ -210,12 +217,13 @@ class jmapgen_graffiti : public jmapgen_piece
                 if( c != nullptr ) {
                     cityname = c->name;
                 }
-                graffiti = apply_all_tags( graffiti, cityname );
+                graffiti = apply_all_tags( graffiti, cityname, dat.m.world() );
             }
             dat.m.set_graffiti( r, graffiti );
         }
-        std::string apply_all_tags( std::string graffiti, const std::string &cityname ) const {
-            graffiti = SNIPPET.expand( graffiti );
+        std::string apply_all_tags( std::string graffiti, const std::string &cityname,
+                                    const ccb::sim::WorldRuntime *const world = nullptr ) const {
+            graffiti = SNIPPET.expand( graffiti, world );
             replace_city_tag( graffiti, cityname );
             return graffiti;
         }
@@ -281,7 +289,8 @@ class jmapgen_computer : public jmapgen_piece_with_has_vehicle_collision
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
             dat.m.furn_set( r, ccb::internal::mapgen_split::furn_f_console );
             computer *cpu = dat.m.add_computer( r, name.translated(), security );
             cpu->dialogue_on_access = dialogue_on_access;
@@ -334,9 +343,9 @@ class jmapgen_zone : public jmapgen_piece
             zone_type_id chosen_zone_type = zone_type.get( dat );
             faction_id chosen_faction = faction.get( dat );
             const tripoint_abs_ms start = dat.m.get_abs( tripoint_bub_ms( int( x.val ), int( y.val ),
-                dat.zlevel() + z.get() ) );
+                                          dat.zlevel() + z.get( dat.m.world() ) ) );
             const tripoint_abs_ms end = dat.m.get_abs( tripoint_bub_ms( int( x.valmax ), int( y.valmax ),
-                dat.zlevel() + z.get() ) );
+                                        dat.zlevel() + z.get( dat.m.world() ) ) );
             mapgen_place_zone( start, end, chosen_zone_type, chosen_faction, name, filter, &dat.m );
         }
 
@@ -364,7 +373,8 @@ class jmapgen_variable : public jmapgen_piece
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
             ccb::internal::mapgen_split::queued_points[name] =
-                dat.m.get_abs( tripoint_bub_ms( int( x.val ), int( y.val ), dat.zlevel() + z.get() ) );
+                dat.m.get_abs( tripoint_bub_ms( int( x.val ), int( y.val ),
+                                                dat.zlevel() + z.get( dat.m.world() ) ) );
         }
 };
 

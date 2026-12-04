@@ -23,6 +23,11 @@ class item;
 template<typename T>
 class generic_factory;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -132,7 +137,8 @@ class profession
         std::string description( bool male ) const;
         signed int point_cost() const;
         std::optional<signed int> starting_cash() const;
-        std::list<item> items( bool male, const std::vector<trait_id> &traits ) const;
+        std::list<item> items( bool male, const std::vector<trait_id> &traits,
+                               const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::vector<addiction> addictions() const;
         vproto_id vehicle() const;
         std::vector<mtype_id> pets() const;
@@ -188,7 +194,7 @@ class profession
         bool chargen_allow_npc() const;
         std::vector<trait_and_var> get_locked_traits() const;
         std::set<trait_id> get_forbidden_traits() const;
-        trait_id pick_background() const;
+        trait_id pick_background( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         bool is_hobby() const;
         bool is_blacklisted() const;

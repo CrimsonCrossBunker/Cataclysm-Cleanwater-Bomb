@@ -213,7 +213,7 @@ bool trapfunc::thick_ice( const tripoint_bub_ms &, Creature *c, item * )
     }
 
     // Basic chance: 1 in 4 to fall (downed), otherwise stumble.
-    if( one_in( 4 ) ) {
+    if( ccb::sim::random::chance( ( c != nullptr ? c->world() : nullptr ),  4 ) ) {
         c->add_msg_player_or_npc( m_bad, _( "You slip on the thick ice and fall down!" ),
                                   _( "<npcname> slips on the thick ice and falls down!" ) );
         c->add_effect( effect_downed, 1_turns );
@@ -236,16 +236,16 @@ bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item * )
     map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
                 c->world()->current_map() : g->runtime().current_map();
     // Only a chance to step on the glass, dependent on size
-    if( !x_in_y( occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
+    if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
     }
     c->add_msg_player_or_npc( m_warning, _( "You step on some glass!" ),
                               _( "<npcname> steps on some glass!" ) );
 
-    const int dmg = std::max( 0, rng( -10, 5 ) );
+    const int dmg = std::max( 0, ccb::sim::random::range( here.world(),  -10, 5 ) );
     if( dmg > 0 ) {
         c->mod_moves( -c->get_speed() * 0.8 );
-        c->deal_damage( nullptr, random_entry( c->get_ground_contact_bodyparts() ),
+        c->deal_damage( nullptr, random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
                         damage_instance( damage_cut, dmg ) );
     }
     sounds::sound( p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap", "glass" );
@@ -275,7 +275,7 @@ bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item * )
     here.remove_trap( p );
     if( c != nullptr ) {
         // What got hit?
-        const bodypart_id hit = random_entry( c->get_ground_contact_bodyparts( true ) );
+        const bodypart_id hit = random_entry( here.world(),  c->get_ground_contact_bodyparts( true ) );
 
         // Messages
         c->add_msg_player_or_npc( m_bad,
@@ -328,7 +328,7 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
                 c->world()->current_map() : g->runtime().current_map();
     const std::string trap_name = here.tr_at( p ).name();
     // Only a chance to step on the board, dependent on size
-    if( !x_in_y( occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
+    if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
     }
     c->add_msg_if_player( m_bad, _( "You step on a %s!" ), trap_name );
@@ -339,17 +339,17 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
         c->mod_moves( -c->get_speed() * 0.8 );
     }
     dealt_damage_instance dd = c->deal_damage( nullptr,
-        random_entry( c->get_ground_contact_bodyparts() ),
-        damage_instance( damage_cut, rng( 3, 5 ) ) );
+                               random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
+                               damage_instance( damage_cut, ccb::sim::random::range( here.world(),  3, 5 ) ) );
     try_apply_tetanus( c, dd.type_damage( damage_cut ) );
     c->check_dead_state( &here );
     // Weight of 100kg+ is guaranteed to break the trap, linear chance as weight increases
-    if( x_in_y( c->get_weight() / 1_kilogram, 100 ) ) {
+    if( ccb::sim::random::ratio( here.world(),  c->get_weight() / 1_kilogram, 100 ) ) {
         // destroy trap
         here.remove_trap( p );
         c->add_msg_player_or_npc( _( "You destroy the %s as you step on it!" ),
                                   _( "<npcname> destroys a %s as they move over it!" ), trap_name );
-    } else if( x_in_y( 40, 100 ) ) {
+    } else if( ccb::sim::random::ratio( here.world(),  40, 100 ) ) {
         // 40% chance disarm trap
         here.tr_at( p ).on_disarmed( here, p );
     }
@@ -365,7 +365,7 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
                 c->world()->current_map() : g->runtime().current_map();
     const std::string trap_name = here.tr_at( p ).name();
     // Only a chance to step on the caltrop, dependent on size
-    if( !x_in_y( occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
+    if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
     }
     c->add_msg_if_player( m_bad, _( "You step on a sharp %s!" ), trap_name );
@@ -376,17 +376,17 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
         c->mod_moves( -c->get_speed() * 0.8 );
     }
     dealt_damage_instance dd = c->deal_damage( nullptr,
-        random_entry( c->get_ground_contact_bodyparts() ),
-        damage_instance( damage_cut, rng( 9, 15 ) ) );
+                               random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
+                               damage_instance( damage_cut, ccb::sim::random::range( here.world(),  9, 15 ) ) );
     try_apply_tetanus( c, dd.type_damage( damage_cut ) );
     // Weight of 200kg+ is guaranteed to break the trap, linear chance as weight increases
     // Arbitrary value, picked from hulk's weight value.
-    if( x_in_y( c->get_weight() / 1_kilogram, 200 ) ) {
+    if( ccb::sim::random::ratio( here.world(),  c->get_weight() / 1_kilogram, 200 ) ) {
         // destroy trap
         here.remove_trap( p );
         c->add_msg_player_or_npc( _( "You destroy the %s as you step on it!" ),
                                   _( "<npcname> destroys a %s as they move over it!" ), trap_name );
-    } else if( x_in_y( 20, 100 ) ) {
+    } else if( ccb::sim::random::ratio( here.world(),  20, 100 ) ) {
         // 20% chance disarm trap
         here.tr_at( p ).on_disarmed( here, p );
     }
@@ -402,7 +402,7 @@ bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item * )
     map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
                 c->world()->current_map() : g->runtime().current_map();
     // Only a chance to step on the caltrop, dependent on size
-    if( !x_in_y( occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
+    if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
     }
     c->add_msg_if_player( m_bad, _( "You step on a sharp %s!" ), here.tr_at( p ).name() );
@@ -413,8 +413,8 @@ bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item * )
     } else {
         c->mod_moves( -c->get_speed() * 0.8 );
     }
-    c->deal_damage( nullptr, random_entry( c->get_ground_contact_bodyparts() ),
-                    damage_instance( damage_cut, rng( 3, 10 ) ) );
+    c->deal_damage( nullptr, random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
+                    damage_instance( damage_cut, ccb::sim::random::range( here.world(),  3, 10 ) ) );
     c->check_dead_state( &here );
     add_msg_if_player_sees( p, _( "The shards shatter!" ) );
     sounds::sound( p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap",
@@ -564,7 +564,8 @@ bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
     // Determine what got hit
-    const bodypart_id hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
+    const bodypart_id hit = ccb::sim::random::chance( here.world(),
+                            2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
     if( c->has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( here.world(),  m_bad, _( "A snare closes on your %s's leg!" ),
                                   c->get_name() );
@@ -766,12 +767,12 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_effect( effect_in_pit, 1_turns, true );
     c->on_spiked_pit_fall_trap( p, pit_effectiveness( p ) );
     c->check_dead_state( &here );
-    if( one_in( 4 ) ) {
+    if( ccb::sim::random::chance( here.world(),  4 ) ) {
         add_msg_if_player_sees( p, _( "The spears break!" ) );
         here.ter_set( p, ter_t_pit );
         // 4 spears to a pit
         for( int i = 0; i < 4; i++ ) {
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( here.world(),  3 ) ) {
                 here.spawn_item( p, itype_pointy_stick );
             }
         }
@@ -795,12 +796,12 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_effect( effect_in_pit, 1_turns, true );
     c->on_glass_pit_fall_trap( p, pit_effectiveness( p ) );
     c->check_dead_state( &here );
-    if( one_in( 5 ) ) {
+    if( ccb::sim::random::chance( here.world(),  5 ) ) {
         add_msg_if_player_sees( p, _( "The shards shatter!" ) );
         here.ter_set( p, ter_t_pit );
         // 20 shards in a pit.
         for( int i = 0; i < 20; i++ ) {
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( here.world(),  3 ) ) {
                 here.spawn_item( p, itype_glass_shard );
             }
         }
@@ -831,10 +832,11 @@ static bool query_for_item( const Character *pl, const itype_id &itemname, const
                  "trapfunc::query_for_item", que ) );
 }
 
-static tripoint_bub_ms random_neighbor( tripoint_bub_ms center )
+static tripoint_bub_ms random_neighbor( tripoint_bub_ms center,
+                                        const ccb::sim::WorldRuntime *world = nullptr )
 {
-    center.x() += rng( -1, 1 );
-    center.y() += rng( -1, 1 );
+    center.x() += ccb::sim::random::range( world,  -1, 1 );
+    center.y() += ccb::sim::random::range( world,  -1, 1 );
     return center;
 }
 
@@ -846,13 +848,14 @@ static bool sinkhole_safety_roll( Character &you, const itype_id &itemname, cons
 
     ///\EFFECT_THROW increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
     const int throwing_skill_level = round( you.get_skill_level( skill_throw ) );
-    const int roll = rng( throwing_skill_level, throwing_skill_level + you.get_str() + you.get_dex() );
+    const int roll = ccb::sim::random::range( you.world(),  throwing_skill_level,
+                     throwing_skill_level + you.get_str() + you.get_dex() );
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
     if( roll < diff ) {
         you.add_msg_if_player( m_bad, _( "You fail to attach it…" ) );
         you.use_amount( itemname, 1 );
-        here.spawn_item( random_neighbor( you.pos_bub() ), itemname );
+        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
         return false;
     }
 
@@ -865,12 +868,12 @@ static bool sinkhole_safety_roll( Character &you, const itype_id &itemname, cons
     if( safe.empty() ) {
         you.add_msg_if_player( m_bad, _( "There's nowhere to pull yourself to, and you sink!" ) );
         you.use_amount( itemname, 1 );
-        here.spawn_item( random_neighbor( you.pos_bub() ), itemname );
+        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
         return false;
     } else {
         you.add_msg_player_or_npc( m_good, _( "You pull yourself to safety!" ),
                                    _( "<npcname> steps on a sinkhole, but manages to pull themselves to safety." ) );
-        you.setpos( here, random_entry( safe ) );
+        you.setpos( here, random_entry( you.world(),  safe ) );
         if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
             g->update_map( you );
         }
@@ -993,7 +996,7 @@ bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
                     blocked_tiles.erase( blocked_tiles.begin() + i );
                 }
             }
-            const tripoint_bub_ms &pnt = random_entry( blocked_tiles );
+            const tripoint_bub_ms &pnt = random_entry( rt,  blocked_tiles );
             const ter_id &t = here.ter( pnt );
             if( t == ter_t_rock_red ) {
                 here.ter_set( pnt, ter_t_floor_red );
@@ -1021,9 +1024,9 @@ bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::hum( const tripoint_bub_ms &p, Creature *, item * )
+bool trapfunc::hum( const tripoint_bub_ms &p, Creature *c, item * )
 {
-    int volume = rng( 1, 200 );
+    int volume = ccb::sim::random::range( c != nullptr ? c->world() : nullptr, 1, 200 );
     std::string sfx;
     if( volume <= 10 ) {
         //~ a quiet humming sound
@@ -1055,12 +1058,12 @@ bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
     // Monsters and npcs are completely ignored here, should they?
     for( int tries = 0; tries < 10; tries++ ) {
         tripoint_bub_ms monp{ p };
-        if( one_in( 2 ) ) {
-            monp.x() = p.x() + rng( -5, +5 );
-            monp.y() = p.y() + ( one_in( 2 ) ? -5 : +5 );
+        if( ccb::sim::random::chance( rt,  2 ) ) {
+            monp.x() = p.x() + ccb::sim::random::range( rt,  -5, +5 );
+            monp.y() = p.y() + ( ccb::sim::random::chance( rt,  2 ) ? -5 : +5 );
         } else {
-            monp.x() = p.x() + ( one_in( 2 ) ? -5 : +5 );
-            monp.y() = p.y() + rng( -5, +5 );
+            monp.x() = p.x() + ( ccb::sim::random::chance( rt,  2 ) ? -5 : +5 );
+            monp.y() = p.y() + ccb::sim::random::range( rt,  -5, +5 );
         }
         if( !here.sees( monp, p, 10 ) ) {
             continue;
@@ -1145,18 +1148,18 @@ bool trapfunc::snake( const tripoint_bub_ms &p, Creature *, item * )
     //~ the sound a snake makes
     sounds::sound( p, 10, sounds::sound_t::movement, _( "ssssssss" ), false, "misc", "snake_hiss" );
     map &here = g->runtime().current_map();
-    if( one_in( 6 ) ) {
+    if( ccb::sim::random::chance( here.world(),  6 ) ) {
         here.remove_trap( p );
     }
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( here.world(),  3 ) ) {
         for( int tries = 0; tries < 10; tries++ ) {
             tripoint_bub_ms monp{ p };
-            if( one_in( 2 ) ) {
-                monp.x() = p.x() + rng( -5, +5 );
-                monp.y() = p.y() + ( one_in( 2 ) ? -5 : +5 );
+            if( ccb::sim::random::chance( here.world(),  2 ) ) {
+                monp.x() = p.x() + ccb::sim::random::range( here.world(),  -5, +5 );
+                monp.y() = p.y() + ( ccb::sim::random::chance( here.world(),  2 ) ? -5 : +5 );
             } else {
-                monp.x() = p.x() + ( one_in( 2 ) ? -5 : +5 );
-                monp.y() = p.y() + rng( -5, +5 );
+                monp.x() = p.x() + ( ccb::sim::random::chance( here.world(),  2 ) ? -5 : +5 );
+                monp.y() = p.y() + ccb::sim::random::range( here.world(),  -5, +5 );
             }
             if( !here.sees( monp, p, 10 ) ) {
                 continue;
@@ -1286,7 +1289,7 @@ void Character::try_apply_tetanus_cut( const int total_cut_dmg, const int resist
 {
     if( !has_flag( json_flag_INFECTION_IMMUNE ) && total_cut_dmg > 0 ) {
         const int chance_in = has_trait( trait_INFRESIST ) ? resist_chance : normal_chance;
-        if( one_in( chance_in ) ) {
+        if( ccb::sim::random::chance( world(),  chance_in ) ) {
             add_effect( effect_tetanus, 1_turns, true );
         }
     }
@@ -1305,7 +1308,7 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
             }
         }
         if( !valid.empty() ) {
-            player_character.setpos( here, random_entry( valid ) );
+            player_character.setpos( here, random_entry( player_character.world(),  valid ) );
             setpos( player_character.pos_abs() );
         }
         player_character.mod_moves( -get_speed() * 1.5 );
@@ -1313,8 +1316,9 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
     } else {
         stumble_involuntary();
     }
-    if( rng( 0, 10 ) > get_dodge() ) {
-        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, rng( 1, 4 ) ) );
+    if( ccb::sim::random::range( here.world(),  0, 10 ) > get_dodge() ) {
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure,
+                     ccb::sim::random::range( here.world(),  1, 4 ) ) );
     }
 }
 
@@ -1327,7 +1331,7 @@ void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
         }
     }
     if( !valid.empty() ) {
-        setpos( here, random_entry( valid ) );
+        setpos( here, random_entry( here.world(),  valid ) );
     }
     mod_moves( -get_speed() * 1.5 );
     if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
@@ -1335,8 +1339,8 @@ void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
     }
     if( !is_mounted() ) {
         ///\EFFECT_DEX decreases chance of taking damage from a tripwire trap
-        if( rng( 5, 20 ) > get_dex() ) {
-            hurtall( rng( 1, 4 ), nullptr );
+        if( ccb::sim::random::range( here.world(),  5, 20 ) > get_dex() ) {
+            hurtall( ccb::sim::random::range( here.world(),  1, 4 ), nullptr );
         }
     }
 }
@@ -1344,16 +1348,17 @@ void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 void Character::on_crossbow_trap_hit( map &, bool &add_bolt )
 {
     ///\EFFECT_DODGE reduces chance of being hit by crossbow trap
-    if( !one_in( 4 ) && rng( 8, 20 ) > get_dodge() ) {
+    if( !ccb::sim::random::chance( world(),  4 ) &&
+        ccb::sim::random::range( world(),  8, 20 ) > get_dodge() ) {
         bodypart_id hit = bodypart_str_id::NULL_ID();
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( world(),  1, 10 ) ) {
             case  1:
-                hit = one_in( 2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
+                hit = ccb::sim::random::chance( world(),  2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
                 break;
             case  2:
             case  3:
             case  4:
-                hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
+                hit = ccb::sim::random::chance( world(),  2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
                 break;
             case  5:
             case  6:
@@ -1368,8 +1373,9 @@ void Character::on_crossbow_trap_hit( map &, bool &add_bolt )
         }
         //~ %s is bodypart
         add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
-        deal_damage( nullptr, hit, damage_instance( damage_cut, rng( 20, 30 ) ) );
-        add_bolt = !one_in( 10 );
+        deal_damage( nullptr, hit, damage_instance( damage_cut, ccb::sim::random::range( world(),  20,
+                     30 ) ) );
+        add_bolt = !ccb::sim::random::chance( world(),  10 );
     } else {
         add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
                                _( "<npcname> dodges the shot!" ) );
@@ -1403,13 +1409,14 @@ void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
             debugmsg( "ERROR: Invalid Creature size class." );
             break;
     }
-    if( one_in( chance ) ) {
+    if( ccb::sim::random::chance( here.world(),  chance ) ) {
         if( seen ) {
             ccb::sim::messages::push( here.world(),  m_bad, _( "A bolt shoots out and hits the %s!" ),
                                       get_name() );
         }
-        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 30 ) ) );
-        add_bolt = !one_in( 10 );
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut,
+                     ccb::sim::random::range( here.world(),  20, 30 ) ) );
+        add_bolt = !ccb::sim::random::chance( here.world(),  10 );
     } else if( seen ) {
         ccb::sim::messages::push( here.world(),  m_neutral, _( "A bolt shoots out, but misses the %s." ),
                                   get_name() );
@@ -1419,21 +1426,24 @@ void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
 void Character::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots )
 {
     ///\EFFECT_STR_MAX increases chance of two shots from shotgun trap
-    shots = ( one_in( 8 ) || one_in( 20 - get_str_base() ) ? 2 : 1 );
+    shots = ( ccb::sim::random::chance( here.world(),  8 ) ||
+              ccb::sim::random::chance( here.world(),  20 - get_str_base() ) ? 2 : 1 );
     if( here.tr_at( p ) != tr_shotgun_2 ) {
         shots = 1;
     }
     ///\EFFECT_DODGE reduces chance of being hit by shotgun trap
-    if( rng( 5, 50 ) > get_dodge() ) {
+    if( ccb::sim::random::range( here.world(),  5, 50 ) > get_dodge() ) {
         bodypart_id hit = bodypart_str_id::NULL_ID();
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( here.world(),  1, 10 ) ) {
             case  1:
-                hit = one_in( 2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
+                hit = ccb::sim::random::chance( here.world(),
+                                                2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
                 break;
             case  2:
             case  3:
             case  4:
-                hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
+                hit = ccb::sim::random::chance( here.world(),
+                                                2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
                 break;
             case  5:
             case  6:
@@ -1448,7 +1458,8 @@ void Character::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &s
         }
         //~ %s is bodypart
         add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
-        deal_damage( nullptr, hit, damage_instance( damage_bullet, rng( 40 * shots, 60 * shots ) ) );
+        deal_damage( nullptr, hit, damage_instance( damage_bullet, ccb::sim::random::range( here.world(),
+                     40 * shots, 60 * shots ) ) );
     } else {
         add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
                                _( "<npcname> dodges the shot!" ) );
@@ -1481,7 +1492,8 @@ void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &sh
             debugmsg( "ERROR: Invalid Creature size class." );
             break;
     }
-    shots = ( one_in( 8 ) || one_in( chance ) ? 2 : 1 );
+    shots = ( ccb::sim::random::chance( here.world(),  8 ) ||
+              ccb::sim::random::chance( here.world(),  chance ) ? 2 : 1 );
     if( here.tr_at( p ) != tr_shotgun_2 ) {
         shots = 1;
     }
@@ -1490,7 +1502,7 @@ void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &sh
                                   get_name() );
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bullet,
-                 rng( 40 * shots, 60 * shots ) ) );
+                 ccb::sim::random::range( here.world(),  40 * shots, 60 * shots ) ) );
 }
 
 int monster::heavy_snare_bash_damage() const
@@ -1511,7 +1523,7 @@ void Creature::on_goo_trap_effect( map &here )
     for( const bodypart_id &bp : get_ground_contact_bodyparts() ) {
         add_env_effect( effect_slimed, bp, 6, 2_minutes );
     }
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( here.world(),  3 ) ) {
         for( const bodypart_id &bp : get_ground_contact_bodyparts() ) {
             deal_damage( nullptr, bp, damage_instance( damage_cut, 5 ) );
         }
@@ -1590,11 +1602,12 @@ void Character::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
     } else {
         int dodge = get_dodge();
         ///\EFFECT_DODGE reduces damage taken falling into a pit
-        int damage = eff * rng( 10, 20 ) - rng( dodge, dodge * 5 );
+        int damage = eff * ccb::sim::random::range( world(),  10, 20 ) - ccb::sim::random::range( world(),
+                     dodge, dodge * 5 );
         if( damage > 0 ) {
             add_msg_if_player( m_bad, _( "You hurt yourself!" ) );
             // like the message says \-:
-            hurtall( rng( static_cast<int>( damage / 2 ), damage ), this );
+            hurtall( ccb::sim::random::range( world(),  static_cast<int>( damage / 2 ), damage ), this );
             deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, damage ) );
             deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, damage ) );
         } else {
@@ -1610,14 +1623,16 @@ void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
-    deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
-    deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
+    deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
+                 eff * ccb::sim::random::range( world(),  10, 20 ) ) );
+    deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash,
+                 eff * ccb::sim::random::range( world(),  10, 20 ) ) );
 }
 
 void Character::on_spiked_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
     int dodge = get_dodge();
-    int damage = eff * rng( 20, 50 );
+    int damage = eff * ccb::sim::random::range( world(),  20, 50 );
     if( ccb::domains::character::can_fly( *this ) ) {
         add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                _( "<npcname> spreads their wings to slow their fall." ) );
@@ -1625,11 +1640,11 @@ void Character::on_spiked_pit_fall_trap( const tripoint_bub_ms &, const float ef
         add_msg_if_player( m_info,
                            _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
         ///\EFFECT_DODGE reduces chance of landing on spikes in spiked pit
-    } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
+    } else if( 0 == damage || ccb::sim::random::range( world(),  5, 30 ) < dodge ) {
         add_msg_if_player( _( "You avoid the spikes within." ) );
     } else {
         bodypart_id hit = bodypart_str_id::NULL_ID();
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( world(),  1, 10 ) ) {
             case  1:
                 hit = bodypart_id( "leg_l" );
                 break;
@@ -1666,13 +1681,14 @@ void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
-    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut,
+                 ccb::sim::random::range( world(),  20, 50 ) ) );
 }
 
 void Character::on_glass_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
     int dodge = get_dodge();
-    int damage = eff * rng( 15, 35 );
+    int damage = eff * ccb::sim::random::range( world(),  15, 35 );
     if( ccb::domains::character::can_fly( *this ) ) {
         add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
                                _( "<npcname> spreads their wings to slow their fall." ) );
@@ -1680,11 +1696,11 @@ void Character::on_glass_pit_fall_trap( const tripoint_bub_ms &, const float eff
         add_msg_if_player( m_info,
                            _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
         ///\EFFECT_DODGE reduces chance of landing on glass in glass pit
-    } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
+    } else if( 0 == damage || ccb::sim::random::range( world(),  5, 30 ) < dodge ) {
         add_msg_if_player( _( "You avoid the glass shards within." ) );
     } else {
         bodypart_id hit = bodypart_str_id::NULL_ID();
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( world(),  1, 10 ) ) {
             case  1:
                 hit = bodypart_id( "leg_l" );
                 break;
@@ -1725,7 +1741,8 @@ void Creature::on_glass_pit_fall_trap( const tripoint_bub_ms &, float )
         ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
                 g->runtime().player() );
     }
-    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut,
+                 ccb::sim::random::range( world(),  20, 50 ) ) );
 }
 
 void Creature::on_lava_trap_burn()
@@ -1799,10 +1816,10 @@ Creature::sinkhole_outcome Character::on_sinkhole_trap_escape( map &, const trip
 
 void Character::on_glow_trap_effect( const tripoint_bub_ms &p )
 {
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( world(),  3 ) ) {
         add_msg_if_player( m_bad, _( "You're bathed in radiation!" ) );
-        ccb::domains::character::irradiate( *this, rng( 10, 30 ) );
-    } else if( one_in( 4 ) ) {
+        ccb::domains::character::irradiate( *this, ccb::sim::random::range( world(),  10, 30 ) );
+    } else if( ccb::sim::random::chance( world(),  4 ) ) {
         add_msg_if_player( m_bad, _( "A blinding flash strikes you!" ) );
         explosion_handler::flashbang( p );
     } else {
@@ -1812,16 +1829,17 @@ void Character::on_glow_trap_effect( const tripoint_bub_ms &p )
 
 void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
 {
-    if( one_in( 3 ) ) {
-        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, rng( 5, 10 ) ) );
+    if( ccb::sim::random::chance( world(),  3 ) ) {
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid,
+                     ccb::sim::random::range( world(),  5, 10 ) ) );
         set_speed_base( get_speed_base() * 0.9 );
     }
     if( has_effect( effect_ridden ) ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( world(),  3 ) ) {
             ccb::sim::messages::push( world(),  m_bad, _( "You're bathed in radiation!" ) );
             ccb::domains::character::irradiate( world() != nullptr ? world()->player() :
-                                                g->runtime().player(), rng( 10, 30 ) );
-        } else if( one_in( 4 ) ) {
+                                                g->runtime().player(), ccb::sim::random::range( world(),  10, 30 ) );
+        } else if( ccb::sim::random::chance( world(),  4 ) ) {
             ccb::sim::messages::push( world(),  m_bad, _( "A blinding flash strikes you!" ) );
             explosion_handler::flashbang( p );
         } else {

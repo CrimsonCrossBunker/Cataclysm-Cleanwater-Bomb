@@ -574,7 +574,7 @@ void item::deserialize( const JsonObject &data, item_load_context context )
 
 item item::from_current_state( const JsonObject &data )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( nullptr ) );
     const itype_id id( data.get_string( "typeid" ) );
     if( !id.is_valid() ) {
         data.throw_error_at( "typeid", "Unknown current item type" );

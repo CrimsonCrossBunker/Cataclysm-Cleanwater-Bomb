@@ -78,7 +78,7 @@ void map::place_spawns( const mongroup_id &group, const int chance,
         return;
     }
 
-    if( !one_in( chance ) ) {
+    if( !ccb::sim::random::chance( world(),  chance ) ) {
         return;
     }
 
@@ -92,20 +92,20 @@ void map::place_spawns( const mongroup_id &group, const int chance,
     }
 
     float multiplier = density * spawn_density;
-    float thenum = individual ? 1 : ( multiplier * rng_float( 10.0f, 50.0f ) );
-    int num = roll_remainder( thenum );
+    float thenum = individual ? 1 : ( multiplier * rng_float( world(),  10.0f, 50.0f ) );
+    int num = roll_remainder( world(),  thenum );
 
     while( num > 0 ) {
         int tries = 10;
         point_bub_ms p;
 
         do {
-            p = { rng( p1.x(), p2.x() ), rng( p1.y(), p2.y() ) };
+            p = { ccb::sim::random::range( world(),  p1.x(), p2.x() ), ccb::sim::random::range( world(),  p1.y(), p2.y() ) };
             tries--;
         } while( impassable( p ) && tries > 0 );
 
         std::vector<MonsterGroupResult> spawn_details =
-            MonsterGroupManager::GetResultFromGroup( group, &num );
+            MonsterGroupManager::GetResultFromGroup( group, &num, nullptr, false, nullptr, false, world() );
         for( const MonsterGroupResult &mgr : spawn_details ) {
             add_spawn( mgr.id, mgr.pack_size, { p, abs_sub.z() },
                        friendly, -1, mission_id, name, mgr.data );
@@ -124,7 +124,7 @@ void map::place_gas_pump( const tripoint_bub_ms &p, int charges, const itype_id 
 void map::place_gas_pump( const tripoint_bub_ms &p, int charges )
 {
     place_gas_pump( p, charges,
-                    one_in( 4 ) ? ccb::internal::mapgen_split::itype_diesel :
+                    ccb::sim::random::chance( world(),  4 ) ? ccb::internal::mapgen_split::itype_diesel :
                     ccb::internal::mapgen_split::itype_gasoline );
 }
 
@@ -161,12 +161,13 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
         }
     }
     if( lootable &&
-        !one_in( std::max( to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm ),
-                           0 ) + 4 ) ) {
+        !ccb::sim::random::chance( world(),
+                                   std::max( to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm ),
+                                           0 ) + 4 ) ) {
         ccb::domains::maps::bash( *this,  p, 9999 );
         for( const tripoint_bub_ms &loc : points_in_radius( p, 1 ) ) {
-            if( one_in( 4 ) ) {
-                spawn_item( loc, itype_glass_shard, rng( 1, 25 ) );
+            if( ccb::sim::random::chance( world(),  4 ) ) {
+                spawn_item( loc, itype_glass_shard, ccb::sim::random::range( world(),  1, 25 ) );
             }
         }
     } else {
@@ -230,7 +231,7 @@ std::vector<item *> map::place_items(
     const float spawn_rate = std::max( options_manager::get_option<float>( (
             world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
         "ITEM_SPAWNRATE" ), 1.0f );
-    const int spawn_count = roll_remainder( chance * spawn_rate / 100.0f );
+    const int spawn_count = roll_remainder( world(),  chance * spawn_rate / 100.0f );
     for( int i = 0; i < spawn_count; i++ ) {
         int tries = 0;
         auto is_valid_terrain = [this, ongrass]( const tripoint_bub_ms & p ) {
@@ -243,9 +244,9 @@ std::vector<item *> map::place_items(
 
         tripoint_bub_ms p;
         do {
-            p.x() = rng( p1.x(), p2.x() );
-            p.y() = rng( p1.y(), p2.y() );
-            p.z() = rng( p1.z(), p2.z() );
+            p.x() = ccb::sim::random::range( world(),  p1.x(), p2.x() );
+            p.y() = ccb::sim::random::range( world(),  p1.y(), p2.y() );
+            p.z() = ccb::sim::random::range( world(),  p1.z(), p2.z() );
             tries++;
         } while( is_valid_terrain( p ) && tries < 20 );
         if( tries < 20 ) {
@@ -256,26 +257,29 @@ std::vector<item *> map::place_items(
                 }
             };
 
-            for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate ) ) {
-                const float item_cat_spawn_rate = std::max( 0.0f, ccb::domains::maps::item_category_spawn_rate( *this,  itm ) );
+            for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
+                    world() ) ) {
+                const float item_cat_spawn_rate = std::max( 0.0f,
+                                                  ccb::domains::maps::item_category_spawn_rate( *this,  itm ) );
                 if( item_cat_spawn_rate == 0.0f ) {
                     continue;
                 } else if( item_cat_spawn_rate < 1.0f ) {
-                    if( rng_float( 0.0f, 1.0f ) <= item_cat_spawn_rate ) {
+                    if( rng_float( world(),  0.0f, 1.0f ) <= item_cat_spawn_rate ) {
                         add_res_itm( itm );
                     }
                 } else {
                     add_res_itm( itm );
 
                     if( item_cat_spawn_rate > 1.0f ) {
-                        Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
+                        Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate,
+                                                world() );
                         extra_spawn.erase( std::remove_if( extra_spawn.begin(), extra_spawn.end(), [&itm]( item & it ) {
                             return ccb::domains::items::get_category_of_contents( it ) != ccb::domains::items::get_category_of_contents( itm );
                         } ), extra_spawn.end() );
 
                         for( int j = 0; j < item_cat_spawn_rate; j++ ) {
                             for( const item &it : extra_spawn ) {
-                                if( rng( 1, 100 ) <= chance ) {
+                                if( ccb::sim::random::range( world(),  1, 100 ) <= chance ) {
                                     add_res_itm( it );
                                 }
                             }
@@ -289,11 +293,12 @@ std::vector<item *> map::place_items(
         if( e->is_tool() || e->is_gun() || e->is_magazine() ) {
             const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(e) );
             const bool is_multi_well = well_defaults.size() > 1;
-            bool roll_mag = rng( 0, 99 ) < magazine && !ccb::domains::items::magazine_integral( *(e) );
+            bool roll_mag = ccb::sim::random::range( world(),  0, 99 ) < magazine &&
+                            !ccb::domains::items::magazine_integral( *( e ) );
             if( !is_multi_well ) {
                 roll_mag = roll_mag && !ccb::domains::items::magazine_current( *(e) );
             }
-            const bool roll_ammo = rng( 0, 99 ) < ammo;
+            const bool roll_ammo = ccb::sim::random::range( world(),  0, 99 ) < ammo;
             if( is_multi_well ) {
                 ccb::domains::items::dress_magazine_wells( *(e),  roll_mag, roll_ammo );
             } else {
@@ -306,7 +311,7 @@ std::vector<item *> map::place_items(
             }
         }
 
-        ccb::domains::items::randomize_rot( *( e ), turn );
+        ccb::domains::items::randomize_rot( *( e ), turn, world() );
         ccb::domains::items::preserve_location( *( e ),  project_to<coords::ms>( get_abs_sub() ) );
         e->set_owner( faction_id( faction ) );
     }
@@ -319,7 +324,7 @@ std::vector<item *> ccb::domains::maps::put_items_from_loc( map &map_self,
         const time_point &turn )
 {
     const std::vector<item> items =
-        item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
+        item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate, map_self.world() );
     return map_self.spawn_items( p, items );
 }
 

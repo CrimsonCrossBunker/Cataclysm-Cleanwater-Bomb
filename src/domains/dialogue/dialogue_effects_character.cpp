@@ -338,7 +338,7 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
         Character *target = d.actor( is_npc )->get_character();
         if( pick_random || final_bp.size() == 1 || target == nullptr ||
             target != &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
-            const bodypart_id picked_bp = random_entry( final_bp );
+            const bodypart_id picked_bp = random_entry( d.world(),  final_bp );
             write_var_value( var.type, var.name, &d, picked_bp.id().str() );
             return;
         }

@@ -27,6 +27,11 @@ class time_point;
 struct itype;
 template <typename E> struct enum_traits;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 enum class spawn_flags {
     none = 0,
     maximized = 1,
@@ -46,11 +51,12 @@ namespace item_group
  * Note that this may return a null-item, if the group does not exist, is empty or did not
  * create an item this time. You have to check this with @ref item::is_null.
  */
-item item_from( const item_group_id &group_id, const time_point &birthday );
+item item_from( const item_group_id &group_id, const time_point &birthday,
+                const ccb::sim::WorldRuntime *world = nullptr );
 /**
  * Same as above but with implicit birthday at turn 0.
  */
-item item_from( const item_group_id &group_id );
+item item_from( const item_group_id &group_id, const ccb::sim::WorldRuntime *world = nullptr );
 // Return a formatted list of min-max items an item group can spawn
 std::string potential_items( const item_group_id &group_id );
 
@@ -71,11 +77,12 @@ using ItemList = std::vector<item>;
  * @param flags The spawn flags used in spawning the items.
  */
 ItemList items_from( const item_group_id &group_id, const time_point &birthday,
-                     spawn_flags flags = spawn_flags::none );
+                     spawn_flags flags = spawn_flags::none,
+                     const ccb::sim::WorldRuntime *world = nullptr );
 /**
  * Same as above but with implicit birthday at turn 0.
  */
-ItemList items_from( const item_group_id &group_id );
+ItemList items_from( const item_group_id &group_id, const ccb::sim::WorldRuntime *world = nullptr );
 /**
  * Check whether a specific item group contains a specific item type.
  */
@@ -155,15 +162,19 @@ class Item_spawn_data
          * @return The number of new items appended to the list
          */
         virtual std::size_t create( ItemList &list, const time_point &birthday, RecursionList &rec,
-                                    spawn_flags = spawn_flags::none ) const = 0;
+                                    spawn_flags = spawn_flags::none,
+                                    const ccb::sim::WorldRuntime *world = nullptr ) const = 0;
         std::size_t create( ItemList &list, const time_point &birthday,
-                            spawn_flags = spawn_flags::none ) const;
+                            spawn_flags = spawn_flags::none,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * The same as create, but create a single item only.
          * The returned item might be a null item!
          */
-        virtual item create_single( const time_point &birthday, RecursionList &rec ) const = 0;
-        item create_single( const time_point &birthday ) const;
+        virtual item create_single( const time_point &birthday, RecursionList &rec,
+                                    const ccb::sim::WorldRuntime *world = nullptr ) const = 0;
+        item create_single( const time_point &birthday,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * Check item / spawn settings for consistency. Includes
          * checking for valid item types and valid settings.
@@ -227,7 +238,8 @@ class Item_spawn_data
             relic_procgen_data::generation_rules rules;
             relic_procgen_id id;
 
-            relic generate_relic( const itype_id &it_id ) const;
+            relic generate_relic( const itype_id &it_id,
+                                  const ccb::sim::WorldRuntime *world = nullptr ) const;
 
             bool was_loaded = false;
             void load( const JsonObject &jo );
@@ -316,7 +328,8 @@ class Item_modifier
         Item_modifier();
         Item_modifier( Item_modifier && ) = default;
 
-        void modify( item &new_item, const std::string &context ) const;
+        void modify( item &new_item, const std::string &context,
+                     const ccb::sim::WorldRuntime *world = nullptr ) const;
         void check_consistency( const std::string &context ) const;
         bool remove_item( const itype_id &itemid );
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) const;
@@ -365,9 +378,12 @@ class Single_item_creator : public Item_spawn_data
         void inherit_ammo_mag_chances( int ammo, int mag ) override;
 
         std::size_t create( ItemList &list, const time_point &birthday, RecursionList &rec,
-                            spawn_flags ) const override;
-        item create_single( const time_point &birthday, RecursionList &rec ) const override;
-        item create_single_without_container( const time_point &birthday, RecursionList &rec ) const;
+                            spawn_flags = spawn_flags::none,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const override;
+        item create_single( const time_point &birthday, RecursionList &rec,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const override;
+        item create_single_without_container( const time_point &birthday, RecursionList &rec,
+                                              const ccb::sim::WorldRuntime *world = nullptr ) const;
         void check_consistency( bool actually_spawn ) const override;
         bool remove_item( const itype_id &itemid ) override;
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) override;
@@ -428,8 +444,10 @@ class Item_group : public Item_spawn_data
         /** Remove entries after the retained prefix and rebuild distribution bookkeeping. */
         void truncate_entries( std::size_t retained_entries ) override;
         std::size_t create( ItemList &list, const time_point &birthday, RecursionList &rec,
-                            spawn_flags ) const override;
-        item create_single( const time_point &birthday, RecursionList &rec ) const override;
+                            spawn_flags = spawn_flags::none,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const override;
+        item create_single( const time_point &birthday, RecursionList &rec,
+                            const ccb::sim::WorldRuntime *world = nullptr ) const override;
         void check_consistency( bool actually_spawn ) const override;
         bool remove_item( const itype_id &itemid ) override;
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) override;
@@ -453,7 +471,8 @@ class Item_group : public Item_spawn_data
          * distribution is empty or the pick lands on an inactive event-based
          * entry. Requires type == G_DISTRIBUTION.
          */
-        const Item_spawn_data *pick_distribution_entry() const;
+        const Item_spawn_data *pick_distribution_entry(
+            const ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * Contains the sum of the probability of all entries
          * that this group contains.

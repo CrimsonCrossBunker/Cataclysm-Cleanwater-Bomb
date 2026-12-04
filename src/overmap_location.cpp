@@ -43,9 +43,10 @@ bool overmap_location::test( const int_id<oter_t> &oter ) const
     return terrains.count( oter->get_type_id() );
 }
 
-oter_type_id overmap_location::get_random_terrain() const
+oter_type_id overmap_location::get_random_terrain(
+    const ccb::sim::WorldRuntime *world ) const
 {
-    return random_entry( terrains );
+    return random_entry( world,  terrains );
 }
 
 void overmap_location::load( const JsonObject &jo, std::string_view )

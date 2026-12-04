@@ -626,7 +626,8 @@ void spell::cast_all_effects( const tripoint_bub_ms &target ) const
                 debugmsg( "ERROR: %s has WONDER flag but no spells to choose from!", type->id.c_str() );
                 return;
             }
-            const int rand_spell = rng( 0, type->additional_spells.size() - 1 );
+            const int rand_spell = ccb::sim::random::range( here.world(),  0,
+                                   type->additional_spells.size() - 1 );
             spell sp = ( iter + rand_spell )->get_spell( fake_avatar, get_effective_level() );
 
             // This spell flag makes it so the message of the spell that's cast using this spell will be sent.
@@ -655,7 +656,8 @@ void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) 
                 debugmsg( "ERROR: %s has WONDER flag but no spells to choose from!", type->id.c_str() );
                 return;
             }
-            const int rand_spell = rng( 0, type->additional_spells.size() - 1 );
+            const int rand_spell = ccb::sim::random::range( source.world(),  0,
+                                   type->additional_spells.size() - 1 );
             spell sp = ( iter + rand_spell )->get_spell( source, get_effective_level() );
             const bool _self = ( iter + rand_spell )->self;
 
@@ -738,6 +740,6 @@ std::optional<tripoint_bub_ms> spell::random_valid_target( const Creature &caste
     if( valid_area.empty() ) {
         return std::nullopt;
     }
-    return random_entry( valid_area );
+    return random_entry( caster.world(),  valid_area );
 }
 

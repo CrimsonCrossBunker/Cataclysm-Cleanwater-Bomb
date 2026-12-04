@@ -101,17 +101,18 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
             "Addiction", -1 );
     ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction",
             "Addiction", -1 );
-    if( x_in_y( in, to_turns<int>( 2_hours ) ) ) {
+    if( ccb::sim::random::ratio( u.world(),  in, to_turns<int>( 2_hours ) ) ) {
         u.mod_daily_health( -1, -in * 10 );
         ret = true;
     }
-    if( one_in( 20 ) && rng( 0, 20 ) < in && ( !u.in_sleep_state() || !recent_dream ) ) {
+    if( ccb::sim::random::chance( u.world(),  20 ) &&
+        ccb::sim::random::range( u.world(),  0, 20 ) < in && ( !u.in_sleep_state() || !recent_dream ) ) {
         const std::string msg_1 =
             is_alcohol ?
             ( u.in_sleep_state() ? "addict_alcohol_mild_asleep" : "addict_alcohol_mild_awake" ) :
             ( u.in_sleep_state() ? "addict_diazepam_mild_asleep" : "addict_diazepam_mild_awake" );
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg_1 ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg_1, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_type, -35, -10 * in );
         ret = true;
         if( u.in_sleep_state() ) {
@@ -121,13 +122,14 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
                 last_dia_dream = calendar::now( u.world() );
             }
         }
-    } else if( rng( 8, 300 ) < in && ( !u.in_sleep_state() || !recent_dream ) ) {
+    } else if( ccb::sim::random::range( u.world(),  8, 300 ) < in && ( !u.in_sleep_state() ||
+               !recent_dream ) ) {
         const std::string msg_2 =
             is_alcohol ?
             ( u.in_sleep_state() ? "addict_alcohol_strong_asleep" : "addict_alcohol_strong_awake" ) :
             ( u.in_sleep_state() ? "addict_diazepam_strong_asleep" : "addict_diazepam_strong_awake" );
         u.add_msg_if_player( m_bad,
-                             SNIPPET.random_from_category( msg_2 ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg_2, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_type, -35, -10 * in );
         u.add_effect( effect_shakes, 5_minutes );
         ret = true;
@@ -138,7 +140,7 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
                 last_dia_dream = calendar::now( u.world() );
             }
         }
-    } else if( !u.has_effect( effect_hallu ) && rng( 10, 1600 ) < in ) {
+    } else if( !u.has_effect( effect_hallu ) && ccb::sim::random::range( u.world(),  10, 1600 ) < in ) {
         u.add_effect( effect_hallu, 6_hours );
         ret = true;
     }
@@ -162,7 +164,7 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
     auto run_addict_eff = [&ret, &morale_type]( Character & u, int in, bool is_crack,
     const std::string & snippet ) {
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( snippet ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( snippet, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_type, -20, -15 * in );
         ret = true;
         if( u.in_sleep_state() ) {
@@ -174,12 +176,15 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
         }
     };
 
-    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
-    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction", "Addiction", -1 );
-    if( one_in( 900 - 30 * in ) && ( !u.in_sleep_state() || !recent_dream ) ) {
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction",
+            "Addiction", -1 );
+    ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::per, "suffer:addiction",
+            "Addiction", -1 );
+    if( ccb::sim::random::chance( u.world(),  900 - 30 * in ) && ( !u.in_sleep_state() ||
+            !recent_dream ) ) {
         run_addict_eff( u, in, is_crack, cur_msg );
     }
-    if( dice( 2, 80 ) <= in && ( !u.in_sleep_state() || !recent_dream ) ) {
+    if( dice( u.world(),  2, 80 ) <= in && ( !u.in_sleep_state() || !recent_dream ) ) {
         run_addict_eff( u, in, is_crack, cur_msg );
         if( stim > -150 ) {
             u.mod_stim( -3 );
@@ -202,25 +207,26 @@ static bool nicotine_effect( Character &u, addiction &add )
     static time_point last_dream = calendar::turn_zero;
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
-    if( one_in( 2000 - 20 * in ) && ( !u.in_sleep_state() ||
+    if( ccb::sim::random::chance( u.world(),  2000 - 20 * in ) && ( !u.in_sleep_state() ||
                                       calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
         }
-        const bool strong = rng( 0, 6 ) < in;
+        const bool strong = ccb::sim::random::range( u.world(),  0, 6 ) < in;
         const std::string msg =
             !strong ?
             ( u.in_sleep_state() ? "addict_nicotine_mild_asleep" : "addict_nicotine_mild_awake" ) :
             ( u.in_sleep_state() ? "addict_nicotine_strong_asleep" : "addict_nicotine_strong_awake" );
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_craving_nicotine, -15, -3 * in );
-        if( one_in( 800 - 50 * in ) ) {
+        if( ccb::sim::random::chance( u.world(),  800 - 50 * in ) ) {
             u.mod_sleepiness( 1 );
         }
         //Withdrawal only erodes a mild, non-overdose stimulant effect: it must
         //never fabricate depressant symptoms or ease an ongoing overdose.
-        if( current_stim > 0 && current_stim <= 30 && one_in( 400 - 20 * in ) ) {
+        if( current_stim > 0 && current_stim <= 30 &&
+            ccb::sim::random::chance( u.world(),  400 - 20 * in ) ) {
             u.mod_stim( -1 );
         }
         return true;
@@ -242,18 +248,18 @@ static bool cannabis_effect( Character &u, addiction &add )
 
     bool ret = false;
 
-    if( x_in_y( in, 80 ) && ( !u.in_sleep_state() ||
+    if( ccb::sim::random::ratio( u.world(),  in, 80 ) && ( !u.in_sleep_state() ||
                               calendar::now( u.world() ) - last_dream > 3_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
         }
-        const bool strong = rng( 0, 14 ) < in;
+        const bool strong = ccb::sim::random::range( u.world(),  0, 14 ) < in;
         const std::string msg =
             !strong ?
             ( u.in_sleep_state() ? "addict_cannabis_mild_asleep" : "addict_cannabis_mild_awake" ) :
             ( u.in_sleep_state() ? "addict_cannabis_strong_asleep" : "addict_cannabis_strong_awake" );
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         if( !u.in_sleep_state() ) {
             // Deeper sensory dulling (tolerance) hits withdrawal cravings harder.
             const int sens_scale = 100 + std::max( 0, 100 - ccb::domains::character::get_sensitive( u ) );
@@ -264,10 +270,10 @@ static bool cannabis_effect( Character &u, addiction &add )
         ret = true;
     }
 
-    if( one_in( 90 - 3 * in ) ) {
+    if( ccb::sim::random::chance( u.world(),  90 - 3 * in ) ) {
         u.mod_sleepiness( -1 );
     }
-    if( in > 5 && one_in( 90 - in ) ) {
+    if( in > 5 && ccb::sim::random::chance( u.world(),  90 - in ) ) {
         u.add_effect( effect_nausea, ( in - 5 ) * 1_minutes );
     }
     return ret;
@@ -330,10 +336,10 @@ static bool opiate_effect( Character &u, addiction &add )
     if( u.get_pain() < in * 2 ) {
         u.mod_pain( 1 );
     }
-    if( one_in( 1200 - 30 * in ) ) {
+    if( ccb::sim::random::chance( u.world(),  1200 - 30 * in ) ) {
         u.mod_daily_health( -1, -in * 30 );
     }
-    if( one_in( 20 ) && dice( 2, 20 ) < in &&
+    if( ccb::sim::random::chance( u.world(),  20 ) && dice( u.world(),  2, 20 ) < in &&
         ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
@@ -341,10 +347,10 @@ static bool opiate_effect( Character &u, addiction &add )
         const std::string msg =
             u.in_sleep_state() ? "addict_opiate_mild_asleep" : "addict_opiate_mild_awake";
         u.add_msg_if_player( m_bad,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_craving_opiate, -40, -10 * in );
         u.add_effect( effect_shakes, 2_minutes + in * 30_seconds );
-    } else if( one_in( 20 ) && dice( 2, 30 ) < in &&
+    } else if( ccb::sim::random::chance( u.world(),  20 ) && dice( u.world(),  2, 30 ) < in &&
                ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
@@ -352,9 +358,9 @@ static bool opiate_effect( Character &u, addiction &add )
         const std::string msg =
             u.in_sleep_state() ? "addict_opiate_strong_asleep" : "addict_opiate_strong_awake";
         u.add_msg_if_player( m_bad,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_craving_opiate, -30, -10 * in );
-    } else if( one_in( 50 ) && dice( 3, 50 ) < in ) {
+    } else if( ccb::sim::random::chance( u.world(),  50 ) && dice( u.world(),  3, 50 ) < in ) {
         u.vomit();
     }
     return true;
@@ -375,15 +381,15 @@ static bool amphetamine_effect( Character &u, addiction &add )
     bool ret = false;
     ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::intel, "suffer:addiction", "Addiction", -1 );
     ccb::domains::character::add_stat_modifier( u,  ccb::sim::StatId::str, "suffer:addiction", "Addiction", -1 );
-    if( current_stim > -100 && x_in_y( in, 20 ) ) {
+    if( current_stim > -100 && ccb::sim::random::ratio( u.world(),  in, 20 ) ) {
         u.mod_stim( -1 );
         ret = true;
     }
-    if( rng( 0, 150 ) <= in ) {
+    if( ccb::sim::random::range( u.world(),  0, 150 ) <= in ) {
         u.mod_daily_health( -1, -in );
         ret = true;
     }
-    if( dice( 2, 100 ) < in && ( !u.in_sleep_state() ||
+    if( dice( u.world(),  2, 100 ) < in && ( !u.in_sleep_state() ||
                                  calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
@@ -391,10 +397,10 @@ static bool amphetamine_effect( Character &u, addiction &add )
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_mild_asleep" : "addict_amphetamine_mild_awake";
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_craving_speed, -25, -20 * in );
         ret = true;
-    } else if( one_in( 10 ) && dice( 2, 80 ) < in &&
+    } else if( ccb::sim::random::chance( u.world(),  10 ) && dice( u.world(),  2, 80 ) < in &&
                ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
@@ -402,11 +408,11 @@ static bool amphetamine_effect( Character &u, addiction &add )
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_strong_asleep" : "addict_amphetamine_strong_awake";
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_craving_speed, -25, -20 * in );
         u.add_effect( effect_shakes, in * 2_minutes );
         ret = true;
-    } else if( one_in( 50 ) && dice( 2, 100 ) < in &&
+    } else if( ccb::sim::random::chance( u.world(),  50 ) && dice( u.world(),  2, 100 ) < in &&
                ( !u.in_sleep_state() || calendar::now( u.world() ) - last_dream > 2_hours ) ) {
         if( u.in_sleep_state() ) {
             last_dream = calendar::now( u.world() );
@@ -414,11 +420,12 @@ static bool amphetamine_effect( Character &u, addiction &add )
         const std::string msg =
             u.in_sleep_state() ? "addict_amphetamine_paralysis_asleep" : "addict_amphetamine_paralysis_awake";
         u.add_msg_if_player( m_warning,
-                             SNIPPET.random_from_category( msg ).value_or( translation() ).translated() );
+                             SNIPPET.random_from_category( msg, u.world() ).value_or( translation() ).translated() );
         u.mod_moves( -( u.in_sleep_state() ? 6000 : 300 ) );
         u.wake_up();
         ret = true;
-    } else if( !u.has_effect( effect_hallu ) && one_in( 20 ) && 8 + dice( 2, 80 ) < in ) {
+    } else if( !u.has_effect( effect_hallu ) && ccb::sim::random::chance( u.world(),  20 ) &&
+               8 + dice( u.world(),  2, 80 ) < in ) {
         u.add_effect( effect_hallu, 6_hours );
         ret = true;
     }

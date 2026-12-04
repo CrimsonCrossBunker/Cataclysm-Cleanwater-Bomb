@@ -110,7 +110,7 @@ void mdefense::zapback( monster &m, Creature *const source,
     }
 
     const damage_instance shock {
-        damage_electric, static_cast<float>( rng( 1, 5 ) )
+        damage_electric, static_cast<float>( ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1, 5 ) )
     };
     source->deal_damage( &m, bodypart_id( "arm_l" ), shock );
     source->deal_damage( &m, bodypart_id( "arm_r" ), shock );
@@ -126,7 +126,8 @@ void mdefense::acidsplash( monster &m, Creature *const source,
     if( source == nullptr ) {
         return;
     }
-    size_t num_drops = rng( 4, 6 );
+    size_t num_drops = ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  4,
+                       6 );
     // Would be useful to have the attack data here, for cutting vs. bashing etc.
     if( proj ) {
         // Projectile didn't penetrate the target, no acid will splash out of it.
@@ -134,20 +135,21 @@ void mdefense::acidsplash( monster &m, Creature *const source,
             return;
         }
         // Less likely for a projectile to deliver enough force
-        if( !one_in( 3 ) ) {
+        if( !ccb::sim::random::chance( ( source != nullptr ? source->world() : nullptr ),  3 ) ) {
             return;
         }
     } else {
         if( const Character *const foe = dynamic_cast<Character *>( source ) ) {
             const item_location weapon = foe->get_wielded_item();
             if( weapon && ccb::domains::items::has_edged_damage( *(weapon) ) ) {
-                num_drops += rng( 3, 4 );
+                num_drops += ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  3, 4 );
             }
             if( foe->unarmed_attack() ) {
                 const damage_instance acid_burn{
-                    damage_acid, static_cast<float>( rng( 1, 5 ) )
+                    damage_acid, static_cast<float>( ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1, 5 ) )
                 };
-                source->deal_damage( &m, one_in( 2 ) ? bodypart_id( "hand_l" ) : bodypart_id( "hand_r" ),
+                source->deal_damage( &m, ccb::sim::random::chance( ( source != nullptr ? source->world() :
+                                     nullptr ),  2 ) ? bodypart_id( "hand_l" ) : bodypart_id( "hand_r" ),
                                      acid_burn );
                 source->add_msg_if_player( m_bad, _( "Acid covering %s burns your hand!" ), m.disp_name() );
             }
@@ -163,10 +165,12 @@ void mdefense::acidsplash( monster &m, Creature *const source,
     prj.range = 4;
     prj.proj_effects.insert( ammo_effect_DRAW_AS_LINE );
     prj.proj_effects.insert( ammo_effect_NO_DAMAGE_SCALING );
-    prj.impact.add_damage( damage_acid, rng( 1, 3 ) );
+    prj.impact.add_damage( damage_acid,
+                           ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1, 3 ) );
     dealt_projectile_attack atk;
     for( size_t i = 0; i < num_drops; i++ ) {
-        const tripoint_bub_ms &target = random_entry( pts );
+        const tripoint_bub_ms &target = random_entry( ( source != nullptr ? source->world() : nullptr ),
+                                        pts );
         projectile_attack( atk, prj, m.pos_bub( here ), target, dispersion_sources{ 1200 }, &m );
     }
 

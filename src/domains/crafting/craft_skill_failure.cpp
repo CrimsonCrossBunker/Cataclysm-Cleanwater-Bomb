@@ -140,9 +140,9 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
     for( Character *helper : ccb::domains::character::get_crafting_helpers( char_self ) ) {
         // If the Character can understand what you are doing, they gain more exp
         if( helper->get_skill_level( making.skill_used ) >= making.difficulty ) {
-            helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 2.0 ),
+            helper->practice( making.skill_used, roll_remainder( char_self.world(),  num_practice_ticks / 2.0 ),
                               skill_cap );
-            if( batch_size > 1 && one_in( 300 ) ) {
+            if( batch_size > 1 && ccb::sim::random::chance( char_self.world(),  300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s assists with crafting…" ),
@@ -151,7 +151,7 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
                     add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
                 }
             }
-            if( batch_size == 1 && one_in( 300 ) ) {
+            if( batch_size == 1 && ccb::sim::random::chance( char_self.world(),  300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s could assist you with a batch…" ),
@@ -162,9 +162,10 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
                 }
             }
         } else {
-            helper->practice( making.skill_used, roll_remainder( num_practice_ticks / 10.0 ),
+            helper->practice( making.skill_used, roll_remainder( char_self.world(),
+                              num_practice_ticks / 10.0 ),
                               skill_cap );
-            if( one_in( 300 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  300 ) ) {
                 if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                     ( g != nullptr && &char_self == &g->runtime().player() ) ) {
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s watches you craft…" ),
@@ -437,7 +438,7 @@ Character::craft_roll_data ccb::domains::character::recipe_failure_roll_data( co
 float ccb::domains::character::crafting_success_roll( const Character &char_self,  const recipe &making )
 {
     Character::craft_roll_data data = ccb::domains::character::recipe_success_roll_data( char_self,  making );
-    float craft_roll = std::max( normal_roll( data.center, data.stddev ), 0.0 );
+    float craft_roll = std::max( normal_roll( char_self.world(),  data.center, data.stddev ), 0.0 );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Crafting skill roll: %f, final difficulty %g", craft_roll,
                    data.final_difficulty );
@@ -448,7 +449,7 @@ float ccb::domains::character::crafting_success_roll( const Character &char_self
 float ccb::domains::character::crafting_failure_roll( const Character &char_self,  const recipe &making )
 {
     Character::craft_roll_data data = ccb::domains::character::recipe_failure_roll_data( char_self,  making );
-    float craft_roll = std::max( normal_roll( data.center, data.stddev ), 0.0 );
+    float craft_roll = std::max( normal_roll( char_self.world(),  data.center, data.stddev ), 0.0 );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Crafting skill roll: %f, final difficulty %g", craft_roll,
                    data.final_difficulty );
@@ -542,7 +543,7 @@ bool ccb::domains::items::handle_craft_failure( item &item_self,  Character &cra
             break;
         }
         // If we roll success, skip destroying a component
-        if( x_in_y( success_roll, 1.0 ) ) {
+        if( ccb::sim::random::ratio( crafter.world(),  success_roll, 1.0 ) ) {
             continue;
         }
         destroy_random_component( item_self, crafter );
@@ -557,7 +558,8 @@ bool ccb::domains::items::handle_craft_failure( item &item_self,  Character &cra
 
     // If a loss happens, minimum 25% progress lost, average 35%.  Falls off exponentially
     // Loss is scaled by the success roll
-    const double percent_progress_loss = rng_exponential( 0.25, 0.35 ) * ( 1.0 - success_roll );
+    const double percent_progress_loss = rng_exponential( crafter.world(),  0.25,
+                                         0.35 ) * ( 1.0 - success_roll );
     // Ensure only positive losses have an effect on progress
     if( percent_progress_loss > 0.0 ) {
         const int progress_loss = item_self.item_counter * percent_progress_loss;

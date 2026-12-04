@@ -39,6 +39,11 @@ struct mtype;
 struct requirement_data;
 struct use_function;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace enchant_vals
 {
 enum class mod : int;
@@ -51,8 +56,10 @@ const mtype *get_mtype( const item &item_self );
 void set_mtype( item &item_self, const mtype *m );
 std::string degradation_symbol( const item &item_self );
 nc_color get_fault_color( const item &item_self, nc_color base_color );
-float simulate_burn( const item &item_self, fire_data &frd );
-bool burn( item &item_self, fire_data &frd, const time_point &now );
+float simulate_burn( const item &item_self, fire_data &frd,
+                     const ccb::sim::WorldRuntime *world = nullptr );
+bool burn( item &item_self, fire_data &frd, const time_point &now,
+           const ccb::sim::WorldRuntime *world = nullptr );
 bool display_stacked_with( const item &item_self, const item &rhs, bool check_components = false );
 #ifndef CATA_ITEM_SAME_FOR_RLE_DECLARED
 #define CATA_ITEM_SAME_FOR_RLE_DECLARED
@@ -67,19 +74,21 @@ void calc_rot_while_processing( item &item_self, time_duration processing_durati
 bool process_temperature_rot( item &item_self, float insulation, const tripoint_bub_ms &pos, map &here, Character *carrier, temperature_flag flag = temperature_flag::NORMAL, float spoil_modifier = 1.0f, bool watertight_container = false );
 time_duration get_shelf_life( const item &item_self );
 double max_components_relative_rot( const item &item_self );
-void randomize_rot( item &item_self, const time_point &now );
+void randomize_rot( item &item_self, const time_point &now,
+                    const ccb::sim::WorldRuntime *world = nullptr );
 int spoilage_sort_order( const item &item_self, float base_spoil_multiplier = 1.0f );
 bool has_rotten_away( const item &item_self );
 void apply_freezerburn( item &item_self );
 void mod_rot( item &item_self, const time_duration &val );
 bool will_explode_in_fire( const item &item_self );
-const material_type &get_random_material( const item &item_self );
+const material_type &get_random_material( const item &item_self,
+        const ccb::sim::WorldRuntime *world = nullptr );
 const material_type &get_base_material( const item &item_self );
 bool can_repair_with( const item &item_self, const material_id &mat_ident );
 std::vector<item_comp> get_uncraft_components( const item &item_self );
 bool flammable( const item &item_self, int threshold = 0 );
-void rand_degradation( item &item_self );
-bool activation_success( const item &item_self );
+void rand_degradation( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
+bool activation_success( const item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 float damage_adjusted_melee_weapon_damage( const item &item_self, float value, const damage_type_id &dt );
 int repairable_levels( const item &item_self );
 bool mod_damage( item &item_self, int qty, const Character *holder = nullptr );
@@ -117,7 +126,7 @@ int get_remaining_chapters( const item &item_self, const Character &u );
 void mark_chapter_as_read( item &item_self, Character &u );
 std::set<recipe_id> get_saved_recipes( const item &item_self );
 void set_saved_recipes( item &item_self, const std::set<recipe_id> &recipes );
-void generate_recipes( item &item_self );
+void generate_recipes( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 std::vector<std::pair<const recipe *, int>> get_available_recipes( const item &item_self, const Character &u );
 std::vector<const item *> softwares( const item &item_self );
 std::vector<const item *> ebooks( const item &item_self );

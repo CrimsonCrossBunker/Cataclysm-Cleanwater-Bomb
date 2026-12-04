@@ -59,14 +59,14 @@ bool talk_function::scavenging_patrol_return( npc &p )
     if( comp == nullptr ) {
         return false;
     }
-    int experience = rng( 5, 20 );
-    if( one_in( 4 ) ) {
+    int experience = ccb::sim::random::range( p.world(),  5, 20 );
+    if( ccb::sim::random::chance( p.world(),  4 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
-        if( one_in( 6 ) ) {
+        if( ccb::sim::random::chance( p.world(),  6 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_patrol_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
@@ -74,13 +74,14 @@ bool talk_function::scavenging_patrol_return( npc &p )
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_patrol_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
-            int monsters = rng( 8, 30 );
-            if( skill * rng_float( .60, 1.4 ) > .35 * monsters * rng_float( .6, 1.4 ) ) {
+            int monsters = ccb::sim::random::range( p.world(),  8, 30 );
+            if( skill * rng_float( p.world(),  .60, 1.4 ) > .35 * monsters * rng_float( p.world(),  .6,
+                    1.4 ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
                     string_format( _( "Through brute force the party smashed through the group of %d"
                                       " undead!" ), monsters ) );
-                experience += rng( 2, 10 );
+                experience += ccb::sim::random::range( p.world(),  2, 10 );
             } else {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
@@ -95,20 +96,20 @@ bool talk_function::scavenging_patrol_return( npc &p )
         }
     }
 
-    int merch_amount = rng( 20, 75 );
+    int merch_amount = ccb::sim::random::range( p.world(),  20, 75 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
     ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::scavenging_patrol_return",
         string_format( _( "%s returns from patrol having earned %d merch and a fair bit of experience…" ),
                        comp->get_name(), merch_amount ) );
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( p.world(),  10 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
             string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
                            p.get_name(), comp->get_name() ) );
         merch_amount += 25;
     }
-    if( one_in( 10 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
+    if( ccb::sim::random::chance( p.world(),  10 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_patrol_return",
@@ -131,14 +132,14 @@ bool talk_function::scavenging_raid_return( npc &p )
     if( comp == nullptr ) {
         return false;
     }
-    int experience = rng( 10, 20 );
-    if( one_in( 2 ) ) {
+    int experience = ccb::sim::random::range( p.world(),  10, 20 );
+    if( ccb::sim::random::chance( p.world(),  2 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_raid_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
-        if( one_in( 6 ) ) {
+        if( ccb::sim::random::chance( p.world(),  6 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
@@ -146,13 +147,14 @@ bool talk_function::scavenging_raid_return( npc &p )
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
-            int monsters = rng( 8, 30 );
-            if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
+            int monsters = ccb::sim::random::range( p.world(),  8, 30 );
+            if( skill * rng_float( p.world(),  .60, 1.4 ) > ( .35 * monsters * rng_float( p.world(),  .6,
+                    1.4 ) ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
                     string_format( _( "Through brute force the party smashed through the group of %d "
                                       "undead!" ), monsters ) );
-                experience += rng( 2, 10 );
+                experience += ccb::sim::random::range( p.world(),  2, 10 );
             } else {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
@@ -172,7 +174,7 @@ bool talk_function::scavenging_raid_return( npc &p )
     overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
                          *p.world()->overmaps() : *g->runtime().overmaps();
 
-    for( int i = 0; i < rng( 2, 3 ); i++ ) {
+    for( int i = 0; i < ccb::sim::random::range( player_character.world(),  2, 3 ); i++ ) {
         tripoint_abs_omt site = omb.find_closest(
                                     loot_location, "house", 0, false, ot_match_type::prefix );
         // Search the entire height of the house, including the basement and roof
@@ -205,26 +207,26 @@ bool talk_function::scavenging_raid_return( npc &p )
         }
     }
 
-    int merch_amount = rng( 50, 100 );
+    int merch_amount = ccb::sim::random::range( player_character.world(),  50, 100 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
     ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::scavenging_raid_return",
         string_format(
             _( "%s returns from the raid having earned %d merch and a fair bit of experience…" ),
             comp->get_name(), merch_amount ) );
-    if( one_in( 20 ) ) {
+    if( ccb::sim::random::chance( player_character.world(),  20 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::scavenging_raid_return",
             string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
                            p.get_name(), comp->get_name() ) );
         merch_amount += 25;
     }
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
         item_group_id itemlist( "npc_misc" );
-        if( one_in( 8 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  8 ) ) {
             itemlist = Item_spawn_data_npc_weapon_random;
         }
-        item result = item_group::item_from( itemlist );
+        item result = item_group::item_from( itemlist, player_character.world() );
         if( !result.is_null() ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::scavenging_raid_return",
@@ -236,7 +238,7 @@ bool talk_function::scavenging_raid_return( npc &p )
     std::list<item> to_distribute;
     for( item i : all_returned_items ) {
         // Scavengers get most items and put them up for sale, player gets the scraps
-        if( one_in( 8 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  8 ) ) {
             ccb::domains::character::i_drop_at( player_character,  i );
         } else {
             i.set_owner( p );
@@ -259,14 +261,14 @@ bool talk_function::hospital_raid_return( npc &p )
     if( comp == nullptr ) {
         return false;
     }
-    int experience = rng( 20, 40 );
-    if( one_in( 2 ) ) {
+    int experience = ccb::sim::random::range( p.world(),  20, 40 );
+    if( ccb::sim::random::chance( p.world(),  2 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::hospital_raid_return",
             string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
                               "undead…" ), comp->get_name() ) );
         int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 4, true );
-        if( one_in( 10 ) ) {
+        if( ccb::sim::random::chance( p.world(),  10 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
                 _( "Through quick thinking the group was able to evade combat!" ) );
@@ -274,13 +276,14 @@ bool talk_function::hospital_raid_return( npc &p )
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
                 _( "Combat took place in close quarters, focusing on melee skills…" ) );
-            int monsters = rng( 12, 30 );
-            if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
+            int monsters = ccb::sim::random::range( p.world(),  12, 30 );
+            if( skill * rng_float( p.world(),  .60, 1.4 ) > ( .35 * monsters * rng_float( p.world(),  .6,
+                    1.4 ) ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
                     string_format( _( "Through brute force the party smashed through the group of %d "
                                       "undead!" ), monsters ) );
-                experience += rng( 2, 10 );
+                experience += ccb::sim::random::range( p.world(),  2, 10 );
             } else {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
@@ -303,7 +306,7 @@ bool talk_function::hospital_raid_return( npc &p )
     std::set<item> all_returned_items;
     overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
                          *p.world()->overmaps() : *g->runtime().overmaps();
-    for( int i = 0; i < rng( 2, 3 ); i++ ) {
+    for( int i = 0; i < ccb::sim::random::range( player_character.world(),  2, 3 ); i++ ) {
         tripoint_abs_omt site = omb.find_closest(
                                     loot_location, "hospital", 0, false, ot_match_type::prefix );
         if( site.is_invalid() ) {
@@ -338,12 +341,12 @@ bool talk_function::hospital_raid_return( npc &p )
         string_format( _( "%s returns from the raid having a fair bit of experience…" ),
                        comp->get_name() ) );
 
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
         item_group_id itemlist( "npc_misc" );
-        if( one_in( 8 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  8 ) ) {
             itemlist = Item_spawn_data_npc_weapon_random;
         }
-        item result = item_group::item_from( itemlist );
+        item result = item_group::item_from( itemlist, player_character.world() );
         if( !result.is_null() ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::hospital_raid_return",
@@ -355,7 +358,7 @@ bool talk_function::hospital_raid_return( npc &p )
     std::list<item> to_distribute;
     for( item i : all_returned_items ) {
         // One time mission, so the loot gets split evenly
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
             ccb::domains::character::i_drop_at( player_character,  i );
         } else {
             i.set_owner( p );
@@ -397,7 +400,8 @@ bool talk_function::labor_return( npc &p )
             _( "%s returns from working as a laborer having earned %d merch and a bit of experience…" ),
             comp->get_name(), merch_amount ) );
     companion_return( *comp );
-    if( hours >= 8 && one_in( 8 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
+    if( hours >= 8 && ccb::sim::random::chance( p.world(),  8 ) &&
+        !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::labor_return",
@@ -420,7 +424,7 @@ bool talk_function::carpenter_return( npc &p )
         return false;
     }
 
-    if( one_in( 20 ) ) {
+    if( ccb::sim::random::chance( p.world(),  20 ) ) {
         // the following doxygen aliases do not yet exist. this is marked for future reference
 
         ///\EFFECT_FABRICATION_NPC affects carpenter mission results
@@ -435,16 +439,16 @@ bool talk_function::carpenter_return( npc &p )
             "talk_function::carpenter_return",
             string_format( _( "While %s was framing a building, one of the walls began to collapse…" ),
                            comp->get_name() ) );
-        if( skill_1 > rng( 1, 8 ) ) {
+        if( skill_1 > ccb::sim::random::range( p.world(),  1, 8 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "In the blink of an eye, %s threw a brace up and averted a disaster." ),
                                comp->get_name() ) );
-        } else if( skill_2 > rng( 1, 8 ) ) {
+        } else if( skill_2 > ccb::sim::random::range( p.world(),  1, 8 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "Darting out a window, %s escaped the collapse." ), comp->get_name() ) );
-        } else if( skill_3 > rng( 1, 8 ) ) {
+        } else if( skill_3 > ccb::sim::random::range( p.world(),  1, 8 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 string_format( _( "%s didn't make it out in time…" ), comp->get_name() ) );
@@ -499,7 +503,7 @@ bool talk_function::forage_return( npc &p )
         return false;
     }
 
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( p.world(),  10 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::forage_return",
             string_format( _( "While foraging, a beast began to stalk %s…" ), comp->get_name() ) );
@@ -510,12 +514,12 @@ bool talk_function::forage_return( npc &p )
         ///\EFFECT_DODGE_NPC affects forage mission results
         int skill_1 = comp->get_skill_level( skill_survival );
         int skill_2 = comp->get_skill_level( skill_dodge );
-        if( skill_1 > rng( -2, 8 ) ) {
+        if( skill_1 > ccb::sim::random::range( p.world(),  -2, 8 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "Alerted by a rustle, %s fled to the safety of the outpost!" ),
                                comp->get_name() ) );
-        } else if( skill_2 > rng( -2, 8 ) ) {
+        } else if( skill_2 > ccb::sim::random::range( p.world(),  -2, 8 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "As soon as the cougar sprang, %s darted to the safety of the outpost!" ),
@@ -526,9 +530,9 @@ bool talk_function::forage_return( npc &p )
                 string_format( _( "%s was caught unaware and was forced to fight the creature at close "
                                   "range!" ), comp->get_name() ) );
             int skill = ccb::internal::mission_split::scavenging_combat_skill( *comp, 0, false );
-            int monsters = rng( 0, 10 );
-            if( skill * rng_float( .80, 1.2 ) > monsters * rng_float( .8, 1.2 ) ) {
-                if( one_in( 2 ) ) {
+            int monsters = ccb::sim::random::range( p.world(),  0, 10 );
+            if( skill * rng_float( p.world(),  .80, 1.2 ) > monsters * rng_float( p.world(),  .8, 1.2 ) ) {
+                if( ccb::sim::random::chance( p.world(),  2 ) ) {
                     ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "%s was able to scare off the bear after delivering a nasty "
@@ -539,7 +543,7 @@ bool talk_function::forage_return( npc &p )
                         string_format( _( "%s beat the cougar into a bloody pulp!" ), comp->get_name() ) );
                 }
             } else {
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( p.world(),  2 ) ) {
                     ccb::sim::prompts::notify_gameplay_popup(
                         "talk_function::forage_return",
                         string_format( _( "%s was able to hold off the first wolf, but the others that were "
@@ -584,9 +588,9 @@ bool talk_function::forage_return( npc &p )
 
     ///\EFFECT_SURVIVAL_NPC affects forage mission results
     float skill = comp->get_skill_level( skill_survival );
-    if( skill > rng_float( -.5, 8 ) ) {
+    if( skill > rng_float( player_character.world(),  -.5, 8 ) ) {
         item_group_id itemlist = Item_spawn_data_farming_seeds;
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
             switch( season_of_year( calendar::now( p.world() ) ) ) {
                 case SPRING:
                     itemlist = Item_spawn_data_forage_spring;
@@ -604,14 +608,15 @@ bool talk_function::forage_return( npc &p )
                     debugmsg( "Invalid season" );
             }
         }
-        item result = item_group::item_from( itemlist );
+        item result = item_group::item_from( itemlist, player_character.world() );
         if( !result.is_null() ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",
                 string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
         }
-        if( one_in( 6 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  6 ) &&
+            !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
             p.set_mutation( trait_NPC_MISSION_LEV_1 );
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::forage_return",

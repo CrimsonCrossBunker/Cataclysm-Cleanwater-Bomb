@@ -367,7 +367,7 @@ void ccb::domains::character::burn_move_stamina( Character &char_self,  int move
     // Chance to suffer pain if overburden and stamina runs out or has trait BADBACK
     // Starts at 1 in 25, goes down by 5 for every 50% more carried
     if( ( current_weight > max_weight ) && ( char_self.has_trait( trait_BADBACK ) || char_self.get_stamina() == 0 ) &&
-        one_in( 35 - 5 * current_weight / ( max_weight / 2 ) ) ) {
+        ccb::sim::random::chance( char_self.world(),  35 - 5 * current_weight / ( max_weight / 2 ) ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your body strains under the weight!" ) );
         // 1 more pain for every 800 grams more (5 per extra STR needed)
         if( ( ( current_weight - max_weight ) / 800_gram > char_self.get_pain() && char_self.get_pain() < 100 ) ) {
@@ -518,11 +518,11 @@ int ccb::domains::character::heartrate_bpm( const Character &char_self )
     int average_heartbeat = char_self.body_state().avg_nat_bpm * ccb::domains::character::get_heartrate_index( char_self );
 
     // minor moment-to-moment variation
-    average_heartbeat += rng( -5, 5 );
+    average_heartbeat += ccb::sim::random::range( char_self.world(),  -5, 5 );
 
     //Chemical imbalance makes this less predictable. It's possible this range needs tweaking
     if( char_self.has_trait( trait_CHEMIMBALANCE ) ) {
-        average_heartbeat += rng( -15, 15 );
+        average_heartbeat += ccb::sim::random::range( char_self.world(),  -15, 15 );
     }
 
     return average_heartbeat;

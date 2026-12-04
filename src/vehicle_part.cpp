@@ -811,7 +811,7 @@ void vehicle::set_hp( vehicle_part &pt, int qty, bool keep_degradation, int new_
         if( new_degradation >= 0 ) {
             pt.base.set_degradation( new_degradation );
         } else {
-            ccb::domains::items::rand_degradation( pt.base );
+            ccb::domains::items::rand_degradation( pt.base, world() );
         }
     } else if( new_degradation >= 0 ) {
         pt.base.set_degradation( new_degradation );

@@ -448,7 +448,8 @@ bool brake_vehicle( Character &who, map &here )
     target->turning_arc.reset();
     who.add_msg_player_or_npc( _( "You pull a handbrake." ), _( "<npcname> pulls a handbrake." ) );
     target->cruise_velocity = 0;
-    if( target->last_turn != 0_degrees && rng( 15, 60 ) * 100 < std::abs( target->velocity ) ) {
+    if( target->last_turn != 0_degrees &&
+        ccb::sim::random::range( who.world(),  15, 60 ) * 100 < std::abs( target->velocity ) ) {
         target->skidding = true;
         who.add_msg_player_or_npc( m_warning, _( "You lose control of %s." ),
                                    _( "<npcname> loses control of %s." ), target->name );
@@ -1073,7 +1074,7 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
     const float skill = player_character.get_skill_level( skill_id( "mechanics" ) );
     const int percent_controls = 70 / ( 1 + skill );
     const int percent_alarm = ( skill + 3 ) * 10;
-    const int rand = rng( 1, 100 );
+    const int rand = ccb::sim::random::range( player_character.world(),  1, 100 );
 
     if( percent_controls > rand ) {
         ccb::domains::vehicles::collision::damage_direct( target,  here, vp_controls, vp_controls.info().durability / 4 );
@@ -1447,7 +1448,7 @@ bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
     const auto current = [&]() {
         return actor && context && vehicle_ref && who.pos_abs() == origin;
     };
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const item contents = part.get_base().only_item();
     vehicle_water_selection choice;
     choice.operation = "siphon";

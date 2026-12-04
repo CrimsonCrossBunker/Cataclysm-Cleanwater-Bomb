@@ -248,7 +248,7 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
     if( !here.inbounds( p ) ) {
         return {};
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     const scoped_map_viewpoint view( here, sim_world().u, here.get_abs( p ), standing, z_range );
     tripoint_bub_ms center = p;
     ccb::domains::maps::build_map_cache( here,  p.z() );

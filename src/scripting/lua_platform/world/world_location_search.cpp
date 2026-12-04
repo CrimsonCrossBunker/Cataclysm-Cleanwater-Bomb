@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/world/world_internal.h"
 #include "clzones.h"
+#include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -325,8 +326,8 @@ static std::optional<tripoint_abs_ms> select_random_location_around(
     for( int attempt = 0; attempt < options.random_attempts; ++attempt ) {
         const tripoint_abs_ms candidate =
             anchor + tripoint_rel_ms(
-                rng( -options.max_radius, options.max_radius ),
-                rng( -options.max_radius, options.max_radius ), 0 );
+                ccb::sim::random::range( here.world(),  -options.max_radius, options.max_radius ),
+                ccb::sim::random::range( here.world(),  -options.max_radius, options.max_radius ), 0 );
         if( rl_dist( anchor, candidate ) < options.min_radius ||
             ( !options.allow_unloaded_candidates && !here.inbounds( candidate ) ) ) {
             continue;

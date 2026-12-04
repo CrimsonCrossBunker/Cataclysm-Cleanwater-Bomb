@@ -28,7 +28,8 @@ void reset_speech()
     speech.clear();
 }
 
-const SpeechBubble &get_speech( const std::string &label )
+const SpeechBubble &get_speech( const std::string &label,
+                                const ccb::sim::WorldRuntime *world )
 {
     const std::map<std::string, std::vector<SpeechBubble> >::iterator speech_type = speech.find(
                 label );
@@ -38,7 +39,7 @@ const SpeechBubble &get_speech( const std::string &label )
         return nullSpeech;
     }
 
-    return random_entry_ref( speech_type->second );
+    return random_entry_ref( world,  speech_type->second );
 }
 
 const std::vector<SpeechBubble> *cata::lua_platform::detail::speech_registry_find(

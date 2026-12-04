@@ -415,7 +415,7 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
     if( !ccb::domains::items::ready_to_revive( item_self,  here, pos ) ) {
         return false;
     }
-    if( rng( 0, item_self.volume() / 250_ml ) > item_self.burnt &&
+    if( ccb::sim::random::range( here.world(),  0, item_self.volume() / 250_ml ) > item_self.burnt &&
         g->revive_corpse( pos, item_self ) ) {
         if( carrier == nullptr ) {
             if( item_self.runtime_state().corpse_ptr()->in_species( species_ROBOT ) ) {
@@ -489,7 +489,8 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
         }
         if( item_self.typeId() == itype_joint_lit && carrier != nullptr ) {
             carrier->vitamin_mod( vitamin_cannabis, 2 ); // one last puff
-            here.add_field( pos + point( rng( -1, 1 ), rng( -1, 1 ) ), field_type_id( "fd_weedsmoke" ), 2 );
+            here.add_field( pos + point( ccb::sim::random::range( here.world(),  -1, 1 ),
+                                         ccb::sim::random::range( here.world(),  -1, 1 ) ), field_type_id( "fd_weedsmoke" ), 2 );
             weed_msg( *carrier );
         }
         item_self.active = false;
@@ -512,7 +513,7 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
         }
     }
 
-    if( !one_in( 10 ) ) {
+    if( !ccb::sim::random::chance( here.world(),  10 ) ) {
         return false;
     }
     ccb::domains::items::process_extinguish( item_self,  here, carrier, pos );
@@ -532,34 +533,36 @@ bool ccb::domains::items::process_litcig( item &item_self,  map &here, Character
             if( carrier->vitamin_get( vitamin_nicotine ) < 5 ) {
                 puff_chance /= 6;
             }
-            if( one_in( puff_chance ) ) {
+            if( ccb::sim::random::chance( here.world(),  puff_chance ) ) {
                 carrier->vitamin_mod( vitamin_nicotine, 1 );
                 carrier->add_msg_if_player( m_neutral, _( "You take a puff of your %s." ), item_self.type_name() );
             }
         } else {
             // Tamp down message spam.
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( here.world(),  3 ) ) {
                 carrier->add_msg_if_player( m_neutral, _( "You take a puff of your %s." ), item_self.type_name() );
             }
             // Deliver a total of less than 10mg per joint on average.
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( here.world(),  3 ) ) {
                 carrier->vitamin_mod( vitamin_cannabis, 1 );
             }
         }
         carrier->mod_moves( -to_moves<int>( 1_seconds ) * 0.15 );
 
-        if( ( carrier->has_effect( effect_shakes ) && one_in( 10 ) ) ||
-            ( carrier->has_trait( trait_JITTERY ) && one_in( 200 ) ) ) {
+        if( ( carrier->has_effect( effect_shakes ) && ccb::sim::random::chance( here.world(),  10 ) ) ||
+            ( carrier->has_trait( trait_JITTERY ) && ccb::sim::random::chance( here.world(),  200 ) ) ) {
             carrier->add_msg_if_player( m_bad, _( "Your shaking hand causes you to drop your %s." ),
                                         item_self.type_name() );
-            here.add_item_or_charges( pos + point( rng( -1, 1 ), rng( -1, 1 ) ), item_self );
+            here.add_item_or_charges( pos + point( ccb::sim::random::range( here.world(),  -1, 1 ),
+                                                   ccb::sim::random::range( here.world(),  -1, 1 ) ), item_self );
             return true; // removes the item that has just been added to the map
         }
 
         if( carrier->has_effect( effect_sleep ) ) {
             carrier->add_msg_if_player( m_bad, _( "You fall asleep and drop your %s." ),
                                         item_self.type_name() );
-            here.add_item_or_charges( pos + point( rng( -1, 1 ), rng( -1, 1 ) ), item_self );
+            here.add_item_or_charges( pos + point( ccb::sim::random::range( here.world(),  -1, 1 ),
+                                                   ccb::sim::random::range( here.world(),  -1, 1 ) ), item_self );
             return true; // removes the item that has just been added to the map
         }
     } else {
@@ -603,13 +606,13 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
                  here.world()->weather() != nullptr ? here.world()->weather() :
                  g->runtime().weather() ) ).weather_id->precip ) {
         case precip_class::very_light:
-            precipitation = one_in( 100 );
+            precipitation = ccb::sim::random::chance( here.world(),  100 );
             break;
         case precip_class::light:
-            precipitation = one_in( 50 );
+            precipitation = ccb::sim::random::chance( here.world(),  50 );
             break;
         case precip_class::heavy:
-            precipitation = one_in( 10 );
+            precipitation = ccb::sim::random::chance( here.world(),  10 );
             break;
         default:
             break;

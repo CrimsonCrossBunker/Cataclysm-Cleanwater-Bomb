@@ -191,7 +191,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
             return std::nullopt;
         }
 
-        if( !ccb::domains::items::activation_success( *(it) ) ) {
+        if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             p->add_msg_if_player( m_bad, _( "Your %s fails to react when you try to turn it on." ),
                                   it->tname() );
             return std::nullopt;
@@ -390,7 +390,8 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
         return std::nullopt;
     }
     const character_action_guard lifetime( *p );
-    if( !lifetime || !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !lifetime ||
+        !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
                                   _( "Your action on the %s seems to have no effect." ), it->tname() );
         return std::nullopt;

@@ -84,7 +84,8 @@ class jmapgen_npc : public jmapgen_piece
                 add_msg_debug( debugmode::DF_NPC, "NPC with unique id %s already exists.", unique_id );
                 return;
             }
-            tripoint_bub_ms const dst( x.get(), y.get(), dat.zlevel() + z.get() );
+            tripoint_bub_ms const dst( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                       dat.zlevel() + z.get( dat.m.world() ) );
             character_id npc_id = dat.m.place_npc( dst.xy(), chosen_id );
             map *const bubble = bubble_map_or_null( dat.m );
             if( bubble != nullptr && bubble->inbounds( dat.m.get_abs( dst ) ) ) {
@@ -131,8 +132,8 @@ class jmapgen_monster_group : public jmapgen_piece
             if( chosen_id.is_null() ) {
                 return;
             }
-            dat.m.place_spawns( chosen_id, chance.get(), point_bub_ms( x.val, y.val ),
-                                point_bub_ms( x.valmax, y.valmax ), dat.zlevel() + z.get(),
+            dat.m.place_spawns( chosen_id, chance.get( dat.m.world() ), point_bub_ms( x.val, y.val ),
+                                point_bub_ms( x.valmax, y.valmax ), dat.zlevel() + z.get( dat.m.world() ),
                                 density == -1.0f ? dat.monster_density() : density );
         }
 
@@ -222,7 +223,7 @@ class jmapgen_monster : public jmapgen_piece
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
 
-            int raw_odds = chance.get();
+            int raw_odds = chance.get( dat.m.world() );
 
             int odds_after_density = raw_odds * options_manager::get_option<float>( (
                     g != nullptr ? g->runtime().options() : nullptr ),  "SPAWN_DENSITY" );
@@ -238,7 +239,7 @@ class jmapgen_monster : public jmapgen_piece
                 mission_id = dat.mission()->get_id();
             }
 
-            int spawn_count = roll_remainder( density_multiplier );
+            int spawn_count = roll_remainder( dat.m.world(),  density_multiplier );
 
             if( one_or_none ) {
                 spawn_count = std::min( spawn_count, 1 );
@@ -246,7 +247,7 @@ class jmapgen_monster : public jmapgen_piece
             if( raw_odds == 100 ) {
                 spawn_count = std::max( spawn_count, 1 );
             } else {
-                if( !x_in_y( odds_after_density, 100 ) ) {
+                if( !ccb::sim::random::ratio( dat.m.world(),  odds_after_density, 100 ) ) {
                     return;
                 }
             }
@@ -255,13 +256,13 @@ class jmapgen_monster : public jmapgen_piece
             std::optional<std::string> chosen_name = std::nullopt;
             if( !random_name_str.empty() ) {
                 if( random_name_str == "female" ) {
-                    chosen_name.emplace( SNIPPET.expand( "<female_given_name>" ) );
+                    chosen_name.emplace( SNIPPET.expand( "<female_given_name>", dat.m.world() ) );
                 } else if( random_name_str == "male" ) {
-                    chosen_name.emplace( SNIPPET.expand( "<male_given_name>" ) );
+                    chosen_name.emplace( SNIPPET.expand( "<male_given_name>", dat.m.world() ) );
                 } else if( random_name_str == "random" ) {
-                    chosen_name.emplace( SNIPPET.expand( "<given_name>" ) );
+                    chosen_name.emplace( SNIPPET.expand( "<given_name>", dat.m.world() ) );
                 } else if( random_name_str == "snippet" && name.has_value() ) {
-                    chosen_name.emplace( SNIPPET.expand( name.value().translated() ) );
+                    chosen_name.emplace( SNIPPET.expand( name.value().translated(), dat.m.world() ) );
                 }
             }
             if( !chosen_name.has_value() && name.has_value() ) {
@@ -270,17 +271,17 @@ class jmapgen_monster : public jmapgen_piece
             if( !chosen_group.is_null() ) {
                 std::vector<MonsterGroupResult> spawn_details =
                     MonsterGroupManager::GetResultFromGroup( chosen_group, nullptr, nullptr, false, nullptr,
-                        use_pack_size );
+                            use_pack_size, dat.m.world() );
                 for( const MonsterGroupResult &mgr : spawn_details ) {
-                    dat.m.add_spawn( mgr.id, spawn_count * pack_size.get(),
-                    { x.get(), y.get(), dat.zlevel() + z.get()},
+                    dat.m.add_spawn( mgr.id, spawn_count * pack_size.get( dat.m.world() ),
+                    { x.get( dat.m.world() ), y.get( dat.m.world() ), dat.zlevel() + z.get( dat.m.world() )},
                     friendly, -1, mission_id, chosen_name, data );
                 }
             } else if( ids.is_valid() ) {
-                mtype_id chosen_type = ids.pick()->get( dat );
+                mtype_id chosen_type = ids.pick( ccb::sim::random::bits( dat.m.world() ) )->get( dat );
                 if( !chosen_type.is_null() ) {
-                    dat.m.add_spawn( chosen_type, spawn_count * pack_size.get(),
-                    { x.get(), y.get(), dat.zlevel() + z.get()},
+                    dat.m.add_spawn( chosen_type, spawn_count * pack_size.get( dat.m.world() ),
+                    { x.get( dat.m.world() ), y.get( dat.m.world() ), dat.zlevel() + z.get( dat.m.world() )},
                     friendly, -1, mission_id, chosen_name, data );
                 }
             }
@@ -324,15 +325,17 @@ class jmapgen_vehicle : public jmapgen_piece_with_has_vehicle_collision
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            if( !x_in_y( chance, 100 ) ) {
+            if( !ccb::sim::random::ratio( dat.m.world(),  chance, 100 ) ) {
                 return;
             }
             vgroup_id chosen_id = type.get( dat );
             if( chosen_id.is_null() ) {
                 return;
             }
-            tripoint_bub_ms const dst( x.get(), y.get(), dat.zlevel() + z.get() );
-            vehicle *veh = dat.m.add_vehicle( chosen_id->pick(), dst, random_entry( rotation ),
+            tripoint_bub_ms const dst( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                       dat.zlevel() + z.get( dat.m.world() ) );
+            vehicle *veh = dat.m.add_vehicle( chosen_id->pick( dat.m.world() ), dst,
+                                              random_entry( dat.m.world(), rotation ),
                                               fuel, static_cast<veh_spawn_status>( status ) );
             if( veh && !faction.empty() ) {
                 veh->set_owner( faction_id( faction ) );
@@ -425,8 +428,9 @@ class jmapgen_remove_vehicles : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms start( int( x.val ), int( y.val ), dat.zlevel() + z.get() );
-            const tripoint_bub_ms end( int( x.valmax ), int( y.valmax ), dat.zlevel() + z.get() );
+            const tripoint_bub_ms start( int( x.val ), int( y.val ), dat.zlevel() + z.get( dat.m.world() ) );
+            const tripoint_bub_ms end( int( x.valmax ), int( y.valmax ),
+                                       dat.zlevel() + z.get( dat.m.world() ) );
             const tripoint_range<tripoint_bub_ms> range = tripoint_range<tripoint_bub_ms>( start, end );
             auto is_in_vehicles_to_remove = [&]( vproto_id & vproto ) -> bool {
                 return std::find( vehicles_to_remove.begin(), vehicles_to_remove.end(), vproto ) != vehicles_to_remove.end();
@@ -459,7 +463,7 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     const jmapgen_int &z,
                     const std::string & /*context*/ ) const override {
             tripoint_abs_omt omt_pos = project_to<coords::omt>( dat.m.get_abs_sub() );
-            omt_pos.z() += z.get();
+            omt_pos.z() += z.get( dat.m.world() );
             overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
                                  *dat.m.world()->overmaps() : *g->runtime().overmaps();
             for( auto const &npc : omb.get_npcs_near_omt(
@@ -493,9 +497,10 @@ class jmapgen_remove_all : public jmapgen_piece
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
 
-            const tripoint_bub_ms start = tripoint_bub_ms( int( x.val ), int( y.val ), dat.zlevel() + z.get() );
+            const tripoint_bub_ms start = tripoint_bub_ms( int( x.val ), int( y.val ),
+                                          dat.zlevel() + z.get( dat.m.world() ) );
             const tripoint_bub_ms end = tripoint_bub_ms( int( x.valmax ), int( y.valmax ),
-                dat.zlevel() + z.get() );
+                                        dat.zlevel() + z.get( dat.m.world() ) );
             for( const tripoint_bub_ms &p : tripoint_range<tripoint_bub_ms>( start, end ) ) {
                 dat.m.furn_clear( p );
                 dat.m.i_clear( p );

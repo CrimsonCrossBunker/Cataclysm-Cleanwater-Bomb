@@ -895,14 +895,15 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
 
     time_duration startup_time;
     if( char_self.has_flag( json_flag_TREE_COMMUNION_PLUS ) ) {
-        startup_time = rng( 10_minutes, 20_minutes );
+        startup_time = ccb::sim::random::range( char_self.world(),  10_minutes, 20_minutes );
     } else if( char_self.has_flag( json_flag_ROOTS2 ) || char_self.has_flag( json_flag_ROOTS3 ) ||
                char_self.has_flag( json_flag_CHLOROMORPH ) ) {
         startup_time = ( char_self.has_flag( json_flag_ROOTS3 ) ||
-                         char_self.has_flag( json_flag_CHLOROMORPH ) ) ? rng( 15_minutes,
-                             30_minutes ) : rng( 60_minutes, 90_minutes );
+                         char_self.has_flag( json_flag_CHLOROMORPH ) ) ? ccb::sim::random::range( char_self.world(),
+                                 15_minutes,
+                                 30_minutes ) : ccb::sim::random::range( char_self.world(),  60_minutes, 90_minutes );
     } else {
-        startup_time = rng( 120_minutes, 180_minutes );
+        startup_time = ccb::sim::random::range( char_self.world(),  120_minutes, 180_minutes );
     }
     char_self.assign_activity( tree_communion_activity_actor( to_turns<int>( startup_time ) ) );
 }
@@ -937,8 +938,9 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
         char_self.add_msg_if_player( m_good,
                            _( "You focus, and with a pleasant splitting feeling, birth a new slime microbian!" ) );
         slime->friendly = -1;
-        char_self.add_msg_if_player( m_good, SNIPPET.random_from_category( "slime_generate" ).value_or(
-                               translation() ).translated() );
+        char_self.add_msg_if_player( m_good, SNIPPET.random_from_category( "slime_generate",
+                                     char_self.world() ).value_or(
+                                         translation() ).translated() );
         tdata.powered = false;
     } else if( mut == trait_NAUSEA || mut == trait_VOMITOUS ) {
         char_self.vomit();
@@ -1180,7 +1182,7 @@ bool ccb::domains::character::roll_bad_mutation( const Character &char_self,  co
         // When we have a total instability score equal to the number of non-bad mutations in the tree, our odds of good/bad are 50/50.
         float chance = 0.5 * static_cast<float>( insta_actual ) / static_cast<float>( muts_max );
         chance = std::min( chance, MAX_BAD_CHANCE );
-        ret = rng_float( 0, 1 ) < chance;
+        ret = rng_float( char_self.world(),  0, 1 ) < chance;
         add_msg_debug( debugmode::DF_MUTATION,
                        "%s is the instability category chosen, which has %d total good traits.  Adjusted instability score for the category is %d, giving a chance of bad mut of %.3f.",
                        categ.c_str(), muts_max, insta_actual, chance );
@@ -1281,10 +1283,10 @@ bool try_mutate_upgrades_or_dummies( Character &ch, const mutation_category_id &
     }
 
     // Prioritize upgrading existing mutations
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( ch.world(),  2 ) ) {
         if( !upgrades.empty() ) {
             // (upgrade count) chances to pick an upgrade, 4 chances to pick something else.
-            size_t roll = rng( 0, upgrades.size() + 4 );
+            size_t roll = ccb::sim::random::range( ch.world(),  0, upgrades.size() + 4 );
             if( roll < upgrades.size() ) {
                 // We got a valid upgrade index, so use it and return.
                 add_msg_debug( debugmode::DF_MUTATION, "mutate: upgrade roll succeeded" );
@@ -1298,7 +1300,7 @@ bool try_mutate_upgrades_or_dummies( Character &ch, const mutation_category_id &
     // We shuffle the list here, and try to find the first dummy trait that would be blocked by existing mutations
     // If we find one, we mutate towards it and stop there
     if( !dummies.empty() ) {
-        std::shuffle( dummies.begin(), dummies.end(), rng_get_engine() );
+        std::shuffle( dummies.begin(), dummies.end(), ccb::sim::random::engine( ch.world() ) );
         for( trait_id &tid : dummies ) {
             add_msg_debug( debugmode::DF_MUTATION, "mutate: tried mutating dummy traits" );
             if( ccb::domains::character::has_conflicting_trait( ch, tid ) &&
@@ -1318,11 +1320,11 @@ void apply_threshold_substitute_chaos( Character &ch )
     if( sub_count > 2 ) {
         int chance = sub_count - 2;
         if( !ch.has_trait( trait_CHAOTIC ) && !ch.has_trait( trait_CHAOTIC_BAD ) ) {
-            if( rng( 1, 100 ) <= chance ) {
+            if( ccb::sim::random::range( ch.world(),  1, 100 ) <= chance ) {
                 ch.mutate_towards( trait_CHAOTIC );
                 ch.add_msg_if_player( m_bad, _( "You will mutate uncontrollably from now on!" ) );
             } else if( ch.has_trait( trait_CHAOTIC ) && !ch.has_trait( trait_CHAOTIC_BAD ) ) {
-                if( rng( 1, 100 ) <= chance ) {
+                if( ccb::sim::random::range( ch.world(),  1, 100 ) <= chance ) {
                     ch.mutate_towards( trait_CHAOTIC_BAD );
                     ch.add_msg_if_player( m_bad, _( "Your genetics have become irreparably damaged!" ) );
                 }
@@ -1360,7 +1362,7 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
     add_msg_debug( debugmode::DF_MUTATION, "mutate: true_random_chance %d",
                    true_random_chance );
 
-    if( true_random_chance > 0 && one_in( true_random_chance ) ) {
+    if( true_random_chance > 0 && ccb::sim::random::chance( world(),  true_random_chance ) ) {
         add_msg_debug( debugmode::DF_MUTATION, "mutate: true_random roll succeeded",
                        true_random_chance );
         cat = mutation_category_ANY;
@@ -1369,7 +1371,7 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
         allow_neutral = true;
         try_opposite = false;
     } else if( cat_list.get_weight() > 0 ) {
-        cat = *cat_list.pick();
+        cat = *cat_list.pick( ccb::sim::random::bits( world() ) );
         cat_list.remove( cat );
         add_msg_debug( debugmode::DF_MUTATION, "Picked category %s", cat.c_str() );
         // Only decide if it's good or bad after we pick the category.
@@ -1427,7 +1429,7 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
             }
             if( cat_list.get_weight() > 0 ) {
                 // try to pick again
-                cat = *cat_list.pick();
+                cat = *cat_list.pick( ccb::sim::random::bits( world() ) );
                 add_msg_debug( debugmode::DF_MUTATION, "No valid traits in category found, new category %s",
                                cat.c_str() );
                 cat_list.remove( cat );
@@ -1615,14 +1617,14 @@ std::vector<trait_id> select_additional_mutation_window(
             primary_index = end_index;
         } else {
             // choose trait that is either neutral or negative
-            primary_index = rng( positive_edge + 1, end_index );
+            primary_index = ccb::sim::random::range( char_self.world(),  positive_edge + 1, end_index );
         }
     } else {
         if( negative_edge == 0 ) {
             primary_index = 0;
         } else {
             // choose trait that is either positive or neutral
-            primary_index = rng( 0, negative_edge - 1 );
+            primary_index = ccb::sim::random::range( char_self.world(),  0, negative_edge - 1 );
         }
     }
     size_t below_index = primary_index;
@@ -1739,7 +1741,7 @@ bool Character::mutate_towards( std::vector<trait_id> muts, const mutation_categ
                                 int num_tries, bool use_vitamins, bool removed_base_trait )
 {
     while( !muts.empty() && num_tries > 0 ) {
-        int i = rng( 0, muts.size() - 1 );
+        int i = ccb::sim::random::range( world(),  0, muts.size() - 1 );
         add_msg_debug( debugmode::DF_MUTATION,
                        "mutate_towards: %d tries left, attempting to mutate towards valid trait %s, removed base trait %s",
                        num_tries,
@@ -1796,7 +1798,7 @@ mutate_step_result prune_canceled_mutations_for_target(
             cancel.erase( cancel.begin() + i );
             i--;
         } else if( ch.has_base_trait( cancel [i] ) &&
-                   !x_in_y( category.base_removal_chance, 100 ) ) {
+                   !ccb::sim::random::ratio( ch.world(),  category.base_removal_chance, 100 ) ) {
             add_msg_debug( debugmode::DF_MUTATION,
                            "mutate_towards: cancelled trait %s is a starting trait and category %s failed its %d%% removal roll, moving to canceltrait",
                            cancel[i].c_str(), category.id.c_str(), category.base_removal_chance );
@@ -2341,7 +2343,8 @@ bool Character::purifiable( const trait_id &flag ) const
 }
 
 /// Returns a randomly selected dream
-std::string ccb::domains::character::get_category_dream( const Character & /*char_self*/, const mutation_category_id &cat,
+std::string ccb::domains::character::get_category_dream( const Character &char_self,
+        const mutation_category_id &cat,
         int strength )
 {
     std::vector<dream> valid_dreams;
@@ -2356,8 +2359,8 @@ std::string ccb::domains::character::get_category_dream( const Character & /*cha
     if( valid_dreams.empty() ) {
         return "";
     }
-    const dream &selected_dream = random_entry( valid_dreams );
-    return random_entry( selected_dream.messages() );
+    const dream &selected_dream = random_entry( char_self.world(),  valid_dreams );
+    return random_entry( char_self.world(),  selected_dream.messages() );
 }
 
 namespace {
@@ -2551,7 +2554,7 @@ void ccb::domains::character::try_crossing_threshold( Character &char_self,  con
 {
     if( ccb::domains::character::can_cross_threshold( char_self,  mutation_category ) ) {
         int breach_power = char_self.body_state().mutation_category_level[mutation_category];
-        if( breach_power >= 100 || x_in_y( breach_power, 100 ) ) {
+        if( breach_power >= 100 || ccb::sim::random::ratio( char_self.world(),  breach_power, 100 ) ) {
             ccb::domains::character::cross_threshold( char_self,  mutation_category );
         }
     }
@@ -2629,7 +2632,7 @@ static void fail_mutation_wounds( Character &guy, const bionic_id &bio, bool cat
         guy.add_effect( effect_mutation_internal_damage, intensity * 7 * 1_hours, bp.first.id(), false,
                         intensity );
         if( catastrophic ) {
-            guy.apply_damage( nullptr, bp.first.id(), rng( 12, 36 ) );
+            guy.apply_damage( nullptr, bp.first.id(), ccb::sim::random::range( guy.world(),  12, 36 ) );
         }
     }
 }
@@ -2654,7 +2657,7 @@ bool ccb::domains::character::handle_bio_mut_conflict( Character &char_self,  co
                    "Chance of %s to destroy %s: (dev: %d = %d - %g + %d) %.1f%%",
                    mut->name(), bio->name, deviation, bio_parts.size(), std::sqrt( bio_slots ),
                    std::abs( mut->points ), normal_roll_chance( 0, deviation, 2 ) * 100.0 );
-    if( normal_roll( 0, deviation ) > 2 ) {
+    if( normal_roll( char_self.world(),  0, deviation ) > 2 ) {
         std::optional<bionic *> ret = char_self.find_bionic_by_type( bio );
         if( !ret ) {
             debugmsg( "Mutation conflicts with bionic (%s) that is not installed?", bio.str() );
@@ -2846,7 +2849,7 @@ void ccb::domains::character::customize_appearance( Character &char_self,  custo
         } else {
             char_self.set_mutation( trait_selected );
         }
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( char_self.world(),  3 ) ) {
             ccb::sim::messages::push( char_self.world(),  m_neutral, end_message );
         }
     }

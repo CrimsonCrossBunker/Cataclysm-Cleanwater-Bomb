@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "rng.h"
 
 namespace io
 {
@@ -218,9 +219,9 @@ om_direction::type om_direction::turn_right( type dir )
     return rotate_internal( dir, static_cast<int>( size ) / 4 );
 }
 
-om_direction::type om_direction::turn_random( type dir )
+om_direction::type om_direction::turn_random( type dir, const ccb::sim::WorldRuntime *world )
 {
-    return rng( 0, 1 ) ? turn_left( dir ) : turn_right( dir );
+    return ccb::sim::random::range( world,  0, 1 ) ? turn_left( dir ) : turn_right( dir );
 }
 
 om_direction::type om_direction::opposite( type dir )
@@ -228,9 +229,9 @@ om_direction::type om_direction::opposite( type dir )
     return rotate_internal( dir, static_cast<int>( size ) / 2 );
 }
 
-om_direction::type om_direction::random()
+om_direction::type om_direction::random( const ccb::sim::WorldRuntime *world )
 {
-    return static_cast<type>( rng( 0, size - 1 ) );
+    return static_cast<type>( ccb::sim::random::range( world,  0, size - 1 ) );
 }
 
 bool om_direction::are_parallel( type dir1, type dir2 )

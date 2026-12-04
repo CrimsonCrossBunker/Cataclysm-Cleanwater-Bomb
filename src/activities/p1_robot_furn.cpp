@@ -125,13 +125,13 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
     if( reprogram ) {
         if( critter.has_effect( effect_docile ) ) {
             critter.remove_effect( effect_docile );
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 ccb::sim::messages::push( who.world(),  _( "The %s hovers momentarily as it surveys the area." ),
                          critter.name() );
             }
         } else {
             critter.add_effect( effect_docile, 1_turns, true );
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 ccb::sim::messages::push( who.world(),
                                           _( "The %s lets out a whirring noise and starts to follow you." ),
                                           critter.name() );
@@ -248,10 +248,11 @@ void robot_control_activity_actor::finish( player_activity &act, Character &who 
     /** @EFFECT_INT increases chance of successful robot reprogramming, vs difficulty */
     /** @EFFECT_COMPUTER increases chance of successful robot reprogramming, vs difficulty */
     const float computer_skill = who.get_skill_level( skill_computer );
-    const float randomized_skill = rng( 2, who.get_int() ) + computer_skill;
+    const float randomized_skill = ccb::sim::random::range( who.world(),  2,
+                                   who.get_int() ) + computer_skill;
     float success = computer_skill - 3 * z->type->get_total_difficulty() / randomized_skill;
     if( z->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        success = randomized_skill - rng( 1, 11 );
+        success = randomized_skill - ccb::sim::random::range( who.world(),  1, 11 );
     }
     // rideable mechs are not hostile, they have no AI, they do not resist control as much.
     if( success >= 0 ) {
@@ -265,21 +266,21 @@ void robot_control_activity_actor::finish( player_activity &act, Character &who 
         //A near success
         who.add_msg_if_player( _( "The %s short circuits as you attempt to reprogram it!" ), z->name() );
         //damage it a little
-        z->apply_damage( &who, bodypart_id( "torso" ), rng( 1, 10 ) );
+        z->apply_damage( &who, bodypart_id( "torso" ), ccb::sim::random::range( who.world(),  1, 10 ) );
         if( z->is_dead() ) {
             who.practice( skill_computer, 10 );
             // Do not do the other effects if the robot died
             return;
         }
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( who.world(),  3 ) ) {
             who.add_msg_if_player( _( "…and turns friendly!" ) );
             //did the robot became friendly permanently?
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 //it did
                 z->friendly = -1;
             } else {
                 // it didn't
-                z->friendly = rng( 5, 40 );
+                z->friendly = ccb::sim::random::range( who.world(),  5, 40 );
             }
         }
     } else {

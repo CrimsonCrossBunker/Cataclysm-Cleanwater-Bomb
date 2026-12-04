@@ -118,7 +118,7 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
                                   "The caravan departs with an estimated total travel time of %d hours…", hours ),
                        hours ) );
 
-    const double uncertainty_multiplier = rng_float( 0.9, 1.1 );
+    const double uncertainty_multiplier = rng_float( p.world(),  0.9, 1.1 );
     //  The caravan's duration has an uncertainty, but all members are part of the same caravan...
 
     for( auto &elem : npc_list ) {
@@ -164,7 +164,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     std::vector<npc_ptr> bandit_party;
     std::vector<npc_ptr> npc_list = companion_list( p, id,
         true );  //  contains = true due to backwards compatibility, changed during 0.F
-    const int rand_caravan_size = rng( 1, 3 );
+    const int rand_caravan_size = ccb::sim::random::range( p.world(),  1, 3 );
     caravan_party.reserve( npc_list.size() + rand_caravan_size );
     for( int i = 0; i < rand_caravan_size; i++ ) {
         caravan_party.push_back( temp_npc( npc_template_commune_guard, p.world() ) );
@@ -177,22 +177,22 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     int distance = caravan_dist( dest );
     int time = 200 + distance * 100;
-    int experience = rng( 10, time / 300 );
+    int experience = ccb::sim::random::range( p.world(),  10, time / 300 );
 
-    const size_t rand_bandit_size = rng( 1, 3 );
+    const size_t rand_bandit_size = ccb::sim::random::range( p.world(),  1, 3 );
     bandit_party.reserve( rand_bandit_size * 2 );
     for( size_t i = 0; i < rand_bandit_size * 2; i++ ) {
         bandit_party.push_back( temp_npc( npc_template_bandit, p.world() ) );
         bandit_party.push_back( temp_npc( npc_template_thug, p.world() ) );
     }
 
-    if( one_in( 3 ) ) {
-        if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( p.world(),  3 ) ) {
+        if( ccb::sim::random::chance( p.world(),  2 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::caravan_return",
                 _( "A bandit party approaches the caravan in the open!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 1 );
-        } else if( one_in( 3 ) ) {
+        } else if( ccb::sim::random::chance( p.world(),  3 ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::caravan_return",
                 _( "A bandit party attacks the caravan while it's camped!" ) );
@@ -256,7 +256,7 @@ void talk_function::companion_skill_trainer( npc &comp, const std::string &skill
         comp.practice( skill_id( skill_tested ), difficulty * to_minutes<int>( time_worked ) / 10 );
     } else {
         for( int i = 0; i < checks; i++ ) {
-            skill_id *ident = skill_practice.pick();
+            skill_id *ident = skill_practice.pick( ccb::sim::random::bits( comp.world() ) );
             if( ident ) {
                 comp.practice( *ident, difficulty );
             }

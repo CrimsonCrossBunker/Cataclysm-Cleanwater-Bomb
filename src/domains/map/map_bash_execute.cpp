@@ -3,6 +3,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
@@ -392,7 +393,7 @@ bash_params ccb::domains::maps::bash( map &map_self,  const tripoint_bub_ms &p, 
                        const vehicle *bashing_vehicle, bool repair_missing_ground )
 {
     bash_params bsh{
-        str, silent, destroy, bash_floor, static_cast<float>( rng_float( 0, 1.0f ) ), false, false, false, false
+        str, silent, destroy, bash_floor, static_cast<float>( rng_float( map_self.world(),  0, 1.0f ) ), false, false, false, false
     };
     if( !map_self.inbounds( p ) ) {
         return bsh;
@@ -445,7 +446,8 @@ void ccb::domains::maps::bash_items( map &map_self,  const tripoint_bub_ms &p, b
         // the check for active suppresses Molotovs smashing themselves with their own explosion
         int glass_portion = bashed_item->made_of( material_glass );
         float glass_fraction = glass_portion / static_cast<float>( bashed_item->type->mat_portion_total );
-        if( glass_portion && !bashed_item->active && rng_float( 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
+        if( glass_portion && !bashed_item->active &&
+            rng_float( map_self.world(),  0.0f, 1.0f ) < glass_fraction * 0.5f ) {
             params.did_bash = true;
             smashed_glass = true;
             for( const item *bashed_content : bashed_item->all_items_top() ) {
@@ -545,7 +547,7 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
                                it_qty.first->id.c_str(), it_qty.second );
             } else {
                 // if subcomponents, drop a bit of subcomponents and a bit of components
-                const float broken_qty = rng_float( 0.1f, 0.4f );
+                const float broken_qty = rng_float( map_self.world(),  0.1f, 0.4f );
                 for( const item_comp &sub_comp : sub_uncraft_components ) {
                     const int qty_or_charges_comp =  sub_comp.count * std::round( it_qty.second * broken_qty );
                     spawn_items_or_charges( here, p, sub_comp.type, qty_or_charges_comp );
@@ -584,7 +586,8 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
 
                 it_qty_v.reserve( every_item.size() );
                 for( const std::pair<const itype *, std::pair<int, int>> item_instance : every_item ) {
-                    it_qty_v.emplace_back( item_instance.first->id, rng( item_instance.second.first,
+                    it_qty_v.emplace_back( item_instance.first->id, ccb::sim::random::range( map_self.world(),
+                                           item_instance.second.first,
                                            item_instance.second.second ) );
                 }
                 drop_components_or_subcomponents( it_qty_v, p );
@@ -592,7 +595,7 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
                 map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
                             map_self.world()->current_map() : g->runtime().current_map();
                 here.spawn_items( p, item_group::items_from( ter_furn.bash_info().value().drop_group,
-                                  calendar::now( map_self.world() ) ) );
+                                  calendar::now( map_self.world() ), spawn_flags::none, here.world() ) );
             }
         }
     }

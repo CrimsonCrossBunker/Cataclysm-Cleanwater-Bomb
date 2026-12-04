@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 #include "clzones.h"
 #include "messages.h"
+#include "rng.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -265,7 +266,7 @@ void npc::mug_player( Character &mark )
     }
     if( to_steal == nullptr ) { // Didn't find anything worthwhile!
         set_attitude( NPCATT_FLEE_TEMP );
-        if( !one_in( 3 ) ) {
+        if( !ccb::sim::random::chance( player_character.world(),  3 ) ) {
             say( chat_snippets().snip_done_mugging.translated() );
         }
         mod_moves( -get_speed() );
@@ -287,7 +288,8 @@ void npc::mug_player( Character &mark )
     }
     mod_moves( -get_speed() );
     if( &mark == &player_character ) {
-        op_of_u.value -= rng( 0, 1 );  // Decrease the value of the player
+        op_of_u.value -= ccb::sim::random::range( player_character.world(),  0,
+                         1 );  // Decrease the value of the player
     }
 }
 
@@ -490,7 +492,8 @@ void npc::set_omt_destination()
         const int city_size = omb.get_settings(
                                   this->pos_abs_omt() ).get_settings_city().city_size;
         if( city_size == 0 ) {
-            goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
+            goal = surface_omt_loc + point( ccb::sim::random::range( omb.world(),  -90, 90 ),
+                                            ccb::sim::random::range( omb.world(),  -90, 90 ) );
             return;
         }
     }
@@ -537,12 +540,14 @@ void npc::set_omt_destination()
 
     // couldn't find any places to go, so go somewhere.
     if( goal.is_invalid() || mind_.omt_path.empty() ) {
-        goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
+        goal = surface_omt_loc + point( ccb::sim::random::range( omb.world(),  -90, 90 ),
+                                        ccb::sim::random::range( omb.world(),  -90, 90 ) );
         mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
             overmap_path_params::for_npc() ).points;
         // try one more time
         if( mind_.omt_path.empty() ) {
-            goal = surface_omt_loc + point( rng( -90, 90 ), rng( -90, 90 ) );
+            goal = surface_omt_loc + point( ccb::sim::random::range( omb.world(),  -90, 90 ),
+                                            ccb::sim::random::range( omb.world(),  -90, 90 ) );
             mind_.omt_path = omb.get_travel_path( surface_omt_loc, goal,
                 overmap_path_params::for_npc() ).points;
         }

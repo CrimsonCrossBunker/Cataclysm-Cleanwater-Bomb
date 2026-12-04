@@ -1981,9 +1981,9 @@ void furn_t::check() const
     }
 }
 
-int activity_byproduct::roll() const
+int activity_byproduct::roll( const ccb::sim::WorldRuntime *world ) const
 {
-    return count + rng( random_min, random_max );
+    return count + ccb::sim::random::range( world,  random_min, random_max );
 }
 
 void activity_byproduct::load( const JsonObject &jo )

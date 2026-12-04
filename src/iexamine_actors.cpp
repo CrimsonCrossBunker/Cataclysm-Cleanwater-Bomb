@@ -128,7 +128,7 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     }
     const vpart_id part = vpart_appliance_from_item( appliance_item );
     if( part.is_valid() && part->has_flag( "HALF_CIRCLE_LIGHT" ) ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
         choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
                                here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
     }
@@ -536,8 +536,8 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     const int deviation = ( aim_deviation.evaluate( d ) * rl_dist( you.pos_abs(), target_abs_ms ) / 2 );
     // aim at the center of OMT, but with some deviation
     // we just assume mortar projectiles fall at 90 degrees, duh
-    target_abs_ms.x() += rng_float( 12 + deviation, 12 - deviation );
-    target_abs_ms.y() += rng_float( 12 + deviation, 12 - deviation );
+    target_abs_ms.x() += rng_float( you.world(),  12 + deviation, 12 - deviation );
+    target_abs_ms.y() += rng_float( you.world(),  12 + deviation, 12 - deviation );
     // we can have edge cases with it if, for example, we target radio tower (high building, but with small profile)
     overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
                          ? *you.world()->overmaps()

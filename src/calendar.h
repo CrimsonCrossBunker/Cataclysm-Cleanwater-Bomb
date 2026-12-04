@@ -356,14 +356,14 @@ class time_duration
             return time_duration( lhs.turns_ % rhs.turns_ );
         }
 
-        /// Returns a random duration in the range [low, hi].
-        friend time_duration rng( time_duration lo, time_duration hi );
-
         static const std::array<std::pair<std::string_view, time_duration>, 15> units;
 };
 
-/// @see x_in_y(int,int)
-bool x_in_y( const time_duration &a, const time_duration &b );
+namespace ccb::sim::random
+{
+time_duration range( const ccb::sim::WorldRuntime *world, time_duration lo, time_duration hi );
+bool ratio( const ccb::sim::WorldRuntime *world, const time_duration &a, const time_duration &b );
+} // namespace ccb::sim::random
 
 /**
  * Convert the given number into a duration by calling the matching

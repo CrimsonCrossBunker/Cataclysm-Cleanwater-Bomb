@@ -62,6 +62,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "rng.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );
@@ -1846,7 +1847,7 @@ character_martial_arts::choose_attack_vector( const Character &user,
                        calc_vector.rbegin()->first->name, vec.c_str(), calc_vector.rbegin()->second, storage.size() );
     }
     if( !list.empty() ) {
-        ret = *list.pick();
+        ret = *list.pick( ccb::sim::random::bits( user.world() ) );
         add_msg_debug( debugmode::DF_MELEE, "Picked vector %s for technique %s", ret.c_str(),
                        tech.c_str() );
         // Now find the contact data matching the winning vector

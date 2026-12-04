@@ -130,16 +130,16 @@ void Character::on_damage_of_type( const effect_source &source, int adjusted_dam
     for( const bp_onhit_effect &eff : body_part->get_onhit_effects( dt ) ) {
         if( dmg_ratio >= eff.dmg_threshold ) {
             float scaling = ( dmg_ratio - eff.dmg_threshold ) / eff.scale_increment;
-            int scaled_chance = roll_remainder( std::max( static_cast<float>( eff.chance ),
+            int scaled_chance = roll_remainder( world(),  std::max( static_cast<float>( eff.chance ),
                 eff.chance + eff.chance_dmg_scaling * scaling ) );
             add_msg_debug( debugmode::DF_CHARACTER, "Scaling factor %.1f, base chance %d%%, scaled chance %d%%",
                            scaling, eff.chance, scaled_chance );
-            if( x_in_y( scaled_chance, 100 ) ) {
+            if( ccb::sim::random::ratio( world(),  scaled_chance, 100 ) ) {
 
                 // Scale based on damage done
-                int scaled_dur = roll_remainder( std::max( static_cast<float>( eff.duration ),
+                int scaled_dur = roll_remainder( world(),  std::max( static_cast<float>( eff.duration ),
                     eff.duration + eff.duration_dmg_scaling * scaling ) );
-                int scaled_int = roll_remainder( std::max( static_cast<float>( eff.intensity ),
+                int scaled_int = roll_remainder( world(),  std::max( static_cast<float>( eff.intensity ),
                     eff.intensity + eff.intensity_dmg_scaling * scaling ) );
 
                 // go through all effects. if they modify effect duration, scale dur accordingly.
@@ -212,11 +212,13 @@ void Character::on_damage_of_type( const effect_source &source, int adjusted_dam
             if( bodyparts.find( bp.id() ) != bodyparts.end() ) {
                 const int bp_hp = get_part_hp_cur( bp );
                 // The chance to incapacitate is as high as 50% if the attack deals damage equal to one third of the body part's current health.
-                if( x_in_y( adjusted_damage * 3, bp_hp ) && one_in( 2 ) ) {
+                if( ccb::sim::random::ratio( world(),  adjusted_damage * 3, bp_hp ) &&
+                    ccb::sim::random::chance( world(),  2 ) ) {
                     if( i.incapacitated_time == 0_turns ) {
                         add_msg_if_player( m_bad, _( "Your %s bionic shorts out!" ), info.name );
                     }
-                    i.incapacitated_time += rng( min_disable_time, 10 * min_disable_time );
+                    i.incapacitated_time += ccb::sim::random::range( world(),  min_disable_time,
+                                            10 * min_disable_time );
                 }
             }
         }
@@ -329,7 +331,7 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
 
     if( !bypass_med ) {
         // remove healing effects if damaged
-        int remove_med = roll_remainder( dam / 5.0f );
+        int remove_med = roll_remainder( ( source != nullptr ? source->world() : nullptr ),  dam / 5.0f );
         if( remove_med > 0 && has_effect( effect_bandaged, part_to_damage.id() ) ) {
             remove_med -= ccb::domains::character::reduce_healing_effect( *this,  effect_bandaged, remove_med, part_to_damage );
         }
@@ -357,9 +359,10 @@ bool ccb::domains::character::is_within_wound_limit_for_bp( const Character &cha
 void ccb::domains::character::apply_random_wound( Character &char_self,  bodypart_id bp,
         const damage_instance &d )
 {
-    if( x_in_y( 1.0f - options_manager::get_option<float>( char_self.world() != nullptr ?
-            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
-            "WOUND_CHANCE" ), 1.0f ) ) {
+    if( ccb::sim::random::ratio( char_self.world(),
+                                 1.0f - options_manager::get_option<float>( char_self.world() != nullptr ?
+                                         char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                                         "WOUND_CHANCE" ), 1.0f ) ) {
         return;
     }
 
@@ -378,7 +381,7 @@ void ccb::domains::character::apply_random_wound( Character &char_self,  bodypar
         }
     }
     if( !possible_wounds.empty() ) {
-        char_self.apply_wound( bp, *possible_wounds.pick() );
+        char_self.apply_wound( bp, *possible_wounds.pick( ccb::sim::random::bits( char_self.world() ) ) );
     }
 }
 
@@ -421,7 +424,8 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     }
 
     // And slimespawners too
-    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) && one_in( 20 - dam ) ) {
+    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) &&
+        ccb::sim::random::chance( ( source != nullptr ? source->world() : nullptr ),  20 - dam ) ) {
         if( monster *const slime = g->place_critter_around( mon_player_blob, pos, 1 ) ) {
             slime->friendly = -1;
             add_msg_if_player( m_warning, _( "A mass of slime is torn from you, and moves on its own!" ) );
@@ -433,7 +437,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     // FIXME: Hardcoded damage type
     int cut_dam = dealt_dams.type_damage( damage_cut );
     if( source && has_flag( json_flag_ACIDBLOOD ) && !bp->has_flag( json_flag_BIONIC_LIMB ) &&
-        !one_in( 3 ) &&
+        !ccb::sim::random::chance( player_character.world(),  3 ) &&
         ( dam >= 4 || cut_dam > 0 ) && ( rl_dist( player_character.pos_abs(), source->pos_abs() ) <= 1 ) ) {
         add_msg_player_or_npc( m_good,
                                _( "Your acidic blood splashes %s in mid-attack!" ),
@@ -441,8 +445,9 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
                                source->disp_name() );
         damage_instance acidblood_damage;
         // FIXME: Hardcoded damage type
-        acidblood_damage.add_damage( damage_acid, rng( 4, 16 ) );
-        if( !one_in( 4 ) ) {
+        acidblood_damage.add_damage( damage_acid, ccb::sim::random::range( player_character.world(),  4,
+                                     16 ) );
+        if( !ccb::sim::random::chance( player_character.world(),  4 ) ) {
             source->deal_damage( this, body_part_arm_l, acidblood_damage );
             source->deal_damage( this, body_part_arm_r, acidblood_damage );
         } else {
@@ -490,7 +495,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
                                  dealt_dams.type_damage( damage_stab );
         const int combined_dam = dealt_dams.type_damage( damage_bash ) + ( cut_type_dam * 4 );
         const int infection_chance = ( combined_dam * sum_cover ) / 100;
-        if( x_in_y( infection_chance, 100 ) ) {
+        if( ccb::sim::random::ratio( player_character.world(),  infection_chance, 100 ) ) {
             if( has_effect( effect_bite, bp.id() ) ) {
                 add_effect( effect_bite, 40_minutes, bp, true );
             } else if( has_effect( effect_infected, bp.id() ) ) {
@@ -547,7 +552,7 @@ int ccb::domains::character::hitall( Character &char_self,  int dam, int vary, C
 {
     int damage_taken = 0;
     for( const bodypart_id &bp : char_self.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        int ddam = vary ? dam * rng( 100 - vary, 100 ) / 100 : dam;
+        int ddam = vary ? dam * ccb::sim::random::range( char_self.world(),  100 - vary, 100 ) / 100 : dam;
         // FIXME: Hardcoded damage type
         damage_instance damage( damage_bash, ddam );
         damage_taken += char_self.deal_damage( source, bp, damage ).total_damage();

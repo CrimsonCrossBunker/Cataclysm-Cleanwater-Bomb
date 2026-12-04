@@ -181,7 +181,7 @@ void ccb::domains::character::react_to_felt_pain( Character &char_self,  int int
     // Only a large pain burst will actually wake people while sleeping.
     if( char_self.has_effect( effect_sleep ) && char_self.get_effect( effect_sleep ).get_duration() > 0_turns &&
         !char_self.has_effect( effect_narcosis ) ) {
-        int pain_thresh = rng( 3, 5 );
+        int pain_thresh = ccb::sim::random::range( char_self.world(),  3, 5 );
 
         // Sensitivity shifts the pain wake-up threshold by up to ±100%.
         pain_thresh = std::max( 1, pain_thresh + ( 100 - ccb::domains::character::get_sensitive( char_self ) ) / 25 );
@@ -255,15 +255,17 @@ void ccb::domains::character::expose_to_disease( Character &char_self,  const di
     const std::set<bodypart_str_id> &bps = dis_type->affected_bodyparts;
     if( !bps.empty() ) {
         for( const bodypart_str_id &bp : bps ) {
-            char_self.add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ), bp.id(),
-                        false,
-                        rng( dis_type->min_intensity, dis_type->max_intensity ) );
+            char_self.add_effect( dis_type->symptoms, ccb::sim::random::range( char_self.world(),
+                                  dis_type->min_duration, dis_type->max_duration ), bp.id(),
+                                  false,
+                                  ccb::sim::random::range( char_self.world(),  dis_type->min_intensity, dis_type->max_intensity ) );
         }
     } else {
-        char_self.add_effect( dis_type->symptoms, rng( dis_type->min_duration, dis_type->max_duration ),
-                    bodypart_str_id::NULL_ID(),
-                    false,
-                    rng( dis_type->min_intensity, dis_type->max_intensity ) );
+        char_self.add_effect( dis_type->symptoms, ccb::sim::random::range( char_self.world(),
+                              dis_type->min_duration, dis_type->max_duration ),
+                              bodypart_str_id::NULL_ID(),
+                              false,
+                              ccb::sim::random::range( char_self.world(),  dis_type->min_intensity, dis_type->max_intensity ) );
     }
 }
 

@@ -149,7 +149,8 @@ using ccb::internal::combat_split::player_hit_message;
 static void melee_train( Character &you, int lo, int hi, int training_level, const item &weap,
                          const attack_vector_id vector )
 {
-    const int melee_experience = static_cast<int>( std::ceil( rng( lo, hi ) / 2.0 ) );
+    const int melee_experience = static_cast<int>( std::ceil( ccb::sim::random::range( you.world(),  lo,
+                                 hi ) / 2.0 ) );
     ccb::domains::character::practice_combat( you,  skill_melee, melee_experience, training_level );
 
     float total = 0.f;
@@ -173,12 +174,13 @@ static void melee_train( Character &you, int lo, int hi, int training_level, con
 
     // Unarmed may deal cut, stab, and bash damage depending on the weapon
     if( !vector->weapon ) {
-        ccb::domains::character::practice_combat( you,  skill_unarmed, rng( lo, hi ), training_level );
+        ccb::domains::character::practice_combat( you,  skill_unarmed, ccb::sim::random::range( you.world(),
+                lo, hi ), training_level );
     } else {
         for( const std::pair<const damage_type_id, int> &dmg : dmg_vals ) {
             if( !dmg.first->skill.is_null() ) {
                 const int damage_experience = static_cast<int>(
-                                                  std::ceil( dmg.second / total * rng( lo, hi ) ) );
+                                                  std::ceil( dmg.second / total * ccb::sim::random::range( you.world(),  lo, hi ) ) );
                 ccb::domains::character::practice_combat( you,  dmg.first->skill, damage_experience, training_level );
             }
         }
@@ -191,11 +193,12 @@ bool ccb::domains::character::try_break_relax_gas( Character &char_self,  const 
     const effect &pacify = char_self.get_effect( effect_relax_gas, body_part_mouth.id() );
     if( pacify.is_null() ) {
         return true;
-    } else if( one_in( pacify.get_intensity() ) ) {
+    } else if( ccb::sim::random::chance( char_self.world(),  pacify.get_intensity() ) ) {
         ccb::sim::messages::push( char_self.world(),  m_good, msg_success );
         return true;
     } else {
-        char_self.mod_moves( std::max( 0, pacify.get_intensity() * 10 + rng( -30, 30 ) ) );
+        char_self.mod_moves( std::max( 0,
+                                       pacify.get_intensity() * 10 + ccb::sim::random::range( char_self.world(),  -30, 30 ) ) );
         ccb::sim::messages::push( char_self.world(),  m_bad, msg_failure );
         return false;
     }
@@ -306,7 +309,8 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
                                   mons->get_name() );
         return false;
     }
-    if( mons->type->has_special_attack( "SMASH" ) && one_in( 3 ) ) {
+    if( mons->type->has_special_attack( "SMASH" ) &&
+        ccb::sim::random::chance( char_self.world(),  3 ) ) {
         ccb::sim::messages::push( char_self.world(),  m_info,
                                   _( "The %s hisses as its hydraulic arm pumps forward!" ),
                                   mons->get_name() );
@@ -363,7 +367,7 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
                                     g->runtime().player() );
     const ccb::sim::WorldRuntime *const w = player_character.world();
     if( &char_self == &player_character ) {
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( w,  2 ) ) {
             const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
             if( !reason_for_miss.empty() ) {
                 ccb::sim::messages::push( w, reason_for_miss );
@@ -423,7 +427,7 @@ void apply_melee_venom_traits( Character &char_self, Creature &t, const item_loc
             char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
         } else {
             char_self.add_msg_if_player( m_good, _( "You poison %s!" ), t.disp_name() );
-            if( x_in_y( 1, 10 ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  1, 10 ) ) {
                 t.add_effect( effect_stunned, 1_turns );
             }
         }
@@ -433,7 +437,7 @@ void apply_melee_venom_traits( Character &char_self, Creature &t, const item_loc
             char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
         } else {
             char_self.add_msg_if_player( m_good, _( "You inject your venom into %s!" ), t.disp_name() );
-            if( x_in_y( 1, 4 ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  1, 4 ) ) {
                 t.add_effect( effect_stunned, 1_turns );
             }
         }
@@ -512,7 +516,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
     if( ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
         !char_self.progression().martial_arts_data->knows_selected_style() ) {
         const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
-        if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
+        if( ccb::sim::random::chance( player_character.world(),
+                                      ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
             const ccb::sim::WorldRuntime *const rt = char_self.world();
             const bool ctrl = rt && rt->controls() ? rt->controls()->controlled( char_self )
                               : char_self.has_native_player_control();
@@ -725,14 +730,11 @@ int ccb::domains::character::get_total_melee_stamina_cost( const Character &char
     for( const weapon_category_id &cat : wielded_weapon_categories( char_self ) ) {
         float loss = 0.f;
         for( const proficiency_id &prof : cat->category_proficiencies() ) {
-            if( !char_self.has_proficiency( prof ) ) {
-                continue;
+            if( char_self.has_proficiency( prof ) ) {
+                if( const auto bonus = prof->bonus_for( "melee_attack", proficiency_bonus_type::stamina ) ) {
+                    loss += *bonus;
+                }
             }
-            std::optional<float> bonus = prof->bonus_for( "melee_attack", proficiency_bonus_type::stamina );
-            if( !bonus.has_value() ) {
-                continue;
-            }
-            loss += bonus.value();
         }
         proficiency_multiplier = std::clamp( 1.f - loss, 0.f, proficiency_multiplier );
     }
@@ -767,11 +769,9 @@ int Character::emit_character_melee_attack_event( Character &attacker, const ity
 
 void Creature::apply_character_venom( const bool strong )
 {
+    add_effect( effect_venom_dmg, strong ? 15_minutes : 10_minutes );
     if( strong ) {
-        add_effect( effect_venom_dmg, 15_minutes );
         add_effect( effect_venom_weaken, 5_minutes );
-    } else {
-        add_effect( effect_venom_dmg, 10_minutes );
     }
 }
 

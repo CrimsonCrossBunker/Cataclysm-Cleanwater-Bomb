@@ -5,6 +5,7 @@
 #include "game.h"
 #include "options.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -81,7 +82,7 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
 
     --blocks_left;
 
-    if( !x_in_y( type->block.chance, 100 ) ) {
+    if( !ccb::sim::random::ratio( world(),  type->block.chance, 100 ) ) {
         return false;
     }
 
@@ -193,7 +194,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
 
     damage_instance damage = !is_hallucination() ? type->melee_damage : damage_instance();
     if( !is_hallucination() && type->melee_dice > 0 ) {
-        damage.add_damage( damage_bash, dice( type->melee_dice, type->melee_sides ), type->melee_dice_ap );
+        damage.add_damage( damage_bash, dice( player_character.world(),  type->melee_dice,
+                                              type->melee_sides ), type->melee_dice_ap );
     }
 
     modify_damage_dealt_with_enchantments( damage );
@@ -207,7 +209,8 @@ bool monster::melee_attack( Creature &target, float accuracy )
     const int total_dealt = dealt_dam.total_damage();
     const bool missed = hitspread < 0;
     const bool monster_missed = monster_hit_roll < 0.0;
-    if( missed && has_flag( mon_flag_CLUMSY_ATTACKS ) && one_in( 4 ) ) {
+    if( missed && has_flag( mon_flag_CLUMSY_ATTACKS ) &&
+        ccb::sim::random::chance( player_character.world(),  4 ) ) {
         add_effect( effect_downed, 2_turns, true );
         if( g != nullptr &&
             &target == &( target.world() != nullptr ? target.world() : &g->runtime() )->u() &&
@@ -224,7 +227,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     target.check_dead_state( &here );
 
     if( is_hallucination() ) {
-        if( one_in( 7 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  7 ) ) {
             die( &here, nullptr );
         }
         return true;
@@ -240,11 +243,13 @@ bool monster::melee_attack( Creature &target, float accuracy )
 
     // Add any on damage effects
     for( const mon_effect_data &eff : type->atk_effs ) {
-        if( x_in_y( eff.chance, 100 ) ) {
+        if( ccb::sim::random::ratio( player_character.world(),  eff.chance, 100 ) ) {
             const bodypart_id affected_bp = eff.affect_hit_bp ? dealt_dam.bp_hit :  eff.bp.id();
-            target.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
-                    eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
-                            eff.intensity.second ) );
+            target.add_effect( eff.id, time_duration::from_turns( ccb::sim::random::range(
+                                   player_character.world(),  eff.duration.first,
+                                   eff.duration.second ) ), affected_bp, eff.permanent,
+                               ccb::sim::random::range( player_character.world(),  eff.intensity.first,
+                                       eff.intensity.second ) );
             target.add_msg_if_player( m_mixed, eff.message, name() );
         }
     }
@@ -277,8 +282,10 @@ void monster::deal_projectile_attack( map *here, Creature *source, dealt_project
     const auto &effects = proj.proj_effects;
 
     // Whip has a chance to scare wildlife even if it misses
-    if( effects.count( ammo_effect_WHIP ) && type->in_category( "WILDLIFE" ) && one_in( 3 ) ) {
-        add_effect( effect_run, rng( 3_turns, 5_turns ) );
+    if( effects.count( ammo_effect_WHIP ) && type->in_category( "WILDLIFE" ) &&
+        ccb::sim::random::chance( ( source != nullptr ? source->world() : nullptr ),  3 ) ) {
+        add_effect( effect_run, ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),
+                    3_turns, 5_turns ) );
     }
 
     if( missed_by > 1.0 ) {
@@ -304,13 +311,13 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
     // FIXME: Hardcoded damage type effects (bash, bullet)
     if( du.type == damage_bash ) {
         if( has_flag( mon_flag_PLASTIC ) ) {
-            damage += du.amount / rng( 2, 4 ); // lessened effect
+            damage += du.amount / ccb::sim::random::range( world(),  2, 4 ); // lessened effect
             pain += du.amount / 4;
             return;
         }
     }
     if( du.type == damage_bullet || du.type->edged ) {
-        time_duration bleed_dur = 1_minutes * rng( 0, adjusted_damage );
+        time_duration bleed_dur = 1_minutes * ccb::sim::random::range( world(),  0, adjusted_damage );
         if( du.type == damage_cut ) {
             if( const Creature *src_creature = source.resolve_creature() ) {
                 const int bonus_pct = src_creature->cut_bleed_bonus_percent();
@@ -439,9 +446,9 @@ float monster::stability_roll() const
             break;
     }
 
-    int stability = dice( type->melee_sides, type->melee_dice ) + size_bonus;
+    int stability = dice( world(),  type->melee_sides, type->melee_dice ) + size_bonus;
     if( has_effect( effect_stunned ) ) {
-        stability -= rng( 1, 5 );
+        stability -= ccb::sim::random::range( world(),  1, 5 );
     }
     return stability;
 }
@@ -517,7 +524,8 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
         return;
     }
 
-    if( rng( 0, 100 ) <= static_cast<int>( type->def_chance ) ) {
+    if( ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  0,
+                                 100 ) <= static_cast<int>( type->def_chance ) ) {
         type->sp_defense( *this, source, proj );
     }
 

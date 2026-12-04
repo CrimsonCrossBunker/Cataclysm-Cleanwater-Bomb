@@ -423,7 +423,7 @@ void talk_function::goto_location( npc &p )
     }
     const int tiles_to_travel = path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
-    ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
+    ETA = ETA * rng_float( player_character.world(),  0.8, 1.2 ); // Add +-20% variance in our estimate
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
             g != nullptr ? &g->runtime() : nullptr,
             ccb::protocol::ChoiceSpec::confirm(

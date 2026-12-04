@@ -16,6 +16,11 @@
 
 class JsonObject;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 struct w_point {
     units::temperature temperature = 0_K;
     double humidity = 0;
@@ -70,12 +75,14 @@ class weather_generator
          * relative position (relative to the map you called getabs on).
          */
         w_point sample_weather( const tripoint_abs_ms &, const time_point &, unsigned,
-                             bool randomize_wind = true,
-                             const std::optional<regional_climate::normals> *known_climate = nullptr ) const;
+                                bool randomize_wind = true,
+                                const std::optional<regional_climate::normals> *known_climate = nullptr,
+                                const ccb::sim::WorldRuntime *world = nullptr ) const;
         weather_type_id get_weather_conditions( const tripoint_abs_ms &, const time_point &,
                                                 unsigned seed ) const;
         weather_type_id get_weather_conditions( const w_point & ) const;
-        int get_wind_direction( season_type ) const;
+        int get_wind_direction( season_type,
+                                const ccb::sim::WorldRuntime *world = nullptr ) const;
         int convert_winddir( int ) const;
         units::temperature get_water_temperature( const time_point &now = calendar::turn_zero ) const;
         void test_weather( unsigned seed, const time_point &now = calendar::turn_zero ) const;

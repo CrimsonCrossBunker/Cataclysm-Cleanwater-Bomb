@@ -18,6 +18,11 @@
 class JsonObject;
 class JsonOut;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -59,8 +64,8 @@ class wound_type
         bool allowed_on_bodypart( bodypart_str_id bp_id ) const;
         std::string get_name() const;
         std::string get_description() const;
-        int evaluate_pain() const;
-        time_duration evaluate_healing_time() const;
+        int evaluate_pain( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        time_duration evaluate_healing_time( const ccb::sim::WorldRuntime *world = nullptr ) const;
         int get_limit() const;
 
         std::vector<wound_limb_score> get_limb_scores() const;
@@ -106,7 +111,8 @@ class wound
 {
     public:
         wound() = default;
-        explicit wound( wound_type_id wd );
+        explicit wound( wound_type_id wd,
+                        const ccb::sim::WorldRuntime *world = nullptr );
 
         wound_type_id type;
 

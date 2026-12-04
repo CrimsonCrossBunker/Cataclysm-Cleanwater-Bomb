@@ -408,13 +408,14 @@ void spell::create_field( const tripoint_bub_ms &at, Creature &caster ) const
         return;
     }
     const_dialogue d( get_const_talker_for( caster ), nullptr );
-    const int intensity = field_intensity( caster ) + rng( -type->field_intensity_variance.evaluate(
-            d ) * field_intensity( caster ),
-        type->field_intensity_variance.evaluate( d ) * field_intensity( caster ) );
+    const int intensity = field_intensity( caster ) + ccb::sim::random::range( caster.world(),
+                          -type->field_intensity_variance.evaluate(
+                              d ) * field_intensity( caster ),
+                          type->field_intensity_variance.evaluate( d ) * field_intensity( caster ) );
     if( intensity <= 0 ) {
         return;
     }
-    if( one_in( type->field_chance.evaluate( d ) ) ) {
+    if( ccb::sim::random::chance( caster.world(),  type->field_chance.evaluate( d ) ) ) {
         map &here = ( caster.world() != nullptr &&
                       caster.world()->active_map_context() != nullptr ) ? caster.world()->current_map() :
                     g->runtime().current_map();

@@ -10,6 +10,7 @@
 #include "options.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -28,7 +29,7 @@ static void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier );
 static void apply_npc_class_traits_and_abilities( npc &who )
 {
     ccb::domains::character::clear_mutations( who );
-    for( const trait_and_var &cur : trait_group::traits_from( who.myclass->traits ) ) {
+    for( const trait_and_var &cur : trait_group::traits_from( who.myclass->traits, who.world() ) ) {
         who.set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
     }
     who.generate_personality_traits();
@@ -39,7 +40,7 @@ static void apply_npc_class_traits_and_abilities( npc &who )
         }
     }
     for( const auto &bl : who.myclass->bionic_list ) {
-        if( rng( 0, 100 ) <= bl.second ) {
+        if( ccb::sim::random::range( who.world(),  0, 100 ) <= bl.second ) {
             who.add_bionic( bl.first );
         }
     }
@@ -79,14 +80,16 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     randomize_personality();
     moves = 100;
     mission = NPC_MISSION_NULL;
-    identity_.male = one_in( 2 );
+    identity_.male = ccb::sim::random::chance( world(),  2 );
     ccb::domains::character::pick_name( *this );
     ccb::domains::character::randomize_height( *this );
-    ccb::domains::character::set_base_age( *this, rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
-    int str_base = dice( 4, 3 );
-    int dex_base = dice( 4, 3 );
-    int int_base = dice( 4, 3 );
-    int per_base = dice( 4, 3 );
+    ccb::domains::character::randomize_blood( *this );
+    ccb::domains::character::set_base_age( *this, ccb::sim::random::range( world(),  NPC_RAND_AGE_MIN,
+                                           NPC_RAND_AGE_MAX ) );
+    int str_base = dice( world(),  4, 3 );
+    int dex_base = dice( world(),  4, 3 );
+    int int_base = dice( world(),  4, 3 );
+    int per_base = dice( world(),  4, 3 );
 
     if( tem_id.is_valid() ) {
         const npc_template &tem = tem_id.obj();
@@ -112,21 +115,23 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         myclass = type;
     }
 
-    set_str_base( str_base + myclass->roll_strength() );
-    set_dex_base( dex_base + myclass->roll_dexterity() );
-    set_int_base( int_base + myclass->roll_intelligence() );
-    set_per_base( per_base + myclass->roll_perception() );
-    personality.aggression = std::clamp<int8_t>( personality.aggression + myclass->roll_aggression(),
+    set_str_base( str_base + myclass->roll_strength( world() ) );
+    set_dex_base( dex_base + myclass->roll_dexterity( world() ) );
+    set_int_base( int_base + myclass->roll_intelligence( world() ) );
+    set_per_base( per_base + myclass->roll_perception( world() ) );
+    personality.aggression = std::clamp<int8_t>( personality.aggression + myclass->roll_aggression(
+                                 world() ),
                              NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.bravery = std::clamp<int8_t>( personality.bravery + myclass->roll_bravery(),
+    personality.bravery = std::clamp<int8_t>( personality.bravery + myclass->roll_bravery( world() ),
                           NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.collector = std::clamp<int8_t>( personality.collector + myclass->roll_collector(),
+    personality.collector = std::clamp<int8_t>( personality.collector + myclass->roll_collector(
+                                world() ),
                             NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.altruism = std::clamp<int8_t>( personality.altruism + myclass->roll_altruism(),
+    personality.altruism = std::clamp<int8_t>( personality.altruism + myclass->roll_altruism( world() ),
                            NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
 
     for( Skill &skill : Skill::skills ) {
-        set_skill_level( skill.ident(), myclass->roll_skill( skill.ident() ) );
+        set_skill_level( skill.ident(), myclass->roll_skill( skill.ident(), world() ) );
     }
 
     catchup_skills();
@@ -135,7 +140,8 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     const int days_since_cata = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
     const double time_influence =
         days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
-    const double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
+    const double weight_percent = std::clamp<double>( chi_squared_roll( world(),
+                                  time_influence ) / 5.0,
                                   0.2, 5.0 );
     set_stored_kcal( ccb::domains::character::needs_food( *this )
                      ? weight_percent * get_healthy_kcal()
@@ -161,8 +167,8 @@ void npc::catchup_skills()
         ( g != nullptr ? g->runtime().options() : nullptr ),  "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
 
     for( int i = 0; i < cataclysm_days; i++ ) {
-        const int npc_exp_gained = rng( min_exp, max_exp );
-        const std::pair<const skill_id, SkillLevel> &pair = random_entry( skills_map );
+        const int npc_exp_gained = ccb::sim::random::range( world(),  min_exp, max_exp );
+        const std::pair<const skill_id, SkillLevel> &pair = random_entry( world(),  skills_map );
 
         // This resets focus to equilibrium before every practice, so NPCs with bonus learning/focus
         // will have that reflected by the *actual* gained exp.
@@ -202,11 +208,12 @@ void npc::generate_personality_traits()
 
 void npc::randomize_personality()
 {
-    personality.aggression = rng( NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.bravery = rng( -3, NPC_PERSONALITY_MAX );
-    personality.collector = rng( -1, NPC_PERSONALITY_MAX );
+    personality.aggression = ccb::sim::random::range( world(),  NPC_PERSONALITY_MIN,
+                             NPC_PERSONALITY_MAX );
+    personality.bravery = ccb::sim::random::range( world(),  -3, NPC_PERSONALITY_MAX );
+    personality.collector = ccb::sim::random::range( world(),  -1, NPC_PERSONALITY_MAX );
     // Normal distribution. Mean = 0, stddev = 3, clamp at NPC_PERSONALITY_MIN and NPC_PERSONALITY_MAX. Rounded to return integer value.
-    personality.altruism = std::round( std::clamp( normal_roll( 0, 3 ),
+    personality.altruism = std::round( std::clamp( normal_roll( world(),  0, 3 ),
         static_cast<double>( NPC_PERSONALITY_MIN ), static_cast<double>( NPC_PERSONALITY_MAX ) ) );
 }
 
@@ -215,7 +222,8 @@ void npc::learn_ma_styles_from_traits()
     for( const trait_id &iter : ccb::domains::character::get_functioning_mutations( *this ) ) {
         if( !iter->initial_ma_styles.empty() ) {
             std::vector<matype_id> shuffled_trait_styles = iter->initial_ma_styles;
-            std::shuffle( shuffled_trait_styles.begin(), shuffled_trait_styles.end(), rng_get_engine() );
+            std::shuffle( shuffled_trait_styles.begin(), shuffled_trait_styles.end(),
+                          ccb::sim::random::engine( world() ) );
 
             for( const matype_id &style : shuffled_trait_styles ) {
                 if( !progression_.martial_arts_data->has_martialart( style ) ) {
@@ -273,7 +281,8 @@ faction *npc::get_faction() const
 
 // item id from "<class-name>_<what>_<gender>" or from "npc_<what>_<gender>"
 static item get_clothing_item( const time_point &now, const npc_class_id &type,
-                               const std::string &what, bool male )
+                               const std::string &what, bool male,
+                               const ccb::sim::WorldRuntime *const world = nullptr )
 {
     item result;
     //Check if class has gendered clothing
@@ -281,18 +290,18 @@ static item get_clothing_item( const time_point &now, const npc_class_id &type,
     //Only if all that fails, grab from the default class.
     if( male ) {
         result = ccb::internal::npc_split::random_item_from( now, type, what + "_male",
-            item_group_id::NULL_ID() );
+                 item_group_id::NULL_ID(), world );
     } else {
         result = ccb::internal::npc_split::random_item_from( now, type, what + "_female",
-            item_group_id::NULL_ID() );
+                 item_group_id::NULL_ID(), world );
     }
     if( result.is_null() ) {
         if( male ) {
             result = ccb::internal::npc_split::random_item_from( now, type, what,
-                item_group_id( "npc_" + what + "_male" ) );
+                     item_group_id( "npc_" + what + "_male" ), world );
         } else {
             result = ccb::internal::npc_split::random_item_from( now, type, what,
-                item_group_id( "npc_" + what + "_female" ) );
+                     item_group_id( "npc_" + what + "_female" ), world );
         }
     }
 
@@ -303,30 +312,30 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
 {
     std::vector<item> ret;
     if( item_group::group_is_defined( type->worn_override ) ) {
-        ret = item_group::items_from( type->worn_override );
+        ret = item_group::items_from( type->worn_override, who.world() );
     } else {
         const time_point now = calendar::now( who.world() );
         ret.reserve( 18 );
-        ret.push_back( get_clothing_item( now, type, "pants", male ) );
-        ret.push_back( get_clothing_item( now, type, "shirt", male ) );
-        ret.push_back( get_clothing_item( now, type, "underwear_top", male ) );
-        ret.push_back( get_clothing_item( now, type, "underwear_bottom", male ) );
-        ret.push_back( get_clothing_item( now, type, "underwear_feet", male ) );
-        ret.push_back( get_clothing_item( now, type, "shoes", male ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "gloves" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "coat" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "vest" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "masks" ) );
+        ret.push_back( get_clothing_item( now, type, "pants", male, who.world() ) );
+        ret.push_back( get_clothing_item( now, type, "shirt", male, who.world() ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_top", male, who.world() ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_bottom", male, who.world() ) );
+        ret.push_back( get_clothing_item( now, type, "underwear_feet", male, who.world() ) );
+        ret.push_back( get_clothing_item( now, type, "shoes", male, who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "gloves", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "coat", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "vest", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "masks", who.world() ) );
         // Why is the alternative group not named "npc_glasses" but "npc_eyes"?
         ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "glasses",
-                       Item_spawn_data_npc_eyes ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "hat" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "scarf" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "storage" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "holster" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "belt" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "wrist" ) );
-        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "extra" ) );
+                       Item_spawn_data_npc_eyes, who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "hat", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "scarf", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "storage", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "holster", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "belt", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "wrist", who.world() ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( now, type, "extra", who.world() ) );
     }
 
     who.inventory_state().worn.on_takeoff( who );
@@ -348,7 +357,7 @@ void starting_inv( npc &who, const npc_class_id &type )
     std::list<item> res;
     who.inventory_state().inv->clear();
     if( item_group::group_is_defined( type->carry_override ) ) {
-        *who.inventory_state().inv += item_group::items_from( type->carry_override );
+        *who.inventory_state().inv += item_group::items_from( type->carry_override, who.world() );
         return;
     }
 
@@ -362,13 +371,13 @@ void starting_inv( npc &who, const npc_class_id &type )
     }
 
     int qty = ( type == NC_EVAC_SHOPKEEP ) ? 5 : 2;
-    qty = rng( qty, qty * 3 );
+    qty = ccb::sim::random::range( who.world(),  qty, qty * 3 );
 
     while( qty-- != 0 ) {
         item tmp = ccb::domains::items::in_its_container( ccb::internal::npc_split::random_item_from(
-                       calendar::now( who.world() ), type, "misc" ) );
+                       calendar::now( who.world() ), type, "misc", who.world() ) );
         if( !tmp.is_null() ) {
-            if( !one_in( 3 ) && tmp.has_flag( flag_VARSIZE ) ) {
+            if( !ccb::sim::random::chance( who.world(),  3 ) && tmp.has_flag( flag_VARSIZE ) ) {
                 tmp.set_flag( flag_FIT );
             }
             if( who.can_pickVolume( tmp ) ) {
@@ -397,7 +406,7 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
     const item_location weapon = who.get_wielded_item();
     int ammo_quantity;
     item ammo = item();
-    ammo_quantity = rng( 1, 2 ) * multiplier;
+    ammo_quantity = ccb::sim::random::range( who.world(),  1, 2 ) * multiplier;
     if( weapon && weapon->is_gun() ) {
         const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(weapon) );
         std::vector<itype_id> non_null_defaults;
@@ -428,8 +437,8 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
 void npc::starting_inv_passtime()
 {
     static int max_time = to_days<int>( 180_days );
-    auto found_good_item = []( int day ) {
-        return ( x_in_y( day, max_time ) ? NC_NONE_HARDENED : NC_NONE );
+    auto found_good_item = [this]( int day ) {
+        return ( ccb::sim::random::ratio( world(),  day, max_time ) ? NC_NONE_HARDENED : NC_NONE );
     };
 
     std::map<const bodypart_id, int> starting_coverage;
@@ -443,7 +452,7 @@ void npc::starting_inv_passtime()
     //give storage item if too little volume
     if( inventory_.worn.volume_capacity() < 10000_ml ) {
         item storage = ccb::internal::npc_split::random_item_from( now, found_good_item( days_since_cata ),
-            "storage" );
+                       "storage", world() );
         starting_inv_wear_item( this, storage );
     }
     //damage worn starting equipment
@@ -453,8 +462,8 @@ void npc::starting_inv_passtime()
         int cov = inventory_.worn.get_coverage( part );
         if( cov < starting_coverage[part] || cov == 0 ) {
             item clothing = ccb::internal::npc_split::random_item_from( now, found_good_item( days_since_cata ),
-                io::enum_to_string( part->primary_limb_type() ) );
-            if( one_in( 2 ) ) {
+                            io::enum_to_string( part->primary_limb_type() ), world() );
+            if( ccb::sim::random::chance( world(),  2 ) ) {
                 ccb::domains::items::inc_damage( clothing ); //lightly used equipment
             }
             starting_inv_wear_item( this, clothing );
@@ -490,17 +499,17 @@ void npc::starting_inv_passtime()
 
     //extra items if storage allows
     int items_added = 0;
-    int items_limit = 2 + rng_normal( 4 * ( static_cast<double>( std::min( days_since_cata,
+    int items_limit = 2 + rng_normal( world(),  4 * ( static_cast<double>( std::min( days_since_cata,
                                             max_time ) ) / static_cast<double>( max_time ) ) );
-    if( one_in( 16 ) ) {
-        items_limit += rng( 8, 12 );
-    } else if( one_in( 16 ) ) {
-        items_limit = rng( 1, 2 );
+    if( ccb::sim::random::chance( world(),  16 ) ) {
+        items_limit += ccb::sim::random::range( world(),  8, 12 );
+    } else if( ccb::sim::random::chance( world(),  16 ) ) {
+        items_limit = ccb::sim::random::range( world(),  1, 2 );
     }
     do {
         item next_to_add = ccb::internal::npc_split::random_item_from( now,
                            found_good_item( days_since_cata ),
-                           "extra" );
+                           "extra", world() );
         if( ccb::domains::character::can_stash( *this,  next_to_add ) ) {
             if( !next_to_add.has_flag( flag_TRADER_AVOID ) ) {
                 next_to_add.set_owner( *this );

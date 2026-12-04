@@ -118,7 +118,7 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
     Character &who, const bionic &bio )
 {
     if( bio.id == bionic_id( "bio_remote" ) ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         const int function = ccb::sim::prompts::choose_gameplay_label(
                                  "bionic_activation::bio_remote", _( "Perform which function:" ),
         { _( "Control vehicle" ), _( "RC radio" ) } );

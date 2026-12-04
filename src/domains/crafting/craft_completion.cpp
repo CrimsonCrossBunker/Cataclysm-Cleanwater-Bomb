@@ -485,7 +485,8 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     std::max( char_self.get_int(), 1 );
                 const double time_to_learn = 1000 * 8 * std::pow( difficulty, 4 ) / learning_speed;
                 const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( char_self ), {} };
-                if( x_in_y( making.time_to_craft_moves( char_self, ctx ), time_to_learn ) ) {
+                if( ccb::sim::random::ratio( char_self.world(),  making.time_to_craft_moves( char_self, ctx ),
+                                             time_to_learn ) ) {
                     char_self.learn_recipe( &making );
                     if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
                         ( g != nullptr && &char_self == &g->runtime().player() ) ) {

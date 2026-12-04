@@ -26,25 +26,47 @@ struct armor_portion_data;
 struct islot_armor;
 struct part_material;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::domains::items
 {
 std::vector<const part_material *> armor_made_of( const item &item_self, const bodypart_id &bp );
 std::vector<const part_material *> armor_made_of( const item &item_self, const sub_bodypart_id &bp );
 float get_clothing_mod_val_for_damage_type( const item &item_self, const damage_type_id &dmg_type );
 bool damage_type_can_damage_items( const item &item_self, const damage_type_id &dmg_type );
-template<typename bodypart_target = bodypart_id> float resist( const item &item_self, const damage_type_id &dmg_type, bool to_self = false, const bodypart_target &bp = bodypart_target(), int resist_value = 0 );
-extern template float resist<bodypart_id>( const item &item_self, const damage_type_id &dmg_type, bool to_self, const bodypart_id &bp, int resist_value );
-extern template float resist<sub_bodypart_id>( const item &item_self, const damage_type_id &dmg_type, bool to_self, const sub_bodypart_id &bp, int resist_value );
-float _resist( const item &item_self, const damage_type_id &dmg_type, bool to_self = false, int resist_value = 0, bool bp_null = true, const std::vector<const part_material *> &armor_mats = {}, float avg_thickness = 1.0f );
-float _environmental_resist( const item &item_self, const damage_type_id &dmg_type, bool to_self = false, int base_env_resist = 0, bool bp_null = true, const std::vector<const part_material *> &armor_mats = {} );
+template<typename bodypart_target = bodypart_id> float resist( const item &item_self,
+        const damage_type_id &dmg_type, bool to_self = false, const bodypart_target &bp = bodypart_target(),
+        int resist_value = 0, const ccb::sim::WorldRuntime *world = nullptr );
+extern template float resist<bodypart_id>( const item &item_self, const damage_type_id &dmg_type,
+        bool to_self, const bodypart_id &bp, int resist_value, const ccb::sim::WorldRuntime *world );
+extern template float resist<sub_bodypart_id>( const item &item_self,
+        const damage_type_id &dmg_type, bool to_self, const sub_bodypart_id &bp, int resist_value,
+        const ccb::sim::WorldRuntime *world );
+float _resist( const item &item_self, const damage_type_id &dmg_type, bool to_self = false,
+               int resist_value = 0, bool bp_null = true, const std::vector<const part_material *> &armor_mats = {},
+               float avg_thickness = 1.0f, const ccb::sim::WorldRuntime *world = nullptr );
+float _environmental_resist( const item &item_self, const damage_type_id &dmg_type,
+                             bool to_self = false, int base_env_resist = 0, bool bp_null = true,
+                             const std::vector<const part_material *> &armor_mats = {} );
 int breathability( const item &item_self, const bodypart_id &bp );
 int breathability( const item &item_self );
-void mitigate_damage( const item &item_self, damage_unit &du, const bodypart_id &bp = bodypart_id(), int roll = 0 );
-void mitigate_damage( const item &item_self, damage_unit &du, const sub_bodypart_id &bp, int roll = 0 );
-int chip_resistance( const item &item_self, bool worst = false, const bodypart_id &bp = bodypart_id() );
-float damage_adjusted_armor_resist( const item &item_self, float value, const damage_type_id &dmg_type );
-ItemArmorStatus damage_armor_durability( item &item_self, damage_unit &du, damage_unit &premitigated, const bodypart_id &bp, double enchant_multiplier = 1, const Character *holder = nullptr );
-ItemArmorStatus damage_armor_transforms( const item &item_self, damage_unit &du, double enchant_multiplier = 1 );
+void mitigate_damage( const item &item_self, damage_unit &du, const bodypart_id &bp = bodypart_id(),
+                      int roll = 0 );
+void mitigate_damage( const item &item_self, damage_unit &du, const sub_bodypart_id &bp,
+                      int roll = 0 );
+int chip_resistance( const item &item_self, bool worst = false,
+                     const bodypart_id &bp = bodypart_id() );
+float damage_adjusted_armor_resist( const item &item_self, float value,
+                                    const damage_type_id &dmg_type );
+ItemArmorStatus damage_armor_durability( item &item_self, damage_unit &du,
+        damage_unit &premitigated, const bodypart_id &bp, double enchant_multiplier = 1,
+        const Character *holder = nullptr );
+ItemArmorStatus damage_armor_transforms( const item &item_self, damage_unit &du,
+        double enchant_multiplier = 1,
+        const ccb::sim::WorldRuntime *world = nullptr );
 bool is_pet_armor( const item &item_self, bool on_pet = false );
 int wind_resist( const item &item_self );
 bool is_comfortable( const item &item_self );

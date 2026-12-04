@@ -48,16 +48,16 @@ void city::load_city( const JsonObject &jo, const std::string &src )
     get_city_factory().load( jo, src );
 }
 
-void city::finalize()
+void city::finalize( const ccb::sim::WorldRuntime *world )
 {
     if( name.empty() ) {
-        name = SNIPPET.expand( "<city_name>" );
+        name = SNIPPET.expand( "<city_name>", world );
     }
     if( population == 0 ) {
-        population = rng( 1, INT_MAX );
+        population = ccb::sim::random::range( world,  1, INT_MAX );
     }
     if( size == -1 ) {
-        size = rng( 1, 16 );
+        size = ccb::sim::random::range( world,  1, 16 );
     }
 }
 
@@ -101,8 +101,8 @@ void city::check() const
     }
 }
 
-city::city( const point_om_omt &P, int const S )
-    : city( SNIPPET.expand( "<city_name>" ), P, S )
+city::city( const point_om_omt &P, int const S, const ccb::sim::WorldRuntime *world )
+    : city( SNIPPET.expand( "<city_name>", world ), P, S )
 {
 }
 

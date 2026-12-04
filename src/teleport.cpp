@@ -183,8 +183,8 @@ bool teleport::teleport_creature( Creature &critter, int min_distance, int max_d
                   critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
                 g->runtime().current_map();
     do {
-        int rangle = rng( 0, 360 );
-        int rdistance = rng( min_distance, max_distance );
+        int rangle = ccb::sim::random::range( here.world(),  0, 360 );
+        int rdistance = ccb::sim::random::range( here.world(),  min_distance, max_distance );
         new_pos = { origin.x() + int( rdistance * std::cos( rangle ) ), origin.y() + int( rdistance * std::sin( rangle ) ), new_pos.z() };
         tries++;
     } while( here.impassable( new_pos ) && tries < 20 );
@@ -206,7 +206,8 @@ void apply_teleport_collision_damage( Creature &target, map &here )
             get_body_part_flags::only_main );
     for( const bodypart_id &bp_id : target_bdpts ) {
         const float damage_to_deal =
-            static_cast<float>( target.get_part_hp_max( bp_id ) ) / static_cast<float>( rng( 6, 12 ) );
+            static_cast<float>( target.get_part_hp_max( bp_id ) ) / static_cast<float>( ccb::sim::random::range(
+                        target.world(),  6, 12 ) );
         target.apply_damage( nullptr, bp_id, damage_to_deal );
     }
     target.check_dead_state( &here );
@@ -336,7 +337,7 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                              critter.disp_name(), poor_soul->disp_name() );
                 }
                 collision = true;
-                collision_angle = rng( 0, 360 );
+                collision_angle = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 360 );
                 g->fling_creature( poor_soul, units::from_degrees( collision_angle - 180 ), 40, false, true );
                 explosion_handler::explosion( &critter, target, 10 );
                 for( const effect &grab : poor_soul->get_effects_with_flag( json_flag_GRAB ) ) {

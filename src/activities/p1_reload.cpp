@@ -267,7 +267,8 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         ccb::sim::messages::push( who.world(),  m_neutral,
                                   _( "You manage to loosen some debris and make your %s somewhat operational." ),
                                   reloadable_name );
-        reloadable.set_var( "dirt", ( reloadable.get_var( "dirt", 0 ) - rng( 790, 2750 ) ) );
+        reloadable.set_var( "dirt", ( reloadable.get_var( "dirt",
+                                      0 ) - ccb::sim::random::range( who.world(),  790, 2750 ) ) );
     }
 
     who.body_state().recoil = MAX_RECOIL;

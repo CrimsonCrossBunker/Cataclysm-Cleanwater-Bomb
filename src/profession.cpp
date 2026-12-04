@@ -101,7 +101,8 @@ class json_item_substitution
         std::map<itype_id, std::vector<substitution>> substitutions;
         std::vector<std::pair<item_group_id, trait_requirements>> bonuses;
     public:
-        std::vector<item> get_bonus_items( const std::vector<trait_id> &traits ) const;
+        std::vector<item> get_bonus_items( const std::vector<trait_id> &traits,
+                                           const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::vector<item> get_substitution( const item &it, const std::vector<trait_id> &traits ) const;
 } item_substitutions;
 } // namespace
@@ -635,7 +636,8 @@ static void clear_faults( item &it )
     it.faults.clear();
 }
 
-std::list<item> profession::items( bool male, const std::vector<trait_id> &traits ) const
+std::list<item> profession::items( bool male, const std::vector<trait_id> &traits,
+                                   const ccb::sim::WorldRuntime *const world ) const
 {
     std::list<item> result;
     auto add_legacy_items = [&result]( const itypedecvec & vec ) {
@@ -653,16 +655,16 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
     add_legacy_items( male ? legacy_starting_items_male : legacy_starting_items_female );
 
     std::vector<item> group_both = item_group::items_from( _starting_items,
-        advanced_spawn_time() );
+                                   advanced_spawn_time(), spawn_flags::none, world );
     std::vector<item> group_gender = item_group::items_from( male ? _starting_items_male :
-        _starting_items_female, advanced_spawn_time() );
+                                     _starting_items_female, advanced_spawn_time(), spawn_flags::none, world );
     result.insert( result.begin(), std::make_move_iterator( group_both.begin() ),
                    std::make_move_iterator( group_both.end() ) );
     result.insert( result.begin(), std::make_move_iterator( group_gender.begin() ),
                    std::make_move_iterator( group_gender.end() ) );
 
     if( !has_flag( "NO_BONUS_ITEMS" ) ) {
-        const std::vector<item> &items = item_substitutions.get_bonus_items( traits );
+        const std::vector<item> &items = item_substitutions.get_bonus_items( traits, world );
         for( const item &it : items ) {
             if( it.typeId() != no_bonus ) {
                 result.push_back( it );
@@ -772,13 +774,14 @@ std::set<trait_id> profession::get_forbidden_traits() const
     return _forbidden_traits;
 }
 
-trait_id profession::pick_background() const
+trait_id profession::pick_background( const ccb::sim::WorldRuntime *const world ) const
 {
     if( mutation_branch::get_group( _starting_npc_background ) == nullptr ) {
         debugmsg( "invalid trait group ID for profession: " + id.str() );
         return trait_id();
     }
-    const trait_group::Trait_list &background = trait_group::traits_from( _starting_npc_background );
+    const trait_group::Trait_list &background =
+        trait_group::traits_from( _starting_npc_background, world );
     if( !background.empty() ) {
         return background.front().trait;
     }
@@ -1255,13 +1258,14 @@ std::vector<item> json_item_substitution::get_substitution( const item &it,
     return ret;
 }
 
-std::vector<item> json_item_substitution::get_bonus_items( const std::vector<trait_id> &traits )
-const
+std::vector<item> json_item_substitution::get_bonus_items( const std::vector<trait_id> &traits,
+        const ccb::sim::WorldRuntime *const world ) const
 {
     std::vector<item> ret;
     for( const auto &pair : bonuses ) {
         if( pair.second.meets_condition( traits ) ) {
-            const std::vector<item> &items = item_group::items_from( pair.first, advanced_spawn_time() );
+            const std::vector<item> &items = item_group::items_from(
+                                                 pair.first, advanced_spawn_time(), spawn_flags::none, world );
             // ret = ret + items
             ret.reserve( ret.size() + items.size() );
             ret.insert( ret.end(), items.begin(), items.end() );

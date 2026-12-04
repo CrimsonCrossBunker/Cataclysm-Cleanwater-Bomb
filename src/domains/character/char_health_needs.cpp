@@ -129,7 +129,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
                                   int rate_multiplier )
 {
     if( rates.recovery > 0.0f ) {
-        int recovered = roll_remainder( rates.recovery * rate_multiplier );
+        int recovered = roll_remainder( char_self.world(),  rates.recovery * rate_multiplier );
         const bool melatonin_sleep = char_self.get_effect_dur( effect_melatonin_sleep ) > 0_turns &&
                                      calendar::now( char_self.world() ) - sleep.get_start_time() < 30_minutes;
         if( char_self.get_sleepiness() - recovered < 0 && !melatonin_sleep ) {
@@ -152,17 +152,17 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
                                 char_self.pos_bub() ).comfort;
             if( comfort >= comfort_data::COMFORT_VERY_COMFORTABLE ) {
                 rest_modifier *= 3;
-                if( one_in( 8 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  8 ) ) {
                     sleepiness_multiplier += 0.75f;
                 }
             } else if( comfort >= comfort_data::COMFORT_COMFORTABLE ) {
                 rest_modifier *= 2.5;
-                if( one_in( 16 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  16 ) ) {
                     sleepiness_multiplier += 0.75f;
                 }
             } else if( comfort >= comfort_data::COMFORT_SLIGHTLY_COMFORTABLE ) {
                 rest_modifier *= 2;
-                if( one_in( 32 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  32 ) ) {
                     sleepiness_multiplier += 0.75f;
                 }
             }
@@ -184,7 +184,7 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
                     sleepiness_multiplier += 1.0f;
                 }
             }
-            int sleepiness_recovered = roll_remainder( recovered * sleepiness_multiplier );
+            int sleepiness_recovered = roll_remainder( char_self.world(),  recovered * sleepiness_multiplier );
             char_self.mod_sleepiness( -sleepiness_recovered );
 
             // REDUCE SLEEP DEPRIVATION
@@ -209,7 +209,8 @@ void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const nee
             }
 
             // Recovered is multiplied by 2 as well, since we spend 1/3 of the day sleeping
-            char_self.mod_sleep_deprivation( -roll_remainder( rest_modifier * ( recovered * 2 ) ) );
+            char_self.mod_sleep_deprivation( -roll_remainder( char_self.world(),
+                                             rest_modifier * ( recovered * 2 ) ) );
         }
     }
     if( calendar::once_every( char_self.world(), 10_minutes ) &&
@@ -301,7 +302,8 @@ void check_overdose_and_starvation_extremes( Character &char_self )
                 }
             }
             if( !category.empty() ) {
-                const translation message = SNIPPET.random_from_category( category ).value_or( translation() );
+                const translation message = SNIPPET.random_from_category( category,
+                                            char_self.world() ).value_or( translation() );
                 char_self.add_msg_if_player( m_warning, message );
             }
         }
@@ -348,7 +350,7 @@ void check_sleep_deprivation_extremes( Character &char_self )
                                      _( "Your mind feels foggy from a lack of good sleep, and your eyes keep trying to close against your will." ) );
         char_self.mod_sleepiness( 5 );
 
-        if( one_in( 10 ) ) {
+        if( ccb::sim::random::chance( char_self.world(),  10 ) ) {
             char_self.mod_daily_health( -1, -10 );
         }
     } else if( sleep_deprivation < SLEEP_DEPRIVATION_MAJOR ) {
@@ -356,7 +358,7 @@ void check_sleep_deprivation_extremes( Character &char_self )
                                      _( "Your mind feels weary, and you dread every wakeful minute that passes.  You crave sleep, and feel like you're about to collapse." ) );
         char_self.mod_sleepiness( 10 );
 
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( char_self.world(),  5 ) ) {
             char_self.mod_daily_health( -2, -10 );
         }
     } else if( sleep_deprivation < SLEEP_DEPRIVATION_MASSIVE ) {
@@ -371,7 +373,8 @@ void check_sleep_deprivation_extremes( Character &char_self )
     // Microsleeps are slightly worse if you're sleep deprived, but not by much. (chance: 1 in (75 + get_int()) at lethal sleep deprivation)
     // Note: these can coexist with sleepiness-related microsleeps
     /** @EFFECT_INT slightly decreases occurrence of short naps when sleep deprived */
-    if( one_in( static_cast<int>( sleep_deprivation_pct * 75 ) + char_self.get_int() ) &&
+    if( ccb::sim::random::chance( char_self.world(),
+                                  static_cast<int>( sleep_deprivation_pct * 75 ) + char_self.get_int() ) &&
         !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
         char_self.fall_asleep( 30_seconds );
     }
@@ -383,7 +386,8 @@ void check_sleep_deprivation_extremes( Character &char_self )
 
     if( can_pass_out && calendar::once_every( char_self.world(), 10_minutes ) ) {
         /** @EFFECT_PER slightly increases resilience against passing out from sleep deprivation */
-        if( one_in( static_cast<int>( ( 1 - sleep_deprivation_pct ) * 100 ) + char_self.get_per() ) ||
+        if( ccb::sim::random::chance( char_self.world(),
+                                      static_cast<int>( ( 1 - sleep_deprivation_pct ) * 100 ) + char_self.get_per() ) ||
             sleep_deprivation >= SLEEP_DEPRIVATION_MASSIVE ) {
             char_self.add_msg_player_or_npc( m_bad,
                                              _( "Your body collapses due to sleep deprivation, your neglected fatigue rushing back all at once, and you pass out on the spot." ),
@@ -437,7 +441,7 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
         }
     } else if( char_self.get_sleepiness() < 1050 && !asleep && !debug_ls ) {
         if( rates.sleepiness > 0.0f ) {
-            int sleepiness_roll = roll_remainder( rates.sleepiness * rate_multiplier );
+            int sleepiness_roll = roll_remainder( char_self.world(),  rates.sleepiness * rate_multiplier );
             char_self.mod_sleepiness( sleepiness_roll );
 
             // Synaptic regen bionic stops SD while awake and boosts it while sleeping
@@ -451,7 +455,8 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
                                                       enchant_vals::mod::SLEEPINESS, 1.0f );
                 const float deprivation_modifier = 1.0f - std::clamp(
                                                        ( 1.0f - sleepiness_modifier ) * 0.25f, 0.0f, 0.25f );
-                char_self.mod_sleep_deprivation( roll_remainder( sleepiness_roll * 5 * deprivation_modifier ) );
+                char_self.mod_sleep_deprivation( roll_remainder( char_self.world(),
+                                                 sleepiness_roll * 5 * deprivation_modifier ) );
             }
         }
     } else if( asleep ) {
@@ -621,7 +626,7 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
                 char_self.add_effect( effect_lack_sleep, 30_minutes + 1_turns );
             }
             /** @EFFECT_INT slightly decreases occurrence of short naps when dead tired */
-            if( one_in( 50 + char_self.get_int() ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  50 + char_self.get_int() ) ) {
                 // Rivet's idea: look out for microsleeps!
                 char_self.fall_asleep( 30_seconds );
             }
@@ -631,7 +636,8 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
                 char_self.add_effect( effect_lack_sleep, 30_minutes + 1_turns );
             }
             /** @EFFECT_INT slightly decreases occurrence of short naps when exhausted */
-            if( one_in( 100 + char_self.get_int() ) && !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  100 + char_self.get_int() ) &&
+                !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
                 char_self.fall_asleep( 30_seconds );
             }
         } else if( char_self.get_sleepiness() >= sleepiness_levels::DEAD_TIRED &&

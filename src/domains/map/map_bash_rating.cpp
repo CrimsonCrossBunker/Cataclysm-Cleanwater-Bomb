@@ -9,6 +9,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
 static const furn_str_id furn_f_wreckage( "f_wreckage" );
@@ -224,7 +225,7 @@ void map::make_rubble( const tripoint_bub_ms &p, const furn_id &rubble_type, con
         item scrap( itype_scrap, now );
         add_item_or_charges( p, chunk );
         add_item_or_charges( p, scrap );
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( world(),  5 ) ) {
             item pipe( itype_pipe, now );
             item wire( itype_wire, now );
             add_item_or_charges( p, pipe );
@@ -232,17 +233,17 @@ void map::make_rubble( const tripoint_bub_ms &p, const furn_id &rubble_type, con
         }
     } else if( rubble_type == furn_f_rubble_rock ) {
         item rock( itype_rock, now );
-        int rock_count = rng( 1, 3 );
+        int rock_count = ccb::sim::random::range( world(),  1, 3 );
         for( int i = 0; i < rock_count; i++ ) {
             add_item_or_charges( p, rock );
         }
     } else if( rubble_type == furn_f_rubble ) {
         item splinter( itype_splinter, now );
-        int splinter_count = rng( 2, 8 );
+        int splinter_count = ccb::sim::random::range( world(),  2, 8 );
         for( int i = 0; i < splinter_count; i++ ) {
             add_item_or_charges( p, splinter );
         }
-        spawn_item( p, itype_nail, 1, rng( 20, 50 ) );
+        spawn_item( p, itype_nail, 1, ccb::sim::random::range( world(),  20, 50 ) );
     }
 }
 
@@ -323,7 +324,8 @@ void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, 
         for( const tripoint_bub_ms &t : map_self.points_in_radius( p, 1 ) ) {
             // If z-levels are off, tz == t, so we end up skipping a lot of stuff to avoid bugs.
             const tripoint_bub_ms &tz = t + tripoint::above;
-            const bool collapse_above = one_in( ccb::domains::maps::collapse_check( map_self,  tz ) );
+            const bool collapse_above = ccb::sim::random::chance( map_self.world(),
+                                        ccb::domains::maps::collapse_check( map_self,  tz ) );
 
             if( map_self.supports_zlevels() && wall_tree && collapse_above ) {
                 ccb::domains::maps::collapse_at( map_self,  tz, silent );
@@ -381,8 +383,9 @@ void smash_item_with_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::
         }
         return;
     }
-    if( one_in( 5 ) ) {
-        const point_rel_ms move_to( rng( 0, 1 ), rng( 0, 1 ) );
+    if( ccb::sim::random::chance( map_self.world(),  5 ) ) {
+        const point_rel_ms move_to( ccb::sim::random::range( map_self.world(),  0, 1 ),
+                                    ccb::sim::random::range( map_self.world(),  0, 1 ) );
         if( move_to != point_rel_ms() ) {
             map_self.add_item( p + move_to, *i );
             i = map_self.i_rem( p, i );
@@ -405,7 +408,7 @@ void smash_item_non_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::i
     if( by_charges ) {
         damage_chance *= ccb::domains::items::charges_per_volume( *i, 250_ml );
         while( ( damage_chance > material_factor ||
-                 x_in_y( damage_chance, material_factor ) ) &&
+                 ccb::sim::random::ratio( map_self.world(),  damage_chance, material_factor ) ) &&
                i->charges > 0 ) {
             i->charges--;
             damage_chance -= material_factor;
@@ -414,7 +417,8 @@ void smash_item_non_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::i
     } else {
         const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *i )->bloodType() :
                                          fd_null;
-        while( damage_chance > material_factor || x_in_y( damage_chance, material_factor ) ) {
+        while( damage_chance > material_factor ||
+               ccb::sim::random::ratio( map_self.world(),  damage_chance, material_factor ) ) {
             ccb::domains::maps::add_splash( map_self, type_blood, p, 1, damage_chance );
             damage_chance -= material_factor;
             item_was_damaged = true;
@@ -513,7 +517,8 @@ void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, 
             continue;
         }
 
-        if( vp_wheel != nullptr && vehicle::hit_probability( *i, vp_wheel ) < rng_float( 0.0, 1.0 ) ) {
+        if( vp_wheel != nullptr &&
+            vehicle::hit_probability( *i, vp_wheel ) < rng_float( map_self.world(),  0.0, 1.0 ) ) {
             continue;
         }
 

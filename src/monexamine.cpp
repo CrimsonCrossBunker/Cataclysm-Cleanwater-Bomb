@@ -218,7 +218,8 @@ void swap( monster &z )
 
     ///\EFFECT_STR increases chance to successfully swap positions with your pet
     ///\EFFECT_DEX increases chance to successfully swap positions with your pet
-    if( !one_in( ( player_character.get_str() + player_character.get_dex() ) / 6 ) ) {
+    if( !ccb::sim::random::chance( player_character.world(),
+                                   ( player_character.get_str() + player_character.get_dex() ) / 6 ) ) {
         bool t = z.has_effect( effect_tied );
         if( t ) {
             z.remove_effect( effect_tied );
@@ -244,7 +245,7 @@ void push( monster &z )
     player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
 
     ///\EFFECT_STR increases chance to successfully push your pet
-    if( one_in( player_character.get_str() ) ) {
+    if( ccb::sim::random::chance( player_character.world(),  player_character.get_str() ) ) {
         ccb::sim::messages::push( player_character.world(),  _( "You pushed the %s, but it resisted." ),
                                   pet_name );
         return;

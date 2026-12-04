@@ -269,7 +269,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
                         map_self.add_field( tripoint_bub_ms{ i, j, z }, fd_push_items, 1 );
-                        if( one_in( 3 ) ) {
+                        if( ccb::sim::random::chance( map_self.world(),  3 ) ) {
                             map_self.spawn_item( point_bub_ms( i, j ), itype_rock );
                         }
                     }
@@ -282,7 +282,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        one_in( 2 ) ) {
+                        ccb::sim::random::chance( map_self.world(),  2 ) ) {
                         mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_glow );
                     }
                 }
@@ -294,7 +294,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        one_in( 2 ) ) {
+                        ccb::sim::random::chance( map_self.world(),  2 ) ) {
                         mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_hum );
                     }
                 }
@@ -306,7 +306,7 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble &&
-                        one_in( 3 ) ) {
+                        ccb::sim::random::chance( map_self.world(),  3 ) ) {
                         mtrap_set( (&map_self), tripoint_bub_ms( i, j, z ), tr_shadow );
                     }
                 }
@@ -340,7 +340,8 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             for( int i = c.x() - 5; i <= c.x() + 5; i++ ) {
                 for( int j = c.y() - 5; j <= c.y() + 5; j++ ) {
                     if( map_self.furn( point_bub_ms( i, j ) ) == ccb::internal::mapgen_split::furn_f_rubble ) {
-                        ccb::domains::maps::set_radiation( map_self,  point_bub_ms( i, j ), rng( 0, 10 ) );
+                        ccb::domains::maps::set_radiation( map_self,  point_bub_ms( i, j ),
+                                                           ccb::sim::random::range( map_self.world(),  0, 10 ) );
                     }
                 }
             }
@@ -380,9 +381,9 @@ void ccb::domains::maps::create_anomaly( map &map_self,  const tripoint_bub_ms &
             static_assert( ARTPROP_FRACTAL + 1 == ARTPROP_MAX,
                            "ARTPROP_FRACTAL should be the last type in the list before "
                            "ARTPROP_MAX" );
-            auto random_type = []() {
+            auto random_type = [&map_self]() {
                 return static_cast<artifact_natural_property>(
-                           rng( ARTPROP_NULL + 1, ARTPROP_FRACTAL - 1 ) );
+                           ccb::sim::random::range( map_self.world(),  ARTPROP_NULL + 1, ARTPROP_FRACTAL - 1 ) );
             };
             ccb::domains::maps::create_anomaly( map_self,  c + point( -4, -4 ), random_type() );
             ccb::domains::maps::create_anomaly( map_self,  c + point( 4, -4 ), random_type() );

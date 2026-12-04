@@ -175,16 +175,17 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
 
     for( const ammo_effect_str_id &ae_str : effects ) {
         ammo_effect ae = ae_str.obj();
-        if( !x_in_y( ae.trigger_chance, 100 ) ) {
+        if( !ccb::sim::random::ratio( player_character.world(),  ae.trigger_chance, 100 ) ) {
             continue;
         }
         if( effects.count( ae.id ) > 0 ) {
             for( const aoe_field_effect &aoe : ae.aoe_field_types ) {
                 for( const tripoint_bub_ms &pt : points_in_radius_circ( p, aoe.radius, aoe.radius_z ) ) {
-                    if( x_in_y( aoe.chance, 100 ) ) {
+                    if( ccb::sim::random::ratio( player_character.world(),  aoe.chance, 100 ) ) {
                         const bool check_passable = !aoe.check_passable || here.passable( pt );
                         if( check_passable ) {
-                            here.add_field( pt, aoe.field_type, rng( aoe.intensity_min, aoe.intensity_max ), 0_turns,
+                            here.add_field( pt, aoe.field_type, ccb::sim::random::range( player_character.world(),
+                                            aoe.intensity_min, aoe.intensity_max ), 0_turns,
                                             true, effect_source( source ) );
 
                             if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
@@ -207,13 +208,14 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                     if( eff.all_bp ) {
                         for( const bodypart_id &bp : cr->get_all_body_parts() ) {
                             cr->add_effect( effect_source( source ), eff.effect, eff.duration, bp,
-                                            false, rng( eff.intensity_min, eff.intensity_max ) );
+                                            false, ccb::sim::random::range( player_character.world(),  eff.intensity_min, eff.intensity_max ) );
                         }
                     } else {
-                        const int hits = rng( eff.hits_amount.first, eff.hits_amount.second );
+                        const int hits = ccb::sim::random::range( player_character.world(),  eff.hits_amount.first,
+                                         eff.hits_amount.second );
                         for( int i = 0; i < hits; ++i ) {
                             cr->add_effect( effect_source( source ), eff.effect, eff.duration, cr->random_body_part( true ),
-                                            false, rng( eff.intensity_min, eff.intensity_max ) );
+                                            false, ccb::sim::random::range( player_character.world(),  eff.intensity_min, eff.intensity_max ) );
                         }
                     }
                 }

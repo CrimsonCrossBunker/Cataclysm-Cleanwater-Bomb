@@ -60,16 +60,20 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
 
     if( container.is_empty() ) {
         if( !target_group.is_empty() ) {
-            it.convert( item_group::item_from( target_group ).typeId(), carrier );
+            it.convert( item_group::item_from( target_group,
+                                               ( carrier != nullptr ? carrier->world() : nullptr ) ).typeId(), carrier );
         } else {
             it.convert( target );
-            ccb::domains::items::set_itype_variant( it,  variant_type );
+            ccb::domains::items::set_itype_variant( it,  variant_type,
+                                                    ( carrier != nullptr ? carrier->world() : nullptr ) );
         }
         if( ammo_qty >= 0 || !random_ammo_qty.empty() ) {
             int qty;
             if( !random_ammo_qty.empty() ) {
-                const int index = rng( 1, random_ammo_qty.size() - 1 );
-                qty = rng( random_ammo_qty[index - 1], random_ammo_qty[index] );
+                const int index = ccb::sim::random::range( ( carrier != nullptr ? carrier->world() : nullptr ),  1,
+                                  random_ammo_qty.size() - 1 );
+                qty = ccb::sim::random::range( ( carrier != nullptr ? carrier->world() : nullptr ),
+                                               random_ammo_qty[index - 1], random_ammo_qty[index] );
             } else {
                 qty = ammo_qty;
             }
@@ -99,10 +103,12 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         it.convert( container, carrier );
         int count = std::max( ammo_qty, 1 );
 
-        ccb::domains::items::set_itype_variant( content,  variant_type );
+        ccb::domains::items::set_itype_variant( content,  variant_type,
+                                                ( carrier != nullptr ? carrier->world() : nullptr ) );
 
         if( !target_group.is_empty() ) {
-            content.convert( item_group::item_from( target_group ).typeId(), carrier );
+            content.convert( item_group::item_from( target_group,
+                                                    ( carrier != nullptr ? carrier->world() : nullptr ) ).typeId(), carrier );
         } else {
             content.convert( target, carrier );
 

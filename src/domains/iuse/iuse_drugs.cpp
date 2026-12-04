@@ -289,7 +289,8 @@ std::optional<int> iuse::xanax( Character *p, item *it, const tripoint_bub_ms & 
 {
     p->add_msg_if_player( _( "You take some %s." ), it->tname() );
     p->add_effect( effect_took_xanax, 90_minutes );
-    p->add_effect( effect_took_xanax_visible, rng( 70_minutes, 110_minutes ) );
+    p->add_effect( effect_took_xanax_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  70_minutes, 110_minutes ) );
     return 1;
 }
 
@@ -337,7 +338,7 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
     // Parting messages
     if( it->typeId() == itype_joint ) {
         // Would group with the joint, but awkward to mutter before lighting up.
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  5 ) ) {
             weed_msg( *p );
         }
     }
@@ -346,7 +347,7 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inhale from your %s, but something blocks the flow." ),
                               it->tname() );
         return std::nullopt;
@@ -375,7 +376,8 @@ std::optional<int> iuse::coke( Character *p, item *, const tripoint_bub_ms & )
 {
     p->add_msg_if_player( _( "You snort a bump of coke." ) );
     /** @EFFECT_STR reduces duration of coke */
-    time_duration duration = 20_minutes - 1_seconds * p->get_str() + rng( 0_minutes, 1_minutes );
+    time_duration duration = 20_minutes - 1_seconds * p->get_str() + ccb::sim::random::range( (
+                                 p != nullptr ? p->world() : nullptr ),  0_minutes, 1_minutes );
     if( p->has_trait( trait_TOLERANCE ) ) {
         duration -= 1_minutes; // Symmetry would cause problems :-/
     }
@@ -403,7 +405,8 @@ std::optional<int> iuse::meth( Character *p, item *, const tripoint_bub_ms & )
         map &here = target_map( p );
         // breathe out some smoke
         for( int i = 0; i < 3; i++ ) {
-            point_rel_ms offset( rng( -2, 2 ), rng( -2, 2 ) );
+            point_rel_ms offset( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 ),
+                                 ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 ) );
             here.add_field( p->pos_bub() + offset, field_type_id( "fd_methsmoke" ), 2 );
         }
     } else {
@@ -458,14 +461,15 @@ std::optional<int> iuse::thorazine( Character *p, item *, const tripoint_bub_ms 
     if( !p->has_effect( effect_dermatik ) ) {
         p->remove_effect( effect_formication );
     }
-    if( one_in( 50 ) ) { // adverse reaction
+    if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  50 ) ) { // adverse reaction
         p->add_msg_if_player( m_bad, _( "You feel completely exhausted." ) );
         p->mod_sleepiness( 15 );
         p->add_effect( effect_took_thorazine_bad, p->get_effect_dur( effect_took_thorazine ) );
     } else {
         p->add_msg_if_player( m_warning, _( "You feel a bit wobbly." ) );
     }
-    p->add_effect( effect_took_thorazine_visible, rng( 9_hours, 15_hours ) );
+    p->add_effect( effect_took_thorazine_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  9_hours, 15_hours ) );
     return 1;
 }
 
@@ -476,11 +480,13 @@ std::optional<int> iuse::prozac( Character *p, item *, const tripoint_bub_ms & )
     } else {
         p->mod_stim( 3 );
     }
-    if( one_in( 50 ) ) { // adverse reaction, same duration as prozac effect.
+    if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),
+                                  50 ) ) { // adverse reaction, same duration as prozac effect.
         p->add_msg_if_player( m_warning, _( "You suddenly feel hollow inside." ) );
         p->add_effect( effect_took_prozac_bad, p->get_effect_dur( effect_took_prozac ) );
     }
-    p->add_effect( effect_took_prozac_visible, rng( 9_hours, 15_hours ) );
+    p->add_effect( effect_took_prozac_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  9_hours, 15_hours ) );
     return 1;
 }
 
@@ -492,7 +498,8 @@ std::optional<int> iuse::datura( Character *p, item *it, const tripoint_bub_ms &
         return std::nullopt;
     }
 
-    p->add_effect( effect_datura, rng( 3_hours, 13_hours ) );
+    p->add_effect( effect_datura, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                   3_hours, 13_hours ) );
     p->add_msg_if_player( _( "You eat the datura seed." ) );
     if( p->has_trait( trait_SPIRITUAL ) ) {
         p->add_morale( morale_food_good, 36, 72, 2_hours, 1_hours, false, it->type );
@@ -537,9 +544,10 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
                        false, it->type );
     } else if( it->has_flag( flag_ACID ) || it->has_flag( flag_CORROSIVE ) ) {
         p->add_msg_if_player( m_bad, _( "Blech, that burns your throat!" ) );
-        p->mod_pain( rng( 32, 64 ) );
+        p->mod_pain( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  32, 64 ) );
         p->add_effect( effect_poison, 1_hours );
-        p->apply_damage( nullptr, bodypart_id( "torso" ), rng( 4, 12 ) );
+        p->apply_damage( nullptr, bodypart_id( "torso" ),
+                         ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  4, 12 ) );
         p->vomit();
     } else {
         p->add_msg_if_player( m_bad, _( "Blech, you don't feel you can stomach much of that." ) );
@@ -653,10 +661,12 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
 
     // and one or two more untargeted purifications.
     if( !valid.empty() ) {
-        ccb::domains::character::remove_mutation( *(p),  random_entry_removed( valid ) );
+        ccb::domains::character::remove_mutation( *( p ),
+                random_entry_removed( ( p != nullptr ? p->world() : nullptr ),  valid ) );
     }
-    if( !valid.empty() && one_in( 2 ) ) {
-        ccb::domains::character::remove_mutation( *(p),  random_entry_removed( valid ) );
+    if( !valid.empty() && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) ) {
+        ccb::domains::character::remove_mutation( *( p ),
+                random_entry_removed( ( p != nullptr ? p->world() : nullptr ),  valid ) );
     }
 
     p->mod_pain( 3 );

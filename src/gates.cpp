@@ -436,7 +436,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
         return ( g->is_empty( pvl ) && pvl != p &&
                  std::find( affected_tiles.cbegin(), affected_tiles.cend(), pvl ) == std::end( affected_tiles ) );
     };
-    const std::optional<tripoint_bub_ms> pos = random_point( m.points_in_radius( p, 2 ),
+    const std::optional<tripoint_bub_ms> pos = random_point( u.world(),  m.points_in_radius( p, 2 ),
         valid_location );
     if( !pos.has_value() ) {
         // can't pushback any creatures anywhere, that means the door can't close.
@@ -533,7 +533,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
             }
             const int glass_portion = it->made_of( material_glass );
             const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
-            if( glass_portion && rng_float( 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
+            if( glass_portion && rng_float( u.world(),  0.0f, 1.0f ) < glass_fraction * 0.5f ) {
                 if( can_see ) {
                     ccb::sim::messages::push( u.world(),  m_warning, _( "A %s shatters!" ), it->tname() );
                 } else {

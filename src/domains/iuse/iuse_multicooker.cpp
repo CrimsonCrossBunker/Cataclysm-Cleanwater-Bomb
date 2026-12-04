@@ -186,7 +186,7 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 static bool multicooker_hallu( Character &p )
 {
     p.mod_moves( -to_moves<int>( 2_seconds ) );
-    const int random_hallu = rng( 1, 7 );
+    const int random_hallu = ccb::sim::random::range( p.world(),  1, 7 );
     switch( random_hallu ) {
 
         case 1:
@@ -215,7 +215,7 @@ static bool multicooker_hallu( Character &p )
             return true;
 
         case 6:
-            if( !one_in( 5 ) ) {
+            if( !ccb::sim::random::chance( p.world(),  5 ) ) {
                 ccb::sim::messages::push( p.world(),  m_warning, _( "The multi-cooker runs away!" ) );
                 if( monster *const m = g->place_critter_around( mon_hallu_multicooker, p.pos_bub(), 1 ) ) {
                     m->hallucination = true;
@@ -392,21 +392,25 @@ std::optional<int> multicooker_upgrade( Character *p, item *it )
         return std::nullopt;
     }
 
-    p->practice( skill_electronics, rng( 5, 10 ) );
-    p->practice( skill_fabrication, rng( 5, 10 ) );
+    p->practice( skill_electronics, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                 5, 10 ) );
+    p->practice( skill_fabrication, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                 5, 10 ) );
     p->mod_moves( -to_moves<int>( 7_seconds ) );
 
     if( p->get_skill_level( skill_electronics ) + p->get_skill_level( skill_fabrication ) + p->get_int()
-        > rng( 20, 35 ) ) {
-        p->practice( skill_electronics, rng( 5, 20 ) );
-        p->practice( skill_fabrication, rng( 5, 20 ) );
+        > ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  20, 35 ) ) {
+        p->practice( skill_electronics, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                     5, 20 ) );
+        p->practice( skill_fabrication, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                     5, 20 ) );
         p->add_msg_if_player( m_good,
                               _( "You've successfully upgraded the multi-cooker, master tinkerer!  Now it cooks faster!" ) );
         it->set_var( "MULTI_COOK_UPGRADE", "UPGRADE" );
         return 0;
     }
 
-    if( !one_in( 5 ) ) {
+    if( !ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  5 ) ) {
         p->add_msg_if_player( m_neutral,
                               _( "You sagely examine and analyze the multi-cooker, but don't manage to accomplish anything." ) );
     } else {

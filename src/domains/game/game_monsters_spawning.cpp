@@ -137,7 +137,7 @@ static bool can_place_npc( const tripoint_bub_ms &p )
 static std::optional<tripoint_bub_ms> choose_where_to_place_monster( const monster &mon,
         const tripoint_range<tripoint_bub_ms> &range )
 {
-    return random_point( range, [&]( const tripoint_bub_ms & p ) {
+    return random_point( mon.world(),  range, [&]( const tripoint_bub_ms & p ) {
         return can_place_monster( mon, p );
     } );
 }
@@ -145,7 +145,8 @@ static std::optional<tripoint_bub_ms> choose_where_to_place_monster( const monst
 static std::optional<tripoint_bub_ms> choose_where_to_place_monster( const monster &mon, map *here,
         const tripoint_range<tripoint_bub_ms> &range )
 {
-    return random_point( range, [&]( const tripoint_bub_ms & p ) {
+    return random_point( ( here != nullptr ? here->world() : nullptr ),
+    range, [&]( const tripoint_bub_ms & p ) {
         return can_place_monster( mon, here, p );
     } );
 }
@@ -299,8 +300,8 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_i
     //find a legal outdoor place to spawn based on the specified radius,
     //we just try a bunch of random points and use the first one that works, it none do then no spawn
     for( int attempts = 0; attempts < 75; attempts++ ) {
-        target_point = target + tripoint( rng( -max_radius, max_radius ),
-                                          rng( -max_radius, max_radius ), 0 );
+        target_point = target + tripoint( ccb::sim::random::range( here.world(),  -max_radius, max_radius ),
+                                          ccb::sim::random::range( here.world(),  -max_radius, max_radius ), 0 );
         if( can_place_monster( monster( mt->id ), target_point ) &&
             ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
@@ -322,8 +323,8 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
     //find a legal outdoor place to spawn based on the specified radius,
     //we just try a bunch of random points and use the first one that works, it none do then no spawn
     for( int attempts = 0; attempts < 75; attempts++ ) {
-        target_point = target + tripoint( rng( -max_radius, max_radius ),
-                                          rng( -max_radius, max_radius ), 0 );
+        target_point = target + tripoint( ccb::sim::random::range( here.world(),  -max_radius, max_radius ),
+                                          ccb::sim::random::range( here.world(),  -max_radius, max_radius ), 0 );
         if( can_place_npc( target_point ) &&
             ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
@@ -352,7 +353,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
         return false;
     }
 
-    if( one_in( 100 ) ) {
+    if( ccb::sim::random::chance( here.world(),  100 ) ) {
         shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
         tmp->bind_world( &runtime() );
         tmp->normalize();
@@ -376,8 +377,8 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
     // or a completely random hallucination monster (10% chance)
     const oter_id &terrain_type = omb.ter( runtime().player().pos_abs_omt() );
     const overmap_static_spawns &spawns = terrain_type->get_static_spawns();
-    if( !spawns.group.is_null() && !one_in( 9 ) ) {
-        hallu = MonsterGroupManager::GetRandomMonsterFromGroup( spawns.group );
+    if( !spawns.group.is_null() && !ccb::sim::random::chance( here.world(),  9 ) ) {
+        hallu = MonsterGroupManager::GetRandomMonsterFromGroup( spawns.group, here.world() );
     }
 
     return spawn_hallucination( p, hallu, std::nullopt );

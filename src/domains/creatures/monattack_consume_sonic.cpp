@@ -9,6 +9,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -42,7 +43,7 @@ bool mattack::eat_crop( monster *z )
         ccb::domains::maps::grow_plant( here,  p );
         if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) &&
             ( iexamine::is_plant_harvestable( here, p ) ||
-              iexamine::is_plant_mature( here, p ) ) && one_in( num_targets ) ) {
+              iexamine::is_plant_mature( here, p ) ) && ccb::sim::random::chance( here.world(),  num_targets ) ) {
             num_targets++;
             target = p;
         }
@@ -393,8 +394,12 @@ bool mattack::shriek_stun( monster *z )
         if( target == nullptr ) {
             continue;
         }
-        if( one_in( dist / 2 ) && !target->is_immune_effect( effect_deaf ) ) {
-            target->add_effect( effect_dazed, rng( 1_minutes, 2_minutes ), false, rng( 1, ( 15 - dist ) / 3 ) );
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  dist / 2 ) &&
+            !target->is_immune_effect( effect_deaf ) ) {
+            target->add_effect( effect_dazed,
+                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1_minutes, 2_minutes ),
+                                false, ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1,
+                                        ( 15 - dist ) / 3 ) );
         }
 
     }
@@ -454,7 +459,8 @@ bool mattack::absorb_meat( monster *z )
                 }
                 if( current_item.count_by_charges() ) {
                     //Choose a random amount of meat charges to absorb
-                    int meat_absorbed = std::min( max_meat_absorbed, rng( 1, total_charges ) );
+                    int meat_absorbed = std::min( max_meat_absorbed, ccb::sim::random::range( player_character.world(),
+                                                  1, total_charges ) );
                     const int hp_to_heal = meat_absorbed * ml_per_charge * meat_absorption_factor;
                     z->heal( hp_to_heal, true );
                     here.use_charges( p, 0, current_item.type->get_id(), meat_absorbed );
@@ -504,7 +510,8 @@ static void parrot_common( monster *parrot )
 {
     // It takes a while
     parrot->mod_moves( -to_moves<int>( 1_seconds ) );
-    const SpeechBubble &speech = get_speech( parrot->type->id.str() );
+    const SpeechBubble &speech = get_speech( parrot->type->id.str(),
+                                 ( parrot != nullptr ? parrot->world() : nullptr ) );
     sounds::sound( parrot->pos_bub(), speech.volume, sounds::sound_t::speech, speech.text.translated(),
                    false, "speech", parrot->type->id.str() );
 }
@@ -516,7 +523,7 @@ bool mattack::parrot( monster *z )
                        "wail" );
         z->mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
         return false;
-    } else if( one_in( 20 ) ) {
+    } else if( ccb::sim::random::chance( ( z != nullptr ? z->world() : nullptr ),  20 ) ) {
         parrot_common( z );
         return true;
     }
@@ -532,7 +539,7 @@ bool mattack::parrot_at_danger( monster *parrot )
                            parrot->world() != nullptr ? *parrot->world() : g->runtime() ).creatures() ).find_reachable(
                           *parrot, [parrot,
     &here]( Creature * creature ) {
-        if( !creature->is_hallucination() && one_in( 20 ) ) {
+        if( !creature->is_hallucination() && ccb::sim::random::chance( here.world(),  20 ) ) {
             if( creature->has_multi_part_anatomy() ) {
                 return creature->attitude_to( *parrot ) == Creature::Attitude::HOSTILE &&
                        parrot->sees( here, *creature );
@@ -607,7 +614,8 @@ bool mattack::doot( monster *z )
             continue;
         }
         const int dist = rl_dist( z->pos_bub(), spookyscary );
-        if( ( one_in( dist + 3 ) || spooks == 0 ) && spooks < 5 ) {
+        if( ( ccb::sim::random::chance( ( z != nullptr ? z->world() : nullptr ),  dist + 3 ) ||
+              spooks == 0 ) && spooks < 5 ) {
             add_msg_if_player_sees( spookyscary, _( "A spooky skeleton rises from the ground!" ) );
             g->place_critter_at( mon_zombie_skeltal_minion, spookyscary );
             spooks++;
@@ -622,6 +630,7 @@ bool mattack::doot( monster *z )
 bool mattack::speaker( monster *z )
 {
     sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::order,
-                   SNIPPET.random_from_category( "speaker_warning" ).value_or( translation() ) );
+                   SNIPPET.random_from_category( "speaker_warning",
+                           ( z != nullptr ? z->world() : nullptr ) ).value_or( translation() ) );
     return true;
 }

@@ -225,7 +225,7 @@ void update_character_scent_turn( Character &guy )
     // Scent increases fast at first, and slows down as it approaches normal levels.
     // Estimate it will take about norm_scent * 2 turns to go from 0 - norm_scent / 2
     // Without smelly trait this is about 1.5 hrs. Slows down significantly after that.
-    if( guy.body_state().scent < rng( 0, norm_scent ) ) {
+    if( guy.body_state().scent < ccb::sim::random::range( guy.world(),  0, norm_scent ) ) {
         guy.body_state().scent++;
     }
 
@@ -385,8 +385,10 @@ void Character::process_turn()
 
 bool ccb::domains::character::practice_combat( Character &char_self,  const skill_id &id, int amount, double training_level )
 {
-    const double multiplier = combat_training_multiplier( char_self.get_skill_level( id ), training_level );
-    return char_self.practice( id, roll_remainder( amount * multiplier ), MAX_SKILL );
+    const double multiplier = combat_training_multiplier( char_self.get_skill_level( id ),
+                              training_level );
+    return char_self.practice( id, roll_remainder( char_self.world(),  amount * multiplier ),
+                               MAX_SKILL );
 }
 
 bool Character::practice( const skill_id &id, int amount, int cap, bool suppress_warning,
@@ -736,7 +738,7 @@ void ccb::domains::character::pause( Character &char_self )
         return;
     }
 
-    if( char_self.body_state().in_vehicle && one_in( 8 ) ) {
+    if( char_self.body_state().in_vehicle && ccb::sim::random::chance( char_self.world(),  8 ) ) {
         VehicleList vehs = here.get_vehicles();
         vehicle *veh = nullptr;
         for( wrapped_vehicle &v : vehs ) {
@@ -745,7 +747,8 @@ void ccb::domains::character::pause( Character &char_self )
                 double exp_temp = 1 + veh->total_mass( here ) / 400.0_kilogram +
                                   std::abs( veh->velocity / 3200.0 );
                 int experience = static_cast < int >( exp_temp );
-                if( exp_temp - experience > 0 && x_in_y( exp_temp - experience, 1.0 ) ) {
+                if( exp_temp - experience > 0 &&
+                    ccb::sim::random::ratio( char_self.world(),  exp_temp - experience, 1.0 ) ) {
                     experience++;
                 }
                 char_self.practice( skill_driving, experience );

@@ -328,7 +328,7 @@ void Character::load_turn_state( const JsonObject &snapshot )
     if( snapshot.get_int( "schema" ) != 1 ) {
         snapshot.throw_error_at( "schema", "Unsupported character turn state" );
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
     // Back up only the projected body state. Carried items, activities and
     // identity are neither serialized nor replaced by an ordinary turn frame.
     std::ostringstream previous;
@@ -581,7 +581,7 @@ void Character::load_player_state( const JsonObject &snapshot )
     if( snapshot.get_int( "schema" ) != 1 ) {
         snapshot.throw_error_at( "schema", "Unsupported player character state" );
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
     // Restore the old state if an incomplete/invalid packet fails after parsing
     // some fields. No gameplay callbacks run in either direction.
     std::ostringstream previous;

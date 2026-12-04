@@ -39,6 +39,7 @@
 #include "value_ptr.h"
 #include "sim/world/world_runtime.h"
 #include "global_vars.h"
+#include "rng.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -141,7 +142,7 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
             auto &entry = special_attacks[aname];
             dialogue d( talker::create( &mon ),
                         talker::create( mon.world() != nullptr ? mon.world()->u() : g->runtime().u() ) );
-            entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
+            entry.cooldown = ccb::sim::random::range( mon.world(),  0, sa.second->cooldown.evaluate( d ) );
         }
     }
 }

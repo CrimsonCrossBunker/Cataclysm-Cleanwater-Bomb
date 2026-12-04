@@ -9,6 +9,7 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -398,7 +399,7 @@ bool npc::alt_attack()
                 wont_hit_friend( pt, *used, true ) ) {
                 // Friendlyfire-safe!
                 ai_cache.target = g->shared_from( *target_ptr );
-                if( !one_in( 100 ) ) {
+                if( !ccb::sim::random::chance( here.world(),  100 ) ) {
                     // Just to prevent infinite loops...
                     if( alt_attack() ) {
                         return true;

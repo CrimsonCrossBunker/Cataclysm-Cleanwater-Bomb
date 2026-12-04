@@ -2,6 +2,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "rng.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
@@ -112,7 +113,8 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         const point_abs_ms spawn_area = map_self.get_abs( origin ).xy();
         for( int m = 0; m < pop; m++ ) {
             std::vector<MonsterGroupResult> spawn_details =
-                MonsterGroupManager::GetResultFromGroup( group.type, &pop );
+                MonsterGroupManager::GetResultFromGroup( group.type, &pop, nullptr, false, nullptr, false,
+                        player_character.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;
@@ -136,14 +138,15 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
             tmp.mission_ids.insert( group.nemesis_mission_id );
         }
         for( int tries = 0; tries < 10 && !locations.empty(); tries++ ) {
-            const tripoint_bub_ms local_pos = random_entry_removed( locations );
+            const tripoint_bub_ms local_pos = random_entry_removed( player_character.world(),  locations );
             const tripoint_abs_ms abs_pos = map_self.get_abs( local_pos );
             if( !tmp.can_move_to( local_pos ) ) {
                 continue; // target can not contain the monster
             }
             if( group.horde ) {
                 // Give monster a random point near horde's expected destination
-                const tripoint_sm_ms pos_in_sm( rng( 0, SEEX ), rng( 0, SEEY ), local_pos.z() );
+                const tripoint_sm_ms pos_in_sm( ccb::sim::random::range( player_character.world(),  0, SEEX ),
+                                                ccb::sim::random::range( player_character.world(),  0, SEEY ), local_pos.z() );
                 const tripoint_abs_ms rand_dest = project_combine( group.target, pos_in_sm );
 
                 // The monster will wander to the rand_dest for several turns which is determined by the distance and interest
@@ -201,12 +204,13 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
                          north_america::regional_monster( i.type, map_self.get_abs( center ).xy() ) );
 
             if( tmp.type->in_species( species_FERAL ) ) {
-                if( one_in( 100 ) ) {
+                if( ccb::sim::random::chance( map_self.world(),  100 ) ) {
                     // Same chances and duration of flu vs. cold as for the player.
-                    if( one_in( 6 ) ) {
-                        tmp.add_effect( effect_fake_flu, rng( 3_days, 10_days ) );
+                    if( ccb::sim::random::chance( map_self.world(),  6 ) ) {
+                        tmp.add_effect( effect_fake_flu, ccb::sim::random::range( map_self.world(),  3_days, 10_days ) );
                     } else {
-                        tmp.add_effect( effect_fake_common_cold, rng( 1_days, 14_days ) );
+                        tmp.add_effect( effect_fake_common_cold, ccb::sim::random::range( map_self.world(),  1_days,
+                                        14_days ) );
                     }
                 }
             }

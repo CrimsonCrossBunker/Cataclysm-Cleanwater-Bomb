@@ -116,7 +116,7 @@ bool execute_safe_interaction( Character &who, map &here, const safe_interaction
     who.mod_moves( -to_moves<int>( 10_seconds ) );
     // Three dial settings, two rotation directions, and five dialing procedures.
     const bool proficient = who.has_proficiency( proficiency_prof_safecracking );
-    const bool unlocked = one_in( proficient ? 8000 : 80000 );
+    const bool unlocked = ccb::sim::random::chance( who.world(),  proficient ? 8000 : 80000 );
     if( unlocked ) {
         here.furn_set( tile, furn_f_safe_o );
     }

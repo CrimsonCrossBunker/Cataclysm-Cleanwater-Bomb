@@ -122,7 +122,7 @@ constexpr std::size_t max_order_lines = 256;
 
 trade_item_locations live_trade_locations( Character &player, npc &trader, const map &here )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     trade_item_locations stock = npc_trading::get_trade_item_locations( player, trader );
     const auto filter = [&]( std::vector<item_location> &locations, const Character & seller,
     bool require_player_reach ) {
@@ -160,7 +160,7 @@ trade_item_locations live_trade_locations( Character &player, npc &trader, const
 npc_trade_row make_row( const Character &buyer, const Character &seller,
                         const item_location &loc, int quantity, bool sale )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( buyer.world() ) );
     const int price = npc_trading::trading_price( buyer, seller, { loc, std::max( 1, quantity ) } );
     return { loc->uid().get_value(), loc->tname(), loc->count(), quantity, price, sale };
 }
@@ -192,7 +192,7 @@ bool npc_trade_session::belongs_to( const Character &player, const npc &trader,
 
 void npc_trade_session::refresh( Character &player, npc &trader, const map &here )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     const trade_item_locations stock = live_trade_locations( player, trader, here );
     bank_available_ = options_manager::get_option<bool>( ( player.world() != nullptr ?
         player.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
@@ -271,7 +271,7 @@ std::optional<npc_trade_session::quote> npc_trade_session::price_order(
     Character &player, npc &trader, const map &here, trade_select_t &sales,
     trade_select_t &purchases ) const
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     const trade_item_locations stock = live_trade_locations( player, trader, here );
     quote result;
     for( const auto &[key, quantity] : basket_ ) {

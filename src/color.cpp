@@ -180,9 +180,9 @@ nc_color color_manager::get_invert( const nc_color &color ) const
     return entry.invert_custom.to_int() > 0 ? entry.invert_custom : entry.invert;
 }
 
-nc_color color_manager::get_random() const
+nc_color color_manager::get_random( const ccb::sim::WorldRuntime *world ) const
 {
-    return random_entry( color_array ).color;
+    return random_entry( world, color_array ).color;
 }
 
 void color_manager::add_color( const color_id col, const std::string &name,

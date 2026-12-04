@@ -501,14 +501,14 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         who.use_charges( tool, qty );
     }
 
-    if( rng( 0, 100 ) <= roll ) {
+    if( ccb::sim::random::range( who.world(),  0, 100 ) <= roll ) {
         ccb::sim::messages::push( who.world(),  m_good,
                                   _( "You successfully attached the %1$s to your %2$s." ), mod.tname(),
                                   gun.tname() );
         gun.put_in( who.i_rem( &mod ), pocket_type::MOD );
         gun.on_contents_changed();
 
-    } else if( rng( 0, 100 ) <= risk ) {
+    } else if( ccb::sim::random::range( who.world(),  0, 100 ) <= risk ) {
         if( ccb::domains::items::inc_damage( gun ) ) {
             // Remove irremovable mods prior to destroying the gun
             for( item *mod : ccb::domains::items::gunmods( gun ) ) {

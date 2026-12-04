@@ -38,6 +38,6 @@ void manual_nested_mapgen( tripoint_abs_omt const &pos, nested_mapgen_id const &
     tinymap tm( &g->runtime() );
     tm.load( pos, true );
     mapgendata md( pos, *tm.cast_to_map(), 0.0f, calendar::turn, nullptr );
-    const auto &ptr = nested_mapgens[id].funcs().pick();
+    const auto &ptr = nested_mapgens[id].funcs().pick( rng_bits() );
     ( *ptr )->nest( md, tripoint_rel_ms::zero, "test" );
 }

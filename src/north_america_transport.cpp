@@ -495,15 +495,17 @@ bool draw_mapped_road( mapgendata &dat )
             dat.m.ter_set( point_bub_ms( x, y ), ground );
         }
     }
-    if( !boulevard && !collector && one_in( 10 ) && ( ( north && south && !east && !west ) ||
+    if( !boulevard && !collector && ccb::sim::random::chance( dat.m.world(),  10 ) && ( ( north &&
+            south && !east && !west ) ||
             ( east && west && !north && !south ) ) ) {
-        const bool heading_positive = one_in( 2 );
+        const bool heading_positive = ccb::sim::random::chance( dat.m.world(),  2 );
         const int side = heading_positive ? -lane_width : lane_width;
         const tripoint_bub_ms where( north ? center + side : center,
                                      north ? center : center - side, 0 );
         const units::angle heading = north ? ( heading_positive ? 90_degrees : 270_degrees ) :
                                      ( heading_positive ? 0_degrees : 180_degrees );
-        dat.m.add_vehicle( VehicleGroup_highway->pick(), where, heading, -1, veh_spawn_status::DISABLED );
+        dat.m.add_vehicle( VehicleGroup_highway->pick( dat.m.world() ), where, heading, -1,
+                           veh_spawn_status::DISABLED );
     }
     return true;
 }

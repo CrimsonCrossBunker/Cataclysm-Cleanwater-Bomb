@@ -109,12 +109,13 @@ void apply_player_view( const JsonObject &message, player_view &view )
 {
     // Rebuilding display objects must not consume the authoritative simulation
     // stream, including normalization and mutation-driven body reconstruction.
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
     message.allow_omitted_members();
     tripoint_abs_ms position;
     if( !message.read( "position", position ) ) {
         message.throw_error_at( "position", "Missing player position" );
     }
+    map &here = g->runtime().current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     bool created = false;
     bool applied = false;
     const on_out_of_scope rollback( [&]() {
@@ -122,7 +123,6 @@ void apply_player_view( const JsonObject &message, player_view &view )
             remove_player_view( view );
         }
     } );
-    map &here = g->runtime().current_map();
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
@@ -302,7 +302,6 @@ void remove_npc_view( npc_view &view )
 
 void apply_npc_view( const JsonObject &message, npc_view &view )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
     message.allow_omitted_members();
     const int raw_id = message.get_int( "npc_id", -1 );
     if( raw_id <= 0 ) {
@@ -313,6 +312,8 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( !message.read( "position", position ) ) {
         message.throw_error_at( "position", "Missing NPC position" );
     }
+    map &here = g->runtime().current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     bool created = false;
     bool applied = false;
     const on_out_of_scope rollback( [&]() {
@@ -320,7 +321,6 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
             remove_npc_view( view );
         }
     } );
-    map &here = g->runtime().current_map();
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
@@ -481,7 +481,7 @@ void write_mission_view( JsonOut &out, const Character &who )
 
 void apply_mission_view( const JsonObject &message, Character &who )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     message.allow_omitted_members();
     if( message.has_array( "records" ) ) {
         for( const JsonObject record : message.get_array( "records" ) ) {

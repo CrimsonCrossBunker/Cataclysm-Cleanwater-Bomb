@@ -5,6 +5,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "rng.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
@@ -591,7 +592,7 @@ bool ccb::domains::maps::displace_water( map &map_self,  const tripoint_bub_ms &
             // first, count how many non-water places around
             // then choose one within count and fill it with water on second pass
             if( pass != 0 ) {
-                sel_place = rng( 0, dis_places - 1 );
+                sel_place = ccb::sim::random::range( map_self.world(),  0, dis_places - 1 );
                 dis_places = 0;
             }
             for( const tripoint_bub_ms &temp : map_self.points_in_radius( p, 1 ) ) {

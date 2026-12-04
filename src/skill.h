@@ -22,6 +22,11 @@ class JsonOut;
 class item;
 class recipe;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -95,7 +100,7 @@ class Skill
         static void load_skill( const JsonObject &jsobj );
         // For loading old saves that still have integer-based ids.
         static skill_id from_legacy_int( int legacy_id );
-        static skill_id random_skill();
+        static skill_id random_skill( const ccb::sim::WorldRuntime *world = nullptr );
 
         // clear skill vector, every skill pointer becomes invalid!
         static void reset();
@@ -239,7 +244,8 @@ class SkillLevel
         bool can_train() const;
         void set_exercise( int value, bool raw = false );
 
-        void readBook( int minimumGain, int maximumGain, const time_point &now, int maximumLevel = -1 );
+        void readBook( int minimumGain, int maximumGain, const time_point &now, int maximumLevel = -1,
+                       const ccb::sim::WorldRuntime *world = nullptr );
 
         bool operator==( const SkillLevel &b ) const {
             return this->level() == b.level() && this->_exercise == b._exercise;

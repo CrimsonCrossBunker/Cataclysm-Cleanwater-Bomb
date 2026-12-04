@@ -4,6 +4,7 @@
 #include "game.h"
 #include "clzones.h"
 #include "messages.h"
+#include "rng.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -210,8 +211,9 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
             bool found = false;
             const int min_radius = dov_min_radius.evaluate( d );
             for( int attempts = 0; attempts < 25; attempts++ ) {
-                target_pos = talker_pos + tripoint_rel_ms( rng( -max_radius, max_radius ),
-                             rng( -max_radius, max_radius ), 0 );
+                target_pos = talker_pos + tripoint_rel_ms( ccb::sim::random::range( d.world(),  -max_radius,
+                             max_radius ),
+                             ccb::sim::random::range( d.world(),  -max_radius, max_radius ), 0 );
                 if( ( !outdoor_only || here.is_outside( here.get_bub( target_pos ) ) ) &&
                     ( !passable_only || here.passable_through( here.get_bub( target_pos ) ) ) &&
                     rl_dist( target_pos, talker_pos ) >= min_radius ) {
@@ -357,8 +359,8 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
                 message.evaluate( d ).translated(), target_pos, distance );
         if( pick.has_value() ) {
             tripoint_abs_ms abs_pos_ms = project_to<coords::ms>( *pick );
-            abs_pos_ms.x() += rng_float( 12 - spread.evaluate( d ), 12 + spread.evaluate( d ) );
-            abs_pos_ms.y() += rng_float( 12 - spread.evaluate( d ), 12 + spread.evaluate( d ) );
+            abs_pos_ms.x() += rng_float( d.world(),  12 - spread.evaluate( d ), 12 + spread.evaluate( d ) );
+            abs_pos_ms.y() += rng_float( d.world(),  12 - spread.evaluate( d ), 12 + spread.evaluate( d ) );
             write_var_value( var.type, var.name, &d, abs_pos_ms );
         }
     };

@@ -578,7 +578,8 @@ bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, 
         return true;
     } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
         int charges_remaining = item_self.charges;
-        const int rounds_exploded = rng( 1, charges_remaining / 2 );
+        const int rounds_exploded = ccb::sim::random::range( player_character.world(),  1,
+                                    charges_remaining / 2 );
         if( item_self.type->ammo->special_cookoff ) {
             // If it has a special effect just trigger it.
             apply_ammo_effects( nullptr, p, item_self.type->ammo->ammo_effects, 1 );

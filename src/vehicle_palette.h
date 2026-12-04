@@ -18,6 +18,11 @@
 class JsonObject;
 class VehiclePalette;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -54,7 +59,8 @@ class VehiclePalette
          * A group that rolls nothing (empty / all-zero-weight) yields nullopt in
          * its slot rather than being dropped, so later groups keep their indices.
          */
-        std::vector<std::optional<RGBColor>> pick_colors() const;
+        std::vector<std::optional<RGBColor>> pick_colors(
+                                              const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     private:
         friend class cata::lua_platform::content_transaction;

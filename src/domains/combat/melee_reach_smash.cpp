@@ -141,16 +141,17 @@ static bool try_smash_field( Character &char_self, map &here, const tripoint_bub
             continue;
         }
         const int damage = bash_info->damage_to( smash_damage );
-        if( ( damage <= 0 && one_in( 10 ) ) || type->indestructible ) {
+        if( ( damage <= 0 && ccb::sim::random::chance( char_self.world(),  10 ) ) ||
+            type->indestructible ) {
             ccb::sim::messages::push( char_self.world(),  m_neutral,
                                       _( "You don't seem to be damaging the %s." ), type->get_name() );
             ret.did_smash = true;
-        } else if( damage > 0 && x_in_y( damage, bash_info->hp() ) ) {
+        } else if( damage > 0 && ccb::sim::random::ratio( char_self.world(),  damage, bash_info->hp() ) ) {
             sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
                            "smash", "field" );
             here.remove_field( smashp, type );
             here.spawn_items( smashp, item_group::items_from( bash_info->drop_group,
-                              calendar::now( here.world() ) ) );
+                              calendar::now( here.world() ), spawn_flags::none, here.world() ) );
             if( !bash_info->destroyed_field.first.is_null() ) {
                 here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
             }
@@ -185,17 +186,18 @@ static void handle_glass_weapon_shatter( Character &char_self, map &here,
         glass_fraction = 0.f;
     }
     const int vol = weapon->volume() * glass_fraction / 250_ml;
-    if( glass_portion && rng( 0, vol + 3 ) < vol ) {
+    if( glass_portion && ccb::sim::random::range( char_self.world(),  0, vol + 3 ) < vol ) {
         ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s shatters!" ), weapon->tname() );
         ccb::domains::items::spill_contents( *weapon, char_self.pos_bub() );
         sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
                        "glass" );
         char_self.deal_damage( nullptr, bodypart_id( "hand_r" ),
-                               damage_instance( damage_cut, rng( 0, vol ) ) );
+                               damage_instance( damage_cut, ccb::sim::random::range( char_self.world(),  0, vol ) ) );
         if( vol > 20 ) {
             // Hurt left arm too, if it was big
             char_self.deal_damage( nullptr, bodypart_id( "hand_l" ),
-                                   damage_instance( damage_cut, rng( 0, static_cast<int>( vol * .5 ) ) ) );
+                                   damage_instance( damage_cut, ccb::sim::random::range( char_self.world(),  0,
+                                                    static_cast<int>( vol * .5 ) ) ) );
         }
         char_self.remove_weapon();
         char_self.check_dead_state( &here );
@@ -216,7 +218,7 @@ static void emit_smash_feedback( map &here, const tripoint_bub_ms &smashp,
         ccb::sim::session::draw_async_anim( smash_wc, "bash_effective", "/", gray_col );
     } else {
         ccb::sim::session::draw_async_anim( smash_wc, "bash_ineffective" );
-        if( one_in( 10 ) ) {
+        if( ccb::sim::random::chance( here.world(),  10 ) ) {
             if( here.has_furn( smashp ) && here.furn( smashp ).obj().bash ) {
                 ccb::sim::messages::push( here.world(),  m_neutral, _( "You don't seem to be damaging the %s." ),
                                           here.furnname( smashp ) );
@@ -332,7 +334,8 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
             const int mod_sta = 2 * ccb::domains::character::get_standard_stamina_cost( char_self );
             ccb::domains::character::burn_energy_arms( char_self, mod_sta );
             if( static_cast<int>( char_self.get_skill_level( skill_melee ) ) == 0 ) {
-                char_self.practice( skill_melee, rng( 0, 1 ) * rng( 0, 1 ) );
+                char_self.practice( skill_melee, ccb::sim::random::range( char_self.world(),  0,
+                                    1 ) * ccb::sim::random::range( char_self.world(),  0, 1 ) );
             }
             handle_glass_weapon_shatter( char_self, here, weapon );
         }
@@ -399,7 +402,9 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     static const matec_id no_technique_id( "" );
     matec_id force_technique = no_technique_id;
     /** @EFFECT_MELEE >5 allows WHIP_DISARM technique */
-    if( char_self.inventory_state().weapon.has_flag( flag_WHIP ) && ( char_self.get_skill_level( skill_melee ) > 5 ) && one_in( 3 ) ) {
+    if( char_self.inventory_state().weapon.has_flag( flag_WHIP ) &&
+        ( char_self.get_skill_level( skill_melee ) > 5 ) &&
+        ccb::sim::random::chance( char_self.world(),  3 ) ) {
         force_technique = WHIP_DISARM;
     }
 
@@ -427,8 +432,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
         Creature *inter = creatures.creature_at( path_point );
         /** @EFFECT_MELEE decreases chance of hitting intervening target on reach attack */
         if( inter != nullptr &&
-            !x_in_y( ( target_size * target_size + 1 ) * skill,
-                     ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
+            !ccb::sim::random::ratio( char_self.world(), ( target_size * target_size + 1 ) * skill,
+                                      ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
             // Even if we miss here, low roll means weapon is pushed away or something like that
             const npc *inter_npc = inter->as_npc();
             if( inter->has_effect( effect_pet ) || ( inter_npc != nullptr &&

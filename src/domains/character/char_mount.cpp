@@ -256,7 +256,7 @@ bool ccb::domains::character::try_mount_creature( Character &char_self,  monster
                                    static_cast<int>( std::round( 50.0 + ( ability - difficulty ) * 10.0 ) ), 5, 95 );
 
     char_self.practice( skill_swimming, 1 );
-    if( !x_in_y( success_chance, 100 ) ) {
+    if( !ccb::sim::random::ratio( char_self.world(),  success_chance, 100 ) ) {
         char_self.mod_moves( -100 );
         char_self.add_msg_if_player( m_bad, _( "You fail to mount the %s." ), z.get_name() );
         return false;
@@ -276,7 +276,8 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
         return true;
     }
     const riding_config &config = get_riding_config();
-    if( char_self.get_steed_type() == steed_type::ANIMAL && one_in( config.move_practice_chance ) ) {
+    if( char_self.get_steed_type() == steed_type::ANIMAL &&
+        ccb::sim::random::chance( char_self.world(),  config.move_practice_chance ) ) {
         char_self.practice( skill_swimming, config.move_practice );
     }
     if( char_self.body_state().mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ) {
@@ -300,7 +301,7 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
             }
         }
     }
-    if( refusal_chance > 0.0 && x_in_y( refusal_chance, 100.0 ) ) {
+    if( refusal_chance > 0.0 && ccb::sim::random::ratio( char_self.world(),  refusal_chance, 100.0 ) ) {
         if( refusal_source != nullptr ) {
             add_msg_debug( debugmode::DF_CHARACTER,
                            "Mount %s refused approach toward %s at distance %d: %.2f%% chance, athletics %d",
@@ -394,7 +395,7 @@ bool ccb::domains::character::check_mount_is_spooked( Character &char_self )
     }
     for( const monster &critter : g->all_monsters() ) {
         const double chance = ccb::domains::character::mount_spook_chance( char_self,  critter );
-        if( chance > 0.0 && x_in_y( chance, 100.0 ) ) {
+        if( chance > 0.0 && ccb::sim::random::ratio( char_self.world(),  chance, 100.0 ) ) {
             ccb::domains::character::forced_dismount( char_self );
             return true;
         }
@@ -416,7 +417,7 @@ void ccb::domains::character::check_mounted_balance( Character &char_self,  int 
                                    ( config.melee_fall_base_chance + damage * config.melee_fall_damage_scale ) *
                                    skill_factor * equipment_factor, 0.0, 95.0 );
     char_self.practice( skill_swimming, 1 );
-    if( x_in_y( fall_chance, 100.0 ) ) {
+    if( ccb::sim::random::ratio( char_self.world(),  fall_chance, 100.0 ) ) {
         ccb::domains::character::forced_dismount( char_self );
     }
 }
@@ -467,7 +468,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         }
     }
     if( !valid.empty() ) {
-        char_self.setpos( here, random_entry( valid ) );
+        char_self.setpos( here, random_entry( char_self.world(),  valid ) );
         if( mech ) {
             char_self.add_msg_player_or_npc( m_bad, _( "You are ejected from your mech!" ),
                                    _( "<npcname> is ejected from their mech!" ) );
@@ -476,11 +477,12 @@ void ccb::domains::character::forced_dismount( Character &char_self )
                                    _( "<npcname> falls off their mount!" ) );
         }
         const int dodge = char_self.get_dodge();
-        const int damage = std::max( 0, rng( 1, 20 ) - rng( dodge, dodge * 2 ) );
+        const int damage = std::max( 0, ccb::sim::random::range( char_self.world(),  1,
+                                     20 ) - ccb::sim::random::range( char_self.world(),  dodge, dodge * 2 ) );
         bodypart_id hit = bodypart_str_id::NULL_ID();
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( char_self.world(),  1, 10 ) ) {
             case  1:
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                     hit = body_part_foot_l;
                 } else {
                     hit = body_part_foot_r;
@@ -489,7 +491,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             case  2:
             case  3:
             case  4:
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                     hit = body_part_leg_l;
                 } else {
                     hit = body_part_leg_r;
@@ -498,7 +500,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             case  5:
             case  6:
             case  7:
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  2 ) ) {
                     hit = body_part_arm_l;
                 } else {
                     hit = body_part_arm_r;

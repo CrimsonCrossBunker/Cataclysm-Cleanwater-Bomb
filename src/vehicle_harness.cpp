@@ -125,7 +125,7 @@ bool execute_vehicle_harness( Character &who, map &here, vehicle &target,
 std::optional<vehicle_control_selection> query_vehicle_harness( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, int64_t part )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     const int64_t vehicle_id = target.uid().get_value();
     auto command = query_vehicle_control( who, here, target, position, "harness" );

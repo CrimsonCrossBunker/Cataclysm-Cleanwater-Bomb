@@ -357,7 +357,7 @@ Highway_path overmap::place_highway_line(
     tripoint_rel_omt slant_clockwise_vector;
     const tripoint_rel_omt slant_scaled_direction_vector( draw_direction_vector * longest_slant_length,
             0 );
-    bool clockwise = one_in( 2 );
+    bool clockwise = ccb::sim::random::chance( world(),  2 );
     //TODO: generalize
     if( !slants_optional ) {
         //get mandatory slant direction
@@ -465,7 +465,7 @@ void overmap::place_highway_lines_with_bends( Highway_path &highway_path,
 
     tripoint_om_omt previous_point = start_point;
     for( const std::pair<tripoint_om_omt, om_direction::type> &p : bend_points ) {
-        precalc_bends.emplace_back( bends.pick() );
+        precalc_bends.emplace_back( bends.pick( world() ) );
         path_points.emplace_back( previous_point, p.first );
         previous_point = p.first;
     }
@@ -708,13 +708,13 @@ bool overmap::highway_select_end_points( const std::vector<const overmap *> &nei
     for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
         if( new_end_point[i] ) {
             tripoint_om_omt to_wrap = end_points[( i + 2 ) % HIGHWAY_MAX_CONNECTIONS];
-            tripoint_om_omt fallback_random_point = random_entry(
-                    get_border( point_rel_om( four_adjacent_offsets[i] ), base_z, SAFE_DEVIANCE ) );
+            tripoint_om_omt fallback_random_point = random_entry( world(),
+                                                    get_border( point_rel_om( four_adjacent_offsets[i] ), base_z, SAFE_DEVIANCE ) );
             if( to_wrap.is_invalid() ) {
                 end_points[i] = fallback_random_point;
             } else {
                 //additional check for an almost-straight point instead of a completely random point
-                if( !x_in_y( highway_settings.straightness_chance, 1.0 ) ) {
+                if( !ccb::sim::random::ratio( world(),  highway_settings.straightness_chance, 1.0 ) ) {
                     tripoint_om_omt wrapped_point = wrap_point( to_wrap );
                     std::vector<tripoint_om_omt> border_points = get_border( point_rel_om( four_adjacent_offsets[i] ),
                         base_z, SAFE_DEVIANCE );
@@ -725,7 +725,7 @@ bool overmap::highway_select_end_points( const std::vector<const overmap *> &nei
                             border_points_in_radius.emplace_back( p );
                         }
                     }
-                    end_points[i] = random_entry( border_points_in_radius );
+                    end_points[i] = random_entry( world(),  border_points_in_radius );
                 } else {
                     end_points[i] = fallback_random_point;
                 }
@@ -743,6 +743,7 @@ namespace
 
 template<typename FindPointFn, typename InboundsFn, typename PlacePathFn, typename PlaceSpecialFn>
 void place_four_way_highway_layout(
+    const ccb::sim::WorldRuntime *world,
     const region_settings_highway &highway_settings,
     const std::array<tripoint_om_omt, HIGHWAY_MAX_CONNECTIONS> &end_points,
     const int base_z, const int highway_max_deviance,
@@ -753,8 +754,9 @@ void place_four_way_highway_layout(
     PlaceSpecialFn &&place_supported_special )
 {
     const int center_variance = 10;
-    tripoint_om_omt four_point( OMAPX / 2 + rng( -center_variance, center_variance ),
-                                OMAPY / 2 + rng( -center_variance, center_variance ), 0 );
+    tripoint_om_omt four_point( OMAPX / 2 + ccb::sim::random::range( world,  -center_variance,
+                                center_variance ),
+                                OMAPY / 2 + ccb::sim::random::range( world,  -center_variance, center_variance ), 0 );
     const double corner_threshold = OMAPX / 3.0;
     std::bitset<HIGHWAY_MAX_CONNECTIONS> corners_close; // starting at NE
     for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
@@ -774,7 +776,7 @@ void place_four_way_highway_layout(
         const int THREE_WAY_COUNT = 2;
         std::array<tripoint_om_omt, THREE_WAY_COUNT> three_way_intersections;
         std::array<om_direction::type, THREE_WAY_COUNT> three_way_direction;
-        const overmap_special_id special = highway_settings.three_way_intersections.pick();
+        const overmap_special_id special = highway_settings.three_way_intersections.pick( world );
         for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
             if( corners_close[i] ) {
                 const int dir1 = i;
@@ -808,7 +810,7 @@ void place_four_way_highway_layout(
         return;
     }
 
-    overmap_special_id special = highway_settings.four_way_intersections.pick();
+    overmap_special_id special = highway_settings.four_way_intersections.pick( world );
     if( !check_inbounds( special, four_point, highway_max_deviance ) ) {
         special = highway_settings.fallback_four_way_intersection;
     }
@@ -903,13 +905,14 @@ std::vector<Highway_path> overmap::place_highways(
                                         RIVER_Z ) );
                 }
             }
-            const overmap_special_id special = highway_settings.three_way_intersections.pick();
+            const overmap_special_id special = highway_settings.three_way_intersections.pick( omb.world() );
             highway_special_offset( three_point, empty_direction );
             place_highway_supported_special( special, three_point, empty_direction );
             break;
         }
         case 4: {
             place_four_way_highway_layout(
+                world(),
                 highway_settings, end_points, base_z, HIGHWAY_MAX_DEVIANCE, paths,
             [this]( const overmap_special_id & sp, const tripoint_om_omt & pt,
             const om_direction::type & dir, const int border ) {
@@ -1093,7 +1096,8 @@ void highway_intersection_grid::set_options()
         nullptr ),  "HIGHWAY_GRID_VARIANCE" );
 }
 
-void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node )
+void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node,
+        const ccb::sim::WorldRuntime *world )
 {
     const int max_offset_variance = this->max_offset_variance;
     auto no_lakes = [this]( const point_abs_om & pt ) {
@@ -1140,7 +1144,7 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
         debugmsg( "no highway intersections could be generated in overmap radius of %d at overmap %s; reduce lake frequency",
                   max_offset_variance, grid_pos.to_string() );
     }
-    node.set_offset_pos( random_entry( intersection_candidates ) );
+    node.set_offset_pos( random_entry( world,  intersection_candidates ) );
 }
 
 void overmap_feature_grid_node::serialize( JsonOut &out ) const
@@ -1188,11 +1192,12 @@ void overmap::place_highway_interchanges( std::vector<Highway_path> &highway_pat
     const int HIGHWAY_INTERCHANGE_SPACING = OMAPX / 4;
     const int HIGHWAY_INTERCHANGE_VARIANCE = HIGHWAY_INTERCHANGE_SPACING / 10;
     for( Highway_path &path : highway_path ) {
-        int node_count = HIGHWAY_INTERCHANGE_SPACING + rng( -HIGHWAY_INTERCHANGE_VARIANCE,
-            HIGHWAY_INTERCHANGE_VARIANCE );
+        int node_count = HIGHWAY_INTERCHANGE_SPACING + ccb::sim::random::range( world(),
+                         -HIGHWAY_INTERCHANGE_VARIANCE,
+                         HIGHWAY_INTERCHANGE_VARIANCE );
         for( intrahighway_node &node : path ) {
             if( node.is_segment && node_count == 0 ) {
-                const overmap_special_id interchange = highway_settings.interchanges.pick();
+                const overmap_special_id interchange = highway_settings.interchanges.pick( world() );
                 const tripoint_om_omt &node_pos = node.path_node.pos;
                 const om_direction::type node_dir = node.get_effective_dir();
                 if( can_place_special( *interchange, node_pos, node_dir, false ) ) {

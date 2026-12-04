@@ -791,6 +791,7 @@ class overmapbuffer
         void deserialize_placed_unique_specials( const JsonValue &jsin );
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
+            global_state.highway_intersections.bind_world( w );
         }
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();

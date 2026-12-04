@@ -213,14 +213,14 @@ void visit_unload_liquids( const unload_selection &selection, const time_point &
 unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
         int64_t identity, bool allow_consume )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const Character &avatar_char = g->runtime().u();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( avatar_char.world() ) );
     item preview = liquid;
     const liquid_dest_opt selected = liquid_handler::query_liquid_target( preview,
                                      target, 1, allow_consume );
     unload_liquid_choice choice;
     choice.source = identity;
     choice.kind = selected.dest_opt;
-    const Character &avatar_char = g->runtime().u();
     choice.container = capture_item_source( avatar_char, selected.item_loc );
     map &here = ( avatar_char.world() != nullptr &&
                   avatar_char.world()->active_map_context() != nullptr )

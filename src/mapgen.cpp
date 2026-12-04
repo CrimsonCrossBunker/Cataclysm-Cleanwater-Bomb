@@ -108,13 +108,14 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
                                                 " (extra type \"" << terrain_type->get_extras() <<
                                                 "\") zlevel = " << p.z() <<
                                                 " is out of range of all assigned map extras.  Skipping map extra generation.";
-        } else if( ex.chance > 0 && one_in( ex.chance ) ) {
-            map_extra_id *extra = ex.values.pick();
+        } else if( ex.chance > 0 && ccb::sim::random::chance( m.world(),  ex.chance ) ) {
+            map_extra_id *extra = ex.values.pick( ccb::sim::random::bits( m.world() ) );
             if( extra == nullptr ) {
                 debugmsg( "failed to pick extra for type %s (ter = %s)", terrain_type->get_extras(),
                           terrain_type->get_type_id().str() );
             } else {
-                MapExtras::apply_function( *ex.values.pick(), m, tripoint_abs_sm( m.abs_sub ) );
+                MapExtras::apply_function( *ex.values.pick( ccb::sim::random::bits( m.world() ) ), m,
+                                           tripoint_abs_sm( m.abs_sub ) );
             }
         }
     }
@@ -137,13 +138,15 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
         density_multiplier = 1.0f * odds_after_density / max_odds;
         odds_after_density = max_odds;
     }
-    const int spawn_count = roll_remainder( density_multiplier );
+    const int spawn_count = roll_remainder( m.world(),  density_multiplier );
 
-    if( spawns.group && x_in_y( odds_after_density, 100 ) ) {
-        int pop = spawn_count * rng( spawns.population.min, spawns.population.max );
+    if( spawns.group && ccb::sim::random::ratio( m.world(),  odds_after_density, 100 ) ) {
+        int pop = spawn_count * ccb::sim::random::range( m.world(),  spawns.population.min,
+                  spawns.population.max );
         for( ; pop > 0; pop-- ) {
             std::vector<MonsterGroupResult> spawn_details =
-                MonsterGroupManager::GetResultFromGroup( spawns.group, &pop );
+                MonsterGroupManager::GetResultFromGroup( spawns.group, &pop, nullptr, false, nullptr, false,
+                        m.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;

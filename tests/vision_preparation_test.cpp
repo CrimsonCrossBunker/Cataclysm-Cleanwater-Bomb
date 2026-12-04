@@ -5,6 +5,7 @@
 #include <random>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "rng.h"
 #include "cata_scope_helpers.h"

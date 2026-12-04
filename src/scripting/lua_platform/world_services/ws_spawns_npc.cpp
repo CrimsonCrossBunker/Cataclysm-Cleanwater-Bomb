@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
+#include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -206,8 +207,9 @@ static sol::table spawn_npc(
     std::vector<trait_id> traits = options.traits;
     std::optional<time_duration> lifespan = options.lifespan;
     if( options.maximum_lifespan ) {
-        lifespan = time_duration::from_turns( rng( to_turns<int>( *options.lifespan ),
-            to_turns<int>( *options.maximum_lifespan ) ) );
+        lifespan = time_duration::from_turns( ccb::sim::random::range( here.world(),
+                                              to_turns<int>( *options.lifespan ),
+                                              to_turns<int>( *options.maximum_lifespan ) ) );
         if( *lifespan == 0_turns ) {
             lifespan.reset();
         }

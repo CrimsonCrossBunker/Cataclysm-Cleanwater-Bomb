@@ -176,6 +176,16 @@ class WorldRuntime
         }
         void set_random( RandomSource *rng ) noexcept;
 
+        using SimRandomEngine = std::minstd_rand0;
+        SimRandomEngine &rng_engine() const noexcept {
+            return sim_rng_engine_;
+        }
+        void seed_rng( const unsigned int seed ) const noexcept {
+            if( seed != 0 ) {
+                sim_rng_engine_.seed( seed );
+            }
+        }
+
         WorldRuntimeServices &services() noexcept {
             return services_;
         }
@@ -351,6 +361,7 @@ class WorldRuntime
         TurnClock clock_;
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;
+        mutable SimRandomEngine sim_rng_engine_;
         ChoiceSession *choice_session_ = nullptr;
         std::uint64_t owner_thread_token_ = 0;
 };

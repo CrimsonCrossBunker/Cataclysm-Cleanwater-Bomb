@@ -205,7 +205,7 @@ item_location locate_cutting_tool( Character &who, item &tool )
 
 bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_ms &target )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     map &here = target_map( who );
     if( !valid_adjacent_tool_target( adjacent_tool_action::torch, who, here, tool, target ) ) {
         return false;
@@ -244,7 +244,8 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
                                 "BOLTCUTTERS" ) ) {
         return false;
     }
-    if( action == adjacent_tool_action::torch && !ccb::domains::items::activation_success( *(tool) ) ) {
+    if( action == adjacent_tool_action::torch &&
+        !ccb::domains::items::activation_success( *( tool ), who.world() ) ) {
         who.add_msg_if_player( m_bad, _( "You try to light your %s, but nothing happens." ),
                                tool->tname() );
         return false;

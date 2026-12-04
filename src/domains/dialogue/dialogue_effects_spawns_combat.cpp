@@ -4,6 +4,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 namespace
 {
@@ -44,7 +45,7 @@ talk_effect_fun_t::func f_level_spell_class( const JsonObject &jo, std::string_v
         }
         if( !valid_spells.empty() ) {
             if( random ) {
-                std::shuffle( valid_spells.begin(), valid_spells.end(), rng_get_engine() );
+                std::shuffle( valid_spells.begin(), valid_spells.end(), ccb::sim::random::engine( d.world() ) );
                 const spell_id improve = valid_spells.front();
                 const int current_level = d.actor( is_npc )->get_spell_level( improve );
                 d.actor( is_npc )->set_spell_level( improve, current_level + levels.evaluate( d ) );
@@ -287,10 +288,12 @@ talk_effect_fun_t::func f_knockback( const JsonObject &jo, std::string_view memb
 
         // if we pass target_pos == direction_pos to knockback()->continue_line() the game gonna crash
         if( direction_pos == target_pos ) {
-            point d2( rng( -1, 1 ), rng( -1, 1 ) );
+            point d2( ccb::sim::random::range( d.world(),  -1, 1 ), ccb::sim::random::range( d.world(),  -1,
+                      1 ) );
 
             while( d2 == point::zero ) {
-                d2 = point( rng( -1, 1 ), rng( -1, 1 ) );
+                d2 = point( ccb::sim::random::range( d.world(),  -1, 1 ), ccb::sim::random::range( d.world(),  -1,
+                            1 ) );
             }
 
             direction_pos += d2;
@@ -392,7 +395,7 @@ bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
             debugmsg( "Cannot use group without a valid monstergroup.  %s", d.get_callstack() );
         }
         if( spec.single_target ) {
-            target_mtype = MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id( eval_id ) );
+            target_mtype = MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id( eval_id ), d.world() );
         } else {
             target_mongroup = mongroup_id( eval_id );
         }
@@ -464,8 +467,9 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
     }
     const auto pick_mtype = [&]() {
         if( !use_target_monster ) {
-            target_mtype = spec.group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
-                           : target_mtypes[rng( 0, target_mtypes.size() - 1 )];
+            target_mtype = spec.group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup,
+                           here.world() )
+                           : target_mtypes[ccb::sim::random::range( here.world(),  0, target_mtypes.size() - 1 )];
         }
     };
 

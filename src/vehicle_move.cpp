@@ -702,7 +702,7 @@ void damage_overdriven_animal_harnesses( vehicle &veh_self, map &here )
                         operator_character->add_msg_if_player( m_bad,
                                                                _( "Your %s is not fast enough to keep up with the %s" ), mon->get_name(), veh_self.name );
                     }
-                    int dmg = rng( 0, 10 );
+                    int dmg = ccb::sim::random::range( here.world(),  0, 10 );
                     ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp, dmg );
                 }
             }
@@ -747,7 +747,7 @@ void ccb::domains::vehicles::kinematics::thrust( vehicle &veh_self,  map &here, 
         }
         if( thick_ice_wheels > 0 ) {
             // Higher speeds make skidding more likely
-            if( one_in( 4 ) || std::abs( veh_self.velocity ) > 1000 ) {
+            if( ccb::sim::random::chance( here.world(),  4 ) || std::abs( veh_self.velocity ) > 1000 ) {
                 veh_self.skidding = true;
             }
         }
@@ -1160,14 +1160,18 @@ bool resolve_body_collision_step( vehicle &veh, const tripoint_abs_ms &p, bool v
     if( !critter->is_hallucination() ) {
         if( vpi.has_flag( "SHARP" ) ) {
             vp.blood += 100 + 5 * dam;
-        } else if( dam > rng( 10, 30 ) ) {
+        } else if( dam > ccb::sim::random::range( ( driver != nullptr ? driver->world() : nullptr ),  10,
+                   30 ) ) {
             vp.blood += 50 + dam * 5 / 2;
         }
 
         veh.check_environmental_effects = true;
     }
 
-    time_stunned = time_duration::from_turns( ( rng( 0, dam ) > 10 ) + ( rng( 0, dam ) > 40 ) );
+    time_stunned = time_duration::from_turns( ( ccb::sim::random::range( (
+                       driver != nullptr ? driver->world() : nullptr ),  0,
+                   dam ) > 10 ) + ( ccb::sim::random::range( ( driver != nullptr ? driver->world() : nullptr ),  0,
+                                    dam ) > 40 ) );
     if( time_stunned > 0_turns ) {
         critter->add_effect( effect_stunned, time_stunned );
     }
@@ -1184,9 +1188,11 @@ bool resolve_body_collision_step( vehicle &veh, const tripoint_abs_ms &p, bool v
             const effect_source source = driver != nullptr ? effect_source( driver ) :
                                          effect_source::empty();
             if( vpi.has_flag( "SHARP" ) ) {
-                critter->add_effect( source, effect_bleed, 1_minutes * rng( 1, dam ),
+                critter->add_effect( source, effect_bleed,
+                                     1_minutes * ccb::sim::random::range( ( driver != nullptr ? driver->world() : nullptr ),  1, dam ),
                                      critter->get_random_body_part_of_type( bp_type::torso ) );
-            } else if( dam > 18 && rng( 1, 20 ) > 15 ) {
+            } else if( dam > 18 &&
+                       ccb::sim::random::range( ( driver != nullptr ? driver->world() : nullptr ),  1, 20 ) > 15 ) {
                 //low chance of lighter bleed even with non sharp objects.
                 critter->add_effect( source, effect_bleed, 1_minutes,
                                      critter->get_random_body_part_of_type( bp_type::torso ) );
@@ -1199,7 +1205,8 @@ bool resolve_body_collision_step( vehicle &veh, const tripoint_abs_ms &p, bool v
     if( !vert_coll ) {
         if( std::fabs( vel2_a ) > 10.0f ||
             std::fabs( e * mass * vel1_a ) > std::fabs( mass2 * ( 10.0f - vel2_a ) ) ) {
-            const units::angle angle = rng_float( -60_degrees, 60_degrees );
+            const units::angle angle = rng_float( ( driver != nullptr ? driver->world() : nullptr ),
+                                                  -60_degrees, 60_degrees );
             // Also handle the weird case when we don't have enough force
             // but still have to push (in such case compare momentum)
             const float push_force = std::max<float>( std::fabs( vel2_a ), 10.1f );
@@ -1369,7 +1376,8 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
     }
 
     if( smashed && !vert_coll ) {
-        int turn_amount = rng( 1, 3 ) * std::sqrt( static_cast<double>( part_dmg ) );
+        int turn_amount = ccb::sim::random::range( here.world(),  1,
+                          3 ) * std::sqrt( static_cast<double>( part_dmg ) );
         turn_amount /= 15;
         if( turn_amount < 1 ) {
             turn_amount = 1;
@@ -1378,14 +1386,15 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
         if( turn_amount > 120 ) {
             turn_amount = 120;
         }
-        int turn_roll = rng( 0, 100 );
+        int turn_roll = ccb::sim::random::range( here.world(),  0, 100 );
         // Probability of skidding increases with higher delta_v
         if( turn_roll < std::abs( ( prev_velocity - coll_velocity ) / 100.0f * 2.0f ) ) {
             //delta_v = vel1 - vel1_a
             //delta_v = 50 mph -> 100% probability of skidding
             //delta_v = 25 mph -> 50% probability of skidding
             veh.skidding = true;
-            ccb::domains::vehicles::kinematics::turn( veh,  units::from_degrees( one_in( 2 ) ? turn_amount : -turn_amount ) );
+            ccb::domains::vehicles::kinematics::turn( veh,
+                    units::from_degrees( ccb::sim::random::chance( here.world(),  2 ) ? turn_amount : -turn_amount ) );
         }
     }
 }
@@ -1577,7 +1586,8 @@ static void apply_tire_punctures( vehicle_part *vp_wheel, std::vector<std::strin
     }
 }
 
-static void apply_generic_wheel_fault( vehicle_part *vp_wheel, std::vector<std::string> *messages )
+static void apply_generic_wheel_fault( vehicle_part *vp_wheel, std::vector<std::string> *messages,
+                                       const ccb::sim::WorldRuntime *world )
 {
     if( vp_wheel->has_fault( fault_axle_broken ) ) { // Already in worst possible state.
         return;
@@ -1586,7 +1596,7 @@ static void apply_generic_wheel_fault( vehicle_part *vp_wheel, std::vector<std::
     // 90% chance to just crack rim on 'first' failure
     // 10% chance to go straight to broken axle on any 'first' failure
     // Wagon wheels are notorious for this kind of critical failure.
-    if( !vp_wheel->has_fault( fault_cracked_rim ) && x_in_y( 90, 100 ) ) {
+    if( !vp_wheel->has_fault( fault_cracked_rim ) && ccb::sim::random::ratio( world,  90, 100 ) ) {
         if( vp_wheel->fault_set( fault_cracked_rim ) ) {
             messages->emplace_back( string_format(
                                         _( "You hear a crunch as you run something over!" ) ) );
@@ -1601,12 +1611,13 @@ static void apply_generic_wheel_fault( vehicle_part *vp_wheel, std::vector<std::
     }
 }
 
-static void apply_wheel_faults( vehicle_part *vp_wheel, std::vector<std::string> *messages )
+static void apply_wheel_faults( vehicle_part *vp_wheel, std::vector<std::string> *messages,
+                                const ccb::sim::WorldRuntime *world = nullptr )
 {
     if( vp_wheel->faults_potential().count( fault_punctured_tires ) ) { // Most wheels
         apply_tire_punctures( vp_wheel, messages );
     } else if( vp_wheel->faults_potential().count( fault_cracked_rim ) ) { // Wooden cart wheels
-        apply_generic_wheel_fault( vp_wheel, messages );
+        apply_generic_wheel_fault( vp_wheel, messages, world );
     }
 }
 
@@ -1622,8 +1633,8 @@ void ccb::domains::vehicles::collision::damage_wheel_on_item( const vehicle &veh
 
     const double chance_to_damage = ccb::domains::vehicles::collision::wheel_damage_chance_vs_item( veh_self,  it, *vp_wheel );
 
-    if( chance_to_damage > 0.0 && chance_to_damage >= rng_float( 0.0, 1.0 ) ) {
-        apply_wheel_faults( vp_wheel, messages );
+    if( chance_to_damage > 0.0 && chance_to_damage >= rng_float( veh_self.world(),  0.0, 1.0 ) ) {
+        apply_wheel_faults( vp_wheel, messages, veh_self.world() );
         map &here = ( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) ?
                     veh_self.world()->current_map() : g->runtime().current_map();
         ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  here );
@@ -1669,7 +1680,7 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
         }
     }
 
-    if( veh_data.chance >= rng( 1, 100 ) ) {
+    if( veh_data.chance >= ccb::sim::random::range( player_character.world(),  1, 100 ) ) {
         if( veh_data.sound_volume > 0 ) {
             sounds::sound( p, veh_data.sound_volume, sounds::sound_t::combat, veh_data.sound, false,
                            veh_data.sound_type, veh_data.sound_variant );
@@ -1687,7 +1698,7 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
             still_has_trap = false;
         }
         for( const auto &it : veh_data.spawn_items ) {
-            int cnt = roll_remainder( it.second );
+            int cnt = roll_remainder( player_character.world(),  it.second );
             if( cnt > 0 ) {
                 here->spawn_item( p, it.first, cnt );
             }
@@ -1752,7 +1763,7 @@ void ccb::domains::vehicles::kinematics::selfdrive( vehicle &veh_self,  map &her
     // TODO: Actually check if we're on land on water (or disable water-skidding)
     if( veh_self.skidding && ccb::domains::vehicles::kinematics::valid_wheel_config( veh_self,  here ) ) {
         const float handling_diff = ccb::domains::vehicles::kinematics::handling_difficulty( veh_self,  here );
-        if( handling_diff * rng( 1, 10 ) < 15 ) {
+        if( handling_diff * ccb::sim::random::range( here.world(),  1, 10 ) < 15 ) {
             veh_self.velocity = static_cast<int>( veh_self.forward_velocity() );
             veh_self.skidding = false;
             veh_self.move.init( veh_self.turn_dir );
@@ -1873,7 +1884,7 @@ bool apply_pldrive_steering( vehicle &veh_self, map &here, Character &driver,
     ///\EFFECT_DRIVING reduces chance of losing control of vehicle when turning
     float skill = std::min( 10.0f, effective_driver_skill +
                             ( driver.get_dex() + driver.get_per() ) / 10.0f );
-    float penalty = rng_float( 0.0f, handling_diff ) - skill;
+    float penalty = rng_float( driver.world(),  0.0f, handling_diff ) - skill;
 
     int cost;
     if( penalty > 0.0f ) {
@@ -1886,7 +1897,7 @@ bool apply_pldrive_steering( vehicle &veh_self, map &here, Character &driver,
 
     // Chance to fumble steering when in a non-proficient vehicle, or in difficult conditions
     if( non_prof_fumble || penalty > skill || ( penalty > 0 && cost > 400 ) ) {
-        int fumble_roll = rng( 0, 6 );
+        int fumble_roll = ccb::sim::random::range( driver.world(),  0, 6 );
         int fumble_factor = 0;
         int fumble_time = 1;
         if( fumble_roll <= 1 ) {
@@ -1905,7 +1916,7 @@ bool apply_pldrive_steering( vehicle &veh_self, map &here, Character &driver,
         }
         turn_delta *= fumble_factor;
         cost = std::max( cost, driver.get_moves() + fumble_time * 100 );
-    } else if( one_in( 10 ) ) {
+    } else if( ccb::sim::random::chance( driver.world(),  10 ) ) {
         // Don't warn all the time or it gets spammy
         if( cost >= driver.get_speed() * 2 ) {
             driver.add_msg_if_player( m_warning, _( "It takes you a very long time to steer the vehicle!" ) );
@@ -1960,7 +1971,7 @@ void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here,
         non_prof_penalty = std::max( 0.0f,
                                      ( 1.0f - vehicle_proficiency ) * 10.0f -
                                      ( driver.get_dex() + driver.get_per() ) * 0.25f );
-        non_prof_fumble = one_in( vehicle_proficiency * 12.0f +
+        non_prof_fumble = ccb::sim::random::chance( driver.world(),  vehicle_proficiency * 12.0f +
                                   ( driver.get_dex() + driver.get_per() ) * 0.5f + 6.0f );
         // Penalties mitigated by proficiency progress, and dex/per stats.
         // - Unskilled pilot at Per/Dex 4: 1-in-8 chance to fumble while turning
@@ -1996,7 +2007,7 @@ void ccb::domains::vehicles::kinematics::pldrive( vehicle &veh_self,  map &here,
         ///\EFFECT_DEX increases chance of regaining control of a vehicle
 
         ///\EFFECT_DRIVING increases chance of regaining control of a vehicle
-        if( handling_diff * rng( 1, 10 ) <
+        if( handling_diff * ccb::sim::random::range( driver.world(),  1, 10 ) <
             driver.get_dex() + effective_driver_skill * 2 ) {
             driver.add_msg_if_player( _( "You regain control of the %s." ), veh_self.name );
             driver.practice( skill_driving, veh_self.velocity / 5 );
@@ -2023,7 +2034,7 @@ void ccb::domains::vehicles::kinematics::possibly_recover_from_skid( vehicle &ve
     float dot = mv.dot_product( fv );
     // Threshold of recovery is Gaussianesque.
 
-    if( std::fabs( dot ) * 100 > dice( 9, 20 ) ) {
+    if( std::fabs( dot ) * 100 > dice( veh_self.world(),  9, 20 ) ) {
         ccb::sim::messages::push( veh_self.world(),  _( "The %s recovers from its skid." ), veh_self.name );
         // face_vec takes over.
         veh_self.skidding = false;
@@ -2284,7 +2295,7 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
                               tripoint_rel_ms &dp, tileray &mdir )
 {
     bool can_use_rails = veh_self.can_use_rails( here );
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( here.world(),  10 ) ) {
         if( operator_character ) {
             const character_action_guard driver_lifetime( *operator_character );
             const safe_reference<vehicle> lifetime = veh_self.get_safe_reference();
@@ -2302,9 +2313,10 @@ bool resolve_act_on_map_step( vehicle &veh_self, map &here, Character *operator_
         }
     }
 
-    if( veh_self.skidding && one_in( 4 ) ) {
+    if( veh_self.skidding && ccb::sim::random::chance( here.world(),  4 ) ) {
         // Might turn uncontrollably while skidding
-        ccb::domains::vehicles::kinematics::turn( veh_self,  ::vehicles::steer_increment * ( one_in( 2 ) ? -1 : 1 ) );
+        ccb::domains::vehicles::kinematics::turn( veh_self,
+                ::vehicles::steer_increment * ( ccb::sim::random::chance( here.world(),  2 ) ? -1 : 1 ) );
     }
 
     if( should_fall ) {
@@ -2792,7 +2804,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
         Character *psg = dynamic_cast<Character *>( rider );
 
         bool throw_from_seat = false;
-        int dmg = d_vel * rng_float( 1.0f, 2.0f );
+        int dmg = d_vel * rng_float( here.world(),  1.0f, 2.0f );
         int move_resist = 1;
         if( psg ) {
             ///\EFFECT_STR reduces chance of being thrown from your seat when not wearing a seatbelt
@@ -2816,14 +2828,14 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
         const int belt_idx = veh.part_with_feature( ps, VPFLAG_SEATBELT, true );
         if( belt_idx == -1 ) {
             ///\EFFECT_STR reduces chance of being thrown from your seat when not wearing a seatbelt
-            throw_from_seat = d_vel * rng( 80, 120 ) > move_resist;
+            throw_from_seat = d_vel * ccb::sim::random::range( here.world(),  80, 120 ) > move_resist;
         } else {
             // Reduce potential damage based on quality of seatbelt
             dmg -= veh.part( belt_idx ).info().bonus;
         }
 
         // Damage passengers if d_vel is too high
-        if( !throw_from_seat && ( 10 * d_vel ) > 6 * rng( 25, 50 ) ) {
+        if( !throw_from_seat && ( 10 * d_vel ) > 6 * ccb::sim::random::range( here.world(),  25, 50 ) ) {
             if( psg ) {
                 psg->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, dmg ) );
                 psg->add_msg_player_or_npc( m_bad,
@@ -2836,7 +2848,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
         }
 
         if( psg && veh.player_in_control( here, *psg ) ) {
-            const int lose_ctrl_roll = rng( 0, d_vel );
+            const int lose_ctrl_roll = ccb::sim::random::range( here.world(),  0, d_vel );
             ///\EFFECT_DEX reduces chance of losing control of vehicle when shaken
 
             ///\EFFECT_DRIVING reduces chance of losing control of vehicle when shaken
@@ -2844,12 +2856,13 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                 psg->add_msg_player_or_npc( m_warning,
                                             _( "You lose control of the %s." ),
                                             _( "<npcname> loses control of the %s." ), veh.name );
-                int turn_amount = rng( 1, 3 ) * std::sqrt( std::abs( veh.velocity ) ) / 30;
+                int turn_amount = ccb::sim::random::range( here.world(),  1,
+                                  3 ) * std::sqrt( std::abs( veh.velocity ) ) / 30;
                 if( turn_amount < 1 ) {
                     turn_amount = 1;
                 }
                 units::angle turn_angle = std::min( turn_amount * ::vehicles::steer_increment, 120_degrees );
-                coll_turn = one_in( 2 ) ? turn_angle : -turn_angle;
+                coll_turn = ccb::sim::random::chance( here.world(),  2 ) ? turn_angle : -turn_angle;
             }
         }
 
@@ -2867,7 +2880,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                                         rider->disp_name(), veh.name );
             }
             ///\EFFECT_STR reduces distance thrown from seat in a vehicle impact
-            g->fling_creature( rider, direction + rng_float( -30_degrees, 30_degrees ),
+            g->fling_creature( rider, direction + rng_float( here.world(),  -30_degrees, 30_degrees ),
                                std::max( 10, d_vel - move_resist / 100 ) );
         }
     }

@@ -170,7 +170,7 @@ static void eff_fun_onfire( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
     u.deal_damage( it.get_source().resolve_creature(), it.get_bp(), damage_instance( damage_heat,
-                   rng( intense, intense * 2 ) ) );
+                   ccb::sim::random::range( u.world(),  intense, intense * 2 ) ) );
     if( u.is_limb_broken( it.get_bp() ) ) {
         // Set effect to be cleaned up during effect processing instead of endlessly burning broken limb.
         // TODO: Transfer damage towards core instead? (e.g. broken feet --> try legs, if broken --> try torso etc)
@@ -181,30 +181,31 @@ static void eff_fun_spores( Character &u, effect &it )
 {
     // Equivalent to X in 150000 + health * 100
     const int intense = it.get_intensity();
-    if( ( !u.has_trait( trait_M_IMMUNE ) ) && ( one_in( 100 ) &&
-            x_in_y( intense, 900 + u.get_lifestyle() * 0.6 ) ) ) {
+    if( ( !u.has_trait( trait_M_IMMUNE ) ) && ( ccb::sim::random::chance( u.world(),  100 ) &&
+            ccb::sim::random::ratio( u.world(),  intense, 900 + u.get_lifestyle() * 0.6 ) ) ) {
         u.add_effect( effect_fungus, 1_turns, true );
     }
 }
 static void eff_fun_antifungal( Character &u, effect & )
 {
     // antifungal drugs are deadly poison for Marloss people
-    if( u.has_trait( trait_THRESH_MYCUS ) && one_in( 30 ) ) {
-        if( one_in( 10 ) ) {
+    if( u.has_trait( trait_THRESH_MYCUS ) && ccb::sim::random::chance( u.world(),  30 ) ) {
+        if( ccb::sim::random::chance( u.world(),  10 ) ) {
             u.add_msg_player_or_npc( m_bad, _( "Something burns you from the inside." ),
                                      _( "<npcname> shivers from pain." ) );
         }
         u.mod_pain( 1 );
         // not using u.get_random_body_part() as it is weighted & not fully random
         std::vector<bodypart_id> bparts = u.get_all_body_parts( get_body_part_flags::only_main );
-        bodypart_id random_bpart = bparts[ rng( 0, bparts.size() - 1 ) ];
+        bodypart_id random_bpart = bparts[ ccb::sim::random::range( u.world(),  0, bparts.size() - 1 ) ];
         u.apply_damage( nullptr, random_bpart, 1 );
     }
 }
 static void eff_fun_fake_common_cold( Character &u, effect & )
 {
-    if( calendar::once_every( u.world(), time_duration::from_seconds( rng( 30, 300 ) ) ) &&
-        one_in( 2 ) ) {
+    if( calendar::once_every( u.world(),
+                              time_duration::from_seconds( ccb::sim::random::range( u.world(),  30, 300 ) ) ) &&
+        ccb::sim::random::chance( u.world(),  2 ) ) {
         ccb::domains::character::cough( u,  true );
     }
 
@@ -215,8 +216,9 @@ static void eff_fun_fake_common_cold( Character &u, effect & )
 }
 static void eff_fun_fake_flu( Character &u, effect & )
 {
-    if( calendar::once_every( u.world(), time_duration::from_seconds( rng( 30, 300 ) ) ) &&
-        one_in( 2 ) ) {
+    if( calendar::once_every( u.world(),
+                              time_duration::from_seconds( ccb::sim::random::range( u.world(),  30, 300 ) ) ) &&
+        ccb::sim::random::chance( u.world(),  2 ) ) {
         ccb::domains::character::cough( u,  true );
     }
 
@@ -242,28 +244,31 @@ static void eff_fun_fungus( Character &u, effect &it )
     switch( intense ) {
         case 1:
             // 0-6 hours symptoms
-            if( one_in( 960 + bonus * 6 ) ) {
+            if( ccb::sim::random::chance( u.world(),  960 + bonus * 6 ) ) {
                 ccb::domains::character::cough( u,  true );
             }
-            if( one_in( 600 + bonus * 6 ) ) {
+            if( ccb::sim::random::chance( u.world(),  600 + bonus * 6 ) ) {
                 u.add_msg_if_player( m_warning, _( "You feel nauseous." ) );
             }
-            if( one_in( 600 + bonus * 6 ) ) {
+            if( ccb::sim::random::chance( u.world(),  600 + bonus * 6 ) ) {
                 u.add_msg_if_player( m_warning, _( "You smell and taste mushrooms." ) );
             }
             break;
         case 2:
             // 6-12 hours of worse symptoms
-            if( one_in( 3600 + bonus * 18 ) ) {
+            if( ccb::sim::random::chance( u.world(),  3600 + bonus * 18 ) ) {
                 u.add_msg_if_player( m_bad,  _( "You spasm suddenly!" ) );
                 u.mod_moves( -to_moves<int>( 1_seconds ) );
-                u.apply_damage( nullptr, bodypart_id( "torso" ), resists ? rng( 1, 5 ) : 5 );
+                u.apply_damage( nullptr, bodypart_id( "torso" ), resists ? ccb::sim::random::range( u.world(),  1,
+                                5 ) : 5 );
             }
-            if( x_in_y( ccb::domains::character::vomit_mod( u ), ( 4800 + bonus * 24 ) ) || one_in( 12000 + bonus * 60 ) ) {
+            if( ccb::sim::random::ratio( u.world(),  ccb::domains::character::vomit_mod( u ),
+                                         ( 4800 + bonus * 24 ) ) || ccb::sim::random::chance( u.world(),  12000 + bonus * 60 ) ) {
                 u.add_msg_player_or_npc( m_bad, _( "You vomit a thick, gray goop." ),
                                          _( "<npcname> vomits a thick, gray goop." ) );
 
-                const int awfulness = rng( 0, resists ? rng( 1, 70 ) : 70 );
+                const int awfulness = ccb::sim::random::range( u.world(),  0,
+                                      resists ? ccb::sim::random::range( u.world(),  1, 70 ) : 70 );
                 u.set_moves( -to_moves<int>( 2_seconds ) );
                 u.mod_hunger( awfulness );
                 u.mod_thirst( awfulness );
@@ -274,7 +279,7 @@ static void eff_fun_fungus( Character &u, effect &it )
             break;
         case 3:
             // Permanent symptoms, 12+ hours
-            if( one_in( 6000 + bonus * 48 ) ) {
+            if( ccb::sim::random::chance( u.world(),  6000 + bonus * 48 ) ) {
                 u.add_msg_player_or_npc( m_bad,  _( "You vomit thousands of live spores!" ),
                                          _( "<npcname> vomits thousands of live spores!" ) );
 
@@ -290,7 +295,7 @@ static void eff_fun_fungus( Character &u, effect &it )
                     fe.fungalize( sporep, &u, 0.25 );
                 }
                 // We're fucked
-            } else if( one_in( 36000 + bonus * 240 ) ) {
+            } else if( ccb::sim::random::chance( u.world(),  36000 + bonus * 240 ) ) {
                 // determine if we have arms to channel the fungal stalks out of
                 bool has_arms_outlet = true;
                 for( const bodypart_id &part : u.get_all_body_parts_of_type( bp_type::arm ) ) {
@@ -331,16 +336,16 @@ static void eff_fun_rat( Character &u, effect &it )
 {
     const int dur = to_turns<int>( it.get_duration() );
     it.set_intensity( dur / 10 );
-    if( rng( 0, 100 ) < dur / 10 ) {
-        if( !one_in( 5 ) ) {
+    if( ccb::sim::random::range( u.world(),  0, 100 ) < dur / 10 ) {
+        if( !ccb::sim::random::chance( u.world(),  5 ) ) {
             u.mutate_category( mutation_category_RAT, false, true );
             it.mult_duration( .2 );
         } else {
             u.mutate_category( mutation_category_TROGLOBITE, false, true );
             it.mult_duration( .33 );
         }
-    } else if( rng( 0, 100 ) < dur / 8 ) {
-        if( one_in( 3 ) ) {
+    } else if( ccb::sim::random::range( u.world(),  0, 100 ) < dur / 8 ) {
+        if( ccb::sim::random::chance( u.world(),  3 ) ) {
             u.vomit();
             it.mod_duration( -1_minutes );
         } else {
@@ -370,16 +375,17 @@ static void eff_fun_bleed( Character &u, effect &it )
     prof_bonus = u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
     prof_bonus = u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 1 : prof_bonus;
 
-    if( ( !tourniquet || one_in( prof_bonus ) ) && u.mind().activity.id() != ACT_FIRSTAID ) {
+    if( ( !tourniquet || ccb::sim::random::chance( u.world(),  prof_bonus ) ) &&
+        u.mind().activity.id() != ACT_FIRSTAID ) {
         // Prolonged hemorrhage is a significant risk for developing anemia
         // The BLEEDING_RATE enchant only reduces the amount of actual blood you lose, not the pain or severity of the wound
         int bleeding_mod = u.calculate_by_enchantment( intense, enchant_vals::mod::BLEEDING_RATE );
         u.vitamin_mod( vitamin_redcells, -bleeding_mod );
         u.vitamin_mod( vitamin_blood, -bleeding_mod );
-        if( one_in( 400 / intense ) ) {
+        if( ccb::sim::random::chance( u.world(),  400 / intense ) ) {
             u.mod_pain( 1 );
         }
-        if( one_in( 120 / intense ) ) {
+        if( ccb::sim::random::chance( u.world(),  120 / intense ) ) {
             static const translation blood_str = !u.has_trait( trait_ACIDBLOOD ) ?
                                                  to_translation( "bleed_message", "Blood" ) : to_translation( "bleed_message", "Acid" );
             // the numerical values here coincide with the intensity thresholds at which the name of the effect changes
@@ -414,7 +420,7 @@ static void eff_fun_bleed( Character &u, effect &it )
             if( ( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
                   u.world()->controls()->controlled( u ) :
                   ( g != nullptr && &u == &g->runtime().u() ) ) &&
-                one_in( 10 ) && it.get_duration() > 1_turns ) {
+                ccb::sim::random::chance( u.world(),  10 ) && it.get_duration() > 1_turns ) {
                 bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
                 if( bp_id == bp ) {
                     if( u.body_state().controlling_vehicle || u.is_armed() ) {
@@ -445,26 +451,27 @@ static void eff_fun_hallu( Character &u, effect &it )
         u.add_msg_if_player( m_warning, _( "You feel a little strange." ) );
     } else if( dur == comeupTime ) {
         // Coming up
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( u.world(),  2 ) ) {
             u.add_msg_if_player( m_warning, _( "The world takes on a dreamlike quality." ) );
-        } else if( one_in( 3 ) ) {
+        } else if( ccb::sim::random::chance( u.world(),  3 ) ) {
             u.add_msg_if_player( m_warning, _( "You have a sudden nostalgic feeling." ) );
-        } else if( one_in( 5 ) ) {
+        } else if( ccb::sim::random::chance( u.world(),  5 ) ) {
             u.add_msg_if_player( m_warning, _( "Everything around you is starting to breathe." ) );
         } else {
             u.add_msg_if_player( m_warning, _( "Something feels very, very wrong." ) );
         }
     } else if( dur > peakTime && dur < comeupTime ) {
-        if( u.metabolism().stomach.contains() > 0_ml && ( one_in( 1200 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 300 ) ) ) {
+        if( u.metabolism().stomach.contains() > 0_ml && ( ccb::sim::random::chance( u.world(),  1200 ) ||
+                ccb::sim::random::ratio( u.world(),  ccb::domains::character::vomit_mod( u ), 300 ) ) ) {
             u.add_msg_if_player( m_bad, _( "You feel sick to your stomach." ) );
             u.mod_hunger( -2 );
-            if( one_in( 6 ) ) {
+            if( ccb::sim::random::chance( u.world(),  6 ) ) {
                 u.vomit();
             }
         }
         if( !( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
                u.world()->controls()->controlled( u ) :
-               u.has_native_player_control() ) && one_in( 1200 ) ) {
+               u.has_native_player_control() ) && ccb::sim::random::chance( u.world(),  1200 ) ) {
             static const std::array<std::string, 4> npc_hallu = {{
                     translate_marker( "\"I think it's starting to kick in.\"" ),
                     translate_marker( "\"Oh God, what's happening?\"" ),
@@ -479,7 +486,8 @@ static void eff_fun_hallu( Character &u, effect &it )
             int loudness = 20 + u.get_str() - u.get_int();
             loudness = ( loudness > 5 ? loudness : 5 );
             loudness = ( loudness < 30 ? loudness : 30 );
-            sounds::sound( u.pos_bub(), loudness, sounds::sound_t::speech, _( random_entry_ref( npc_hallu ) ),
+            sounds::sound( u.pos_bub(), loudness, sounds::sound_t::speech, _( random_entry_ref( u.world(),
+                           npc_hallu ) ),
                            false, "speech",
                            loudness < 15 ? ( u.identity().male ? "NPC_m" : "NPC_f" ) : ( u.identity().male ? "NPC_m_loud" : "NPC_f_loud" ) );
         }
@@ -500,11 +508,12 @@ static void eff_fun_hallu( Character &u, effect &it )
                              "Hallucination", -1 );
         if( g != nullptr &&
             &u == &( u.world() != nullptr ? u.world() : &g->runtime() )->u() &&
-            one_in( 50 ) ) {
-            g->spawn_hallucination( u.pos_bub() + tripoint( rng( -10, 10 ), rng( -10, 10 ), 0 ) );
+            ccb::sim::random::chance( u.world(),  50 ) ) {
+            g->spawn_hallucination( u.pos_bub() + tripoint( ccb::sim::random::range( u.world(),  -10, 10 ),
+                                    ccb::sim::random::range( u.world(),  -10, 10 ), 0 ) );
         }
     } else if( dur == comedownTime ) {
-        if( one_in( 42 ) ) {
+        if( ccb::sim::random::chance( u.world(),  42 ) ) {
             u.add_msg_if_player( _( "Everything looks SO boring now." ) );
         } else {
             u.add_msg_if_player( _( "Things are returning to normal." ) );
@@ -547,7 +556,8 @@ struct temperature_effect {
             ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::per, source_id, label,
                                  static_cast<double>( -per_pen ) );
         }
-        if( !msg.empty() && !u.has_effect( effect_sleep ) && one_in( msg_chance ) ) {
+        if( !msg.empty() && !u.has_effect( effect_sleep ) &&
+            ccb::sim::random::chance( u.world(),  msg_chance ) ) {
             u.add_msg_if_player( m_warning, "%s", msg.translated() );
         }
     }
@@ -620,11 +630,11 @@ static void eff_fun_hot( Character &u, effect &it )
     // Hothead effects are a special snowflake
 
     if( bp == bodypart_id( "head" ) && intense >= 2 ) {
-        if( one_in( std::max( 25, std::min( 89500,
+        if( ccb::sim::random::chance( u.world(),  std::max( 25, std::min( 89500,
                                             90000 - units::to_legacy_bodypart_temp( u.get_part_temp_cur( bodypart_id( "head" ) ) ) ) ) ) ) {
             u.vomit();
         }
-        if( !u.has_effect( effect_sleep ) && one_in( 2400 ) ) {
+        if( !u.has_effect( effect_sleep ) && ccb::sim::random::chance( u.world(),  2400 ) ) {
             u.add_msg_if_player( m_bad, _( "The heat is making you see things." ) );
         }
     }
@@ -670,45 +680,46 @@ static void eff_fun_teleglow( Character &u, effect &it )
     Character &player_character = u.world() != nullptr ? u.world()->player() : g->runtime().player();
     if( dur > 10_hours ) {
         // 20 teleports (no decay; in practice at least 21)
-        if( one_in( 6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
+        if( ccb::sim::random::chance( u.world(),  6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
             u.add_msg_if_player( _( "Glowing lights surround you, and you teleport." ) );
             teleport::teleport_creature( u );
             ( u.world() != nullptr ? u.world() :
               &g->runtime() )->events()->send<event_type::teleglow_teleports>( u.getID() );
-            if( one_in( 10 ) ) {
+            if( ccb::sim::random::chance( u.world(),  10 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
             }
         }
     }
-    if( one_in( 7200 - ( dur - 360_minutes ) / 4_turns ) ) {
+    if( ccb::sim::random::chance( u.world(),  7200 - ( dur - 360_minutes ) / 4_turns ) ) {
         //Spawn a tindalos rift via effect_tindrift rather than it being hard-coded to teleglow
         u.add_effect( effect_tindrift, 5_turns );
 
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( u.world(),  2 ) ) {
             // Set ourselves up for removal
             it.set_duration( 0_turns );
         }
     }
-    if( one_in( 7200 - ( ( dur - 600_minutes ) / 30_seconds ) ) && one_in( 20 ) ) {
+    if( ccb::sim::random::chance( u.world(),  7200 - ( ( dur - 600_minutes ) / 30_seconds ) ) &&
+        ccb::sim::random::chance( u.world(),  20 ) ) {
         u.add_msg_if_player( m_bad, _( "You pass out." ) );
         u.fall_asleep( 2_hours );
-        if( one_in( 6 ) ) {
+        if( ccb::sim::random::chance( u.world(),  6 ) ) {
             // Set ourselves up for removal
             it.set_duration( 0_turns );
         }
     }
     if( dur > 6_hours ) {
         // 12 teleports
-        if( one_in( 24000 - ( dur - 360_minutes ) / 4_turns ) ) {
+        if( ccb::sim::random::chance( u.world(),  24000 - ( dur - 360_minutes ) / 4_turns ) ) {
             creature_tracker &creatures = *( u.world() != nullptr ? u.world() : &g->runtime() )->creatures();
             tripoint_bub_ms dest( 0, 0, pos.z() );
             int &x = dest.x();
             int &y = dest.y();
             int tries = 0;
             do {
-                x = pos.x() + rng( -4, 4 );
-                y = pos.y() + rng( -4, 4 );
+                x = pos.x() + ccb::sim::random::range( u.world(),  -4, 4 );
+                y = pos.y() + ccb::sim::random::range( u.world(),  -4, 4 );
                 tries++;
                 if( tries >= 10 ) {
                     break;
@@ -719,7 +730,8 @@ static void eff_fun_teleglow( Character &u, effect &it )
                     here.make_rubble( dest, furn_f_rubble_rock, true );
                 }
                 std::vector<MonsterGroupResult> spawn_details =
-                    MonsterGroupManager::GetResultFromGroup( GROUP_NETHER );
+                    MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr, nullptr, false, nullptr, false,
+                            u.world() );
                 for( const MonsterGroupResult &mgr : spawn_details ) {
                     g->place_critter_at( mgr.id, dest );
                 }
@@ -729,16 +741,16 @@ static void eff_fun_teleglow( Character &u, effect &it )
                     ccb::sim::messages::push( u.world(),  m_warning,
                                               _( "A portal opens nearby, and a monster crawls through!" ) );
                 }
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( u.world(),  2 ) ) {
                     // Set ourselves up for removal
                     it.set_duration( 0_turns );
                 }
             }
         }
-        if( one_in( 21000 - ( dur - 360_minutes ) / 4_turns ) ) {
+        if( ccb::sim::random::chance( u.world(),  21000 - ( dur - 360_minutes ) / 4_turns ) ) {
             u.add_msg_if_player( m_bad, _( "You shudder suddenly." ) );
             u.mutate();
-            if( one_in( 4 ) ) {
+            if( ccb::sim::random::chance( u.world(),  4 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
             }
@@ -746,34 +758,34 @@ static void eff_fun_teleglow( Character &u, effect &it )
     }
     if( dur > 4_hours ) {
         // 8 teleports
-        if( one_turn_in( 1000_minutes - dur ) && !u.has_effect( effect_valium ) ) {
-            u.add_effect( effect_shakes, rng( 4_minutes, 8_minutes ) );
+        if( one_turn_in( u.world(),  1000_minutes - dur ) && !u.has_effect( effect_valium ) ) {
+            u.add_effect( effect_shakes, ccb::sim::random::range( u.world(),  4_minutes, 8_minutes ) );
         }
-        if( one_turn_in( 1200_minutes - dur ) ) {
+        if( one_turn_in( u.world(),  1200_minutes - dur ) ) {
             u.add_msg_if_player( m_bad, _( "Your vision is filled with bright lights…" ) );
-            u.add_effect( effect_blind, rng( 1_minutes, 2_minutes ) );
-            if( one_in( 8 ) ) {
+            u.add_effect( effect_blind, ccb::sim::random::range( u.world(),  1_minutes, 2_minutes ) );
+            if( ccb::sim::random::chance( u.world(),  8 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
             }
         }
-        if( one_in( 5000 ) && !u.has_effect( effect_hallu ) ) {
+        if( ccb::sim::random::chance( u.world(),  5000 ) && !u.has_effect( effect_hallu ) ) {
             u.add_effect( effect_hallu, 6_hours );
-            if( one_in( 5 ) ) {
+            if( ccb::sim::random::chance( u.world(),  5 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
             }
         }
     }
-    if( one_in( 4000 ) ) {
+    if( ccb::sim::random::chance( u.world(),  4000 ) ) {
         u.add_msg_if_player( m_bad, _( "You're suddenly covered in ectoplasm." ) );
         u.add_effect( effect_boomered, 10_minutes );
-        if( one_in( 4 ) ) {
+        if( ccb::sim::random::chance( u.world(),  4 ) ) {
             // Set ourselves up for removal
             it.set_duration( 0_turns );
         }
     }
-    if( one_in( 10000 ) ) {
+    if( ccb::sim::random::chance( u.world(),  10000 ) ) {
         if( !u.has_trait( trait_M_IMMUNE ) ) {
             u.add_effect( effect_fungus, 1_turns, true );
         } else {
@@ -787,29 +799,32 @@ static void eff_fun_teleglow( Character &u, effect &it )
 static void eff_fun_datura( Character &u, effect &it )
 {
     const time_duration dur = it.get_duration();
-    if( dur > 100_minutes && u.get_focus() >= 1 && one_in( 24 ) ) {
+    if( dur > 100_minutes && u.get_focus() >= 1 && ccb::sim::random::chance( u.world(),  24 ) ) {
         u.mod_focus( -1 );
     }
-    if( dur > 200_minutes && one_in( 48 ) && u.get_stim() < 20 ) {
+    if( dur > 200_minutes && ccb::sim::random::chance( u.world(),  48 ) && u.get_stim() < 20 ) {
         u.mod_stim( 1 );
     }
-    if( dur > 300_minutes && u.get_focus() >= 1 && one_in( 12 ) ) {
+    if( dur > 300_minutes && u.get_focus() >= 1 && ccb::sim::random::chance( u.world(),  12 ) ) {
         u.mod_focus( -1 );
     }
-    if( dur > 400_minutes && one_in( 384 ) ) {
-        u.mod_pain( rng( -1, -8 ) );
+    if( dur > 400_minutes && ccb::sim::random::chance( u.world(),  384 ) ) {
+        u.mod_pain( ccb::sim::random::range( u.world(),  -1, -8 ) );
     }
-    if( ( !u.has_effect( effect_hallu ) ) && ( dur > 500_minutes && one_in( 24 ) ) ) {
+    if( ( !u.has_effect( effect_hallu ) ) && ( dur > 500_minutes &&
+            ccb::sim::random::chance( u.world(),  24 ) ) ) {
         u.add_effect( effect_hallu, 6_hours );
     }
-    if( dur > 600_minutes && one_in( 768 ) ) {
-        u.mod_pain( rng( -3, -24 ) );
-        if( dur > 800_minutes && one_in( 16 ) && !u.is_on_ground() ) {
+    if( dur > 600_minutes && ccb::sim::random::chance( u.world(),  768 ) ) {
+        u.mod_pain( ccb::sim::random::range( u.world(),  -3, -24 ) );
+        if( dur > 800_minutes && ccb::sim::random::chance( u.world(),  16 ) && !u.is_on_ground() ) {
             u.add_msg_if_player( m_bad,
                                  _( "You're experiencing loss of basic motor skills and blurred vision.  Your mind recoils in horror, unable to communicate with your spinal column." ) );
             u.add_msg_if_player( m_bad, _( "You stagger and fall!" ) );
-            u.add_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
-            if( one_in( 8 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 10 ) ) {
+            u.add_effect( effect_downed, ccb::sim::random::range( u.world(),  1_turns, 4_turns ), false, 0,
+                          true );
+            if( ccb::sim::random::chance( u.world(),  8 ) ||
+                ccb::sim::random::ratio( u.world(),  ccb::domains::character::vomit_mod( u ), 10 ) ) {
                 u.vomit();
             }
         }
@@ -817,35 +832,36 @@ static void eff_fun_datura( Character &u, effect &it )
     if( dur > 700_minutes && u.get_focus() >= 1 ) {
         u.mod_focus( -1 );
     }
-    if( dur > 800_minutes && one_in( 1536 ) ) {
-        u.add_effect( effect_visuals, rng( 4_minutes, 20_minutes ) );
-        u.mod_pain( rng( -8, -40 ) );
+    if( dur > 800_minutes && ccb::sim::random::chance( u.world(),  1536 ) ) {
+        u.add_effect( effect_visuals, ccb::sim::random::range( u.world(),  4_minutes, 20_minutes ) );
+        u.mod_pain( ccb::sim::random::range( u.world(),  -8, -40 ) );
     }
-    if( dur > 1200_minutes && one_in( 1536 ) ) {
+    if( dur > 1200_minutes && ccb::sim::random::chance( u.world(),  1536 ) ) {
         u.add_msg_if_player( m_bad, _( "There's some kind of big machine in the sky." ) );
-        u.add_effect( effect_visuals, rng( 8_minutes, 40_minutes ) );
-        if( one_in( 32 ) ) {
+        u.add_effect( effect_visuals, ccb::sim::random::range( u.world(),  8_minutes, 40_minutes ) );
+        if( ccb::sim::random::chance( u.world(),  32 ) ) {
             u.add_msg_if_player( m_bad, _( "It's some kind of electric snake, coming right at you!" ) );
-            u.mod_pain( rng( 4, 40 ) );
+            u.mod_pain( ccb::sim::random::range( u.world(),  4, 40 ) );
             u.vomit();
         }
     }
-    if( dur > 1400_minutes && one_in( 768 ) ) {
+    if( dur > 1400_minutes && ccb::sim::random::chance( u.world(),  768 ) ) {
         u.add_msg_if_player( m_bad,
                              _( "Order us some golf shoes, otherwise we'll never get out of this place alive." ) );
-        u.add_effect( effect_visuals, rng( 40_minutes, 200_minutes ) );
-        if( one_in( 8 ) ) {
+        u.add_effect( effect_visuals, ccb::sim::random::range( u.world(),  40_minutes, 200_minutes ) );
+        if( ccb::sim::random::chance( u.world(),  8 ) ) {
             u.add_msg_if_player( m_bad,
                                  _( "The possibility of physical and mental collapse is now very real." ) );
-            if( one_in( 2 ) || x_in_y( ccb::domains::character::vomit_mod( u ), 10 ) ) {
+            if( ccb::sim::random::chance( u.world(),  2 ) ||
+                ccb::sim::random::ratio( u.world(),  ccb::domains::character::vomit_mod( u ), 10 ) ) {
                 u.add_msg_if_player( m_bad, _( "No one should be asked to handle this trip." ) );
                 u.vomit();
-                u.mod_pain( rng( 8, 40 ) );
+                u.mod_pain( ccb::sim::random::range( u.world(),  8, 40 ) );
             }
         }
     }
 
-    if( dur > 1800_minutes && one_in( 300 * 512 ) ) {
+    if( dur > 1800_minutes && ccb::sim::random::chance( u.world(),  300 * 512 ) ) {
         if( !u.has_flag( json_flag_PAIN_IMMUNE ) ) {
             u.add_msg_if_player( m_bad,
                                  _( "Your heart spasms painfully and stops, dragging you back to reality as you die." ) );
@@ -865,9 +881,10 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
     // from your system to replenish blood quantity
     int intense = it.get_intensity();
 
-    if( calendar::once_every( u.world(), -u.vitamin_rate( vitamin_blood ) ) && one_in( 5 ) &&
+    if( calendar::once_every( u.world(), -u.vitamin_rate( vitamin_blood ) ) &&
+        ccb::sim::random::chance( u.world(),  5 ) &&
         u.get_thirst() <= 240 ) {
-        u.mod_thirst( rng( 0, intense ) );
+        u.mod_thirst( ccb::sim::random::range( u.world(),  0, intense ) );
     }
     // bleed out lambda
     auto bleed_out = [&] {
@@ -903,10 +920,10 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
     // stage 4 is a life threatening condition; extremely rapid heart rate, breathing very fast and difficult
     // drifting in and out of consciousness, sweating heavily, feeling cool to the touch, looking extremely pale
 
-    if( one_in( 1200 / intense ) && !u.in_sleep_state() ) {
+    if( ccb::sim::random::chance( u.world(),  1200 / intense ) && !u.in_sleep_state() ) {
         std::string warning;
 
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( u.world(),  5 ) ) {
             // no-effect message block
             if( intense == 1 ) {
                 warning = _( "Your skin looks pale and you feel anxious and thirsty.  Blood loss?" );
@@ -920,11 +937,12 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
             u.add_msg_if_player( m_bad, warning );
         } else {
             // effect dice, with progression of effects, 3 possible effects per tier
-            int dice_roll = rng( 0, 2 ) + intense;
+            int dice_roll = ccb::sim::random::range( u.world(),  0, 2 ) + intense;
             switch( dice_roll ) {
                 case 1:
                     warning = _( "You feel dizzy and lightheaded." );
-                    u.add_effect( effect_stunned, rng( 5_seconds * intense, 2_minutes * intense ) );
+                    u.add_effect( effect_stunned, ccb::sim::random::range( u.world(),  5_seconds * intense,
+                                  2_minutes * intense ) );
                     break;
                 case 2:
                     warning = _( "You feel tired and you breathe heavily." );
@@ -932,7 +950,8 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
                     break;
                 case 3:
                     warning = _( "You are anxious and cannot collect your thoughts." );
-                    u.mod_focus( -rng( 1, u.get_focus() * intense / it.get_max_intensity() ) );
+                    u.mod_focus( -ccb::sim::random::range( u.world(),  1,
+                                                           u.get_focus() * intense / it.get_max_intensity() ) );
                     break;
                 case 4: {
                     warning = _( "You are sweating profusely, but you feel cold." );
@@ -948,13 +967,13 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
                     u.mod_stamina( -500 * intense );
                     break;
                 case 6:
-                    if( one_in( 2 ) && !u.is_on_ground() ) {
+                    if( ccb::sim::random::chance( u.world(),  2 ) && !u.is_on_ground() ) {
                         warning = _( "You drop to the ground, fighting to keep yourself conscious." );
-                        u.add_effect( effect_downed, rng( 1_minutes, 2_minutes ) );
+                        u.add_effect( effect_downed, ccb::sim::random::range( u.world(),  1_minutes, 2_minutes ) );
                         break;
                     } else {
                         warning = _( "Your mind slips away." );
-                        u.fall_asleep( rng( 2_minutes, 5_minutes ) );
+                        u.fall_asleep( ccb::sim::random::range( u.world(),  2_minutes, 5_minutes ) );
                         break;
                     }
             }
@@ -962,9 +981,10 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
         }
     }
     // this goes last because we don't want in_sleep_state to prevent you from dying
-    if( intense == 4 && one_in( 900 ) &&
-        rng( 1, -vitamin_blood->min() * 3 / 5 ) > ( -vitamin_blood->min() + u.vitamin_get(
-                    vitamin_blood ) ) ) {
+    if( intense == 4 && ccb::sim::random::chance( u.world(),  900 ) &&
+        ccb::sim::random::range( u.world(),  1,
+                                 -vitamin_blood->min() * 3 / 5 ) > ( -vitamin_blood->min() + u.vitamin_get(
+                                         vitamin_blood ) ) ) {
         bleed_out();
     }
 }
@@ -990,9 +1010,9 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
           &g->runtime() )->events()->send<event_type::dies_from_redcells_loss>( u.getID() );
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     }
-    if( one_in( 900 / intense ) && !u.in_sleep_state() ) {
+    if( ccb::sim::random::chance( u.world(),  900 / intense ) && !u.in_sleep_state() ) {
         // level 1 symptoms are cold limbs, pale skin, and weakness
-        switch( dice( 1, 9 ) ) {
+        switch( dice( u.world(),  1, 9 ) ) {
             case 1:
                 u.add_msg_if_player( m_bad, _( "Your hands feel unusually cold." ) );
                 u.mod_part_temp_conv( bodypart_id( "hand_l" ), -4_C_delta );
@@ -1024,17 +1044,17 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
         // level 2 anemia introduces dizziness, shakes, headaches, cravings for non-comestibles,
         // mouth and tongue soreness
         if( intense > 1 ) {
-            switch( dice( 1, 9 ) ) {
+            switch( dice( u.world(),  1, 9 ) ) {
                 case 1:
                     u.add_msg_if_player( m_bad, _( "Rest is what you want.  Rest is what you need." ) );
                     break;
                 case 2:
                     u.add_msg_if_player( m_bad, _( "You feel dizzy and can't coordinate the movement of your feet." ) );
-                    u.add_effect( effect_stunned, rng( 1_minutes, 2_minutes ) );
+                    u.add_effect( effect_stunned, ccb::sim::random::range( u.world(),  1_minutes, 2_minutes ) );
                     break;
                 case 3:
                     u.add_msg_if_player( m_bad, _( "Your muscles are quivering." ) );
-                    u.add_effect( effect_shakes, rng( 4_minutes, 8_minutes ) );
+                    u.add_effect( effect_shakes, ccb::sim::random::range( u.world(),  4_minutes, 8_minutes ) );
                     break;
                 case 4:
                     u.add_msg_if_player( m_bad, _( "You crave for ice.  The dirt under your feet looks tasty too." ) );
@@ -1054,7 +1074,7 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
         }
         // level 3 anemia introduces restless legs, severe tiredness, breathlessness
         if( intense > 2 ) {
-            switch( dice( 1, 9 ) ) {
+            switch( dice( u.world(),  1, 9 ) ) {
                 case 1:
                     u.add_msg_if_player( m_bad, _( "Your legs are restless.  The urge to move them is so strong." ) );
                     break;
@@ -1065,7 +1085,7 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
                 case 3:
                     u.add_msg_if_player( m_bad, _( "You gasp for air!" ) );
                     u.set_stamina( 0 );
-                    u.add_effect( effect_winded, rng( 30_seconds, 3_minutes ) );
+                    u.add_effect( effect_winded, ccb::sim::random::range( u.world(),  30_seconds, 3_minutes ) );
                     break;
                 case 4:
                     u.add_msg_if_player( m_bad, _( "Can't breathe.  Must rest." ) );
@@ -1074,12 +1094,12 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
                 case 5:
                     u.add_msg_if_player( m_bad,
                                          _( "You can't take it any more.  Rest first; everything else later." ) );
-                    u.add_effect( effect_lying_down, rng( 2_minutes, 5_minutes ) );
+                    u.add_effect( effect_lying_down, ccb::sim::random::range( u.world(),  2_minutes, 5_minutes ) );
                     break;
                 case 6:
                     if( !u.is_on_ground() ) {
                         u.add_msg_if_player( m_bad, _( "You must sit down for a moment.  Just a moment." ) );
-                        u.add_effect( effect_downed, rng( 1_minutes, 2_minutes ) );
+                        u.add_effect( effect_downed, ccb::sim::random::range( u.world(),  1_minutes, 2_minutes ) );
                     }
                     break;
                 case 7: // 7-9 empty for variability, as messages stack on higher intensity
@@ -1136,19 +1156,20 @@ static void sleep_try_dream( Character &u, int &current_sleepiness )
     weighted_int_list<mutation_category_id> cat_list =
         ccb::domains::character::get_vitamin_weighted_categories( u );
     if( cat.is_null() && cat_list.get_weight() > 0 ) {
-        cat = *cat_list.pick();
+        cat = *cat_list.pick( ccb::sim::random::bits( u.world() ) );
     }
     const int cat_strength = u.body_state().mutation_category_level[cat];
     const int strength = ccb::sim::effects::PeriodicEffectMath::compute_dream_strength(
                              u.crossed_threshold(), cat_strength );
 
     if( calendar::once_every( u.world(), 1_hours ) && strength != 0 &&
-        calendar::once_every( u.world(), 6_hours / strength ) && one_in( 6 ) ) {
+        calendar::once_every( u.world(), 6_hours / strength ) &&
+        ccb::sim::random::chance( u.world(),  6 ) ) {
         const std::string dream = ccb::domains::character::get_category_dream( u, cat, strength );
         if( !dream.empty() ) {
             u.add_msg_if_player( dream );
         }
-        if( u.has_trait( trait_THRESH_MYCUS ) && one_in( 8 ) ) {
+        if( u.has_trait( trait_THRESH_MYCUS ) && ccb::sim::random::chance( u.world(),  8 ) ) {
             u.mutate_category( mutation_category_MYCUS, false, true );
             u.mod_stored_kcal( -87 );
             u.mod_thirst( 10 );
@@ -1175,7 +1196,7 @@ static bool sleep_check_light_wake( Character &u, effect &it, map &here,
             threshold = tiredness_val * 5.0;
         }
         if( threshold < here.ambient_light_at( u.pos_bub() ) &&
-            ( current_sleepiness < 10 || one_in( current_sleepiness / 2 ) ) ) {
+            ( current_sleepiness < 10 || ccb::sim::random::chance( u.world(),  current_sleepiness / 2 ) ) ) {
             u.add_msg_if_player( _( "It's too bright to sleep." ) );
             it.set_duration( 0_turns );
             return true;
@@ -1200,21 +1221,21 @@ static bool sleep_check_temp_and_thirst_wake( Character &u, effect &it,
     for( const bodypart_id &bp : u.get_all_body_parts() ) {
         const units::temperature curr_temp = u.get_part_temp_cur( bp );
         if( curr_temp < BODYTEMP_VERY_COLD - sleepiness_modifier ) {
-            if( one_in( 30000 ) ) {
+            if( ccb::sim::random::chance( u.world(),  30000 ) ) {
                 u.add_msg_if_player( _( "You toss and turn trying to keep warm." ) );
             }
             if( curr_temp < BODYTEMP_FREEZING - sleepiness_modifier ||
-                one_in( units::to_celsius( curr_temp ) * 3000 + 16500 ) ) {
+                ccb::sim::random::chance( u.world(),  units::to_celsius( curr_temp ) * 3000 + 16500 ) ) {
                 u.add_msg_if_player( m_bad, _( "It's too cold to sleep." ) );
                 it.set_duration( 0_turns );
                 return true;
             }
         } else if( curr_temp > BODYTEMP_VERY_HOT + sleepiness_modifier ) {
-            if( one_in( 30000 ) ) {
+            if( ccb::sim::random::chance( u.world(),  30000 ) ) {
                 u.add_msg_if_player( _( "You toss and turn in the heat." ) );
             }
             if( curr_temp > BODYTEMP_SCORCHING + sleepiness_modifier ||
-                one_in( 76500 - units::to_celsius( curr_temp ) * 500 ) ) {
+                ccb::sim::random::chance( u.world(),  76500 - units::to_celsius( curr_temp ) * 500 ) ) {
                 u.add_msg_if_player( m_bad, _( "It's too hot to sleep." ) );
                 it.set_duration( 0_turns );
                 return true;
@@ -1258,7 +1279,7 @@ static void eff_fun_sleep( Character &u, effect &it )
     }
     if( u.get_sleepiness() < -25 && it.get_duration() > 3_minutes &&
         !anesthetized && !melatonin_sleep ) {
-        it.set_duration( 1_turns * dice( 3, 10 ) );
+        it.set_duration( 1_turns * dice( u.world(),  3, 10 ) );
     }
     if( u.get_sleepiness() <= 0 && u.get_sleepiness() > -20 && !anesthetized && !melatonin_sleep ) {
         u.mod_sleepiness( -25 );
@@ -1268,13 +1289,14 @@ static void eff_fun_sleep( Character &u, effect &it )
             u.add_msg_if_player( m_warning,
                                  _( "You feel physically rested, but you haven't been able to catch up on your missed sleep yet." ) );
         }
-        it.set_duration( 1_turns * dice( 3, 100 ) );
+        it.set_duration( 1_turns * dice( u.world(),  3, 100 ) );
     }
 
     sleep_outdoor_trait_effects( u, here );
 
     bool woke_up = false;
-    const int tiredness_val = rng( 5, 200 ) + rng( 0, std::abs( u.get_sleepiness() * 2 * 5 ) );
+    const int tiredness_val = ccb::sim::random::range( u.world(),  5,
+                              200 ) + ccb::sim::random::range( u.world(),  0, std::abs( u.get_sleepiness() * 2 * 5 ) );
     if( !anesthetized ) {
         sleep_try_dream( u, current_sleepiness );
         woke_up = sleep_check_light_wake( u, it, here, current_sleepiness, tiredness_val );
@@ -1298,7 +1320,8 @@ struct hardcoded_effect_ctx {
 void eff_fun_formication( Character &char_self, effect &it )
 {
     const bodypart_id &bp = it.get_bp();
-    if( x_in_y( it.get_intensity(), 600 + 300 * char_self.get_int() ) &&
+    if( ccb::sim::random::ratio( char_self.world(),  it.get_intensity(),
+                                 600 + 300 * char_self.get_int() ) &&
         !char_self.has_effect( effect_narcosis ) ) {
         if( g != nullptr &&
             &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
@@ -1333,8 +1356,10 @@ void eff_fun_evil( Character &char_self, effect &it )
 void eff_fun_attention( Character &char_self, effect &it )
 {
     const time_duration dur = it.get_duration();
-    if( to_turns<int>( dur ) == 0 || !one_in( 100000 / to_turns<int>( dur ) ) ||
-        !one_in( 100000 / to_turns<int>( dur ) ) || !one_in( 250 ) ) {
+    if( to_turns<int>( dur ) == 0 ||
+        !ccb::sim::random::chance( char_self.world(),  100000 / to_turns<int>( dur ) ) ||
+        !ccb::sim::random::chance( char_self.world(),  100000 / to_turns<int>( dur ) ) ||
+        !ccb::sim::random::chance( char_self.world(),  250 ) ) {
         return;
     }
     map &here = ( char_self.world() != nullptr &&
@@ -1346,15 +1371,16 @@ void eff_fun_attention( Character &char_self, effect &it )
     tripoint_bub_ms dest( 0, 0, pos.z() );
     int tries = 0;
     do {
-        dest.x() = pos.x() + rng( -4, 4 );
-        dest.y() = pos.y() + rng( -4, 4 );
+        dest.x() = pos.x() + ccb::sim::random::range( char_self.world(),  -4, 4 );
+        dest.y() = pos.y() + ccb::sim::random::range( char_self.world(),  -4, 4 );
         tries++;
     } while( creatures.creature_at( dest ) && tries < 10 );
     if( tries < 10 ) {
         if( here.impassable( dest ) ) {
             here.make_rubble( dest, furn_f_rubble_rock, true );
         }
-        for( const MonsterGroupResult &mgr : MonsterGroupManager::GetResultFromGroup( GROUP_NETHER ) ) {
+        for( const MonsterGroupResult &mgr : MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr,
+                nullptr, false, nullptr, false, char_self.world() ) ) {
             g->place_critter_at( mgr.id, dest );
         }
         if( uistate.distraction_hostile_spotted &&
@@ -1376,23 +1402,23 @@ void eff_fun_meth( Character &char_self, effect &it )
     }
     ccb::domains::character::add_miss_reason( char_self,
             _( "The bees have started escaping your teeth." ), 2 );
-    if( one_in( 900 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  900 ) ) {
         char_self.add_msg_if_player( m_bad, _( "You feel paranoid.  They're watching you." ) );
         char_self.mod_pain( 1 );
-        char_self.mod_sleepiness( dice( 1, 6 ) );
-    } else if( one_in( 3000 ) ) {
+        char_self.mod_sleepiness( dice( char_self.world(),  1, 6 ) );
+    } else if( ccb::sim::random::chance( char_self.world(),  3000 ) ) {
         char_self.add_msg_if_player( m_bad,
                                      _( "You feel like you need less teeth.  You pull one out, and it is rotten to the core." ) );
         char_self.mod_pain( 1 );
-    } else if( one_in( 3000 ) ) {
+    } else if( ccb::sim::random::chance( char_self.world(),  3000 ) ) {
         char_self.add_msg_if_player( m_bad, _( "You notice a large abscess.  You pick at it." ) );
         char_self.schedule_effect( effect_formication, 60_minutes, char_self.random_body_part( true ) );
         char_self.mod_pain( 1 );
-    } else if( one_in( 3000 ) ) {
+    } else if( ccb::sim::random::chance( char_self.world(),  3000 ) ) {
         char_self.add_msg_if_player( m_bad,
                                      _( "You feel so sick, like you've been poisoned, but you need more.  So much more." ) );
         char_self.vomit();
-        char_self.mod_sleepiness( dice( 1, 6 ) );
+        char_self.mod_sleepiness( dice( char_self.world(),  1, 6 ) );
     }
 }
 
@@ -1423,71 +1449,77 @@ void eff_fun_asthma( Character &char_self, effect &it )
         ( char_self.world() != nullptr ? char_self.world() :
           &g->runtime() )->events()->send<event_type::dies_from_asthma_attack>( char_self.getID() );
         char_self.hurtall( 500, nullptr );
-    } else if( dur > 70_minutes && one_in( 120 ) ) {
+    } else if( dur > 70_minutes && ccb::sim::random::chance( char_self.world(),  120 ) ) {
         char_self.add_msg_if_player( m_bad, _( "You wheeze and gasp for air." ) );
     }
 }
 
 void eff_fun_brainworms( Character &char_self, effect & )
 {
-    if( one_in( 1536 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  1536 ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your head aches faintly." ) );
     }
-    if( one_in( 6144 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  6144 ) ) {
         char_self.mod_daily_health( -10, -100 );
-        char_self.apply_damage( nullptr, bodypart_id( "head" ), rng( 0, 1 ) );
+        char_self.apply_damage( nullptr, bodypart_id( "head" ), ccb::sim::random::range( char_self.world(),
+                                0, 1 ) );
         if( !char_self.has_effect( effect_visuals ) ) {
             char_self.add_msg_if_player( m_bad, _( "Your vision is getting fuzzy." ) );
-            char_self.schedule_effect( effect_visuals, rng( 1_minutes, 60_minutes ) );
+            char_self.schedule_effect( effect_visuals, ccb::sim::random::range( char_self.world(),  1_minutes,
+                                       60_minutes ) );
         }
     }
-    if( one_in( 24576 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  24576 ) ) {
         char_self.mod_daily_health( -10, -100 );
-        char_self.apply_damage( nullptr, bodypart_id( "head" ), rng( 1, 2 ) );
+        char_self.apply_damage( nullptr, bodypart_id( "head" ), ccb::sim::random::range( char_self.world(),
+                                1, 2 ) );
         if( !char_self.is_blind() && !char_self.has_effect( effect_sleep ) ) {
             char_self.add_msg_if_player( m_bad, _( "Your vision goes black!" ) );
-            char_self.schedule_effect( effect_blind, rng( 5_turns, 20_turns ) );
+            char_self.schedule_effect( effect_blind, ccb::sim::random::range( char_self.world(),  5_turns,
+                                       20_turns ) );
         }
     }
 }
 
 void eff_fun_tapeworm( Character &char_self, effect & )
 {
-    if( one_in( 3072 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  3072 ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your bowels ache." ) );
     }
 }
 
 void eff_fun_bloodworms( Character &char_self, effect & )
 {
-    if( one_in( 3072 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  3072 ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your veins itch." ) );
     }
 }
 
 void eff_fun_paincysts( Character &char_self, effect & )
 {
-    if( one_in( 3072 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  3072 ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your muscles feel like they're knotted and tired." ) );
     }
 }
 
 void eff_fun_tetanus( Character &char_self, effect & )
 {
-    if( one_in( 1536 ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  1536 ) ) {
         char_self.add_msg_if_player( m_bad, _( "Your muscles are tight and sore." ) );
     }
     if( !char_self.has_effect( effect_valium ) ) {
         ccb::domains::character::add_miss_reason(
             char_self, _( "Your muscles are locking up and you can't fight effectively." ), 4 );
-        if( one_in( 3072 ) ) {
+        if( ccb::sim::random::chance( char_self.world(),  3072 ) ) {
             char_self.add_msg_if_player( m_bad, _( "Your muscles spasm." ) );
             if( !char_self.is_on_ground() ) {
-                char_self.schedule_effect( effect_downed, rng( 1_turns, 4_turns ), false, 0, true );
+                char_self.schedule_effect( effect_downed, ccb::sim::random::range( char_self.world(),  1_turns,
+                                           4_turns ), false, 0, true );
             }
-            char_self.schedule_effect( effect_stunned, rng( 1_turns, 4_turns ) );
-            if( one_in( 10 ) ) {
-                char_self.mod_pain( rng( 1, 10 ) );
+            char_self.schedule_effect( effect_stunned, ccb::sim::random::range( char_self.world(),  1_turns,
+                                       4_turns ) );
+            if( ccb::sim::random::chance( char_self.world(),  10 ) ) {
+                char_self.mod_pain( ccb::sim::random::range( char_self.world(),  1, 10 ) );
             }
         }
     }
@@ -1496,7 +1528,8 @@ void eff_fun_tetanus( Character &char_self, effect & )
 void eff_fun_anemia( Character &char_self, effect &it )
 {
     if( calendar::once_every( char_self.world(), char_self.vitamin_rate( vitamin_redcells ) ) ) {
-        char_self.vitamin_mod( vitamin_redcells, -rng( 0, it.get_intensity() ) );
+        char_self.vitamin_mod( vitamin_redcells, -ccb::sim::random::range( char_self.world(),  0,
+                               it.get_intensity() ) );
     }
 }
 
@@ -1543,7 +1576,7 @@ void eff_fun_bite( Character &char_self, effect &it )
     if( dur % 10_turns == 0_turns ) {
         const int recover_factor = ccb::sim::effects::PeriodicEffectMath::compute_infection_recovery_factor(
                                        build_infection_recovery_input( char_self, false, 648000 ) );
-        if( x_in_y( recover_factor, 648000 ) ) {
+        if( ccb::sim::random::ratio( char_self.world(),  recover_factor, 648000 ) ) {
             char_self.add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
                                          body_part_name( bp ) );
             it.set_duration( 0_turns );
@@ -1565,7 +1598,7 @@ void eff_fun_infected( Character &char_self, effect &it )
     if( dur % 10_turns == 0_turns ) {
         const int recover_factor = ccb::sim::effects::PeriodicEffectMath::compute_infection_recovery_factor(
                                        build_infection_recovery_input( char_self, true, 5184000 ) );
-        if( x_in_y( recover_factor, 5184000 ) ) {
+        if( ccb::sim::random::ratio( char_self.world(),  recover_factor, 5184000 ) ) {
             char_self.add_msg_if_player( m_good, _( "Your %s wound begins to feel better!" ),
                                          body_part_name( bp ) );
             char_self.schedule_effect( effect_recover, 4 * dur );
@@ -1625,9 +1658,9 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
             } else if( ( !( char_self.has_trait( trait_HEAVYSLEEPER ) ||
                             char_self.has_trait( trait_HEAVYSLEEPER2 ) ||
                             char_self.has_bionic( bio_sleep_shutdown ) ) &&
-                         dice( 2, 15 ) < volume ) ||
-                       ( char_self.has_trait( trait_HEAVYSLEEPER ) && dice( 3, 15 ) < volume ) ||
-                       ( char_self.has_trait( trait_HEAVYSLEEPER2 ) && dice( 6, 15 ) < volume ) ||
+                         dice( char_self.world(),  2, 15 ) < volume ) ||
+                       ( char_self.has_trait( trait_HEAVYSLEEPER ) && dice( char_self.world(),  3, 15 ) < volume ) ||
+                       ( char_self.has_trait( trait_HEAVYSLEEPER2 ) && dice( char_self.world(),  6, 15 ) < volume ) ||
                        char_self.has_bionic( bio_sleep_shutdown ) ) {
                 const bool slept_through = char_self.has_effect( effect_slept_through_alarm );
                 char_self.wake_up();
@@ -1682,15 +1715,15 @@ void eff_fun_toxin_buildup( Character &char_self, effect &it )
     int mod = 1;
     switch( it.get_intensity() ) {
         case 3:
-            if( one_turn_in( 3_days ) && !char_self.has_effect( effect_valium ) ) {
+            if( one_turn_in( char_self.world(),  3_days ) && !char_self.has_effect( effect_valium ) ) {
                 char_self.add_msg_if_player( m_bad, _( "You lose control of your body as it begins to convulse!" ) );
-                const time_duration td = rng( 30_seconds, 4_minutes );
+                const time_duration td = ccb::sim::random::range( char_self.world(),  30_seconds, 4_minutes );
                 char_self.schedule_effect( effect_motor_seizure, td );
                 if( !char_self.is_on_ground() ) {
                     char_self.schedule_effect( effect_downed, td );
                 }
                 char_self.schedule_effect( effect_stunned, td );
-                if( one_in( 3 ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  3 ) ) {
                     char_self.add_msg_if_player( m_bad, _( "You lose consciousness!" ) );
                     char_self.fall_asleep( td );
                 }
@@ -1698,8 +1731,8 @@ void eff_fun_toxin_buildup( Character &char_self, effect &it )
             mod *= 2;
             [[fallthrough]];
         case 2:
-            if( one_turn_in( 2_hours / mod ) && !char_self.has_effect( effect_valium ) ) {
-                const std::string limb = random_entry<std::vector<std::string>>( {
+            if( one_turn_in( char_self.world(),  2_hours / mod ) && !char_self.has_effect( effect_valium ) ) {
+                const std::string limb = random_entry<std::vector<std::string>>( char_self.world(), {
                     translate_marker( "arm" ), translate_marker( "hand" ), translate_marker( "leg" )
                 } );
                 char_self.add_msg_if_player( m_bad, string_format(
@@ -1710,7 +1743,7 @@ void eff_fun_toxin_buildup( Character &char_self, effect &it )
                     char_self.body_state().recoil = MAX_RECOIL;
                 } else if( limb == "hand" ) {
                     if( char_self.is_armed() && char_self.can_drop( *char_self.get_wielded_item() ).success() ) {
-                        if( dice( 4, 4 ) > char_self.get_dex() ) {
+                        if( dice( char_self.world(),  4, 4 ) > char_self.get_dex() ) {
                             char_self.cancel_activity();
                             put_into_vehicle_or_drop( char_self, item_drop_reason::tumbling, { char_self.remove_weapon() } );
                         } else {
@@ -1718,25 +1751,28 @@ void eff_fun_toxin_buildup( Character &char_self, effect &it )
                         }
                     }
                 } else if( limb == "leg" ) {
-                    if( dice( 4, 4 ) > char_self.get_dex() && !char_self.is_on_ground() ) {
-                        char_self.schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
+                    if( dice( char_self.world(),  4, 4 ) > char_self.get_dex() && !char_self.is_on_ground() ) {
+                        char_self.schedule_effect( effect_downed, ccb::sim::random::range( char_self.world(),  5_seconds,
+                                                   10_seconds ) );
                     } else {
                         char_self.add_msg_if_player( m_neutral, _( "However, you manage to keep your footing." ) );
                     }
                 }
             }
-            if( one_turn_in( 2_days / mod ) && !char_self.has_effect( effect_valium ) ) {
+            if( one_turn_in( char_self.world(),  2_days / mod ) && !char_self.has_effect( effect_valium ) ) {
                 char_self.add_msg_if_player( m_bad,
                                              _( "You suddenly lose all muscle tone, and can't support your own weight!" ) );
-                char_self.schedule_effect( effect_motor_seizure, rng( 1_seconds, 2_seconds ) );
+                char_self.schedule_effect( effect_motor_seizure, ccb::sim::random::range( char_self.world(),
+                                           1_seconds, 2_seconds ) );
                 if( !char_self.is_on_ground() ) {
-                    char_self.schedule_effect( effect_downed, rng( 5_seconds, 10_seconds ) );
+                    char_self.schedule_effect( effect_downed, ccb::sim::random::range( char_self.world(),  5_seconds,
+                                               10_seconds ) );
                 }
             }
             mod *= 2;
             [[fallthrough]];
         case 1:
-            if( one_turn_in( 2_days / mod ) ) {
+            if( one_turn_in( char_self.world(),  2_days / mod ) ) {
                 char_self.add_msg_if_player( m_bad, _( "You have a splitting headache." ) );
                 char_self.mod_pain( 12 );
             }

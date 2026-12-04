@@ -83,7 +83,8 @@ bool SeededRandomSource::chance_x_in_y( const double x, const double y )
 }
 
 WorldRuntime::WorldRuntime( WorldRuntimeServices services, const std::uint64_t seed ) :
-    services_( services ), default_rng_( seed )
+    services_( services ), default_rng_( seed ),
+    sim_rng_engine_( seed != 0 ? static_cast<SimRandomEngine::result_type>( seed ) : 1U )
 {
 }
 

@@ -23,6 +23,7 @@
 #include "enums.h"
 #include "map_field.h"
 #include "mapdata.h"
+#include "rng.h"
 #include "translation.h"
 #include "type_id.h"
 
@@ -82,8 +83,8 @@ struct field_effect {
     game_message_type env_message_type = m_neutral;
     translation message;
     translation message_npc;
-    time_duration get_duration() const {
-        return rng( min_duration, max_duration );
+    time_duration get_duration( const ccb::sim::WorldRuntime *const world = nullptr ) const {
+        return ccb::sim::random::range( world, min_duration, max_duration );
     }
     std::string get_message() const {
         return message.translated();
@@ -91,8 +92,9 @@ struct field_effect {
     std::string get_message_npc() const {
         return message_npc.translated();
     }
-    effect get_effect( const time_point &start_time ) const {
-        return effect( effect_source::empty(), &id.obj(), get_duration(), bp, false, intensity,
+    effect get_effect( const time_point &start_time,
+                       const ccb::sim::WorldRuntime *const world = nullptr ) const {
+        return effect( effect_source::empty(), &id.obj(), get_duration( world ), bp, false, intensity,
                        start_time );
     }
 

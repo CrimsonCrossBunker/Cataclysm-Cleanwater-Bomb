@@ -291,20 +291,20 @@ static void dead_vegetation_parser( map &m, const tripoint_bub_ms &loc )
     const ter_t &tr = tid.obj();
     if( tr.has_flag( ter_furn_flag::TFLAG_SHRUB ) ) {
         m.ter_set( loc, ter_t_dirt );
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( m.world(),  2 ) ) {
             m.spawn_item( loc, itype_stick );
         }
     } else if( tr.has_flag( ter_furn_flag::TFLAG_TREE ) ) {
-        if( one_in( 4 ) ) {
+        if( ccb::sim::random::chance( m.world(),  4 ) ) {
             m.ter_set( loc, ter_t_trunk );
-        } else if( one_in( 4 ) ) {
+        } else if( ccb::sim::random::chance( m.world(),  4 ) ) {
             m.ter_set( loc, ter_t_stump );
         } else {
             m.ter_set( loc, ter_t_tree_dead );
         }
     } else if( tr.has_flag( ter_furn_flag::TFLAG_YOUNG ) ) {
         m.ter_set( loc, ter_t_dirt );
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( m.world(),  2 ) ) {
             m.spawn_item( loc, itype_stick_long );
         }
     }
@@ -320,7 +320,7 @@ static void delete_items_at_mount( vehicle &veh, const point_rel_ms &pt )
 
 static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
 {
-    point_bub_ms c = rng_map_point<point_bub_ms>( 6 );
+    point_bub_ms c = rng_map_point<point_bub_ms>( m.world(), 6 );
 
     for( int x = 0; x < SEEX * 2; x++ ) {
         for( int y = 0; y < SEEY * 2; y++ ) {
@@ -329,16 +329,18 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
                 m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                 m.ter_set( pos, ter_t_dirtmound );
             } else {
-                if( x >= c.x() - dice( 1, 5 ) && x <= c.x() + dice( 1, 5 ) && y >= c.y() - dice( 1, 5 ) &&
-                    y <= c.y() + dice( 1, 5 ) ) {
-                    if( one_in( 7 ) &&
+                if( x >= c.x() - dice( m.world(),  1, 5 ) && x <= c.x() + dice( m.world(),  1, 5 ) &&
+                    y >= c.y() - dice( m.world(),  1, 5 ) &&
+                    y <= c.y() + dice( m.world(),  1, 5 ) ) {
+                    if( ccb::sim::random::chance( m.world(),  7 ) &&
                         m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                         m.ter_set( pos, ter_t_dirtmound );
                     }
                 }
-                if( x >= c.x() - dice( 1, 6 ) && x <= c.x() + dice( 1, 6 ) && y >= c.y() - dice( 1, 6 ) &&
-                    y <= c.y() + dice( 1, 6 ) ) {
-                    if( !one_in( 5 ) ) {
+                if( x >= c.x() - dice( m.world(),  1, 6 ) && x <= c.x() + dice( m.world(),  1, 6 ) &&
+                    y >= c.y() - dice( m.world(),  1, 6 ) &&
+                    y <= c.y() + dice( m.world(),  1, 6 ) ) {
+                    if( !ccb::sim::random::chance( m.world(),  5 ) ) {
                         m.make_rubble( pos, furn_f_wreckage, true );
                         if( m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                             m.ter_set( pos, ter_t_dirtmound );
@@ -350,10 +352,10 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
                         }
                     }
 
-                } else if( one_in( 4 + ( std::abs( x - c.x() ) + std::abs( y -
+                } else if( ccb::sim::random::chance( m.world(),  4 + ( std::abs( x - c.x() ) + std::abs( y -
                                          c.y() ) ) ) ) { // 1 in 10 chance of being wreckage anyway
                     m.make_rubble( pos, furn_f_wreckage, true );
-                    if( !one_in( 3 ) ) {
+                    if( !ccb::sim::random::chance( m.world(),  3 ) ) {
                         if( m.ter( pos )->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
                             m.ter_set( pos, ter_t_dirtmound );
                         }
@@ -363,9 +365,9 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
         }
     }
 
-    units::angle dir1 = random_direction();
+    units::angle dir1 = random_direction( m.world() );
 
-    vproto_id crashed_hull = VehicleGroup_crashed_helicopters->pick();
+    vproto_id crashed_hull = VehicleGroup_crashed_helicopters->pick( m.world() );
 
     tripoint_bub_ms wreckage_pos;
     {
@@ -386,7 +388,8 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
                        };
     }
 
-    vehicle *wreckage = m.add_vehicle( crashed_hull, wreckage_pos, dir1, rng( 1, 33 ),
+    vehicle *wreckage = m.add_vehicle( crashed_hull, wreckage_pos, dir1,
+                                       ccb::sim::random::range( m.world(),  1, 33 ),
                                        veh_spawn_status::DISABLED );
 
     const auto controls_at = [&m]( vehicle * wreckage, const tripoint_bub_ms & pos ) {
@@ -395,7 +398,7 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
     };
 
     if( wreckage != nullptr ) {
-        const int clowncar_factor = dice( 1, 8 );
+        const int clowncar_factor = dice( m.world(),  1, 8 );
 
         switch( clowncar_factor ) {
             case 1:
@@ -441,12 +444,14 @@ static bool mx_helicopter( map &m, const tripoint_abs_sm &abs_sub )
             default:
                 break;
         }
-        if( !one_in( 4 ) ) {
-            ccb::domains::vehicles::collision::smash( *(wreckage),  m, 0.8f, 1.2f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
-                             10 ) );
+        if( !ccb::sim::random::chance( m.world(),  4 ) ) {
+            ccb::domains::vehicles::collision::smash( *( wreckage ),  m, 0.8f, 1.2f, 1.0f, { dice( m.world(),  1, 8 ) - 5, dice( m.world(),  1, 8 ) - 5 },
+                    6 + dice( m.world(),  1,
+                              10 ) );
         } else {
-            ccb::domains::vehicles::collision::smash( *(wreckage),  m, 0.1f, 0.9f, 1.0f, { dice( 1, 8 ) - 5, dice( 1, 8 ) - 5 }, 6 + dice( 1,
-                             10 ) );
+            ccb::domains::vehicles::collision::smash( *( wreckage ),  m, 0.1f, 0.9f, 1.0f, { dice( m.world(),  1, 8 ) - 5, dice( m.world(),  1, 8 ) - 5 },
+                    6 + dice( m.world(),  1,
+                              10 ) );
         }
     }
 
@@ -474,7 +479,7 @@ static void place_fumarole( map &m, const point_bub_ms &p1, const point_bub_ms &
         ignited.insert( ( i + point::south ) );
         ignited.insert( ( i + point::south_east ) );
 
-        if( one_in( 6 ) ) {
+        if( ccb::sim::random::chance( m.world(),  6 ) ) {
             m.spawn_item( i + point::north_west, itype_chunk_sulfur );
         }
     }
@@ -491,16 +496,16 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
     static constexpr int max_coord = omt_size - 1 - min_coord;
     static_assert( min_coord < max_coord, "no space for randomness" );
     const tripoint_bub_ms portal_location{
-        rng( min_coord, max_coord ), rng( min_coord, max_coord ), abs_sub.z()};
+        ccb::sim::random::range( m.world(),  min_coord, max_coord ), ccb::sim::random::range( m.world(),  min_coord, max_coord ), abs_sub.z()};
     const point_bub_ms p( portal_location.xy() );
 
-    switch( rng( 1, 6 ) ) {
+    switch( ccb::sim::random::range( m.world(),  1, 6 ) ) {
         //Mycus spreading through the portal
         case 1: {
             m.add_field( portal_location, fd_fatigue, 3 );
             fungal_effects fe;
             for( const tripoint_bub_ms &loc : m.points_in_radius( portal_location, 5 ) ) {
-                if( one_in( 3 ) ) {
+                if( ccb::sim::random::chance( m.world(),  3 ) ) {
                     fe.marlossify( loc );
                 }
             }
@@ -520,8 +525,8 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
         //Several cracks in the ground originating from the portal
         case 3: {
             m.add_field( portal_location, fd_fatigue, 3 );
-            for( int i = 0; i < rng( 1, 10 ); i++ ) {
-                tripoint_bub_ms end_location = rng_map_point<tripoint_bub_ms>( 0, abs_sub.z() );
+            for( int i = 0; i < ccb::sim::random::range( m.world(),  1, 10 ); i++ ) {
+                tripoint_bub_ms end_location = rng_map_point<tripoint_bub_ms>( m.world(), 0, abs_sub.z() );
                 std::vector<tripoint_bub_ms> failure = line_to( portal_location, end_location );
                 for( tripoint_bub_ms &i : failure ) {
                     m.ter_set( tripoint_bub_ms{ i.xy(), abs_sub.z()}, ter_t_pit );
@@ -535,10 +540,10 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
             const int rad = 5;
             for( int i = p.x() - rad; i <= p.x() + rad; i++ ) {
                 for( int j = p.y() - rad; j <= p.y() + rad; j++ ) {
-                    if( trig_dist( p.raw(), point( i, j ) ) + rng( 0, 3 ) <= rad ) {
+                    if( trig_dist( p.raw(), point( i, j ) ) + ccb::sim::random::range( m.world(),  0, 3 ) <= rad ) {
                         const tripoint_bub_ms loc( i, j, abs_sub.z() );
                         dead_vegetation_parser( m, loc );
-                        ccb::domains::maps::adjust_radiation( m,  loc.xy(), rng( 20, 40 ) );
+                        ccb::domains::maps::adjust_radiation( m,  loc.xy(), ccb::sim::random::range( m.world(),  20, 40 ) );
                     }
                 }
             }
@@ -547,12 +552,14 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
         //Lava seams originating from the portal
         case 5: {
             if( abs_sub.z() <= 0 ) {
-                point_bub_ms p1( rng( 1,    SEEX     - 3 ), rng( 1,    SEEY     - 3 ) );
-                point_bub_ms p2( rng( SEEX, SEEX * 2 - 3 ), rng( SEEY, SEEY * 2 - 3 ) );
+                point_bub_ms p1( ccb::sim::random::range( m.world(),  1,    SEEX     - 3 ),
+                                 ccb::sim::random::range( m.world(),  1,    SEEY     - 3 ) );
+                point_bub_ms p2( ccb::sim::random::range( m.world(),  SEEX, SEEX * 2 - 3 ),
+                                 ccb::sim::random::range( m.world(),  SEEY, SEEY * 2 - 3 ) );
                 // Pick a random cardinal direction to also spawn lava in
                 // This will make the lava a single connected line, not just on diagonals
                 static const std::array<direction, 4> possibilities = { { direction::EAST, direction::WEST, direction::NORTH, direction::SOUTH } };
-                const direction extra_lava_dir = random_entry( possibilities );
+                const direction extra_lava_dir = random_entry( m.world(),  possibilities );
                 point_rel_ms extra;
                 switch( extra_lava_dir ) {
                     case direction::NORTH:
@@ -594,10 +601,12 @@ static bool mx_portal_in( map &m, const tripoint_abs_sm &abs_sub )
         case 6: {
             m.add_field( portal_location, fd_fatigue, 3 );
             artifact_natural_property prop =
-                static_cast<artifact_natural_property>( rng( ARTPROP_NULL + 1, ARTPROP_MAX - 1 ) );
+                static_cast<artifact_natural_property>( ccb::sim::random::range( m.world(),  ARTPROP_NULL + 1,
+                        ARTPROP_MAX - 1 ) );
             ccb::domains::maps::create_anomaly( m,  portal_location, prop );
-            ccb::domains::maps::spawn_artifact( m,  p + tripoint( rng( -1, 1 ), rng( -1, 1 ), abs_sub.z() ),
-                              relic_procgen_data_alien_reality, 5, 1000, -2000, true );
+            ccb::domains::maps::spawn_artifact( m,  p + tripoint( ccb::sim::random::range( m.world(),  -1, 1 ),
+                                                ccb::sim::random::range( m.world(),  -1, 1 ), abs_sub.z() ),
+                                                relic_procgen_data_alien_reality, 5, 1000, -2000, true );
             break;
         }
     }
@@ -662,14 +671,14 @@ static bool mx_pond( map &m, const tripoint_abs_sm &abs_sub )
 
     // Generate the cells for our lake.
     std::vector<std::vector<int>> current = CellularAutomata::generate_cellular_automaton( width,
-                                            height, 55, 5, 4, 3 );
+                                            height, 55, 5, 4, 3, m.world() );
 
     // Loop through and turn every live cell into water.
     // Do a roll for our three possible lake types:
     // - all deep water
     // - all shallow water
     // - shallow water on the shore, deep water in the middle
-    const int lake_type = rng( 1, 3 );
+    const int lake_type = ccb::sim::random::range( m.world(),  1, 3 );
     for( int i = 0; i < width; i++ ) {
         for( int j = 0; j < height; j++ ) {
             if( current[i][j] == 1 ) {
@@ -710,7 +719,7 @@ static bool mx_reed( map &m, const tripoint_abs_sm &abs_sub )
     // intensity consistent for whole overmap terrain bit
     // so vegetation is placed from one_in(1) = full overgrowth
     // to one_in(4) = 1/4 of terrain;
-    int intensity = rng( 1, 4 );
+    int intensity = ccb::sim::random::range( m.world(),  1, 4 );
 
     const auto near_water = [ &m ]( tripoint_bub_ms loc ) {
 
@@ -737,12 +746,12 @@ static bool mx_reed( map &m, const tripoint_abs_sm &abs_sub )
             const tripoint_bub_ms loc( i, j, abs_sub.z() );
             const ter_id &ter_loc = m.ter( loc );
             if( ( ter_loc == ter_t_water_sh || ter_loc == ter_t_water_moving_sh ) &&
-                one_in( intensity ) ) {
-                m.furn_set( loc, vegetation.pick()->id() );
+                ccb::sim::random::chance( m.world(),  intensity ) ) {
+                m.furn_set( loc, vegetation.pick( ccb::sim::random::bits( m.world() ) )->id() );
             }
             // tall grass imitates reed
             if( ( ter_loc == ter_t_dirt || ter_loc == ter_t_grass ) &&
-                one_in( near_water( loc ) ? intensity : 7 ) ) {
+                ccb::sim::random::chance( m.world(),  near_water( loc ) ? intensity : 7 ) ) {
                 m.ter_set( loc, ter_t_grass_tall );
             }
         }
@@ -777,9 +786,9 @@ static bool resolve_roadworks_orientation( const tripoint_abs_sm &abs_sub, bool 
     straight = true;
     turns = -1;
     if( road_at_north && road_at_south && !road_at_east && !road_at_west ) {
-        turns = one_in( 2 ) ? 0 : 2;
+        turns = ccb::sim::random::chance( omb.world(),  2 ) ? 0 : 2;
     } else if( road_at_west && road_at_east && !road_at_north && !road_at_south ) {
-        turns = one_in( 2 ) ? 1 : 3;
+        turns = ccb::sim::random::chance( omb.world(),  2 ) ? 1 : 3;
     } else if( road_at_north && road_at_east && !road_at_west && !road_at_south ) {
         straight = false;
         turns = 0;
@@ -814,11 +823,15 @@ static roadworks_layout place_roadworks_barricades( map &m, const tripoint_abs_s
                    abs_sub.z() );
         layout.defects_from = point_bub_ms( 9, 7 ).rotate_in_map( turns );
         layout.defects_to = point_bub_ms( 4, 16 ).rotate_in_map( turns );
-        layout.defects_centered = point_bub_ms( rng( 4, 7 ), rng( 10, 16 ) ).rotate_in_map( turns );
-        layout.veh = tripoint_bub_ms( rng( 4, 6 ), rng( 8, 10 ), abs_sub.z() ).rotate_in_map( turns );
-        layout.equipment = one_in( 2 ) ?
-                           point_bub_ms( rng( 0, 4 ), rng( 1, 2 ) ).rotate_in_map( turns ) :
-                           point_bub_ms( rng( 0, 4 ), rng( 21, 22 ) ).rotate_in_map( turns );
+        layout.defects_centered = point_bub_ms( ccb::sim::random::range( m.world(),  4, 7 ),
+                                                ccb::sim::random::range( m.world(),  10, 16 ) ).rotate_in_map( turns );
+        layout.veh = tripoint_bub_ms( ccb::sim::random::range( m.world(),  4, 6 ),
+                                      ccb::sim::random::range( m.world(),  8, 10 ), abs_sub.z() ).rotate_in_map( turns );
+        layout.equipment = ccb::sim::random::chance( m.world(),  2 ) ?
+                           point_bub_ms( ccb::sim::random::range( m.world(),  0, 4 ), ccb::sim::random::range( m.world(),  1,
+                                         2 ) ).rotate_in_map( turns ) :
+                           point_bub_ms( ccb::sim::random::range( m.world(),  0, 4 ), ccb::sim::random::range( m.world(),  21,
+                                         22 ) ).rotate_in_map( turns );
     } else {
         line_furn( &m, furn_f_barricade_road,
                    // NOLINTNEXTLINE(cata-use-named-point-constants)
@@ -830,7 +843,7 @@ static roadworks_layout place_roadworks_barricades( map &m, const tripoint_abs_s
         line_furn( &m, furn_f_barricade_road,
                    point_bub_ms( 23, 22 ).rotate_in_map( turns ), point_bub_ms( 23, 11 ).rotate_in_map( turns ),
                    abs_sub.z() );
-        switch( rng( 1, 3 ) ) {
+        switch( ccb::sim::random::range( m.world(),  1, 3 ) ) {
             case 1:
                 layout.defects_from = point_bub_ms( 9, 8 ).rotate_in_map( turns );
                 layout.defects_to = point_bub_ms( 14, 3 ).rotate_in_map( turns );
@@ -844,11 +857,15 @@ static roadworks_layout place_roadworks_barricades( map &m, const tripoint_abs_s
                 layout.defects_to = point_bub_ms( 21, 10 ).rotate_in_map( turns );
                 break;
         }
-        layout.defects_centered = point_bub_ms( rng( 8, 14 ), rng( 8, 14 ) ).rotate_in_map( turns );
-        layout.veh = tripoint_bub_ms( rng( 7, 15 ), rng( 7, 15 ), abs_sub.z() ).rotate_in_map( turns );
-        layout.equipment = one_in( 2 ) ?
-                           point_bub_ms( rng( 0, 1 ), rng( 2, 23 ) ).rotate_in_map( turns ) :
-                           point_bub_ms( rng( 0, 22 ), rng( 22, 23 ) ).rotate_in_map( turns );
+        layout.defects_centered = point_bub_ms( ccb::sim::random::range( m.world(),  8, 14 ),
+                                                ccb::sim::random::range( m.world(),  8, 14 ) ).rotate_in_map( turns );
+        layout.veh = tripoint_bub_ms( ccb::sim::random::range( m.world(),  7, 15 ),
+                                      ccb::sim::random::range( m.world(),  7, 15 ), abs_sub.z() ).rotate_in_map( turns );
+        layout.equipment = ccb::sim::random::chance( m.world(),  2 ) ?
+                           point_bub_ms( ccb::sim::random::range( m.world(),  0, 1 ), ccb::sim::random::range( m.world(),  2,
+                                         23 ) ).rotate_in_map( turns ) :
+                           point_bub_ms( ccb::sim::random::range( m.world(),  0, 22 ), ccb::sim::random::range( m.world(),  22,
+                                         23 ) ).rotate_in_map( turns );
     }
     return layout;
 }
@@ -871,35 +888,40 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
     const roadworks_layout layout = place_roadworks_barricades( m, abs_sub, straight, turns );
 
     // road defects generator
-    switch( rng( 1, 5 ) ) {
+    switch( ccb::sim::random::range( m.world(),  1, 5 ) ) {
         case 1:
             square( &m, defects, layout.defects_from, layout.defects_to );
             break;
         case 2:
-            rough_circle( &m, ter_t_pit_shallow, layout.defects_centered, rng( 2, 4 ) );
+            rough_circle( &m, ter_t_pit_shallow, layout.defects_centered, ccb::sim::random::range( m.world(),
+                          2, 4 ) );
             break;
         case 3:
-            circle( &m, ter_t_pit_shallow, layout.defects_centered, rng( 2, 4 ) );
+            circle( &m, ter_t_pit_shallow, layout.defects_centered, ccb::sim::random::range( m.world(),  2,
+                    4 ) );
             break;
         case 4:
-            rough_circle( &m, ter_t_dirtmound, layout.defects_centered, rng( 2, 4 ) );
+            rough_circle( &m, ter_t_dirtmound, layout.defects_centered, ccb::sim::random::range( m.world(),  2,
+                          4 ) );
             break;
         case 5:
-            circle( &m, ter_t_dirtmound, layout.defects_centered, rng( 2, 4 ) );
+            circle( &m, ter_t_dirtmound, layout.defects_centered, ccb::sim::random::range( m.world(),  2, 4 ) );
             break;
     }
     // soil generator
     for( int i = 1; i <= 10; i++ ) {
-        m.spawn_item( point_bub_ms( rng( layout.defects_from.x(), layout.defects_to.x() ),
-                                    rng( layout.defects_from.y(), layout.defects_to.y() ) ), itype_material_soil );
+        m.spawn_item( point_bub_ms( ccb::sim::random::range( m.world(),  layout.defects_from.x(),
+                                    layout.defects_to.x() ),
+                                    ccb::sim::random::range( m.world(),  layout.defects_from.y(), layout.defects_to.y() ) ),
+                      itype_material_soil );
     }
     // vehicle placer
-    switch( rng( 1, 6 ) ) {
+    switch( ccb::sim::random::range( m.world(),  1, 6 ) ) {
         case 1:
-            m.add_vehicle( vehicle_prototype_road_roller, layout.veh, random_direction() );
+            m.add_vehicle( vehicle_prototype_road_roller, layout.veh, random_direction( m.world() ) );
             break;
         case 2:
-            m.add_vehicle( vehicle_prototype_excavator, layout.veh, random_direction() );
+            m.add_vehicle( vehicle_prototype_excavator, layout.veh, random_direction( m.world() ) );
             break;
         case 3:
         case 4:
@@ -908,7 +930,7 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
             break;
     }
     // equipment placer
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( m.world(),  3 ) ) {
         m.furn_set( layout.equipment, furn_f_crate_c );
         m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( layout.equipment, abs_sub.z() ),
                        tripoint_bub_ms( layout.equipment, abs_sub.z() ), true, calendar::start_of_cataclysm, 100 );
@@ -920,13 +942,14 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
 static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
 {
     const std::vector<item> items = item_group::items_from( Item_spawn_data_ammo_casings,
-                                    calendar::now( m.world() ) );
+                                    calendar::now( m.world() ), spawn_flags::none, m.world() );
 
     // Spawn a pile of casings around location
     const auto spawn_casings_pile = [&m]( const tripoint_bub_ms & location,
     const std::vector<item> &items ) {
-        for( const tripoint_bub_ms &loc : m.points_in_radius( location, rng( 1, 2 ) ) ) {
-            if( one_in( 2 ) ) {
+        for( const tripoint_bub_ms &loc : m.points_in_radius( location, ccb::sim::random::range( m.world(),
+                1, 2 ) ) ) {
+            if( ccb::sim::random::chance( m.world(),  2 ) ) {
                 m.spawn_items( loc, items );
             }
         }
@@ -934,29 +957,32 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
 
     //Spawn blood and bloody rag and sometimes trail of blood
     const auto spawn_blood = [&m]( const tripoint_bub_ms & location, const int radius, bool trail ) {
-        if( one_in( 2 ) ) {
-            m.add_field( location, fd_blood, rng( 1, 3 ) );
-            if( one_in( 2 ) ) {
-                const tripoint_bub_ms bloody_rag_loc = random_entry( m.points_in_radius( location, radius ) );
+        if( ccb::sim::random::chance( m.world(),  2 ) ) {
+            m.add_field( location, fd_blood, ccb::sim::random::range( m.world(),  1, 3 ) );
+            if( ccb::sim::random::chance( m.world(),  2 ) ) {
+                const tripoint_bub_ms bloody_rag_loc = random_entry( m.world(),  m.points_in_radius( location,
+                                                       radius ) );
                 m.spawn_item( bloody_rag_loc, itype_sheet_cotton, 1, 0, calendar::start_of_cataclysm, 0, { json_flag_FILTHY } );
             }
-            if( trail && one_in( 2 ) ) {
+            if( trail && ccb::sim::random::chance( m.world(),  2 ) ) {
                 ccb::domains::maps::add_splatter_trail( m,  fd_blood, location,
-                                      random_entry( m.points_in_radius( location, rng( 1, 4 ) ) ) );
+                                                        random_entry( m.world(),  m.points_in_radius( location, ccb::sim::random::range( m.world(),  1,
+                                                                4 ) ) ) );
             }
         }
     };
 
     // Spawn random trash
-    const int num = rng( 1, 3 );
+    const int num = ccb::sim::random::range( m.world(),  1, 3 );
     for( int i = 0; i < num; i++ ) {
         const std::vector<item> trash =
-            item_group::items_from( Item_spawn_data_map_extra_casings, calendar::now( m.world() ) );
-        m.spawn_items( rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() ), trash );
+            item_group::items_from( Item_spawn_data_map_extra_casings, calendar::now( m.world() ),
+                                    spawn_flags::none, m.world() );
+        m.spawn_items( rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() ), trash );
     }
 
-    const tripoint_bub_ms random_loc = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
-    switch( rng( 1, 4 ) ) {
+    const tripoint_bub_ms random_loc = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
+    switch( ccb::sim::random::range( m.world(),  1, 4 ) ) {
         //Pile of random casings in random place
         case 1: {
             spawn_casings_pile( random_loc, items );
@@ -968,24 +994,24 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
             //Spawn casings
             for( int i = 0; i < SEEX * 2; i++ ) {
                 for( int j = 0; j < SEEY * 2; j++ ) {
-                    if( one_in( 20 ) ) {
+                    if( ccb::sim::random::chance( m.world(),  20 ) ) {
                         m.spawn_items( { i, j, abs_sub.z()}, items );
                     }
                 }
             }
-            spawn_blood( { SEEX, SEEY, abs_sub.z() }, rng( 1, 10 ), false );
+            spawn_blood( { SEEX, SEEY, abs_sub.z() }, ccb::sim::random::range( m.world(),  1, 10 ), false );
             break;
         }
         //Person moved and fired in some direction
         case 3: {
             //Spawn casings and blood trail along the direction of movement
-            const tripoint_bub_ms to = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
+            const tripoint_bub_ms to = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
             std::vector<tripoint_bub_ms> casings = line_to( random_loc, to );
             for( const tripoint_bub_ms &i : casings ) {
-                if( one_in( 2 ) ) {
+                if( ccb::sim::random::chance( m.world(),  2 ) ) {
                     m.spawn_items( { i.xy(), abs_sub.z()}, items );
-                    if( one_in( 2 ) ) {
-                        m.add_field( { i.xy(), abs_sub.z()}, fd_blood, rng( 1, 3 ) );
+                    if( ccb::sim::random::chance( m.world(),  2 ) ) {
+                        m.add_field( { i.xy(), abs_sub.z()}, fd_blood, ccb::sim::random::range( m.world(),  1, 3 ) );
                     }
                 }
             }
@@ -994,9 +1020,10 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
         }
         //Two persons shot and created two piles of casings
         case 4: {
-            const tripoint_bub_ms second_loc = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
+            const tripoint_bub_ms second_loc = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
             const std::vector<item> second_items =
-                item_group::items_from( Item_spawn_data_ammo_casings, calendar::now( m.world() ) );
+                item_group::items_from( Item_spawn_data_ammo_casings, calendar::now( m.world() ), spawn_flags::none,
+                                        m.world() );
             spawn_casings_pile( random_loc, items );
             spawn_casings_pile( second_loc, second_items );
             spawn_blood( random_loc, 3, true );
@@ -1010,27 +1037,30 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
 
 static bool mx_looters( map &m, const tripoint_abs_sm &abs_sub )
 {
-    const tripoint_bub_ms center = rng_map_point<tripoint_bub_ms>( 4, abs_sub.z() );
+    const tripoint_bub_ms center = rng_map_point<tripoint_bub_ms>( m.world(), 4, abs_sub.z() );
     //25% chance to spawn a corpse with some blood around it
-    if( one_in( 4 ) && m.passable_through( center ) ) {
+    if( ccb::sim::random::chance( m.world(),  4 ) && m.passable_through( center ) ) {
         ccb::domains::maps::add_corpse( m,  center );
         const tripoint_range<tripoint_bub_ms> points = m.points_in_radius( center, 1 );
-        const int num = rng( 1, 3 );
+        const int num = ccb::sim::random::range( m.world(),  1, 3 );
         for( int i = 0; i < num; i++ ) {
-            m.add_field( random_entry( points ), fd_blood, rng( 1, 3 ) );
+            m.add_field( random_entry( m.world(),  points ), fd_blood, ccb::sim::random::range( m.world(),  1,
+                         3 ) );
         }
     }
 
     //Spawn up to 5 hostile bandits with equal chance to be ranged or melee type
-    const int num_looters = rng( 1, 5 );
-    const tripoint_range<tripoint_bub_ms> looter_points = m.points_in_radius( center, rng( 1, 4 ) );
+    const int num_looters = ccb::sim::random::range( m.world(),  1, 5 );
+    const tripoint_range<tripoint_bub_ms> looter_points = m.points_in_radius( center,
+            ccb::sim::random::range( m.world(),  1, 4 ) );
     for( int i = 0; i < num_looters; i++ ) {
         const std::optional<tripoint_bub_ms> pos_ =
-        random_point( looter_points, [&]( const tripoint_bub_ms & p ) {
+        random_point( m.world(),  looter_points, [&]( const tripoint_bub_ms & p ) {
             return m.passable_through( p );
         } );
         if( pos_ ) {
-            m.place_npc( pos_->xy(), string_id<npc_template>( one_in( 2 ) ? "thug" : "bandit" ) );
+            m.place_npc( pos_->xy(), string_id<npc_template>( ccb::sim::random::chance( m.world(),
+                         2 ) ? "thug" : "bandit" ) );
         }
     }
 
@@ -1039,33 +1069,33 @@ static bool mx_looters( map &m, const tripoint_abs_sm &abs_sub )
 
 static bool mx_corpses( map &m, const tripoint_abs_sm &abs_sub )
 {
-    const int num_corpses = rng( 1, 5 );
+    const int num_corpses = ccb::sim::random::range( m.world(),  1, 5 );
     //Spawn up to 5 human corpses in random places
     for( int i = 0; i < num_corpses; i++ ) {
-        const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
+        const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
         if( m.passable_through( corpse_location ) ) {
-            m.add_field( corpse_location, fd_blood, rng( 1, 3 ) );
+            m.add_field( corpse_location, fd_blood, ccb::sim::random::range( m.world(),  1, 3 ) );
             ccb::domains::maps::put_items_from_loc( m,  Item_spawn_data_everyday_corpse, corpse_location );
             //50% chance to spawn blood in every tile around every corpse in 1-tile radius
             for( const tripoint_bub_ms &loc : m.points_in_radius( corpse_location, 1 ) ) {
-                if( one_in( 2 ) ) {
-                    m.add_field( loc, fd_blood, rng( 1, 3 ) );
+                if( ccb::sim::random::chance( m.world(),  2 ) ) {
+                    m.add_field( loc, fd_blood, ccb::sim::random::range( m.world(),  1, 3 ) );
                 }
             }
         }
     }
     //10% chance to spawn a flock of stray dogs feeding on human flesh
-    if( one_in( 10 ) && num_corpses <= 4 ) {
-        const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( 1, abs_sub.z() );
+    if( ccb::sim::random::chance( m.world(),  10 ) && num_corpses <= 4 ) {
+        const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
         const std::vector<item> gibs =
             item_group::items_from( Item_spawn_data_remains_human_generic,
-                                    calendar::start_of_cataclysm );
+                                    calendar::start_of_cataclysm, spawn_flags::none, m.world() );
         m.spawn_items( corpse_location, gibs );
-        m.add_field( corpse_location, fd_gibs_flesh, rng( 1, 3 ) );
+        m.add_field( corpse_location, fd_gibs_flesh, ccb::sim::random::range( m.world(),  1, 3 ) );
         //50% chance to spawn gibs and dogs in every tile around what's left of human corpse in 1-tile radius
         for( const tripoint_bub_ms &loc : m.points_in_radius( corpse_location, 1 ) ) {
-            if( one_in( 2 ) ) {
-                m.add_field( { loc.xy(), abs_sub.z()}, fd_gibs_flesh, rng( 1, 3 ) );
+            if( ccb::sim::random::chance( m.world(),  2 ) ) {
+                m.add_field( { loc.xy(), abs_sub.z()}, fd_gibs_flesh, ccb::sim::random::range( m.world(),  1, 3 ) );
                 m.place_spawns( GROUP_STRAY_DOGS, 1, loc.xy(), loc.xy(), loc.z(), 1, true );
             }
         }
@@ -1112,7 +1142,8 @@ static bool mx_fungal_zone( map &m, const tripoint_abs_sm &abs_sub )
         return false;
     }
 
-    const tripoint_bub_ms suitable_location = random_entry( suitable_locations, omt_center );
+    const tripoint_bub_ms suitable_location = random_entry( m.world(),  suitable_locations,
+            omt_center );
     m.place_spawns( GROUP_FUNGI_QUEEN, 1, suitable_location.xy(), suitable_location.xy(),
                     suitable_location.z(), 1, true );
     m.place_spawns( GROUP_FUNGI_FUNGALOID, 1,
@@ -1136,10 +1167,11 @@ static bool mx_sandy_beach( map &m, const tripoint_abs_sm &abs_sub )
         for( int j = 0; j < SEEY * 2; j++ ) {
             const tripoint_bub_ms loc( i, j, abs_sub.z() );
             const ter_id &ter_loc = m.ter( loc );
-            if( ter_loc == ter_t_sand && one_in( 20 ) ) {
-                !one_in( 10 ) ? m.furn_set( loc, detritus.pick()->id() ) : m.ter_set( loc, ter_t_tidepool );
+            if( ter_loc == ter_t_sand && ccb::sim::random::chance( m.world(),  20 ) ) {
+                !ccb::sim::random::chance( m.world(),  10 ) ? m.furn_set( loc,
+                        detritus.pick( ccb::sim::random::bits( m.world() ) )->id() ) : m.ter_set( loc, ter_t_tidepool );
             }
-            if( ter_loc == ter_t_swater_surf && one_in( 10 ) ) {
+            if( ter_loc == ter_t_swater_surf && ccb::sim::random::chance( m.world(),  10 ) ) {
                 m.ter_set( loc, ter_t_coast_rock_surf );
             }
         }
@@ -1275,7 +1307,7 @@ void check_consistency()
     extras.check();
 }
 
-void debug_spawn_test()
+void debug_spawn_test( const ccb::sim::WorldRuntime *world )
 {
     std::vector<std::string> mx_names;
     const region_settings_map_extras &settings_map_extras =
@@ -1307,12 +1339,12 @@ void debug_spawn_test()
                 continue;
             }
             const map_extra_collection &ex = **mx_iter;
-            if( ex.chance > 0 && one_in( ex.chance ) ) {
-                const map_extra_id *extra = ex.values.pick();
+            if( ex.chance > 0 && ccb::sim::random::chance( world,  ex.chance ) ) {
+                const map_extra_id *extra = ex.values.pick( ccb::sim::random::bits( world ) );
                 if( extra == nullptr ) {
                     results[mx_null]++;
                 } else {
-                    results[*ex.values.pick()]++;
+                    results[*ex.values.pick( ccb::sim::random::bits( world ) )]++;
                 }
             } else {
                 results[mx_null]++;

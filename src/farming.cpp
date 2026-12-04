@@ -343,7 +343,7 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
             if( !valid() ) {
                 return true;
             }
-            if( one_in( 20 ) ) {
+            if( ccb::sim::random::chance( who.world(),  20 ) ) {
                 who.add_addiction( addiction_id( "opiate" ), 1 );
             }
         } else {
@@ -363,7 +363,7 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         const ccb::sim::WorldRuntime &rt = who.world() != nullptr ? *who.world() : g->runtime();
         const time_point now = calendar::now( rt );
         const weather_sum recent = sum_conditions( *rt.weather(), now - 10_minutes, now, origin );
-        if( one_in( recent.rain_amount > 1 ? 6 : 3 ) && resist < 5 ) {
+        if( ccb::sim::random::chance( &rt,  recent.rain_amount > 1 ? 6 : 3 ) && resist < 5 ) {
             who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
             who.fall_asleep( 2_hours );
             // Falling asleep cancels our nectar activity. A callback-created
@@ -383,7 +383,7 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
             }
             who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
         }
-    } else if( cactus && one_in( 6 ) ) {
+    } else if( cactus && ccb::sim::random::chance( who.world(),  6 ) ) {
         who.add_msg_if_player( m_bad, _( "The cactus' nettles sting you!" ) );
         who.apply_damage( nullptr, bodypart_id( "arm_l" ), 4 );
         if( !valid() ) {
@@ -431,17 +431,18 @@ bool harvest_special_tree( Character &who, map &here, const farming_command &com
                                tree ? "t_tree_fungal" : offering ? "t_fungus" : "t_shrub_fungal" );
     int count = 1;
     if( roots ) {
-        count = rng( 1, std::round( 3 + survival ) );
+        count = ccb::sim::random::range( who.world(),  1, std::round( 3 + survival ) );
         who.mod_moves( -to_moves<int>( 20_seconds ) / ( survival + 1 ) + 100 );
     } else if( !offering ) {
-        const int base = rng( 2, 5 );
-        count = std::min( rng( base, std::round( base + survival / 2 ) ), 12 );
+        const int base = ccb::sim::random::range( who.world(),  2, 5 );
+        count = std::min( ccb::sim::random::range( who.world(),  base, std::round( base + survival / 2 ) ),
+                          12 );
     }
     here.ter_set( tile, depleted );
     vegetation_products products;
     stage_vegetation_product( here, origin, product, false, products, count );
     const bool replenish = !roots && tree && mycus && who.has_trait( trait_id( "M_DEPENDENT" ) ) &&
-                           one_in( 3 );
+                           ccb::sim::random::chance( who.world(),  3 );
     deliver_vegetation_products( who, here, origin, products );
     if( !valid() ) {
         return true;

@@ -137,9 +137,6 @@ template <typename T, typename W> struct weighted_list {
                 return nullptr;
             }
         }
-        const T *pick() const {
-            return pick( rng_bits() );
-        }
 
         /**
          * This will return a pointer to an object from the list randomly selected
@@ -153,9 +150,6 @@ template <typename T, typename W> struct weighted_list {
             } else {
                 return nullptr;
             }
-        }
-        T *pick() {
-            return pick( rng_bits() );
         }
 
         /**

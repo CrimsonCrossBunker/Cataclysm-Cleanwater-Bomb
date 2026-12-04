@@ -15,6 +15,7 @@
 #include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"

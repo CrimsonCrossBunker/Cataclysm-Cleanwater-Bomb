@@ -91,7 +91,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const auto &methods = source->type->use_methods;
     if( method.empty() && !methods.empty() ) {
         if( methods.size() == 1 ) {
@@ -258,7 +258,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
             ( choices && !valid_bionic_activation_choices( who, bio, *choices ) ) ) {
             return false;
         }
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         avatar_action::fire_ranged_bionic( who, *gun, bio.get_uid() );
         return true;
     }
@@ -267,7 +267,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
                  _( "This bionic action is not supported in multiplayer yet." ) );
         return false;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const unsigned int uid = bio.get_uid();
     const bionic_id type = bio.id;
     const auto selected = action == bionic_action::deactivate ?

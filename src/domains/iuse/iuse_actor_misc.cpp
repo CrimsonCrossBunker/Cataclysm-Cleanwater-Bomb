@@ -490,7 +490,8 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
                                            ? effect_source( source ) : effect_source::empty();
         std::vector<tripoint_bub_ms> gas_sources = points_for_gas_cloud( here, pos, fields_radius );
         for( tripoint_bub_ms &gas_source : gas_sources ) {
-            const int field_intensity = rng( fields_min_intensity, fields_max_intensity );
+            const int field_intensity = ccb::sim::random::range( player_character.world(),
+                                        fields_min_intensity, fields_max_intensity );
             here->add_field( gas_source, fields_type, field_intensity, 1_turns, true, field_source );
         }
     }

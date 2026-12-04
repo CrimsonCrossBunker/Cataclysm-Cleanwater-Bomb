@@ -247,7 +247,8 @@ struct mission_type {
          * around tripoint p, see @ref mission_start.
          * Returns @ref MISSION_NULL if no suitable type could be found.
          */
-        static mission_type_id get_random_id( mission_origin origin, const tripoint_abs_omt &p );
+        static mission_type_id get_random_id( mission_origin origin, const tripoint_abs_omt &p,
+                                              const ccb::sim::WorldRuntime *world = nullptr );
         /**
          * Get all mission types at once.
          */

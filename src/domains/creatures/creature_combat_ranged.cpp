@@ -83,7 +83,7 @@ double Creature::accuracy_projectile_attack( const int &speed, const double &mis
 
     const int avoid_roll = dodge_roll();
     // Do dice(10, speed) instead of dice(speed, 10) because speed could potentially be > 10000
-    const int diff_roll = dice( 10, speed );
+    const int diff_roll = dice( world(),  10, speed );
     // Partial dodge, capped at [0.0, 1.0], added to missed_by
     const double dodge_rescaled = avoid_roll / static_cast<double>( diff_roll );
 
@@ -118,20 +118,23 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
         target.on_tangle_projectile_hit( source, get_drop() );
     }
 
-    int amount = dam > 2 ? dam / 2 : one_in( 2 );
+    int amount = dam > 2 ? dam / 2 : ccb::sim::random::chance( target.world(),  2 );
     if( proj_effects.count( ammo_effect_INCENDIARY ) ) {
-        if( x_in_y( amount, 50 ) ) { // 1% chance for 1 damamge
+        if( ccb::sim::random::ratio( target.world(),  amount, 50 ) ) { // 1% chance for 1 damamge
             if( target.made_of( material_veggy ) || target.made_of_any( Creature::cmat_flammable ) ) {
-                target.add_effect( effect_source( source ), effect_onfire, rng( 2_turns, 6_turns ) * amount,
+                target.add_effect( effect_source( source ), effect_onfire, ccb::sim::random::range( target.world(),
+                                   2_turns, 6_turns ) * amount,
                                    dealt_dam.bp_hit );
-            } else if( target.made_of_any( Creature::cmat_flesh ) && one_in( 4 ) ) {
-                target.add_effect( effect_source( source ), effect_onfire, rng( 1_turns, 2_turns ) * amount,
+            } else if( target.made_of_any( Creature::cmat_flesh ) &&
+                       ccb::sim::random::chance( target.world(),  4 ) ) {
+                target.add_effect( effect_source( source ), effect_onfire, ccb::sim::random::range( target.world(),
+                                   1_turns, 2_turns ) * amount,
                                    dealt_dam.bp_hit );
             }
             ccb::internal::creature_split::notify_pyromania_fire_seen( here, target );
         }
     } else if( proj_effects.count( ammo_effect_IGNITE ) ) {
-        if( x_in_y( 1, 2 ) ) { // 50% chance
+        if( ccb::sim::random::ratio( target.world(),  1, 2 ) ) { // 50% chance
             if( target.made_of( material_veggy ) || target.made_of_any( Creature::cmat_flammable ) ) {
                 target.add_effect( effect_source( source ), effect_onfire, 10_turns * amount, dealt_dam.bp_hit );
             } else if( target.made_of_any( Creature::cmat_flesh ) ) {
@@ -143,7 +146,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
 
     if( proj_effects.count( ammo_effect_ROBOT_DAZZLE ) ) {
         if( critical && target.in_species( species_ROBOT ) ) {
-            time_duration duration = rng( 6_turns, 8_turns );
+            time_duration duration = ccb::sim::random::range( target.world(),  6_turns, 8_turns );
             target.add_effect( effect_source( source ), effect_stunned, duration );
             target.add_effect( effect_source( source ), effect_sensor_stun, duration );
             ccb::sim::messages::push( target.world(), ( source != nullptr && g != nullptr &&
@@ -158,7 +161,8 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
         proj_effects.count( ammo_effect_BLINDS_EYES ) ) {
         // TODO: Change this to require bp_eyes
         target.add_env_effect( effect_blind,
-                               target.get_random_body_part_of_type( bp_type::sensor ), 5, rng( 3_turns, 10_turns ) );
+                               target.get_random_body_part_of_type( bp_type::sensor ), 5, ccb::sim::random::range( target.world(),
+                                       3_turns, 10_turns ) );
     }
 
     if( proj_effects.count( ammo_effect_APPLY_SAP ) ) {
@@ -201,7 +205,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
                 break;
         }
         target.add_effect( effect_source( source ), effect_stunned,
-                           1_turns * rng( stun_strength / 2, stun_strength ) );
+                           1_turns * ccb::sim::random::range( target.world(),  stun_strength / 2, stun_strength ) );
     }
 }
 
@@ -234,7 +238,7 @@ projectile_attack_results Creature::select_body_part_projectile_attack(
     const float std_hit_mult = std::sqrt( 2.0 * crit_multiplier );
     float crit_mod = 1.0f;
     bool fatal_hit = false;
-    double hit_roll = rng_float( goodhit, 1.0 );
+    double hit_roll = rng_float( world(),  goodhit, 1.0 );
     // 40% true when goodhit = 0, 20% true when goodhit = 0.2
     bool crit_roll = hit_roll * 0.5 < accuracy_critical;
     select_projectile_hit_target( attack, magic, missed_by, crit_multiplier, ret, crit_roll, crit_mod, fatal_hit );
@@ -420,8 +424,9 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
                             world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
     if( !magic ) {
         double range_dodge_chance = enchantment_cache->modify_value( enchant_vals::mod::RANGE_DODGE,
-            1.0f ) - 1.0f;
-        if( x_in_y( range_dodge_chance, 1.0f ) ) {
+                                    1.0f ) - 1.0f;
+        if( ccb::sim::random::ratio( ( source != nullptr ? source->world() : nullptr ),  range_dodge_chance,
+                                     1.0f ) ) {
             on_try_dodge();
             print_proj_avoid_msg( source, player_view );
             return;
@@ -549,7 +554,8 @@ void Character::on_tangle_projectile_hit( Creature *source, const item & )
         // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
         add_effect( effect_source( source ), effect_downed, 1_turns );
         // stunned to simulate staggering around and stumbling trying to get the entangled thing off of them.
-        add_effect( effect_source( source ), effect_stunned, rng( 3_turns, 8_turns ) );
+        add_effect( effect_source( source ), effect_stunned,
+                    ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  3_turns, 8_turns ) );
     }
 }
 
@@ -557,15 +563,15 @@ void Creature::select_projectile_hit_target( const weakpoint_attack &, const boo
         const double missed_by, const float crit_multiplier, projectile_attack_results &ret,
         bool &, float &crit_mod, bool &fatal_hit ) const
 {
-    double hit_value = missed_by + rng_float( -0.5, 0.5 );
+    double hit_value = missed_by + rng_float( world(),  -0.5, 0.5 );
     if( magic ) {
         // We want spells to hit all bodyparts randomly, not only torso
         // It still gonna be torso mainly
-        hit_value = rng_float( -0.5, 1.5 );
+        hit_value = rng_float( world(),  -0.5, 1.5 );
     }
     // Range is -0.5 to 1.5 -> missed_by will be [1, 0], so the rng addition to it
     // will push it to at most 1.5 and at least -0.5
-    ret.bp_hit = get_anatomy()->select_body_part_projectile_attack( -0.5, 1.5, hit_value );
+    ret.bp_hit = get_anatomy()->select_body_part_projectile_attack( -0.5, 1.5, hit_value, world() );
     crit_mod = get_crit_factor( ret.bp_hit );
     fatal_hit = ret.max_damage * crit_multiplier > get_hp_max( ret.bp_hit );
     ret.is_headshot = ret.bp_hit.id() == body_part_head;

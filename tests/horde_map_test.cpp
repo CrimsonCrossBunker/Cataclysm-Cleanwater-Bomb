@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "coordinates.h"
 #include "horde_entity.h"
 #include "json.h"

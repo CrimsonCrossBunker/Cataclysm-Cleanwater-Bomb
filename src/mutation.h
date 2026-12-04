@@ -28,6 +28,11 @@ class Character;
 class JsonArray;
 class JsonObject;
 class JsonOut;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 class JsonValue;
 class Trait_group;
 class item;
@@ -389,7 +394,7 @@ struct mutation_branch {
          * Picks a variant out of the possibilities based on their wieghts.
          * If all have zero weights, returns nullptr
          */
-        const mutation_variant *pick_variant() const;
+        const mutation_variant *pick_variant( const ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * Returns a pointer to the mutation variant with corresponding id, or nullptr if none exists
          */

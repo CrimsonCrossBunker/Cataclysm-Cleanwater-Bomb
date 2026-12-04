@@ -398,7 +398,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     }
     for( const vitamin_applied_effect &vit : it.vit_effects( reduced ) ) {
         if( vit.tick && vit.rate && calendar::once_every( world(), *vit.tick ) ) {
-            vitamin_mod( vit.vitamin, rng( vit.rate->first, vit.rate->second ) );
+            vitamin_mod( vit.vitamin, ccb::sim::random::range( world(),  vit.rate->first, vit.rate->second ) );
         }
     }
 
@@ -557,7 +557,7 @@ time_duration ccb::domains::character::estimate_effect_dur( const Character &cha
     int skill_lvl = char_self.get_skill_level( relevant_skill );
 
     time_duration estimate = std::max( zero_duration, target.get_effect_dur( effect ) +
-                                       rng_float( -1, 1 ) * ( minimum_error + ( error_magnitude - minimum_error ) *
+                                       rng_float( char_self.world(),  -1, 1 ) * ( minimum_error + ( error_magnitude - minimum_error ) *
                                            std::max( 0.0, static_cast < double >( threshold - skill_lvl ) / threshold ) ) );
     return estimate;
 }

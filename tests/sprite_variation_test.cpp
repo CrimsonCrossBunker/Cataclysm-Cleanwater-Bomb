@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "cata_scope_helpers.h"
 #include "rng.h"
 #include "sprite_variation.h"

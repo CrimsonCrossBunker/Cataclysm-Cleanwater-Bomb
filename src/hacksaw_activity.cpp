@@ -54,7 +54,7 @@ std::optional<player_activity> proposed_work( Character &who, const item_locatio
 bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms &target,
                          const mounted_tool_source *mounted )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const item_location source = mounted ? item_location::nowhere :
                                  item_location( who, const_cast<item *>( &tool ) );
     auto proposed = proposed_work( who, source, target, mounted, tool );
@@ -114,7 +114,7 @@ bool start_hacksaw_work( Character &who, const item_location &tool,
     if( !proposed ) {
         return false;
     }
-    if( !ccb::domains::items::activation_success( *(used) ) ) {
+    if( !ccb::domains::items::activation_success( *( used ), who.world() ) ) {
         who.add_msg_if_player( m_bad,
                                _( "The blade of your %s disconnects at one end, so you put it back into place." ), used->tname() );
         return false;

@@ -9,6 +9,7 @@
 
 #include "options.h"
 #include "game.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -81,7 +82,7 @@ monster::monster( const mtype_id &id ) : monster()
                 talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
-        entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
+        entry.cooldown = ccb::sim::random::range( world(),  0, sa.second->cooldown.evaluate( d ) );
     }
     anger = type->agro;
     morale = type->morale;
@@ -93,14 +94,15 @@ monster::monster( const mtype_id &id ) : monster()
     }
     biosignatures = type->biosignatures;
     if( monster::has_flag( mon_flag_AQUATIC ) ) {
-        fish_population = dice( 1, 20 );
+        fish_population = dice( world(),  1, 20 );
     }
     if( monster::has_flag( mon_flag_RIDEABLE_MECH ) ) {
         itype_id mech_bat = itype_id( type->mech_battery );
         const itype &type = *item::find_type( mech_bat );
         int max_charge = type.magazine->capacity;
         item mech_bat_item = item( mech_bat, calendar::turn_zero );
-        ccb::domains::items::ammo_consume( mech_bat_item,  rng( 0, max_charge ), tripoint_bub_ms::zero, nullptr );
+        ccb::domains::items::ammo_consume( mech_bat_item,  ccb::sim::random::range( world(),  0,
+                                           max_charge ), tripoint_bub_ms::zero, nullptr );
         battery_item = cata::make_value<item>( mech_bat_item );
     }
     if( monster::has_flag( mon_flag_PET_MOUNTABLE ) ) {
@@ -249,7 +251,7 @@ void monster::hasten_upgrade()
     const int scaled_half_life = type->half_life * options_manager::get_option<float>( (
             world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
         "EVOLUTION_INVERSE_MULTIPLIER" );
-    upgrade_time -= rng( 1, scaled_half_life );
+    upgrade_time -= ccb::sim::random::range( world(),  1, scaled_half_life );
     if( upgrade_time < 0 ) {
         upgrade_time = 0;
     }
@@ -278,8 +280,8 @@ int monster::next_upgrade_time()
         "EVOLUTION_INVERSE_MULTIPLIER" );
     int day = 1; // 1 day of guaranteed evolve time
     for( int i = 0; i < UPGRADE_MAX_ITERS; i++ ) {
-        if( one_in( 2 ) ) {
-            day += rng( 0, scaled_half_life );
+        if( ccb::sim::random::chance( world(),  2 ) ) {
+            day += ccb::sim::random::range( world(),  0, scaled_half_life );
             return day;
         } else {
             day += scaled_half_life;
@@ -335,7 +337,7 @@ void monster::try_upgrade( bool pin_time )
             if( type->upgrade_multi_range ) {
                 bool ret_default = false;
                 std::vector<MonsterGroupResult> res = MonsterGroupManager::GetResultFromGroup(
-                        type->upgrade_group, nullptr, nullptr, false, &ret_default );
+                        type->upgrade_group, nullptr, nullptr, false, &ret_default, false, here.world() );
                 if( !res.empty() && !ret_default ) {
                     // Set the type to poly the current monster (preserves inventory)
                     new_type = res.front().id;
@@ -357,7 +359,7 @@ void monster::try_upgrade( bool pin_time )
                     }
                 }
             } else {
-                new_type = MonsterGroupManager::GetRandomMonsterFromGroup( type->upgrade_group );
+                new_type = MonsterGroupManager::GetRandomMonsterFromGroup( type->upgrade_group, here.world() );
             }
             if( !new_type.is_empty() ) {
                 if( new_type ) {
@@ -416,7 +418,7 @@ void monster::try_reproduce()
     bool season_match = true;
 
     // only 50% of animals should reproduce
-    bool female = one_in( 2 );
+    bool female = ccb::sim::random::chance( world(),  2 );
     for( const std::string &elem : type->baby_flags ) {
         if( elem == "SUMMER" || elem == "WINTER" || elem == "SPRING" || elem == "AUTUMN" ) {
             season_spawn = true;
@@ -444,15 +446,15 @@ void monster::try_reproduce()
         }
 
         chance += 2;
-        if( season_match && female && one_in( chance ) ) {
-            int spawn_cnt = rng( 1, type->baby_count );
+        if( season_match && female && ccb::sim::random::chance( here.world(),  chance ) ) {
+            int spawn_cnt = ccb::sim::random::range( here.world(),  1, type->baby_count );
             if( !type->baby_type.baby_monster.is_null() ) {
                 here.add_spawn( type->baby_type.baby_monster, spawn_cnt, pos_bub(), friendly );
             }
             if( !type->baby_type.baby_monster_group.is_null() ) {
                 std::vector<MonsterGroupResult> babies = MonsterGroupManager::GetResultFromGroup(
-                        type->baby_type.baby_monster_group, &spawn_cnt,
-                        nullptr, false, nullptr, true );
+                            type->baby_type.baby_monster_group, &spawn_cnt,
+                            nullptr, false, nullptr, true, here.world() );
                 for( const MonsterGroupResult &mgr : babies ) {
                     here.add_spawn( mgr.id, std::max( 1, spawn_cnt * mgr.pack_size ), pos_bub(), friendly );
                 }
@@ -464,7 +466,8 @@ void monster::try_reproduce()
                 }
             }
             if( !type->baby_type.baby_egg_group.is_null() ) {
-                here.spawn_items( pos_bub(), item_group::items_from( type->baby_type.baby_egg_group ) );
+                here.spawn_items( pos_bub(), item_group::items_from( type->baby_type.baby_egg_group,
+                                  here.world() ) );
             }
         }
         *baby_timer += reproduction_interval( *type );
@@ -633,7 +636,8 @@ void monster::on_load()
                                std::abs( anger - type->agro ) );
         }
         // If we got angry at characters have a chance at calming down
-        if( aggro_character && !type->aggro_character && !x_in_y( anger, 100 ) ) {
+        if( aggro_character && !type->aggro_character &&
+            !ccb::sim::random::ratio( world(),  anger, 100 ) ) {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro reset", name() );
             aggro_character = false;
         }
@@ -650,7 +654,7 @@ void monster::on_load()
             regen = 0.005f * type->hp / to_turns<int>( 1_hours );
         }
     }
-    const int heal_amount = roll_remainder( regen * to_turns<int>( dt ) );
+    const int heal_amount = roll_remainder( world(),  regen * to_turns<int>( dt ) );
     const int healed = heal( heal_amount );
     int healed_speed = 0;
     if( get_speed_base() < type->speed ) {

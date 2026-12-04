@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "cata_generators.h"
 #include "coordinates.h"
 #include "line.h"

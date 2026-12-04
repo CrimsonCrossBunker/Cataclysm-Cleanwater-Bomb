@@ -174,7 +174,8 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
         if( short_time_passed ) {
             // Single charge - subtract one from source, roll against efficiency to add one to destination
             int deficit = ccb::domains::vehicles::power_grid::discharge_battery( linked_veh,  here, 1, true );
-            if( deficit == 0 && rng_float( 0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
+            if( deficit == 0 &&
+                rng_float( here.world(),  0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
                 charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() + 1 );
             }
         } else {
@@ -208,7 +209,7 @@ int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &lin
         if( short_time_passed ) {
             // Single charge - subtract one from source, roll against efficiency to add one to destination
             charge_target->ammo_set( itype_battery, charge_target->ammo_remaining() - 1 );
-            if( rng_float( 0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
+            if( rng_float( here.world(),  0.0, 1.0 ) <= ccb::domains::items::link( item_self ).efficiency ) {
                 int surplus = ccb::domains::vehicles::power_grid::charge_battery( linked_veh,  here, 1, true );
                 if( surplus != 0 ) {
                     // Battery couldn't accept the charge, refund it

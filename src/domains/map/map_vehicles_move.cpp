@@ -16,6 +16,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -571,7 +572,8 @@ void apply_vehicle_wheel_ground_effects( map &map_self, vehicle &veh )
     for( const int vp_wheel_idx : wheel_indices ) {
         vehicle_part &vp_wheel = veh.part( vp_wheel_idx );
         const tripoint_bub_ms wheel_p = veh.bub_part_pos( map_self, vp_wheel );
-        if( one_in( 2 ) && ccb::domains::maps::displace_water( map_self, wheel_p ) ) {
+        if( ccb::sim::random::chance( map_self.world(),  2 ) &&
+            ccb::domains::maps::displace_water( map_self, wheel_p ) ) {
             sounds::sound( wheel_p, 4, sounds::sound_t::movement, _( "splash!" ), false,
                            "environment", "splash" );
         }

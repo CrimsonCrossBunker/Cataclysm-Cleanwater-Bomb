@@ -189,7 +189,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             return;
         }
         if( spellbook ) {
-            const restore_on_out_of_scope restore_rng( rng_get_engine() );
+            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
             if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
                 ccb::sim::messages::push( who.world(),  m_bad, _( "You cannot cast spells at this moment." ) );
             } else if( !who.progression().magic->knows_spell() ) {
@@ -321,7 +321,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         }
     } else if( view.remote_security_prompt && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         const std::string msg = _( "Try to hack this car's security system?" );
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                 g != nullptr ? &g->runtime() : nullptr,
@@ -332,7 +332,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         } );
     } else if( view.remote_vehicle_target > 0 && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         map &here = ( who.world() != nullptr &&
                       who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                     g->runtime().current_map();
@@ -361,7 +361,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         }
     } else if( view.liquid_source_uid > 0 && view.preview && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         const item water = *view.preview;
         const unload_liquid_choice choice = query_liquid_destination(
                                                 water, nullptr, view.liquid_source_uid, true );
@@ -384,7 +384,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
 {
     avatar &who = g->runtime().u();
     if( !view.craft_decision.empty() && !is_client_waiting_for_ack() ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         if( view.craft_decision == "repeat" ) {
             if( who.get_moves() <= 0 ) {
                 return;

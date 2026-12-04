@@ -14,6 +14,7 @@
 #include "flexbuffer_json.h"
 #include "hsv_color.h"
 #include "type_id.h"
+#include "rng.h"
 
 // Only ever accessed from this translation unit (all lookups route through the
 // vpalette_id string_id indirection below), so keep it file-local rather than a
@@ -104,7 +105,8 @@ int VehiclePalette::fuzzy_to_index( const vpart_id &id ) const
     return -1;
 }
 
-std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors() const
+std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors(
+                                      const ccb::sim::WorldRuntime *world ) const
 {
     // One slot per color group, positionally aligned with fuzzy_to_index()'s
     // return value: a group that rolls nothing (empty / all-zero-weight) keeps an
@@ -113,7 +115,7 @@ std::vector<std::optional<RGBColor>> VehiclePalette::pick_colors() const
     std::vector<std::optional<RGBColor>> result;
     result.reserve( colors.size() );
     for( const weighted_int_list<std::string> &colorlist : colors ) {
-        const std::string *colorstr = colorlist.pick();
+        const std::string *colorstr = colorlist.pick( ccb::sim::random::bits( world ) );
         if( !colorstr ) {
             result.emplace_back();
             continue;

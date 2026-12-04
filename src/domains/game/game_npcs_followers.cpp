@@ -296,7 +296,7 @@ void game::create_starting_npcs()
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
     tmp->bind_world( &runtime() );
     tmp->normalize();
-    tmp->randomize( one_in( 2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
+    tmp->randomize( ccb::sim::random::chance( omb.world(),  2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
     // hardcoded, consistent NPC position
     // start_loc::place_player relies on this and must be updated if this is changed
     tmp->spawn_at_precise( sim_world().u.pos_abs() + point::north_west );
@@ -593,7 +593,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
         spawn_rate *= std::pow( 0.8f, npc_num );
     }
 
-    if( !ignore_spawn_timers_and_rates && !x_in_y( spawn_rate, 100 ) ) {
+    if( !ignore_spawn_timers_and_rates && !ccb::sim::random::ratio( omb.world(),  spawn_rate, 100 ) ) {
         return;
     }
     bool spawn_allowed = false;
@@ -604,8 +604,9 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
             return;
         }
         const tripoint_abs_omt u_omt = sim_world().u.pos_abs_omt();
-        spawn_point = u_omt + point( rng( -radius_spawn_range, radius_spawn_range ),
-                                     rng( -radius_spawn_range, radius_spawn_range ) );
+        spawn_point = u_omt + point( ccb::sim::random::range( omb.world(),  -radius_spawn_range,
+                                     radius_spawn_range ),
+                                     ccb::sim::random::range( omb.world(),  -radius_spawn_range, radius_spawn_range ) );
         // Only spawn random NPCs on z-level 0
         spawn_point.z() = 0;
         const oter_id oter = omb.ter( spawn_point );
@@ -620,12 +621,13 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     tmp->normalize();
     tmp->randomize();
 
-    if( one_in( 100 ) ) {
+    if( ccb::sim::random::chance( omb.world(),  100 ) ) {
         // Same chances and duration of flu vs. cold as for the player.
-        if( one_in( 6 ) ) {
-            tmp->add_effect( effect_fake_flu, rng( 3_days, 10_days ) );
+        if( ccb::sim::random::chance( omb.world(),  6 ) ) {
+            tmp->add_effect( effect_fake_flu, ccb::sim::random::range( omb.world(),  3_days, 10_days ) );
         } else {
-            tmp->add_effect( effect_fake_common_cold, rng( 1_days, 14_days ) );
+            tmp->add_effect( effect_fake_common_cold, ccb::sim::random::range( omb.world(),  1_days,
+                             14_days ) );
         }
     }
 

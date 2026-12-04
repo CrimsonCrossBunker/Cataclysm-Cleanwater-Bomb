@@ -164,7 +164,8 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character )
         }
     }
     if( mod_load_type > 0 ) {
-        const mtype_id &robot_type = one_in( 2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
+        const mtype_id &robot_type = ccb::sim::random::chance( rt,
+                                     2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
                                      : ( mod_load_type == 1 ? mon_afs_riotbot : mon_fcl_riotbot );
 
         ( rt != nullptr ? rt : &g->runtime() )->events()->send<event_type::becomes_wanted>
@@ -212,7 +213,7 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
 {
     ( here.world() != nullptr ? here.world() :
       &g->runtime() )->events()->send<event_type::angers_amigara_horrors>();
-    int num_horrors = rng( 3, 5 );
+    int num_horrors = ccb::sim::random::range( here.world(),  3, 5 );
     std::optional<tripoint_bub_ms> fault_point;
     bool horizontal = false;
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
@@ -227,7 +228,8 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
         for( int tries = 0; tries < 10; ++tries ) {
             tripoint_bub_ms monp = pos;
             if( horizontal ) {
-                monp.x() = rng( fault_point->x(), fault_point->x() + 2 * SEEX - 8 );
+                monp.x() = ccb::sim::random::range( here.world(),  fault_point->x(),
+                                                    fault_point->x() + 2 * SEEX - 8 );
                 for( int n = -1; n <= 1; n++ ) {
                     if( here.ter( point_bub_ms( monp.x(), fault_point->y() + n ) ) == ter_t_rock_floor ) {
                         monp.y() = fault_point->y() + n;
@@ -235,7 +237,8 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
                 }
             } else {
                 // Vertical fault
-                monp.y() = rng( fault_point->y(), fault_point->y() + 2 * SEEY - 8 );
+                monp.y() = ccb::sim::random::range( here.world(),  fault_point->y(),
+                                                    fault_point->y() + 2 * SEEY - 8 );
                 for( int n = -1; n <= 1; n++ ) {
                     if( here.ter( point_bub_ms( fault_point->x() + n, monp.y() ) ) == ter_t_rock_floor ) {
                         monp.x() = fault_point->x() + n;
@@ -313,7 +316,8 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     }
     ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
         timed_event_type::TEMPLE_FLOOD,
-        calendar::now( player_character.world() ) + rng( 2_turns, 3_turns ) );
+        calendar::now( player_character.world() ) + ccb::sim::random::range( player_character.world(),
+                2_turns, 3_turns ) );
 }
 
 void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here )
@@ -372,7 +376,7 @@ void timed_event::actualize()
             ( here.world() != nullptr ? here.world() :
               &g->runtime() )->events()->send<event_type::destroys_triffid_grove>();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_t_root_wall && one_in( 3 ) ) {
+                if( here.ter( p ) == ter_t_root_wall && ccb::sim::random::chance( rt,  3 ) ) {
                     here.ter_set( p, ter_t_underbrush );
                 }
             }
@@ -405,7 +409,7 @@ void timed_event::actualize()
                     mon_sewer_snake, mon_dermatik, mon_spider_widow_giant, mon_spider_cellar_giant
                 }
             };
-            const mtype_id &montype = random_entry( temple_monsters );
+            const mtype_id &montype = random_entry( rt,  temple_monsters );
             g->place_critter_around( montype, pos, 2 );
         }
         break;
@@ -471,7 +475,8 @@ void timed_event::per_turn()
                 when -= 1_turns;
                 return;
             }
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) &&
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+                                      3 ) ) ) &&
                 !player_character.is_deaf() ) {
                 ccb::sim::messages::push( &rt,  m_warning,
                                           _( "You hear screeches from the rock above and around you!" ) );
@@ -479,7 +484,8 @@ void timed_event::per_turn()
             break;
 
         case timed_event_type::AMIGARA:
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+                                      3 ) ) ) ) {
                 ccb::sim::messages::push( &rt,  m_warning, _( "The entire cavern shakes!" ) );
             }
             break;
@@ -495,13 +501,14 @@ void timed_event::per_turn()
 
             if( calendar::once_every( clock_rt, time_duration::from_seconds( 10 ) ) && faults ) {
                 ccb::sim::messages::push( &rt,  m_info, _( "You hear someone whispering \"%s\"" ),
-                         SNIPPET.random_from_category( "amigara_whispers" ).value_or( translation() ) );
+                                          SNIPPET.random_from_category( "amigara_whispers", &rt ).value_or( translation() ) );
             }
         }
         break;
 
         case timed_event_type::TEMPLE_OPEN:
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( rng( 2, 3 ) ) ) ) {
+            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+                                      3 ) ) ) ) {
                 ccb::sim::messages::push( &rt,  m_warning, _( "The earth rumbles." ) );
             }
             break;

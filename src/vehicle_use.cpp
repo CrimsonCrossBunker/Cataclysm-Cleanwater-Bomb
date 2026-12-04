@@ -456,7 +456,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
 
     if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) &&
         ( 1 - dmg ) < vpi.engine_info->backfire_threshold &&
-        one_in( vpi.engine_info->backfire_freq ) ) {
+        ccb::sim::random::chance( player_character.world(),  vpi.engine_info->backfire_freq ) ) {
         ccb::domains::vehicles::fuel::backfire( *this,  &here, vp );
     } else {
         sounds::sound( pos, to_seconds<int>( start_time ) * 10, sounds::sound_t::movement,
@@ -502,7 +502,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
 
     // Damaged non-electric engines have a chance of failing to start
     if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) && vpi.fuel_type != fuel_type_muscle &&
-        x_in_y( dmg * 100, 120 ) ) {
+        ccb::sim::random::ratio( player_character.world(),  dmg * 100, 120 ) ) {
         sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                        string_format( _( "the %s clanking and grinding." ), vp.name() ), true, "vehicle",
                        "engine_clanking_fail" );
@@ -742,7 +742,7 @@ void ccb::domains::vehicles::interaction::play_music( const vehicle &veh_self,  
 
 void ccb::domains::vehicles::interaction::play_chimes( const vehicle &veh_self,  map &here )
 {
-    if( !one_in( 3 ) ) {
+    if( !ccb::sim::random::chance( here.world(),  3 ) ) {
         return;
     }
 
@@ -814,7 +814,7 @@ void ccb::domains::vehicles::interaction::transform_terrain( vehicle &veh_self, 
             }
         } else {
             const int speed = std::abs( veh_self.velocity );
-            int v_damage = rng( 3, speed );
+            int v_damage = ccb::sim::random::range( here.world(),  3, speed );
             ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash, false );
             if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
                 sounds::sound( start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ), false,
@@ -906,10 +906,11 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         const tripoint_bub_ms position = here.get_bub( tool.position );
         const vpart_info &info = veh_self.part( index ).info();
         // Retain the native mechanical yield draws, including empty tiles.
-        int plant_count = std::max( 1, static_cast<int>( rng( 1, info.bonus ) *
-            options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
-                                                ( g != nullptr ? g->runtime().options() : nullptr ),  "CROP_HARVEST_MULTIPLIER" ) ) );
-        int seed_count = rng( 1, 3 );
+        int plant_count = std::max( 1, static_cast<int>( ccb::sim::random::range( here.world(),  1,
+                                    info.bonus ) *
+                                    options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                            ( g != nullptr ? g->runtime().options() : nullptr ),  "CROP_HARVEST_MULTIPLIER" ) ) );
+        int seed_count = ccb::sim::random::range( here.world(),  1, 3 );
         const units::volume max_pickup_volume = info.size / 20;
         item *original = iexamine::get_seed_at( here, position );
         const int64_t seed_identity = original ? original->uid().get_value() : 0;
@@ -972,7 +973,7 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
             return;
         }
         if( here.is_reality_bubble() ) {
-            sounds::sound( position, rng( 10, 25 ), sounds::sound_t::combat,
+            sounds::sound( position, ccb::sim::random::range( here.world(), 10, 25 ), sounds::sound_t::combat,
                            _( "Swish" ), false, "vehicle", "reaper" );
         }
         // Only collect this harvest, never a new crop placed by a callback.
@@ -1076,12 +1077,13 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             continue;
         }
         if( damage_planter ) {
-            ccb::domains::vehicles::collision::damage( veh_self,  here, index, rng( 1, 10 ), damage_bash, false );
+            ccb::domains::vehicles::collision::damage( veh_self,  here, index,
+                    ccb::sim::random::range( here.world(),  1, 10 ), damage_bash, false );
             if( !operation.valid() ) {
                 return;
             }
             if( here.is_reality_bubble() ) {
-                sounds::sound( position, rng( 10, 20 ), sounds::sound_t::combat,
+                sounds::sound( position, ccb::sim::random::range( here.world(),  10, 20 ), sounds::sound_t::combat,
                                _( "Clink" ), false, "smash_success", "hit_vehicle" );
             }
         }
@@ -1127,8 +1129,9 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
             }
         };
         if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
-            sounds::sound( veh_self.bub_part_pos( here, scoop ), rng( 20, 35 ), sounds::sound_t::combat,
-                           random_entry_ref( sound_msgs ), false, "vehicle", "scoop" );
+            sounds::sound( veh_self.bub_part_pos( here, scoop ), ccb::sim::random::range( here.world(),  20,
+                           35 ), sounds::sound_t::combat,
+                           random_entry_ref( here.world(),  sound_msgs ), false, "vehicle", "scoop" );
         }
         std::vector<tripoint_bub_ms> parts_points;
         parts_points.reserve( 8 );
@@ -1156,12 +1159,13 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
             if( !that_item_there ) {
                 continue;
             }
-            if( one_in( chance_to_damage_item ) && that_item_there->damage() < that_item_there->max_damage() ) {
+            if( ccb::sim::random::chance( here.world(),  chance_to_damage_item ) &&
+                that_item_there->damage() < that_item_there->max_damage() ) {
                 //The scoop will not destroy the item, but it may damage it a bit.
                 ccb::domains::items::inc_damage( *(that_item_there) );
                 //The scoop gets a lot louder when breaking an item.
                 if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
-                    sounds::sound( position, rng( 10,
+                    sounds::sound( position, ccb::sim::random::range( here.world(),  10,
                                                   that_item_there->volume() * 2 / 250_ml + 10 ),
                                    sounds::sound_t::combat, _( "BEEEThump" ), false, "vehicle", "scoop_thump" );
                 }
@@ -1178,7 +1182,7 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
 
 void ccb::domains::vehicles::interaction::alarm( vehicle &veh_self,  map &here )
 {
-    if( one_in( 4 ) ) {
+    if( ccb::sim::random::chance( here.world(),  4 ) ) {
         //first check if the alarm is still installed
         bool found_alarm = ccb::domains::vehicles::interaction::has_security_working( veh_self,  here );
 
@@ -1189,10 +1193,12 @@ void ccb::domains::vehicles::interaction::alarm( vehicle &veh_self,  map &here )
                         _( "WHOOP WHOOP" ), _( "NEEeu NEEeu NEEeu" ), _( "BLEEEEEEP" ), _( "WREEP" )
                     }
                 };
-                sounds::sound( veh_self.pos_bub( here ), static_cast<int>( rng( 45, 80 ) ),
-                               sounds::sound_t::alarm, random_entry_ref( sound_msgs ), false, "vehicle", "car_alarm" );
+                sounds::sound( veh_self.pos_bub( here ), static_cast<int>( ccb::sim::random::range( here.world(),
+                               45, 80 ) ),
+                               sounds::sound_t::alarm, random_entry_ref( here.world(),  sound_msgs ), false, "vehicle",
+                               "car_alarm" );
             }
-            if( one_in( 1000 ) ) {
+            if( ccb::sim::random::chance( here.world(),  1000 ) ) {
                 veh_self.is_alarm_on = false;
             }
         } else {

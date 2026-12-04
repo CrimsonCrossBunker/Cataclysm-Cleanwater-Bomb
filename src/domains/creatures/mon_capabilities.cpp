@@ -3,6 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -68,7 +69,7 @@ bool monster::avoid_trap( const tripoint_bub_ms & /* pos */, const trap &tr ) co
         return true;
     }
 
-    return dice( 3, type->sk_dodge + 1 ) >= dice( 3, tr.get_avoidance() );
+    return dice( world(),  3, type->sk_dodge + 1 ) >= dice( world(),  3, tr.get_avoidance() );
 }
 
 bool monster::has_flag( const mon_flag_id &f ) const
@@ -379,7 +380,7 @@ bool monster::is_immune_effect( const efftype_id &effect ) const
     if( effect == effect_downed ) {
         if( type->bodytype == "insect" || type->bodytype == "flying insect" || type->bodytype == "spider" ||
             type->bodytype == "crab" ) {
-            return x_in_y( 3, 4 );
+            return ccb::sim::random::ratio( world(),  3, 4 );
         } else {
             return type->bodytype == "snake" || type->bodytype == "blob" || type->bodytype == "fish" ||
                    has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE );
@@ -464,7 +465,8 @@ int monster::impact( const int force, const tripoint_bub_ms &p )
     apply_damage( nullptr, bodypart_id( "torso" ), bash_damage );
     total_dealt += force * mod;
 
-    add_effect( effect_downed, time_duration::from_turns( rng( 0, mod * 3 + 1 ) ) );
+    add_effect( effect_downed, time_duration::from_turns( ccb::sim::random::range( world(),  0,
+                mod * 3 + 1 ) ) );
 
     return total_dealt;
 }

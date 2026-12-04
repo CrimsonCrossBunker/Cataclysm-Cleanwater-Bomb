@@ -367,13 +367,14 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
     for( auto item_it = items.begin(); item_it != items.end(); ++item_it ) {
         if( item_it->made_of( phase_id::LIQUID ) ) {
             /// @note \EFFECT_DEX decreases chance of spilling gas from a pump
-            if( one_in( 10 + you.get_dex() ) ) {
+            if( ccb::sim::random::chance( you.world(),  10 + you.get_dex() ) ) {
                 ccb::sim::messages::push( you.world(),  m_bad, _( "You accidentally spill the %s." ),
                                           item_it->type_name() );
                 static const auto max_spill_volume = units::from_liter( 1 );
                 const int max_spill_charges = std::max( 1, ccb::domains::items::charges_per_volume( *(item_it),  max_spill_volume ) );
                 /// @note \EFFECT_DEX decreases amount of gas spilled, if gas is spilled from pump
-                const int qty = rng( 1, max_spill_charges * 8.0 / std::max( 1, you.get_dex() ) );
+                const int qty = ccb::sim::random::range( you.world(),  1, max_spill_charges * 8.0 / std::max( 1,
+                                you.get_dex() ) );
 
                 item spill = item_it->split( qty );
                 if( spill.is_null() ) {

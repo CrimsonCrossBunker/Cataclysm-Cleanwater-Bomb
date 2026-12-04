@@ -133,7 +133,9 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
 
         const units::mass shard_mass = itype_glass_shard->weight;
         const int max_nb_of_shards = floor( to_gram( drop_item.type->weight ) / to_gram( shard_mass ) );
-        const int nb_of_dropped_shard = std::max( 0, rng( max_nb_of_shards / 2, max_nb_of_shards - 1 ) );
+        const int nb_of_dropped_shard = std::max( 0,
+                                        ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  max_nb_of_shards / 2,
+                                                max_nb_of_shards - 1 ) );
 
         for( int i = 0; i < nb_of_dropped_shard; ++i ) {
             item shard( itype_glass_shard );
@@ -162,7 +164,8 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
 
     const int recovery_chance = is_thrown ? drop_item.type->thrown_recovery_chance : 100;
     const bool recovered = recovery_chance == 100 ||
-                           ( recovery_chance > 0 && x_in_y( recovery_chance, 100 ) );
+                           ( recovery_chance > 0 &&
+                             ccb::sim::random::ratio( ( here != nullptr ? here->world() : nullptr ),  recovery_chance, 100 ) );
     if( !recovered ) {
         item tmp_drop( drop_item );
         ccb::domains::items::spill_contents( tmp_drop, here, pt );
@@ -191,7 +194,7 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
                 ( attack.dealt_dam.type_damage( damage_cut ) / 2 ) +
                 attack.dealt_dam.type_damage( damage_stab ) >
                 attack.dealt_dam.type_damage( damage_bash ) +
-                vol * 3 / 250_ml + rng( 0, 5 );
+                vol * 3 / 250_ml + ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  0, 5 );
     }
 
     if( embed ) {
@@ -249,7 +252,7 @@ static size_t blood_trail_len( int damage )
 }
 
 projectile_attack_aim projectile_attack_roll( const dispersion_sources &dispersion, double range,
-        double target_size )
+        double target_size, const ccb::sim::WorldRuntime *world )
 {
     projectile_attack_aim aim;
 
@@ -259,7 +262,7 @@ projectile_attack_aim projectile_attack_roll( const dispersion_sources &dispersi
     // shot_dispersion is the actual dispersion for this particular shot, i.e.
     // the error angle between where the shot was aimed and where this one actually went
     // NB: some cases pass dispersion == 0 for a "never misses" shot e.g. bio_magnet,
-    aim.dispersion = dispersion.roll();
+    aim.dispersion = dispersion.roll( world );
     add_msg_debug( debugmode::DF_RANGED, "Dispersion rolled / max possible : %f / %f; %f / %f degrees",
                    aim.dispersion, dispersion.max(), aim.dispersion / 60.0, dispersion.max() / 60.0 );
 
@@ -388,7 +391,7 @@ projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const 
         if( target_critter->has_flag( mon_flag_HARDTOSHOOT ) ||
             target_critter->is_hard_to_hit_character() ) {
             hard_to_hit_bypass = proj_arg.proj_effects.count( ammo_effect_WIDE ) ||
-                                 x_in_y( proj_arg.count + proj_arg.shot_spread * 2, 1000 );
+                                 ccb::sim::random::ratio( here.world(),  proj_arg.count + proj_arg.shot_spread * 2, 1000 );
             if( hard_to_hit_bypass ) {
                 target_size_out = target_critter->has_multi_part_anatomy() ? target_critter->ranged_target_size() :
                                   occupied_tile_fraction( target_critter->get_size() );
@@ -419,10 +422,13 @@ projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const 
                        target_weight );
     }
 
-    projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
+    projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out,
+                                here.world() );
     if( target_critter != nullptr && target_critter->is_hard_to_hit_character() &&
         !hard_to_hit_bypass ) {
-        projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
+        projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range_out,
+                                          target_size_out,
+                                          here.world() );
         if( ccb::sim::combat::HitRoll::apply_hard_to_hit_reroll( aim.missed_by, lucky_aim.missed_by ) >
             aim.missed_by ) {
             aim = lucky_aim;
@@ -487,17 +493,22 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
         units::angle rad = units::atan2( dy, dx );
         const units::angle dispersion_angle =
             std::min( units::from_arcmin( aim.dispersion ), 30_degrees );
-        rad += ( one_in( 2 ) ? 1 : -1 ) * dispersion_angle;
+        rad += ( ccb::sim::random::chance( ( here != nullptr ? here->world() : nullptr ),
+                                           2 ) ? 1 : -1 ) * dispersion_angle;
 
         const int offset = ccb::sim::combat::BallisticsTrace::clamped_miss_range_offset(
                                ctx.range, aim.missed_by_tiles );
         int new_range = ctx.no_overshoot ?
-                        ctx.range + rng( -offset, offset ) :
-                        rng( ctx.range - offset, proj_arg.range );
+                        ctx.range + ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  -offset,
+                                offset ) :
+                        ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  ctx.range - offset,
+                                proj_arg.range );
         new_range = std::max( new_range, 1 );
 
-        ctx.target.x() = std::clamp( source.x() + roll_remainder( new_range * cos( rad ) ), 0, MAPSIZE_X - 1 );
-        ctx.target.y() = std::clamp( source.y() + roll_remainder( new_range * sin( rad ) ), 0, MAPSIZE_Y - 1 );
+        ctx.target.x() = std::clamp( source.x() + roll_remainder( ( here != nullptr ? here->world() :
+                                     nullptr ),  new_range * cos( rad ) ), 0, MAPSIZE_X - 1 );
+        ctx.target.y() = std::clamp( source.y() + roll_remainder( ( here != nullptr ? here->world() :
+                                     nullptr ),  new_range * sin( rad ) ), 0, MAPSIZE_Y - 1 );
         if( ctx.target == source ) {
             ctx.target.x() = source.x() + sgn( dx );
             ctx.target.y() = source.y() + sgn( dy );
@@ -541,7 +552,8 @@ void apply_pellet_shot_spread( const ballistics_shot_context &ctx, const project
     if( proj.shot_spread <= 0 ) {
         return;
     }
-    double sample = rng_normal( -proj.shot_spread, proj.shot_spread );
+    double sample = rng_normal( ( here != nullptr ? here->world() : nullptr ),  -proj.shot_spread,
+                                proj.shot_spread );
     sample = sample >= 0 ? sample : -sample;
     const units::angle arc = std::min( units::from_arcmin( sample ), 30_degrees );
     spread = tan( arc / 2 ) * 2.0;
@@ -550,9 +562,12 @@ void apply_pellet_shot_spread( const ballistics_shot_context &ctx, const project
         const double dx = target_c.x() - source.x();
         const double dy = target_c.y() - source.y();
         units::angle d = units::atan2( dy, dx );
-        d += ( one_in( 2 ) ? 1 : -1 ) * arc;
-        target_c.x() = std::clamp( source.x() + roll_remainder( ctx.range * cos( d ) ), 0, MAPSIZE_X - 1 );
-        target_c.y() = std::clamp( source.y() + roll_remainder( ctx.range * sin( d ) ), 0, MAPSIZE_Y - 1 );
+        d += ( ccb::sim::random::chance( ( here != nullptr ? here->world() : nullptr ),
+                                         2 ) ? 1 : -1 ) * arc;
+        target_c.x() = std::clamp( source.x() + roll_remainder( ( here != nullptr ? here->world() :
+                                   nullptr ),  ctx.range * cos( d ) ), 0, MAPSIZE_X - 1 );
+        target_c.y() = std::clamp( source.y() + roll_remainder( ( here != nullptr ? here->world() :
+                                   nullptr ),  ctx.range * sin( d ) ), 0, MAPSIZE_Y - 1 );
         if( target_c == source ) {
             target_c.x() = source.x() + sgn( dx );
             target_c.y() = source.y() + sgn( dy );
@@ -736,7 +751,8 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
     double cur_missed_by = ccb::sim::combat::BallisticsTrace::effective_missed_by(
                                aim.missed_by, spread, distance );
     if( critter != nullptr && tp != target_arg ) {
-        cur_missed_by = std::max( rng_float( 0.1, 1.5 - aim.missed_by ) /
+        cur_missed_by = std::max( rng_float( ( here != nullptr ? here->world() : nullptr ),  0.1,
+                                             1.5 - aim.missed_by ) /
                                   critter->ranged_target_size(), 0.4 );
     }
     if( first && proj.count > 1 && distance > 1 ) {
@@ -822,7 +838,8 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
 
     const float projectile_skip_multiplier = 0.1f;
     int projectile_skip_calculation = ctx.range * projectile_skip_multiplier;
-    int projectile_skip_current_frame = rng( 0, projectile_skip_calculation );
+    int projectile_skip_current_frame = ccb::sim::random::range( ( here != nullptr ? here->world() :
+                                        nullptr ),  0, projectile_skip_calculation );
     bool has_momentum = true;
     size_t stop_idx = traj_len > 0 ? traj_len - 1 : 0;
 

@@ -5,6 +5,7 @@
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -150,7 +151,8 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "%s ignored %s because there's an obstacle in between.  Might warn about it.",
                                who.identity().name, critter.type->nname() );
-                if( critter_threat > 2 * ( 8.0f + who.personality.bravery + rng( 0, 5 ) ) ) {
+                if( critter_threat > 2 * ( 8.0f + who.personality.bravery + ccb::sim::random::range( who.world(),
+                                           0, 5 ) ) ) {
                     who.warn_about( "monster", 10_minutes, critter.type->nname(), dist, critter.pos_bub() );
                 }
             } else {
@@ -163,7 +165,8 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
 
         if( who.is_enemy() || !critter.friendly ) {
             who.mem_combat.assess_enemy += critter_threat;
-            if( critter_threat > ( 8.0f + who.personality.bravery + rng( 0, 5 ) ) ) {
+            if( critter_threat > ( 8.0f + who.personality.bravery + ccb::sim::random::range( who.world(),  0,
+                                   5 ) ) ) {
                 who.warn_about( "monster", 10_minutes, critter.type->nname(), dist, critter.pos_bub() );
             }
             if( st.cfg.preferred_close_range < dist && dist <= st.cfg.preferred_medium_range &&
@@ -221,14 +224,16 @@ static float assess_npc_hostile_character( npc &who, danger_assess_state &st, co
 {
     const int dist = rl_dist( who.pos_bub(), foe.pos_bub() );
     if( !clear_shot_reach( who.pos_bub(), foe.pos_bub(), false ) ) {
-        if( foe_threat > 2 * ( 8.0f + who.personality.bravery + rng( 0, 5 ) ) ) {
+        if( foe_threat > 2 * ( 8.0f + who.personality.bravery + ccb::sim::random::range( who.world(),  0,
+                               5 ) ) ) {
             who.warn_about( "monster", 10_minutes, bogey, dist, foe.pos_bub() );
         }
         return 0.0f;
     }
     add_msg_debug( debugmode::DF_NPC_COMBATAI, "%s ignored %s because there's an obstacle in between.",
                    who.identity().name, bogey );
-    if( foe_threat > ( 8.0f + who.personality.bravery + rng( 0, 5 ) ) ) {
+    if( foe_threat > ( 8.0f + who.personality.bravery + ccb::sim::random::range( who.world(),  0,
+                       5 ) ) ) {
         who.warn_about( "monster", 10_minutes, bogey, dist, foe.pos_bub() );
     }
 
@@ -308,7 +313,7 @@ static void assess_npc_allies_and_player( npc &who, danger_assess_state &st )
             }
             who.mem_combat.assess_ally += player_diff;
             if( who.mem_combat.turns_next_to_leader > who.mem_combat.panic &&
-                who.mem_combat.panic > 0 && one_in( dist ) ) {
+                who.mem_combat.panic > 0 && ccb::sim::random::chance( who.world(),  dist ) ) {
                 who.mem_combat.panic -= 1;
             }
             st.friendly_count += 4 - dist;
@@ -442,7 +447,8 @@ static void update_npc_panic_and_retreat( npc &who, const map &here,
             who.path.clear();
         }
         who.mem_combat.panic *= ( who.mem_combat.assess_enemy / ( who.mem_combat.assess_ally + 0.5f ) );
-        who.mem_combat.panic += std::min( rng( 1, 3 ) + ( who.get_pain() / 5 ) - who.personality.bravery,
+        who.mem_combat.panic += std::min( ccb::sim::random::range( who.world(),  1,
+                                          3 ) + ( who.get_pain() / 5 ) - who.personality.bravery,
                                           1 );
         if( who.mem_combat.panic - who.personality.bravery >= who.mem_combat.failing_to_reposition ) {
             who.mem_combat.repositioning = false;
@@ -457,7 +463,8 @@ static void update_npc_panic_and_retreat( npc &who, const map &here,
                 const int panic_alert =
                     rl_dist( who.pos_bub(), player_character.pos_bub() ) - player_character.get_per();
                 if( who.mem_combat.panic - who.personality.bravery > panic_alert ) {
-                    if( one_in( 4 ) && who.mem_combat.panic < 10 + who.personality.bravery ) {
+                    if( ccb::sim::random::chance( who.world(),  4 ) &&
+                        who.mem_combat.panic < 10 + who.personality.bravery ) {
                         ccb::sim::messages::push( who.world(),  m_bad, _( "%s is starting to panic a bit." ),
                                                   who.identity().name );
                     } else if( who.mem_combat.panic >= 10 + who.personality.bravery ) {
@@ -506,9 +513,11 @@ void npc::act_on_danger_assessment()
     }
     if( has_effect( effect_npc_run_away ) ) {
         const bool melee_reposition_fail = !npc_ranged &&
-                                           mem_combat.assessment_before_repos + rng( 0, 5 ) <= mem_combat.assess_enemy;
+                                           mem_combat.assessment_before_repos + ccb::sim::random::range( player_character.world(),  0,
+                                                   5 ) <= mem_combat.assess_enemy;
         const bool range_reposition_fail = npc_ranged &&
-                                           mem_combat.assessment_before_repos * mem_combat.swarm_count + rng( 0, 5 ) <=
+                                           mem_combat.assessment_before_repos * mem_combat.swarm_count + ccb::sim::random::range(
+                                               player_character.world(),  0, 5 ) <=
                                            mem_combat.assess_enemy * mem_combat.swarm_count;
         if( melee_reposition_fail || range_reposition_fail ) {
             failed_reposition = true;

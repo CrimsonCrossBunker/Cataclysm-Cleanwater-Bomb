@@ -543,7 +543,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
             ( *( you.world() != nullptr &&
                  you.world()->timed_events() != nullptr ? you.world()->timed_events() :
                  g->runtime().timed_events() ) ).add( timed_event_type::SPAWN_WYRMS,
-                         calendar::now( you.world() ) + rng( 30_seconds, 60_seconds ) );
+                         calendar::now( you.world() ) + ccb::sim::random::range( you.world(),  30_seconds, 60_seconds ) );
         } else {
             none( you, examp );
             ccb::sim::messages::push( you.world(),

@@ -331,13 +331,15 @@ void relic_charge_template::load( const JsonObject &jo )
     jo.read( "time", time );
 }
 
-relic_charge_info relic_charge_template::generate() const
+relic_charge_info relic_charge_template::generate( const ccb::sim::WorldRuntime *world ) const
 {
     relic_charge_info ret;
-    ret.max_charges = rng( max_charges.first, max_charges.second );
-    ret.charges_per_use = rng( charges_per_use.first, charges_per_use.second );
-    ret.charges = std::min( rng( init_charges.first, init_charges.second ), ret.max_charges );
-    ret.activation_time = rng( time.first, time.second );
+    ret.max_charges = ccb::sim::random::range( world,  max_charges.first, max_charges.second );
+    ret.charges_per_use = ccb::sim::random::range( world,  charges_per_use.first,
+                          charges_per_use.second );
+    ret.charges = std::min( ccb::sim::random::range( world,  init_charges.first, init_charges.second ),
+                            ret.max_charges );
+    ret.activation_time = ccb::sim::random::range( world,  time.first, time.second );
     ret.type = type;
     ret.power = power_level;
     return ret;
@@ -775,9 +777,10 @@ int relic_procgen_data::power_level( const fake_spell &sp ) const
 }
 
 item relic_procgen_data::create_item( const relic_procgen_data::generation_rules &rules,
-                                      const time_point &now ) const
+                                      const time_point &now,
+                                      const ccb::sim::WorldRuntime *world ) const
 {
-    const itype_id *it_id = item_weights.pick();
+    const itype_id *it_id = item_weights.pick( ccb::sim::random::bits( world ) );
     if( it_id == nullptr ) {
         debugmsg( "ERROR: %s procgen data does not have items", id.c_str() );
         return null_item_reference();
@@ -785,7 +788,7 @@ item relic_procgen_data::create_item( const relic_procgen_data::generation_rules
 
     item it( *it_id, now );
 
-    ccb::domains::items::overwrite_relic( it,  generate( rules, *it_id ) );
+    ccb::domains::items::overwrite_relic( it,  generate( rules, *it_id, world ) );
 
     return it;
 }
@@ -820,7 +823,8 @@ void apply_generated_passive_effect( const relic_procgen_data &data,
 } // namespace
 
 relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &rules,
-                                    const itype_id &it_id ) const
+                                    const itype_id &it_id,
+                                    const ccb::sim::WorldRuntime *world ) const
 {
     relic ret;
     int num_attributes = 0;
@@ -828,13 +832,14 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
     const bool is_armor = item( it_id ).is_armor();
 
     while( rules.max_attributes > num_attributes && rules.power_level > ret.power_level( id ) ) {
-        switch( *type_weights.pick() ) {
+        switch( *type_weights.pick( ccb::sim::random::bits( world ) ) ) {
             case relic_procgen_data::type::active_enchantment: {
-                const relic_procgen_data::enchantment_active *active = active_procgen_values.pick();
+                const relic_procgen_data::enchantment_active *active = active_procgen_values.pick(
+                            ccb::sim::random::bits( world ) );
                 if( active != nullptr ) {
                     fake_spell active_sp;
                     active_sp.id = active->activated_spell;
-                    active_sp.level = rng( active->min_level, active->max_level );
+                    active_sp.level = ccb::sim::random::range( world,  active->min_level, active->max_level );
                     int power = power_level( active_sp );
                     if( power < 0 ) {
                         if( rules.max_negative_power > negative_attribute_power ) {
@@ -848,9 +853,10 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                 break;
             }
             case relic_procgen_data::type::passive_enchantment_add: {
-                const relic_procgen_data::enchantment_value_passive<float> *add = passive_add_procgen_values.pick();
+                const relic_procgen_data::enchantment_value_passive<float> *add = passive_add_procgen_values.pick(
+                            ccb::sim::random::bits( world ) );
                 if( add != nullptr ) {
-                    float value = rng_float( add->min_value, add->max_value );
+                    float value = rng_float( world,  add->min_value, add->max_value );
                     if( value == 0 ) {
                         break;
                     }
@@ -863,10 +869,10 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
             }
             case relic_procgen_data::type::passive_enchantment_mult: {
                 const relic_procgen_data::enchantment_value_passive<float> *mult =
-                    passive_mult_procgen_values.pick();
+                    passive_mult_procgen_values.pick( ccb::sim::random::bits( world ) );
                 if( mult != nullptr ) {
                     enchant_cache ench;
-                    float value = rng_float( mult->min_value, mult->max_value );
+                    float value = rng_float( world,  mult->min_value, mult->max_value );
                     ench.add_value_mult( mult->type, value );
                     apply_generated_passive_effect( *this, rules, ench, mult->ench_has, is_armor,
                                                     negative_attribute_power, num_attributes, ret );
@@ -874,11 +880,12 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                 break;
             }
             case relic_procgen_data::type::hit_me: {
-                const relic_procgen_data::enchantment_active *active = passive_hit_me.pick();
+                const relic_procgen_data::enchantment_active *active = passive_hit_me.pick( ccb::sim::random::bits(
+                            world ) );
                 if( active != nullptr ) {
                     fake_spell active_sp;
                     active_sp.id = active->activated_spell;
-                    active_sp.level = rng( active->min_level, active->max_level );
+                    active_sp.level = ccb::sim::random::range( world,  active->min_level, active->max_level );
                     enchant_cache ench;
                     ench.add_hit_me( active_sp );
                     apply_generated_passive_effect( *this, rules, ench, active->ench_has, is_armor,
@@ -887,11 +894,12 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                 break;
             }
             case relic_procgen_data::type::hit_you: {
-                const relic_procgen_data::enchantment_active *active = passive_hit_you.pick();
+                const relic_procgen_data::enchantment_active *active = passive_hit_you.pick( ccb::sim::random::bits(
+                            world ) );
                 if( active != nullptr ) {
                     fake_spell active_sp;
                     active_sp.id = active->activated_spell;
-                    active_sp.level = rng( active->min_level, active->max_level );
+                    active_sp.level = ccb::sim::random::range( world,  active->min_level, active->max_level );
                     enchant_cache ench;
                     ench.add_hit_you( active_sp );
                     apply_generated_passive_effect( *this, rules, ench, active->ench_has, is_armor,
@@ -907,7 +915,7 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
     }
 
     if( ret.has_activation() ) {
-        const relic_charge_template *charge = charge_values.pick();
+        const relic_charge_template *charge = charge_values.pick( ccb::sim::random::bits( world ) );
         if( charge != nullptr ) {
             ret.overwrite_charge( charge->generate() );
         }

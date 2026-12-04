@@ -151,9 +151,10 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
     // Arbitrary limit allowing you to take breaks to eat, instruct companions, etc., but not long enough to
     // easily be abused to keep corpses from rising as a strategy.
     bool butchery_block = calendar::now( here.world() ) - ( calendar::start_of_cataclysm +
-        time_duration::from_turns<double>(
-            item_self.get_var( butcher_progress_time_var(), 0.0 ) ) ) < 30_minutes;
-    if( age_in_hours > 6 && !butchery_block && ( rez_factor <= 0 || one_in( rez_factor ) ) ) {
+                          time_duration::from_turns<double>(
+                              item_self.get_var( butcher_progress_time_var(), 0.0 ) ) ) < 30_minutes;
+    if( age_in_hours > 6 && !butchery_block && ( rez_factor <= 0 ||
+            ccb::sim::random::chance( here.world(),  rez_factor ) ) ) {
         // If we're a special revival zombie, wait to get up until the player is nearby.
         const bool isReviveSpecial = item_self.has_flag( flag_REVIVE_SPECIAL );
         if( isReviveSpecial ) {
@@ -162,7 +163,7 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
             if( distance > 3 ) {
                 return false;
             }
-            if( !one_in( distance + 1 ) ) {
+            if( !ccb::sim::random::chance( here.world(),  distance + 1 ) ) {
                 return false;
             }
         }
@@ -512,7 +513,8 @@ bool ccb::domains::items::conductive( const item &item_self )
     } );
 }
 
-void ccb::domains::items::select_itype_variant( item &item_self )
+void ccb::domains::items::select_itype_variant( item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     // Empty/null items are also reconstruction placeholders. An empty choice
     // must not consume gameplay RNG merely because a replica is deserialized.
@@ -524,13 +526,13 @@ void ccb::domains::items::select_itype_variant( item &item_self )
         variants.add( iv.id, iv.weight );
     }
 
-    const std::string *selected = variants.pick();
+    const std::string *selected = variants.pick( ccb::sim::random::bits( world ) );
     if( !selected ) {
         // No variants exist
         return;
     }
 
-    ccb::domains::items::set_itype_variant( item_self,  *selected );
+    ccb::domains::items::set_itype_variant( item_self,  *selected, world );
 }
 
 bool ccb::domains::items::can_have_itype_variant( const item &item_self )
@@ -578,14 +580,15 @@ const itype_variant_data &ccb::domains::items::itype_variant( const item &item_s
     return *item_self.runtime_state()._itype_variant;
 }
 
-void ccb::domains::items::set_itype_variant( item &item_self,  const std::string &variant )
+void ccb::domains::items::set_itype_variant( item &item_self,  const std::string &variant,
+        const ccb::sim::WorldRuntime *world )
 {
     if( variant.empty() || item_self.type->variants.empty() ) {
         return;
     }
 
     if( variant == "<any>" ) {
-        ccb::domains::items::select_itype_variant( item_self );
+        ccb::domains::items::select_itype_variant( item_self, world );
         return;
     }
 
@@ -593,7 +596,9 @@ void ccb::domains::items::set_itype_variant( item &item_self,  const std::string
         if( option.id == variant ) {
             item_self.runtime_state()._itype_variant = &option;
             if( option.expand_snippets ) {
-                item_self.set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( item_self ) ) );
+                item_self.set_var( "description",
+                                   SNIPPET.expand( ccb::domains::items::variant_description( item_self ),
+                                                   world ) );
             }
             return;
         }

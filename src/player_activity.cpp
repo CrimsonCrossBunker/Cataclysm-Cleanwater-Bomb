@@ -357,7 +357,7 @@ bool handle_low_stamina_interruption( player_activity &act, Character &you,
     }
 
     const std::uint64_t stamina_identity = act.identity_generation();
-    if( one_in( 50 ) ) {
+    if( ccb::sim::random::chance( you.world(),  50 ) ) {
         you.add_msg_if_player( _( "You pause for a moment to catch your breath." ) );
     }
 

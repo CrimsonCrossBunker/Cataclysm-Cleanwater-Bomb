@@ -1,5 +1,6 @@
 #include "mon_internal.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 namespace ccb::internal::mon_split
 {
@@ -17,18 +18,18 @@ bool within_target_range( const monster *const z, const Creature *const target, 
            z->sees( here, *target );
 }
 
-bodypart_id body_part_hit_by_plant()
+bodypart_id body_part_hit_by_plant( const ccb::sim::WorldRuntime *world )
 {
     bodypart_id hit;
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( world,  2 ) ) {
         hit = bodypart_id( "leg_l" );
     } else {
         hit = bodypart_id( "leg_r" );
     }
-    if( one_in( 4 ) ) {
+    if( ccb::sim::random::chance( world,  4 ) ) {
         hit = bodypart_id( "torso" );
-    } else if( one_in( 2 ) ) {
-        if( one_in( 2 ) ) {
+    } else if( ccb::sim::random::chance( world,  2 ) ) {
+        if( ccb::sim::random::chance( world,  2 ) ) {
             hit = bodypart_id( "foot_l" );
         } else {
             hit = bodypart_id( "foot_r" );

@@ -95,7 +95,8 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
     map &here = target_map( who );
     constexpr auto caught_corpse = []( Character & who, map & here, const mtype & corpse_type ) {
         item corpse = item::make_corpse( corpse_type.id,
-                                         calendar::now( who.world() != nullptr ? who.world() : here.world() ) + rng( 0_turns,
+                                         calendar::now( who.world() != nullptr ? who.world() : here.world() ) + ccb::sim::random::range(
+                                             who.world(),  0_turns,
                                              3_hours ) );
         activity_helpers::mark_activity_item( corpse, who );
         item_location loc = here.add_item_or_charges_ret_loc( who.pos_bub(), corpse );
@@ -108,10 +109,10 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
     if( fishables.empty() ) {
         const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
                 GROUP_FISH, true );
-        const mtype_id fish_mon = random_entry_ref( fish_group );
+        const mtype_id fish_mon = random_entry_ref( who.world(),  fish_group );
         caught_corpse( who, here, fish_mon.obj() );
     } else {
-        monster *chosen_fish = random_entry( fishables );
+        monster *chosen_fish = random_entry( who.world(),  fishables );
         chosen_fish->fish_population -= 1;
         if( chosen_fish->fish_population <= 0 ) {
             Character *who_ptr = &who;
@@ -136,11 +137,11 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
     float survival_skill = who.get_skill_level( skill_survival );
     switch( ccb::domains::items::get_quality( *(fishing_rod),  qual_FISHING_ROD ) ) {
         case 1:
-            survival_skill += dice( 1, 6 );
+            survival_skill += dice( who.world(),  1, 6 );
             break;
         case 2:
             // Much better chances with a good fishing implement.
-            survival_skill += dice( 4, 9 );
+            survival_skill += dice( who.world(),  4, 9 );
             survival_skill *= 2;
             break;
         default:
@@ -160,12 +161,12 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
     }
     // no matter the population of fish, your skill and tool limits the ease of catching.
     fish_chance = std::min( survival_skill * 10, fish_chance );
-    if( x_in_y( fish_chance, 600000 ) ) {
+    if( ccb::sim::random::ratio( who.world(),  fish_chance, 600000 ) ) {
         who.add_msg_if_player( m_good, _( "You feel a tug on your line!" ) );
         rod_fish( who, fishables );
     }
     if( calendar::once_every( who.world(), 60_minutes ) ) {
-        who.practice( skill_survival, rng( 1, 3 ) );
+        who.practice( skill_survival, ccb::sim::random::range( who.world(),  1, 3 ) );
     }
 }
 
@@ -492,21 +493,24 @@ void target_practice_activity_actor::fire_shot( Character &who, player_activity 
 void target_practice_activity_actor::show_flavor_message( Character &who,
         float effective_skill ) const
 {
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( who.world(),  2 ) ) {
         return;
     }
 
-    if( effective_skill < 3.0f && one_in( 2 ) ) {
+    if( effective_skill < 3.0f && ccb::sim::random::chance( who.world(),  2 ) ) {
         who.add_msg_if_player( m_warning,
-                               SNIPPET.random_from_category( "target_practice_novice" ).value_or( translation() ).translated() );
+                               SNIPPET.random_from_category( "target_practice_novice",
+                                       who.world() ).value_or( translation() ).translated() );
     } else {
         who.add_msg_if_player( m_good,
-                               SNIPPET.random_from_category( "target_practice_common" ).value_or( translation() ).translated() );
+                               SNIPPET.random_from_category( "target_practice_common",
+                                       who.world() ).value_or( translation() ).translated() );
     }
 
-    if( is_spinner_target && one_in( 5 ) ) {
+    if( is_spinner_target && ccb::sim::random::chance( who.world(),  5 ) ) {
         who.add_msg_if_player( m_good,
-                               SNIPPET.random_from_category( "target_practice_spinner" ).value_or( translation() ).translated() );
+                               SNIPPET.random_from_category( "target_practice_spinner",
+                                       who.world() ).value_or( translation() ).translated() );
     }
 }
 
@@ -579,7 +583,7 @@ void target_practice_activity_actor::apply_coaching( Character &who,
         }
 
         // Show coaching flavour messages every ~10th shot
-        if( !one_in( 10 ) ) {
+        if( !ccb::sim::random::chance( who.world(),  10 ) ) {
             return;
         }
 
@@ -587,7 +591,8 @@ void target_practice_activity_actor::apply_coaching( Character &who,
                                                trainee_weapon_skill < 2.0f )
                                              ? "target_practice_coaching_beginner" : "target_practice_coaching_advanced";
         who.add_msg_if_player( m_good,
-                               SNIPPET.random_from_category( message_category ).value_or( translation() ).translated(),
+                               SNIPPET.random_from_category( message_category,
+                                       who.world() ).value_or( translation() ).translated(),
                                coach_ptr->get_name() );
     }
 }
@@ -601,14 +606,15 @@ void target_practice_activity_actor::apply_skill_modifiers( Character &who,
         if( effective_skill > 4 ) {
             who.practice( weapon_skill, 2 );
             who.practice( skill_gun, 2 );
-        } else if( one_in( 2 ) ) {
+        } else if( ccb::sim::random::chance( who.world(),  2 ) ) {
             who.practice( weapon_skill, 1 );
             who.practice( skill_gun, 1 );
         }
     }
 
     // Give a hint every ~50 shots
-    if( !is_spinner_target && ( effective_skill > 4 ) && one_in( 50 ) ) {
+    if( !is_spinner_target && ( effective_skill > 4 ) &&
+        ccb::sim::random::chance( who.world(),  50 ) ) {
         who.add_msg_if_player( m_neutral,
                                _( "At your level, you could benefit from a spinner target to better refine your skills." ) );
     }

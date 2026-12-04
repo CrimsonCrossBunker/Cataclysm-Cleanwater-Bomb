@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -150,7 +151,7 @@ static bool blobify( monster &blob, monster &target )
             break;
         case creature_size::huge:
             // No polymorphing huge stuff
-            target.add_effect( effect_slimed, rng( 2_turns, 10_turns ) );
+            target.add_effect( effect_slimed, ccb::sim::random::range( target.world(),  2_turns, 10_turns ) );
             break;
         default:
             debugmsg( "Tried to blobify %s with invalid size: %d",
@@ -176,7 +177,9 @@ bool mattack::formblob( monster *z )
     for( const tripoint_bub_ms &dest : pts ) {
         Creature *critter = creatures.creature_at( dest );
         if( critter == nullptr ) {
-            if( z->get_speed_base() > mon_blob_small->speed + 35 && rng( 0, 250 ) < z->get_speed_base() ) {
+            if( z->get_speed_base() > mon_blob_small->speed + 35 &&
+                ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  0,
+                                         250 ) < z->get_speed_base() ) {
                 // If we're big enough, spawn a baby blob.
                 shared_ptr_fast<monster> mon = make_shared_fast<monster>( mon_blob_small );
                 mon->ammo = mon->type->starting_ammo;
@@ -197,7 +200,9 @@ bool mattack::formblob( monster *z )
             // If we hit the player or some NPC, cover them with slime
             didit = true;
             // TODO: Add some sort of a resistance/dodge roll
-            critter->add_effect( effect_slimed, rng( 0_turns, 1_turns * z->get_hp() ) );
+            critter->add_effect( effect_slimed,
+                                 ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  0_turns,
+                                         1_turns * z->get_hp() ) );
             break;
         }
 
@@ -237,7 +242,8 @@ bool mattack::formblob( monster *z )
                 } else if( othermon.type->id == mon_blob && othermon.get_speed_base() >= mon_blob->speed + 10 ) {
                     poly_keep_speed( othermon, mon_blob_large );
                 }
-            } else if( one_in( z->get_speed_base() ) ) {
+            } else if( ccb::sim::random::chance( ( z != nullptr ? z->world() : nullptr ),
+                                                 z->get_speed_base() ) ) {
                 othermon.set_speed_base( othermon.get_speed_base() + z->get_speed_base() );
                 z->set_speed_base( 0 );
                 z->set_hp( 0 );
@@ -252,7 +258,9 @@ bool mattack::formblob( monster *z )
         } else if( ( othermon.made_of( material_flesh ) ||
                      othermon.made_of( material_veggy ) ||
                      othermon.made_of( material_iflesh ) ) &&
-                   rng( 0, z->get_hp() ) > rng( othermon.get_hp() / 2, othermon.get_hp() ) ) {
+                   ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  0,
+                                            z->get_hp() ) > ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),
+                                                    othermon.get_hp() / 2, othermon.get_hp() ) ) {
             didit = blobify( *z, othermon );
         }
     }
@@ -362,7 +370,7 @@ bool mattack::dance( monster *z )
     const viewer &player_view = ( z->world() != nullptr &&
                                   z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
     if( player_view.sees( here, *z ) ) {
-        switch( rng( 1, 10 ) ) {
+        switch( ccb::sim::random::range( here.world(),  1, 10 ) ) {
             case 1:
                 ccb::sim::messages::push( here.world(),  m_neutral,
                                           _( "The %s swings its arms from side to side!" ), z->name() );
@@ -417,7 +425,7 @@ bool mattack::dogthing( monster *z )
 
     const viewer &player_view = ( z->world() != nullptr &&
                                   z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
-    if( !one_in( 3 ) || !player_view.sees( here, *z ) ) {
+    if( !ccb::sim::random::chance( here.world(),  3 ) || !player_view.sees( here, *z ) ) {
         return false;
     }
 
@@ -467,7 +475,7 @@ bool mattack::ratking( monster *z )
         return false;
     }
 
-    switch( rng( 1, 5 ) ) { // What do we say?
+    switch( ccb::sim::random::range( player_character.world(),  1, 5 ) ) { // What do we say?
         case 1:
             ccb::sim::messages::push( player_character.world(),  m_warning, _( "\"YOU… ARE FILTH…\"" ) );
             break;
@@ -505,13 +513,15 @@ bool mattack::slimespring( monster *z )
     // This morale buff effect could get spammy
     if( player_character.get_morale_level() <= 1 ) {
         ccb::sim::messages::push( player_character.world(),  m_good, "%s",
-                                  SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
+                                  SNIPPET.random_from_category( "slime_cheers",
+                                          player_character.world() ).value_or( translation() ) );
         player_character.add_morale( morale_support, 10, 50 );
     }
     // They will stave off loneliness, but aren't a substitute for real friends.
     if( player_character.has_effect( effect_social_dissatisfied ) ) {
         ccb::sim::messages::push( player_character.world(),  m_good, "%s",
-                                  SNIPPET.random_from_category( "slime_cheers" ).value_or( translation() ) );
+                                  SNIPPET.random_from_category( "slime_cheers",
+                                          player_character.world() ).value_or( translation() ) );
         player_character.remove_effect( effect_social_dissatisfied );
     }
     if( rl_dist( z->pos_abs(), player_character.pos_abs() ) <= 3 &&
@@ -524,7 +534,7 @@ bool mattack::slimespring( monster *z )
             for( const bodypart_id &bp_healed :
                  player_character.get_all_body_parts( get_body_part_flags::only_main ) ) {
                 if( player_character.has_effect( effect_bite, bp_healed.id() ) ) {
-                    if( one_in( 3 ) ) {
+                    if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
                         player_character.remove_effect( effect_bite, bp_healed );
                         ccb::sim::messages::push( player_character.world(),  m_good, _( "The slime cleans you out!" ) );
                     } else {
@@ -533,9 +543,10 @@ bool mattack::slimespring( monster *z )
                     }
                 }
                 if( player_character.has_effect( effect_bleed, bp_healed.id() ) ) {
-                    if( one_in( 2 ) ) {
+                    if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
                         effect &e = player_character.get_effect( effect_bleed, bp_healed );
-                        e.mod_duration( -e.get_int_dur_factor() * rng( 1, 5 ) );
+                        e.mod_duration( -e.get_int_dur_factor() * ccb::sim::random::range( player_character.world(),  1,
+                                        5 ) );
                         ccb::sim::messages::push( player_character.world(),  m_good,
                                                   _( "The slime seals up your leaks!" ) );
                     } else {

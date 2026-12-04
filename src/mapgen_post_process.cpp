@@ -339,7 +339,7 @@ static bool tile_can_have_blood( map &md, const tripoint_bub_ms &current_tile,
                !md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile );
     } else {
         if( !md.has_flag_ter( ter_furn_flag::TFLAG_INDOORS, current_tile ) &&
-            x_in_y( days_since_cataclysm, 30 ) ) {
+            ccb::sim::random::ratio( md.world(),  days_since_cataclysm, 30 ) ) {
             return false;
         }
 
@@ -361,7 +361,7 @@ static void place_blood_on_adjacent( map &md, const tripoint_bub_ms &current_til
         if( !tile_can_have_blood( md, adjacent_tile, false, days_since_catacylsm ) ) {
             continue;
         }
-        if( rng( 1, 100 ) < chance ) {
+        if( ccb::sim::random::range( md.world(),  1, 100 ) < chance ) {
             md.add_field( adjacent_tile, field_fd_blood );
         }
     }
@@ -370,9 +370,10 @@ static void place_blood_on_adjacent( map &md, const tripoint_bub_ms &current_til
 static void place_blood_streaks( map &md, const tripoint_bub_ms &current_tile,
                                  int days_since_cataclysm )
 {
-    int streak_length = rng( 3, 12 );
-    int streak_direction = rng( static_cast<int>( blood_trail_direction::first ),
-                                static_cast<int>( blood_trail_direction::last ) );
+    int streak_length = ccb::sim::random::range( md.world(),  3, 12 );
+    int streak_direction = ccb::sim::random::range( md.world(),
+                           static_cast<int>( blood_trail_direction::first ),
+                           static_cast<int>( blood_trail_direction::last ) );
 
     bool wall_streak = md.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, current_tile );
 
@@ -410,12 +411,12 @@ static void place_blood_streaks( map &md, const tripoint_bub_ms &current_tile,
             }
         }
 
-        if( rng( 1, 100 ) < 5 + i * 3 ) {
+        if( ccb::sim::random::range( md.world(),  1, 100 ) < 5 + i * 3 ) {
             last_tile = destination_tile;
             continue;
         }
 
-        if( rng( 1, 100 ) < 10 + i * 5 ) {
+        if( ccb::sim::random::range( md.world(),  1, 100 ) < 10 + i * 5 ) {
             break;
         }
 
@@ -423,14 +424,16 @@ static void place_blood_streaks( map &md, const tripoint_bub_ms &current_tile,
         last_tile = destination_tile;
 
 
-        if( ( rng( 1, 100 ) < 30 + i * 3 ) && !wall_streak ) {
+        if( ( ccb::sim::random::range( md.world(),  1, 100 ) < 30 + i * 3 ) && !wall_streak ) {
             int new_direction = 0;
             if( streak_direction == static_cast<int>( blood_trail_direction::NORTH ) ||
                 streak_direction == static_cast<int>( blood_trail_direction::SOUTH ) ) {
-                new_direction = one_in( 2 ) ? static_cast<int>( blood_trail_direction::EAST ) : static_cast<int>(
+                new_direction = ccb::sim::random::chance( md.world(),
+                                2 ) ? static_cast<int>( blood_trail_direction::EAST ) : static_cast<int>(
                                     blood_trail_direction::WEST );
             } else {
-                new_direction = one_in( 2 ) ? static_cast<int>( blood_trail_direction::NORTH ) : static_cast<int>(
+                new_direction = ccb::sim::random::chance( md.world(),
+                                2 ) ? static_cast<int>( blood_trail_direction::NORTH ) : static_cast<int>(
                                     blood_trail_direction::SOUTH );
             }
 
@@ -468,14 +471,15 @@ static void execute_bash_damage( map &md,
                                  const pp_sub_generator &sg )
 {
     for( int i = 0; i < sg.attempts; i++ ) {
-        if( !x_in_y( sg.chance, 100 ) ) {
+        if( !ccb::sim::random::ratio( md.world(),  sg.chance, 100 ) ) {
             continue;
         }
-        const tripoint_bub_ms current_tile = random_entry( all_points_in_map );
+        const tripoint_bub_ms current_tile = random_entry( md.world(),  all_points_in_map );
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ) {
             continue;
         }
-        ccb::domains::maps::bash( md,  current_tile, rng( sg.min_intensity, sg.max_intensity ) );
+        ccb::domains::maps::bash( md,  current_tile, ccb::sim::random::range( md.world(),  sg.min_intensity,
+                                  sg.max_intensity ) );
     }
 }
 
@@ -484,7 +488,7 @@ static void execute_move_items( map &md,
                                 const pp_sub_generator &sg )
 {
     for( int i = 0; i < sg.attempts; i++ ) {
-        const tripoint_bub_ms current_tile = random_entry( all_points_in_map );
+        const tripoint_bub_ms current_tile = random_entry( md.world(),  all_points_in_map );
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ) {
             continue;
         }
@@ -499,10 +503,10 @@ static void execute_move_items( map &md,
                 }
             }
 
-            if( x_in_y( sg.chance, 100 ) ) {
+            if( ccb::sim::random::ratio( md.world(),  sg.chance, 100 ) ) {
                 tripoint_bub_ms destination_tile(
-                    current_tile.x() + rng( -sg.max_intensity, sg.max_intensity ),
-                    current_tile.y() + rng( -sg.max_intensity, sg.max_intensity ),
+                    current_tile.x() + ccb::sim::random::range( md.world(),  -sg.max_intensity, sg.max_intensity ),
+                    current_tile.y() + ccb::sim::random::range( md.world(),  -sg.max_intensity, sg.max_intensity ),
                     current_tile.z() );
                 const bool outbounds_X = destination_tile.x() < 0 || destination_tile.x() >= SEEX * 2;
                 const bool outbounds_Y = destination_tile.y() < 0 || destination_tile.y() >= SEEY * 2;
@@ -533,10 +537,10 @@ static void execute_add_fire( map &md,
     const int percent_chance = std::max( sg.scaling_days_end - days_since_cataclysm, 0 );
 
     for( int i = 0; i < sg.attempts; i++ ) {
-        if( !x_in_y( percent_chance, 100 ) ) {
+        if( !ccb::sim::random::ratio( md.world(),  percent_chance, 100 ) ) {
             continue;
         }
-        const tripoint_bub_ms current_tile = random_entry( all_points_in_map );
+        const tripoint_bub_ms current_tile = random_entry( md.world(),  all_points_in_map );
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ) {
             continue;
         }
@@ -546,7 +550,7 @@ static void execute_add_fire( map &md,
             md.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FLAMMABLE_HARD, current_tile ) ||
             days_since_cataclysm < 3 ) {
             md.add_field( current_tile, field_fd_fire,
-                          rng( sg.min_intensity, sg.max_intensity ) );
+                          ccb::sim::random::range( md.world(),  sg.min_intensity, sg.max_intensity ) );
         }
 
     }
@@ -639,7 +643,7 @@ static void execute_pre_burn( map &md,
 {
     const int percent_chance = pre_burn_percent_chance( sg, days_since_cataclysm );
     for( int i = 0; i < sg.attempts; i++ ) {
-        if( !x_in_y( percent_chance, 100 ) ) {
+        if( !ccb::sim::random::ratio( md.world(),  percent_chance, 100 ) ) {
             continue;
         }
         apply_pre_burn_tiles( md, all_points_in_map );
@@ -652,16 +656,16 @@ static void execute_place_blood( map &md,
                                  const pp_sub_generator &sg )
 {
     for( int i = 0; i < sg.attempts; i++ ) {
-        tripoint_bub_ms current_tile = random_entry( all_points_in_map );
+        tripoint_bub_ms current_tile = random_entry( md.world(),  all_points_in_map );
 
-        if( x_in_y( 10, 100 ) ) {
+        if( ccb::sim::random::ratio( md.world(),  10, 100 ) ) {
             continue;
         }
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ) {
             continue;
         }
-        if( x_in_y( sg.chance, 1000 ) ) {
-            int behavior_roll = rng( 1, 100 );
+        if( ccb::sim::random::ratio( md.world(),  sg.chance, 1000 ) ) {
+            int behavior_roll = ccb::sim::random::range( md.world(),  1, 100 );
 
             if( behavior_roll <= 20 ) {
                 if( tile_can_have_blood( md, current_tile, md.has_flag_ter( ter_furn_flag::TFLAG_WALL,
@@ -702,7 +706,7 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
     } else if( dec && dec->st == pp_sub_decision::status::skipped ) {
         full_ruin_roll = false;
     } else {
-        full_ruin_roll = x_in_y( 1, 2 );
+        full_ruin_roll = ccb::sim::random::ratio( md.world(),  1, 2 );
     }
 
     //fully ruined
@@ -715,28 +719,28 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
                 md.has_flag_ter( ter_furn_flag::TFLAG_GOES_UP, current_tile ) ) {
                 continue;
             }
-            if( !one_in( 8 ) ) {
+            if( !ccb::sim::random::chance( md.world(),  8 ) ) {
                 md.furn_set( current_tile.xy(), furn_str_id::NULL_ID() );
             }
             if( md.has_flag_ter( ter_furn_flag::TFLAG_WALL, current_tile ) ) {
-                !one_in( 5 ) ? md.ter_set( current_tile.xy(),
+                !ccb::sim::random::chance( md.world(),  5 ) ? md.ter_set( current_tile.xy(),
                                            ter_t_wall_prefab_metal ) : md.ter_set( current_tile.xy(), ter_t_metal_floor );
             }
             if( md.has_flag_ter( ter_furn_flag::TFLAG_INDOORS, current_tile ) ) {
-                if( !one_in( 4 ) ) {
+                if( !ccb::sim::random::chance( md.world(),  4 ) ) {
                     p.z() == 0 ? md.ter_set( current_tile.xy(),
                                              ter_t_snow_metal_floor ) : md.ter_set( current_tile.xy(), ter_t_snow );
 
                 }
             }
-            if( x_in_y( 5, 1000 ) ) {
+            if( ccb::sim::random::ratio( md.world(),  5, 1000 ) ) {
                 ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
                 draw_rough_circle( [&md, current_tile]( const point_bub_ms & p ) {
                     if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
                         return;
                     }
                     ccb::domains::maps::bash( md,  tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
-                }, current_tile.xy(), 3 );
+                }, current_tile.xy(), 3, md.world() );
             }
             if( !md.has_furn( current_tile.xy() ) ) {
                 md.i_clear( current_tile.xy() );
@@ -756,24 +760,24 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
     //just smashed up
     for( size_t i = 0; i < all_points_in_map.size(); i++ ) {
 
-        const tripoint_bub_ms current_tile = random_entry( all_points_in_map );
+        const tripoint_bub_ms current_tile = random_entry( md.world(),  all_points_in_map );
 
         if( md.has_flag_ter( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND, current_tile ) ||
             ccb::domains::maps::is_open_air( md,  current_tile ) ) {
             continue;
         }
 
-        if( x_in_y( 5, 1000 ) ) {
+        if( ccb::sim::random::ratio( md.world(),  5, 1000 ) ) {
             ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
             draw_rough_circle( [&md, current_tile]( const point_bub_ms & p ) {
                 if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
                     return;
                 }
                 ccb::domains::maps::bash( md,  tripoint_bub_ms( p.x(), p.y(), current_tile.z() ), 9999, true, true );
-            }, current_tile.xy(), 3 );
+            }, current_tile.xy(), 3, md.world() );
         }
 
-        if( x_in_y( 5, 1000 ) ) {
+        if( ccb::sim::random::ratio( md.world(),  5, 1000 ) ) {
             ccb::domains::maps::bash( md,  current_tile, 9999, true, true );
             draw_rough_circle( [&md]( const point_bub_ms & p ) {
                 if( !md.inbounds( p ) || !md.has_flag_ter( ter_furn_flag::TFLAG_FLAT, p ) ) {
@@ -781,7 +785,7 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
                 }
                 md.furn_set( p, furn_str_id::NULL_ID() );
                 md.furn_set( p, furn_f_wreckage );
-            }, current_tile.xy(), 3 );
+            }, current_tile.xy(), 3, md.world() );
         }
     }
 }
@@ -795,7 +799,7 @@ static void execute_ter_furn_transform( map &md,
     }
 
     for( const tripoint_bub_ms &current_tile : all_points_in_map ) {
-        if( x_in_y( sg.chance, 100 ) ) {
+        if( ccb::sim::random::ratio( md.world(),  sg.chance, 100 ) ) {
             sg.ter_furn_transform_used.value()->transform( md, current_tile );
         }
     }

@@ -180,7 +180,7 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s fails to react." ), it->tname() );
         return std::nullopt;
     }
@@ -256,7 +256,8 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    bool activation_success = ccb::domains::items::activation_success( *(it) );
+    bool activation_success = ccb::domains::items::activation_success( *( it ),
+                              ( p != nullptr ? p->world() : nullptr ) );
 
     const int rads = ccb::domains::maps::get_radiation( target_map( p ),  pos );
     if( rads == 0 && activation_success ) {
@@ -336,7 +337,7 @@ std::optional<int> iuse::solarpack( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to unfold your %s, but it keeps falling back to its folded configuration." ),
                               it->tname() );
@@ -360,7 +361,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to fold your %s into the pack, but it keeps falling out." ),
                               it->tname() );
@@ -400,7 +401,7 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
     }
     item *magazine = ccb::domains::items::magazine_current( *(it) );
     if( magazine && magazine->has_flag( flag_RECHARGE ) ) {
-        if( !ccb::domains::items::activation_success( *(it) ) ) {
+        if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             p->add_msg_if_player( m_bad,
                                   _( "You try to use your %s, but the handle detached, so you reattach it." ), it->tname() );
             return std::nullopt;
@@ -432,7 +433,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
     const units::temperature player_local_temp = weather.get_temperature( p->pos_bub() );
     const float sun_irrad = sun_irradiance( calendar::now( p->world() ) );
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "The %s doesn't seem to work.  Try again." ),
                               it->tname() );
         return std::nullopt;
@@ -528,7 +529,7 @@ std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms 
                 p->world() ) );
     const float altitude = to_degrees( sun_position.second );
 
-    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s gets stuck, so you try to address that." ), it->tname() );
         return std::nullopt;
     }
@@ -583,7 +584,8 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
         p->add_msg_if_player( m_info, _( "You don't know what you're looking at." ) );
         return std::nullopt;
 
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s doesn't display anything." ), it->tname() );
         return std::nullopt;
 
@@ -658,7 +660,7 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( _( "The display of the %s remains blank." ), it->tname() );
         return std::nullopt;
     }

@@ -81,13 +81,13 @@ bool settle_security( Character &who, item &controller, vehicle &target, int rol
         return false;
     }
     if( roll < -10 ) {
-        effort = rng( 4, 8 );
+        effort = ccb::sim::random::range( who.world(),  4, 8 );
         who.add_msg_if_player( m_bad, _( "You waste some time, but fail to affect the security system." ) );
     } else if( roll < 0 ) {
         effort = 1;
         who.add_msg_if_player( m_bad, _( "You fail to affect the security system." ) );
     } else if( roll < 20 ) {
-        effort = rng( 2, 8 );
+        effort = ccb::sim::random::range( who.world(),  2, 8 );
         who.add_msg_if_player( m_mixed,
                                _( "You take some time, but manage to bypass the security system!" ) );
         success = true;
@@ -119,7 +119,8 @@ security_scan scan_security( Character &who, item &controller, vehicle &target )
         who.add_msg_if_player( m_bad, _( "This vehicle's security system has locked you out!" ) );
         return result;
     }
-    const int roll = dice( std::round( who.get_skill_level( skill_id( "computer" ) ) ) + 2,
+    const int roll = dice( who.world(),
+                           std::round( who.get_skill_level( skill_id( "computer" ) ) ) + 2,
                            who.get_int() ) - ( result.advanced ? 50 : 25 );
     if( roll >= -20 && roll < 20 ) {
         result.roll = roll;
@@ -618,7 +619,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
           ( other && other != &who ) ) ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::activation_success( controller ) ) {
+    if( !ccb::domains::items::activation_success( controller, who.world() ) ) {
         who.add_msg_if_player( m_bad,
                                _( "Your %s doesn't seem to respond to your actions." ), controller.tname() );
         return std::nullopt;
@@ -716,7 +717,7 @@ bool begin_bionic_remote_vehicle_access( Character &who, unsigned int uid,
     }
     auto actor = remote_vehicle_activity_actor::use_bionic(
                      who, uid, *choices.remote_vehicle_uid, choices.remote_vehicle_action == "action" );
-    if( !ccb::domains::items::activation_success( *(actor.source( who )) ) ) {
+    if( !ccb::domains::items::activation_success( *( actor.source( who ) ), who.world() ) ) {
         settle_bionic_controller( who, uid, false, false );
         return false;
     }

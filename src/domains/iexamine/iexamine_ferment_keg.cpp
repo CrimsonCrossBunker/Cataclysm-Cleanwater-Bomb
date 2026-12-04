@@ -548,7 +548,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             }
             if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
                 cata_mp::is_client_mode() ) {
-                const restore_on_out_of_scope restore_rng( rng_get_engine() );
+                const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
                 if( !ccb::domains::character::will_eat( you, *batch, true ).success() ) {
                     break;
                 }

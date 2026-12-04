@@ -602,7 +602,7 @@ conditional_t::func f_roll_contested( const JsonObject &jo, std::string_view mem
     dbl_or_var difficulty = get_dbl_or_var( jo, "difficulty", true );
     dbl_or_var die_size = get_dbl_or_var( jo, "die_size", false, 10 );
     return [get_check, difficulty, die_size]( const_dialogue const & d ) {
-        return rng( 1, die_size.evaluate( d ) ) + get_check.evaluate( d ) >
+        return ccb::sim::random::range( d.world(),  1, die_size.evaluate( d ) ) + get_check.evaluate( d ) >
                difficulty.evaluate( d );
     };
 }

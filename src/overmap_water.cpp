@@ -69,16 +69,20 @@ bool build_river_bezier_curve( const overmap &om, const overmap_river_node &init
     if( control_p1.is_invalid() ) {
         const point_om_omt one_third_point( river_start.x() + one_third.x(),
                                             river_start.y() + one_third.y() );
-        control_p1 = point_om_omt( std::clamp( one_third_point.x() + rng( amplitude, 0 ), 0, OMAPX_edge ),
-                                   std::clamp( one_third_point.y() + rng( amplitude, 0 ), 0, OMAPY_edge ) );
+        control_p1 = point_om_omt( std::clamp( one_third_point.x() + ccb::sim::random::range( om.world(),
+                                               amplitude, 0 ), 0, OMAPX_edge ),
+                                   std::clamp( one_third_point.y() + ccb::sim::random::range( om.world(),  amplitude, 0 ), 0,
+                                               OMAPY_edge ) );
     }
     control_p2 = initial_points.control_p2;
     if( control_p2.is_invalid() ) {
         const point_om_omt two_third_point( river_start.x() + one_third.x() * 2,
                                             river_start.y() + one_third.y() * 2 );
         control_p2 = point_om_omt(
-                         std::clamp( two_third_point.x() + rng( 0, -amplitude ), 0, OMAPX_edge ),
-                         std::clamp( two_third_point.y() + rng( 0, -amplitude ), 0, OMAPY_edge ) );
+                         std::clamp( two_third_point.x() + ccb::sim::random::range( om.world(),  0, -amplitude ), 0,
+                                     OMAPX_edge ),
+                         std::clamp( two_third_point.y() + ccb::sim::random::range( om.world(),  0, -amplitude ), 0,
+                                     OMAPY_edge ) );
     }
     const int n_segs = distance / 2;
     if( n_segs < 4 ) {
@@ -194,11 +198,12 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
     for( int i = 0; i < curve_size; i++ ) {
         const point_om_omt &bezier_point = segmented_curve.at( i );
         if( inbounds( bezier_point, river_scale + 1 ) &&
-            one_in( settings_river.river_branch_chance ) ) {
+            ccb::sim::random::chance( world(),  settings_river.river_branch_chance ) ) {
             point_om_omt branch_end_point = point_om_omt::invalid;
             if( i > branch_last_end ) {
-                if( one_in( settings_river.river_branch_remerge_chance ) ) {
-                    const int end_branch_node = rng( i + branch_ahead_points, i + branch_ahead_points * 2 );
+                if( ccb::sim::random::chance( world(),  settings_river.river_branch_remerge_chance ) ) {
+                    const int end_branch_node = ccb::sim::random::range( world(),  i + branch_ahead_points,
+                                                i + branch_ahead_points * 2 );
                     if( end_branch_node < curve_size ) {
                         branch_end_point = segmented_curve.at( end_branch_node );
                         branch_last_end = end_branch_node;
@@ -206,8 +211,8 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
                 } else {
                     const int rad = 64;
                     branch_end_point = point_om_omt(
-                                           rng( bezier_point.x() + rad / 2, bezier_point.x() + rad ),
-                                           rng( bezier_point.y() + rad / 2, bezier_point.y() + rad ) );
+                                           ccb::sim::random::range( world(),  bezier_point.x() + rad / 2, bezier_point.x() + rad ),
+                                           ccb::sim::random::range( world(),  bezier_point.y() + rad / 2, bezier_point.y() + rad ) );
                 }
             }
             if( !branch_end_point.is_invalid() && inbounds( branch_end_point ) ) {
@@ -232,11 +237,11 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
 void overmap::river_meander( const point_om_omt &river_end, tripoint_om_omt &current_point,
                              int river_scale )
 {
-    const auto random_uniform = []( int i ) -> bool {
-        return rng( 0, static_cast<int>( OMAPX * 1.2 ) - 1 ) < i;
+    const auto random_uniform = [this]( int i ) -> bool {
+        return ccb::sim::random::range( world(),  0, static_cast<int>( OMAPX * 1.2 ) - 1 ) < i;
     };
-    const auto random_close = []( int i ) -> bool {
-        return rng( 0, static_cast<int>( OMAPX * 0.2 ) - 1 ) > i;
+    const auto random_close = [this]( int i ) -> bool {
+        return ccb::sim::random::range( world(),  0, static_cast<int>( OMAPX * 0.2 ) - 1 ) > i;
     };
 
     point_rel_omt abs_distances( abs( river_end.x() - current_point.x() ),
@@ -255,7 +260,8 @@ void overmap::river_meander( const point_om_omt &river_end, tripoint_om_omt &cur
     }
     //meander randomly, but not for rivers of size 1 (would exceed above meander)
     if( river_scale > 1 ) {
-        current_point += tripoint_rel_omt( rng( -1, 1 ), rng( -1, 1 ), 0 );
+        current_point += tripoint_rel_omt( ccb::sim::random::range( world(),  -1, 1 ),
+                                           ccb::sim::random::range( world(),  -1, 1 ), 0 );
     }
 }
 
@@ -367,7 +373,7 @@ void overmap::place_lakes( const std::vector<const overmap *> &neighbor_overmaps
             // Before we place the lake terrain and get river points, generate a river to somewhere
             // in the lake from an existing river.
             if( !rivers.empty() ) {
-                const tripoint_om_omt random_lake_point( random_entry( lake_set ), 0 );
+                const tripoint_om_omt random_lake_point( random_entry( world(),  lake_set ), 0 );
                 point_om_omt river_connection = point_om_omt::invalid;
                 for( const tripoint_om_omt &find_river : closest_points_first( random_lake_point, OMAPX / 2 ) ) {
                     if( inbounds( find_river ) && ter( find_river )->is_river() ) {
@@ -668,7 +674,7 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
     if( no_neighboring_rivers ) {
         overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
                              *world()->overmaps() : *g->runtime().overmaps();
-        if( !x_in_y( 1.0, std::pow( settings_river.river_frequency,
+        if( !ccb::sim::random::ratio( omb.world(),  1.0, std::pow( settings_river.river_frequency,
                                     omb.get_major_river_count() ) ) ) {
             return;
         }
@@ -681,16 +687,21 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
     auto generate_new_node_point = [&]( int dir ) {
         switch( dir ) {
             case 0:
-                return point_om_omt( rng( RIVER_BORDER, OMAPX_edge - RIVER_BORDER ), 0 );
+                return point_om_omt( ccb::sim::random::range( world(),  RIVER_BORDER, OMAPX_edge - RIVER_BORDER ),
+                                     0 );
             case 1:
-                return point_om_omt( OMAPX_edge, rng( RIVER_BORDER, OMAPY_edge - RIVER_BORDER ) );
-            case 2:
-                return point_om_omt( rng( RIVER_BORDER, OMAPX_edge - RIVER_BORDER ), OMAPY_edge );
-            case 3:
-                return point_om_omt( 0, rng( RIVER_BORDER, OMAPY_edge - RIVER_BORDER ) );
-            default:
-                return point_om_omt( rng( RIVER_BORDER, OMAPX_edge - RIVER_BORDER ), rng( RIVER_BORDER,
+                return point_om_omt( OMAPX_edge, ccb::sim::random::range( world(),  RIVER_BORDER,
                                      OMAPY_edge - RIVER_BORDER ) );
+            case 2:
+                return point_om_omt( ccb::sim::random::range( world(),  RIVER_BORDER, OMAPX_edge - RIVER_BORDER ),
+                                     OMAPY_edge );
+            case 3:
+                return point_om_omt( 0, ccb::sim::random::range( world(),  RIVER_BORDER,
+                                     OMAPY_edge - RIVER_BORDER ) );
+            default:
+                return point_om_omt( ccb::sim::random::range( world(),  RIVER_BORDER, OMAPX_edge - RIVER_BORDER ),
+                                     ccb::sim::random::range( world(),  RIVER_BORDER,
+                                             OMAPY_edge - RIVER_BORDER ) );
         }
     };
 
@@ -713,7 +724,7 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
     // if no river nodes were present, generate one river based on existing adjacent overmaps
     else {
         if( river_start[0].is_invalid() ) {
-            if( node_present[0] && ( !node_present[3] || one_in( 2 ) ) ) {
+            if( node_present[0] && ( !node_present[3] || ccb::sim::random::chance( world(),  2 ) ) ) {
                 river_start[0] = generate_new_node_point( 0 );
             } else if( node_present[3] ) {
                 river_start[0] = generate_new_node_point( 3 );
@@ -722,7 +733,7 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
             }
         }
         if( river_end[0].is_invalid() ) {
-            if( node_present[2] && ( !node_present[1] || one_in( 2 ) ) ) {
+            if( node_present[2] && ( !node_present[1] || ccb::sim::random::chance( world(),  2 ) ) ) {
                 river_end[0] = generate_new_node_point( 2 );
             } else if( node_present[1] ) {
                 river_end[0] = generate_new_node_point( 1 );

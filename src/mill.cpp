@@ -118,7 +118,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
                !craft_reservation::contains_reserved( entry );
     };
     {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         const auto preview = ccb::domains::character::preview_crafting_components( who,  { selection }, 1, filter );
         if( !preview ) {
             return false;

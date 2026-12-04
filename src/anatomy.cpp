@@ -205,13 +205,13 @@ bodypart_str_id anatomy::get_part_with_cumulative_hit_size( float size ) const
     return bodypart_str_id::NULL_ID();
 }
 
-bodypart_id anatomy::random_body_part() const
+bodypart_id anatomy::random_body_part( const ccb::sim::WorldRuntime *world ) const
 {
-    return get_part_with_cumulative_hit_size( rng_float( 0.0f, size_sum ) ).id();
+    return get_part_with_cumulative_hit_size( rng_float( world, 0.0f, size_sum ) ).id();
 }
 
 bodypart_id anatomy::select_body_part( int min_hit, int max_hit, bool can_attack_high,
-                                       int hit_roll ) const
+                                       int hit_roll, const ccb::sim::WorldRuntime *world ) const
 {
 
     weighted_float_list<bodypart_id> hit_weights;
@@ -250,7 +250,7 @@ bodypart_id anatomy::select_body_part( int min_hit, int max_hit, bool can_attack
         add_msg_debug( debugmode::DF_ANATOMY_BP, "%s = %.3f", pr.first.obj().name, pr.second );
     }
 
-    const bodypart_id *ret = hit_weights.pick();
+    const bodypart_id *ret = hit_weights.pick( ccb::sim::random::bits( world ) );
     if( ret == nullptr ) {
         debugmsg( "Attempted to select body part from empty anatomy %s", id.c_str() );
         return bodypart_str_id::NULL_ID().id();
@@ -321,7 +321,8 @@ bodypart_id anatomy::select_blocking_part( const Creature *blocker, bool arm, bo
         add_msg_debug( debugmode::DF_MELEE, "%s = %.3f", pr.first.obj().name, pr.second );
     }
 
-    const bodypart_id *ret = block_scores.pick();
+    const bodypart_id *ret = block_scores.pick( ccb::sim::random::bits( ( blocker != nullptr ?
+                             blocker->world() : nullptr ) ) );
     if( ret == nullptr ) {
         debugmsg( "Attempted to select body part from empty anatomy %s", id.c_str() );
         return bodypart_str_id::NULL_ID().id();
@@ -354,7 +355,7 @@ bodypart_id anatomy::get_max_hitsize_bodypart() const
 }
 
 bodypart_id anatomy::select_body_part_projectile_attack( const double range_min,
-        const double range_max, const double value ) const
+        const double range_max, const double value, const ccb::sim::WorldRuntime *world ) const
 {
     const bodypart_id biggest_bp = get_max_hitsize_bodypart();
 
@@ -374,5 +375,5 @@ bodypart_id anatomy::select_body_part_projectile_attack( const double range_min,
     graph.generate( biggest_bp, cached_bps );
 
     // And now, select the right body part
-    return graph.select( range_min, range_max, value );
+    return graph.select( range_min, range_max, value, world );
 }

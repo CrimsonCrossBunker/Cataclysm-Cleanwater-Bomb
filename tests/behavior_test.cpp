@@ -627,7 +627,7 @@ TEST_CASE( "check_monster_behavior_tree_locust", "[monster][behavior]" )
         tinymap tm( &g->runtime() );
         tm.load( pos, true );
         mapgendata md( pos, *tm.cast_to_map(), 0.0f, calendar::turn, nullptr );
-        const auto &ptr = nested_mapgens[nested_mapgen_test_seedling].funcs().pick();
+        const auto &ptr = nested_mapgens[nested_mapgen_test_seedling].funcs().pick( rng_bits() );
         ( *ptr )->nest( md, tripoint_rel_ms( rebase_rel( pos_rel ), 0 ), "test" );
 
         CHECK( monster_goals.tick( &oracle ) == "EAT_CROP" );

@@ -229,7 +229,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
         damage_chance *= 4;
     }
 
-    if( damage_chance > 0 && !one_in( damage_chance ) ) {
+    if( damage_chance > 0 && !ccb::sim::random::chance( char_self.world(),  damage_chance ) ) {
         return false;
     }
 
@@ -271,7 +271,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
             for( item &comp : tvp.second ) {
                 int break_chance = comp.typeId() == weak_comp ? 2 : 8;
 
-                if( one_in( break_chance ) ) {
+                if( ccb::sim::random::chance( char_self.world(),  break_chance ) ) {
                     char_self.add_msg_if_player( m_bad, _( "The %s is destroyed!" ), comp.tname() );
                     continue;
                 }
@@ -380,7 +380,7 @@ float Character::hit_roll() const
 
     hit *= ccb::domains::character::get_modifier( *this,  character_modifier_melee_attack_roll_mod );
 
-    return melee::melee_hit_range( hit );
+    return melee::melee_hit_range( hit, world() );
 }
 
 bool Character::can_attack_high() const
@@ -404,9 +404,10 @@ std::string ccb::domains::character::get_miss_reason( Character &char_self )
     // everything that lowers accuracy in player::hit_roll()
     // adding it in hit_roll() might not be safe if it's called multiple times
     // in one turn
-    ccb::domains::character::add_miss_reason( char_self, 
-        _( "Your torso encumbrance throws you off-balance." ),
-        roll_remainder( ccb::domains::character::avg_encumb_of_limb_type( char_self,  bp_type::torso ) / 10.0 ) );
+    ccb::domains::character::add_miss_reason( char_self,
+            _( "Your torso encumbrance throws you off-balance." ),
+            roll_remainder( char_self.world(),  ccb::domains::character::avg_encumb_of_limb_type( char_self,
+                            bp_type::torso ) / 10.0 ) );
     const int farsightedness = 2 * ( char_self.has_flag( json_flag_HYPEROPIC ) &&
                                      !char_self.worn_with_flag( flag_FIX_FARSIGHT ) &&
                                      !char_self.has_effect( effect_contacts ) &&
@@ -418,7 +419,8 @@ std::string ccb::domains::character::get_miss_reason( Character &char_self )
         _( "You struggle to hit reliably while on the ground." ),
         3 * char_self.is_on_ground() );
 
-    const std::string *const reason = char_self.body_state().melee_miss_reasons.pick();
+    const std::string *const reason = char_self.body_state().melee_miss_reasons.pick(
+                                          ccb::sim::random::bits( char_self.world() ) );
     if( reason == nullptr ) {
         return std::string();
     }
@@ -430,9 +432,9 @@ std::string ccb::domains::character::get_miss_reason( Character &char_self )
  * Once the accuracy (sum of modifiers) of an attack has been determined,
  * this is used to actually roll the "hit value" of the attack to be compared to dodge.
  */
-float melee::melee_hit_range( float accuracy )
+float melee::melee_hit_range( float accuracy, const ccb::sim::WorldRuntime *world )
 {
-    return normal_roll( accuracy * 5, 25.0f );
+    return normal_roll( world,  accuracy * 5, 25.0f );
 }
 
 melee_statistic_data melee::combat_stats()

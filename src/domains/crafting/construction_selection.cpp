@@ -444,7 +444,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
             }
         }
         if( !dump_spots.empty() ) {
-            tripoint_bub_ms dump_spot = random_entry( dump_spots );
+            tripoint_bub_ms dump_spot = random_entry( you.world(),  dump_spots );
             map_stack items = here.i_at( terp );
             for( map_stack::iterator it = items.begin(); it != items.end(); ) {
                 here.add_item_or_charges( dump_spot, *it );

@@ -260,6 +260,7 @@ void legacy_clock_write( void *, std::int64_t t )
 void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept
 {
     rt.clock().bind_external( legacy_clock_read, legacy_clock_write, nullptr );
+    rt.rng_engine() = ccb::sim::random::engine( nullptr );
 }
 
 namespace
@@ -269,6 +270,120 @@ const ccb::sim::WorldRuntime *legacy_message_world() noexcept
     return g != nullptr ? &g->runtime() : nullptr;
 }
 } // namespace
+
+const ccb::sim::WorldRuntime *legacy_rng_world() noexcept
+{
+    return legacy_message_world();
+}
+
+cata_default_random_engine &rng_get_engine()
+{
+    return ccb::sim::random::engine( legacy_message_world() );
+}
+
+void rng_set_engine_seed( const unsigned int seed )
+{
+    ccb::sim::random::seed( nullptr, seed );
+    if( const ccb::sim::WorldRuntime *const w = legacy_message_world() ) {
+        ccb::sim::random::seed( w, seed );
+    }
+}
+
+unsigned int rng_bits()
+{
+    return ccb::sim::random::bits( legacy_message_world() );
+}
+
+int rng( const int lo, const int hi )
+{
+    return ccb::sim::random::range( legacy_message_world(), lo, hi );
+}
+
+time_duration rng( const time_duration lo, const time_duration hi )
+{
+    return ccb::sim::random::range( legacy_message_world(), lo, hi );
+}
+
+bool one_in( const int chance )
+{
+    return ccb::sim::random::chance( legacy_message_world(), chance );
+}
+
+bool x_in_y( const double x, const double y )
+{
+    return ccb::sim::random::ratio( legacy_message_world(), x, y );
+}
+
+bool x_in_y( const time_duration &a, const time_duration &b )
+{
+    return ccb::sim::random::ratio( legacy_message_world(), a, b );
+}
+
+double rng_float( const double lo, const double hi )
+{
+    return ::rng_float( legacy_message_world(), lo, hi );
+}
+
+units::angle random_direction()
+{
+    return ::random_direction( legacy_message_world() );
+}
+
+bool one_turn_in( const time_duration &duration )
+{
+    return ::one_turn_in( legacy_message_world(), duration );
+}
+
+int dice( const int number, const int sides )
+{
+    return ::dice( legacy_message_world(), number, sides );
+}
+
+int roll_remainder( const double value )
+{
+    return ::roll_remainder( legacy_message_world(), value );
+}
+
+double rng_normal( const double lo, const double hi )
+{
+    return ::rng_normal( legacy_message_world(), lo, hi );
+}
+
+double normal_roll( const double mean, const double stddev )
+{
+    return ::normal_roll( legacy_message_world(), mean, stddev );
+}
+
+double exponential_roll( const double lambda )
+{
+    return ::exponential_roll( legacy_message_world(), lambda );
+}
+
+double chi_squared_roll( const double trial_num )
+{
+    return ::chi_squared_roll( legacy_message_world(), trial_num );
+}
+
+double rng_exponential( const double min, const double mean )
+{
+    return ::rng_exponential( legacy_message_world(), min, mean );
+}
+
+std::string random_string( const size_t length )
+{
+    return ::random_string( legacy_message_world(), length );
+}
+
+std::optional<tripoint_bub_ms> random_point( const tripoint_range<tripoint_bub_ms> &range,
+        const std::function<bool( const tripoint_bub_ms & )> &predicate )
+{
+    return ::random_point( legacy_message_world(), range, predicate );
+}
+
+int rng_map_coord( const int border )
+{
+    return ::rng_map_coord( legacy_message_world(), border );
+}
 
 namespace Messages
 {

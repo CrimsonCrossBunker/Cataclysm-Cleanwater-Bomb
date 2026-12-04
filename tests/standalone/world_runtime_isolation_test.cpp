@@ -119,5 +119,29 @@ int main()
     assert( rt_a.messages().size() == 1 );
     assert( rt_b.messages().size() == 1 );
 
+    // 6. Independent per-world SimRandomEngine streams and bit-identical replay
+    WorldRuntime rng_world_a = WorldRuntime::create_standalone( content_db, sim_cfg, 424242 );
+    WorldRuntime rng_world_b = WorldRuntime::create_standalone( content_db, sim_cfg, 424242 );
+    WorldRuntime rng_world_replay = WorldRuntime::create_standalone( content_db, sim_cfg, 424242 );
+
+    std::vector<WorldRuntime::SimRandomEngine::result_type> draws_a;
+    std::vector<WorldRuntime::SimRandomEngine::result_type> draws_replay;
+    for( int i = 0; i < 8; ++i ) {
+        draws_a.push_back( rng_world_a.rng_engine()() );
+    }
+    rng_world_b.seed_rng( 999999 );
+    for( int i = 0; i < 100; ++i ) {
+        ( void )rng_world_b.rng_engine()();
+    }
+    for( int i = 0; i < 8; ++i ) {
+        draws_a.push_back( rng_world_a.rng_engine()() );
+    }
+    for( int i = 0; i < 16; ++i ) {
+        draws_replay.push_back( rng_world_replay.rng_engine()() );
+    }
+    assert( draws_a == draws_replay );
+    assert( rng_world_a.rng_engine() == rng_world_replay.rng_engine() );
+    assert( !( rng_world_a.rng_engine() == rng_world_b.rng_engine() ) );
+
     return 0;
 }

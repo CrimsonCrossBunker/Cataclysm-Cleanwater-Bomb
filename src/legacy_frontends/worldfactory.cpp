@@ -856,7 +856,7 @@ static std::optional<std::string> prompt_world_name( const std::string &title,
                                ctxt.get_desc( "PICK_RANDOM_WORLDNAME", 1U ) ) );
 
     popup.add_callback( callback_input{ "PICK_RANDOM_WORLDNAME" }, [&popup]() {
-        popup.set_text( SNIPPET.expand( "<world_name>" ) );
+        popup.set_text( SNIPPET.expand( "<world_name>", legacy_rng_world() ) );
         return true;
     } );
     std::string message = popup.query();

@@ -168,7 +168,10 @@ struct owned_dialogue_session {
     }
 
     void snapshot_prompt( const std::string &player_response, bool append_challenge ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const Character *alpha_char = session.actor( false ) ?
+                                      session.actor( false )->get_const_character() : nullptr;
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine(
+                    alpha_char != nullptr ? alpha_char->world() : nullptr ) );
         current_prompt = {};
         current_prompt.session_id = session_id;
         current_prompt.response_revision = session.response_revision();

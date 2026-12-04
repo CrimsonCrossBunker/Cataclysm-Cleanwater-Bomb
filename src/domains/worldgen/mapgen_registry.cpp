@@ -59,10 +59,12 @@ class mapgen_basic_container
             }
 
             if( hardcoded_weight > 0 &&
-                rng( 1, weights_.get_weight() + hardcoded_weight ) > weights_.get_weight() ) {
+                ccb::sim::random::range( dat.m.world(),  1,
+                                         weights_.get_weight() + hardcoded_weight ) > weights_.get_weight() ) {
                 return false;
             }
-            const std::shared_ptr<mapgen_function> *const ptr = weights_.pick();
+            const std::shared_ptr<mapgen_function> *const ptr = weights_.pick( ccb::sim::random::bits(
+                        dat.m.world() ) );
             if( !ptr ) {
                 return false;
             }

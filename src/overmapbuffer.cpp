@@ -1527,7 +1527,7 @@ tripoint_abs_omt overmapbuffer::find_closest( const tripoint_abs_omt &origin,
             }
         }
 
-        return random_entry( result, tripoint_abs_omt::invalid );
+        return random_entry( world(),  result, tripoint_abs_omt::invalid );
     }
 }
 
@@ -1622,7 +1622,7 @@ std::vector<tripoint_abs_omt> overmapbuffer::find_all(
 tripoint_abs_omt overmapbuffer::find_random( const tripoint_abs_omt &origin,
         const omt_find_params &params )
 {
-    return random_entry( find_all( origin, params ), tripoint_abs_omt::invalid );
+    return random_entry( world(),  find_all( origin, params ), tripoint_abs_omt::invalid );
 }
 
 tripoint_abs_omt overmapbuffer::find_random(
@@ -2211,7 +2211,7 @@ void overmap_feature_grid::generate_feature_point( const point_abs_om &generated
 {
     if( !feature_point_exists( generated_om_pos ) ) {
         overmap_feature_grid_node new_intersection( generated_om_pos );
-        generate_offset( new_intersection );
+        generate_offset( new_intersection, world_.get() );
         add_msg_debug( debugmode::DF_HIGHWAY, "Generated intersection at overmap %s.",
                        new_intersection.get_offset_pos().to_string_writable() );
         feature_grid.insert( { generated_om_pos.to_string_writable(), new_intersection } );
@@ -2573,7 +2573,7 @@ bool overmapbuffer::place_special( const overmap_special_id &special_id,
     const int longest_side = std::min( special.longest_side(), OMSPEC_FREQ );
 
     // Predefine our sectors to search in.
-    om_special_sectors sectors = get_sectors( longest_side );
+    om_special_sectors sectors = get_sectors( longest_side, world() );
 
     // Get all of the overmaps within the defined radius of the center.
     for( overmap * const &om : get_overmaps_near(

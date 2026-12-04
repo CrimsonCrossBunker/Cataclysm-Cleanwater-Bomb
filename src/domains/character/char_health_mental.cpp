@@ -325,7 +325,7 @@ void ccb::domains::character::update_sensitive( Character &char_self )
         rate = char_self.enchantment_cache->modify_value( enchant_vals::mod::SENSITIVE_RATE_DOWN, rate );
     }
 
-    int change = roll_remainder( gap * rate );
+    int change = roll_remainder( char_self.world(),  gap * rate );
     if( change == 0 || ( gap > 0 ) != ( change > 0 ) ) {
         change = gap > 0 ? 1 : -1;
     }
@@ -531,5 +531,7 @@ bool ccb::domains::character::fulfill_pyromania_sees( Character &char_self,  con
 
 bool ccb::domains::character::schizo_symptoms( const Character &char_self,  int chance )
 {
-    return char_self.has_trait( trait_SCHIZOPHRENIC ) && !char_self.has_effect( effect_took_thorazine ) && one_in( chance );
+    return char_self.has_trait( trait_SCHIZOPHRENIC ) &&
+           !char_self.has_effect( effect_took_thorazine ) &&
+           ccb::sim::random::chance( char_self.world(),  chance );
 }

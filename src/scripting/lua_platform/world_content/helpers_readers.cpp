@@ -350,7 +350,7 @@ distribution make_distribution( const distribution_data &source )
                                               static_cast<int>( source.second ) );
             break;
         case distribution_data::kind::one_in:
-            result = distribution::one_in( static_cast<float>( source.first ) );
+            result = distribution::chance( static_cast<float>( source.first ) );
             break;
         case distribution_data::kind::sum:
         case distribution_data::kind::multiply:

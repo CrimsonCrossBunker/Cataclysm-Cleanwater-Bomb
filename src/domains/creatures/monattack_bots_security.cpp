@@ -3,6 +3,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -56,7 +57,7 @@ bool mattack::photograph( monster *z )
     if( player_character.has_trait( trait_PROF_POLICE ) ) {
         // And you're wearing your badge
         if( player_character.is_wearing( itype_badge_deputy ) ) {
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
                 ccb::sim::messages::push( player_character.world(),  m_info,
                                           _( "The %s flashes a LED and departs.  Human officer on scene." ),
                                           z->name() );
@@ -78,7 +79,7 @@ bool mattack::photograph( monster *z )
     if( player_character.has_trait( trait_PROF_PD_DET ) ) {
         // And you have your shield on
         if( player_character.is_wearing( itype_badge_detective ) ) {
-            if( one_in( 4 ) ) {
+            if( ccb::sim::random::chance( player_character.world(),  4 ) ) {
                 ccb::sim::messages::push( player_character.world(),  m_info,
                                           _( "The %s flashes a LED and departs.  Human officer on scene." ),
                                           z->name() );
@@ -98,7 +99,7 @@ bool mattack::photograph( monster *z )
     } else if( player_character.has_trait( trait_PROF_SWAT ) ) {
         // And you're wearing your badge
         if( player_character.is_wearing( itype_badge_swat ) ) {
-            if( one_in( 3 ) ) {
+            if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
                 ccb::sim::messages::push( player_character.world(),  m_info,
                                           _( "The %s flashes a LED and departs.  SWAT's working the area." ),
                                           z->name() );
@@ -139,13 +140,15 @@ bool mattack::photograph( monster *z )
                               z->name() );
     // TODO: Make the player known to the faction
     std::string msg;
-    if( one_in( 6 ) ) {
+    if( ccb::sim::random::chance( player_character.world(),  6 ) ) {
         if( player_character.identity().male ) {
-            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <male_full_name>!\"" ) );
+            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <male_full_name>!\"" ),
+                                  player_character.world() );
         } else {
-            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ) );
+            msg = SNIPPET.expand( _( "a robotic voice boom, \"Citizen <female_full_name>!\"" ),
+                                  player_character.world() );
         }
-    } else if( one_in( 3 ) ) {
+    } else if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
         msg = string_format( _( "a robotic voice boom, \"Citizen %s!\"" ), player_character.identity().name );
     } else {
         msg = _( "a robotic voice boom, \"Citizen… database connection lost!\"" );
@@ -157,7 +160,7 @@ bool mattack::photograph( monster *z )
                                          weapon->is_gun() ? _( "gun" ) : _( "weapon" ) );
         sounds::sound( z->pos_bub(), 15, sounds::sound_t::alert, msg );
     }
-    const SpeechBubble &speech = get_speech( z->type->id.str() );
+    const SpeechBubble &speech = get_speech( z->type->id.str(), player_character.world() );
     sounds::sound( z->pos_bub(), speech.volume, sounds::sound_t::alert, speech.text.translated() );
 
     const effect &depleted = z->get_effect( effect_eyebot_depleted );
@@ -174,7 +177,8 @@ bool mattack::photograph( monster *z )
 
     ccb::sim::WorldRuntime &rt = here.world() != nullptr ? *here.world() : g->runtime();
     ( *rt.timed_events() ).add(
-        timed_event_type::ROBOT_ATTACK, calendar::now( rt ) + rng( 15_turns, 30_turns ),
+        timed_event_type::ROBOT_ATTACK, calendar::now( rt ) + ccb::sim::random::range( &rt,  15_turns,
+                30_turns ),
         0, player_character.pos_abs() );
     z->add_effect( effect_source::empty(), effect_eyebot_assisted, 6_hours );
     z->add_effect( effect_source::empty(), effect_eyebot_depleted, 1_minutes, true, 0 );
@@ -206,8 +210,9 @@ void mattack::taze( monster *z, Creature *target )
     /** @EFFECT_DODGE increases chance of dodging a tazer attack */
     const bool tazer_was_dodged = target->dodge_check( z );
     const int tazer_resistance = target->get_armor_type( damage_bash,
-        bodypart_id( "torso" ) );
-    const bool tazer_was_armored = dice( 15, 10 ) < dice( tazer_resistance, 10 );
+                                 bodypart_id( "torso" ) );
+    const bool tazer_was_armored = dice( ( target != nullptr ? target->world() : nullptr ),  15,
+                                         10 ) < dice( ( target != nullptr ? target->world() : nullptr ),  tazer_resistance, 10 );
 
     if( tazer_was_dodged || target->uncanny_dodge() ) {
         target->add_msg_if_player( m_bad, _( "The %s attempts to shock you but you dodge." ),
@@ -222,7 +227,8 @@ void mattack::taze( monster *z, Creature *target )
     }
 
     int dam = target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_electric,
-        rng( 1, 5 ) ) ).total_damage();
+                                   ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1,
+                                           5 ) ) ).total_damage();
     if( dam == 0 ) {
         target->add_msg_player_or_npc( _( "The %s unsuccessfully attempts to shock you." ),
                                        _( "The %s unsuccessfully attempts to shock <npcname>." ),
@@ -283,12 +289,12 @@ void init_searchlight_lamps( monster *z, map &here, const tripoint_bub_ms &pos,
 void step_searchlight_lamp( monster *z, map &here, const Character &player_character,
                             const tripoint_bub_ms &pos, const point_bub_ms &zpos, item &settings )
 {
-    const int rng_dir = rng( 0, 7 );
-    if( one_in( 5 ) ) {
-        if( !one_in( 5 ) ) {
+    const int rng_dir = ccb::sim::random::range( player_character.world(),  0, 7 );
+    if( ccb::sim::random::chance( player_character.world(),  5 ) ) {
+        if( !ccb::sim::random::chance( player_character.world(),  5 ) ) {
             settings.set_var( "SL_DIR", rng_dir );
         } else {
-            const int rng_pref = rng( 0, 3 );
+            const int rng_pref = ccb::sim::random::range( player_character.world(),  0, 3 );
             static const std::array<std::string, 4> settings_names = {{
                     "SL_PREFER_UP", "SL_PREFER_RIGHT", "SL_PREFER_DOWN", "SL_PREFER_LEFT"
                 }
@@ -308,7 +314,7 @@ void step_searchlight_lamp( monster *z, map &here, const Character &player_chara
         }
     };
     int shift = 0;
-    for( int step = 0; step < rng( 1, 2 ); step++ ) {
+    for( int step = 0; step < ccb::sim::random::range( player_character.world(),  1, 2 ); step++ ) {
         if( !z->sees( here, player_character ) ) {
             shift = settings.get_var( "SL_DIR", shift );
             if( shift >= 0 && shift < 8 ) {
@@ -430,7 +436,7 @@ bool mattack::copbot( monster *z )
 
     if( rl_dist( z->pos_abs(), target->pos_abs() ) > 2 || foe == nullptr ||
         !z->sees( here, *target ) ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  3 ) ) {
             if( sees_u ) {
                 if( foe->unarmed_attack() ) {
                     sounds::sound( z->pos_bub(), 18, sounds::sound_t::alert,

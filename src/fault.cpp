@@ -117,9 +117,10 @@ std::vector<fault_id> faults::all_of_type( const std::string &type )
     return typed->second ;
 }
 
-const fault_id &faults::random_of_type( const std::string &type )
+const fault_id &faults::random_of_type( const std::string &type,
+                                        const ccb::sim::WorldRuntime *world )
 {
-    return random_entry_ref( all_of_type( type ) );
+    return random_entry_ref( world, all_of_type( type ) );
 }
 
 const fault_id &faults::random_of_type_item_has( const item &it, const std::string &type )

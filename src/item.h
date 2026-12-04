@@ -60,6 +60,11 @@ bool split_stackable_container_contents_from_stack( item &it, item &empty_stack 
 class map;
 class monster;
 class nc_color;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 class recipe;
 class relic;
 enum class pocket_type;
@@ -107,12 +112,18 @@ class item : public visitable
         item( const item & );
         item &operator=( item && ) noexcept;
         item &operator=( const item & );
-        explicit item( const itype_id &id, time_point turn = calendar::turn_zero, int qty = -1 );
-        explicit item( const itype *type, time_point turn = calendar::turn_zero, int qty = -1 );
-        item( const itype_id &id, time_point turn, default_charges_tag );
-        item( const itype *type, time_point turn, default_charges_tag );
-        item( const itype_id &id, time_point turn, solitary_tag );
-        item( const itype *type, time_point turn, solitary_tag );
+        explicit item( const itype_id &id, time_point turn = calendar::turn_zero, int qty = -1,
+                       const ccb::sim::WorldRuntime *world = nullptr );
+        explicit item( const itype *type, time_point turn = calendar::turn_zero, int qty = -1,
+                       const ccb::sim::WorldRuntime *world = nullptr );
+        item( const itype_id &id, time_point turn, default_charges_tag,
+              const ccb::sim::WorldRuntime *world = nullptr );
+        item( const itype *type, time_point turn, default_charges_tag,
+              const ccb::sim::WorldRuntime *world = nullptr );
+        item( const itype_id &id, time_point turn, solitary_tag,
+              const ccb::sim::WorldRuntime *world = nullptr );
+        item( const itype *type, time_point turn, solitary_tag,
+              const ccb::sim::WorldRuntime *world = nullptr );
         item( const recipe *rec, int qty, item_components items, std::vector<item_comp> selections,
               bool should_add_faults = false, time_point turn = calendar::turn_zero );
         item( const recipe *rec, int qty, item &component, time_point turn = calendar::turn_zero );
@@ -127,7 +138,8 @@ class item : public visitable
         void set_degradation( int qty );
         item split( int qty );
         static item make_corpse( const mtype_id &mt = string_id<mtype>::NULL_ID(),
-                                 time_point turn = calendar::turn_zero, const std::string &name = "", int upgrade_time = -1 );
+                                 time_point turn = calendar::turn_zero, const std::string &name = "", int upgrade_time = -1,
+                                 const ccb::sim::WorldRuntime *world = nullptr );
         bool is_corpse() const;
         bool is_cash_card() const;
         nc_color color() const;

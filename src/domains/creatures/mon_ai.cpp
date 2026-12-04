@@ -10,6 +10,7 @@
 #include "game.h"
 #include "options.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -379,7 +380,7 @@ monster_attitude monster::attitude( const Character *u ) const
 void monster::process_triggers()
 {
     process_trigger( mon_trigger::STALK, [this]() {
-        return anger > 0 && one_in( 5 ) ? 1 : 0;
+        return anger > 0 && ccb::sim::random::chance( world(),  5 ) ? 1 : 0;
     } );
 
     process_trigger( mon_trigger::BRIGHT_LIGHT, [this]() {
@@ -406,8 +407,8 @@ void monster::process_triggers()
         return ret;
     } );
 
-    if( morale != type->morale && one_in( 4 ) &&
-        ( ( std::abs( morale - type->morale ) > 15 ) || one_in( 2 ) ) ) {
+    if( morale != type->morale && ccb::sim::random::chance( world(),  4 ) &&
+        ( ( std::abs( morale - type->morale ) > 15 ) || ccb::sim::random::chance( world(),  2 ) ) ) {
         if( morale < type->morale ) {
             morale++;
         } else {
@@ -415,8 +416,8 @@ void monster::process_triggers()
         }
     }
 
-    if( anger != type->agro && one_in( 4 ) &&
-        ( ( std::abs( anger - type->agro ) > 15 ) || one_in( 2 ) ) ) {
+    if( anger != type->agro && ccb::sim::random::chance( world(),  4 ) &&
+        ( ( std::abs( anger - type->agro ) > 15 ) || ccb::sim::random::chance( world(),  2 ) ) ) {
         if( anger < type->agro ) {
             anger++;
         } else {
@@ -425,7 +426,8 @@ void monster::process_triggers()
     }
 
     // If we got angry at characters have a chance at calming down
-    if( anger == type->agro && aggro_character && !type->aggro_character && !x_in_y( anger, 100 ) ) {
+    if( anger == type->agro && aggro_character && !type->aggro_character &&
+        !ccb::sim::random::ratio( world(),  anger, 100 ) ) {
         add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro reset", name() );
         aggro_character = false;
     }
@@ -465,7 +467,7 @@ void monster::process_trigger( mon_trigger trig, const std::function<int()> &amo
 void monster::make_friendly()
 {
     unset_dest();
-    friendly = rng( 5, 30 ) + rng( 0, 20 );
+    friendly = ccb::sim::random::range( world(),  5, 30 ) + ccb::sim::random::range( world(),  0, 20 );
 }
 
 void monster::make_ally( const monster &z )
@@ -528,10 +530,10 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         return;
     }
 
-    int tmp_provocative = provocative || volume >= normal_roll( 30, 5 );
+    int tmp_provocative = provocative || volume >= normal_roll( world(),  30, 5 );
     // already following a more interesting sound,
     // so 50% will try to stick to it, and 50% will move in direction of a new sound
-    if( provocative_sound && wandf > 0 && rng( 0, 1 ) ) {
+    if( provocative_sound && wandf > 0 && ccb::sim::random::range( world(),  0, 1 ) ) {
         return;
     }
 
@@ -547,8 +549,9 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
     }
 
     map &here = target_map( *this );
-    tripoint_abs_ms target = here.get_abs( source ) + point( rng( -max_error, max_error ),
-        rng( -max_error, max_error ) );
+    tripoint_abs_ms target = here.get_abs( source ) + point( ccb::sim::random::range( here.world(),
+                             -max_error, max_error ),
+                             ccb::sim::random::range( here.world(),  -max_error, max_error ) );
     // target_z will require some special check due to soil muffling sounds
 
     const int wander_turns = volume * ( goodhearing ? 6 : 1 );
@@ -594,7 +597,8 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
 monster_horde_attraction monster::get_horde_attraction()
 {
     if( horde_attraction == MHA_NULL ) {
-        horde_attraction = static_cast<monster_horde_attraction>( rng( 1, 5 ) );
+        horde_attraction = static_cast<monster_horde_attraction>( ccb::sim::random::range( world(),  1,
+                           5 ) );
     }
     return horde_attraction;
 }

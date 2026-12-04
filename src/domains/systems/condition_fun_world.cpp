@@ -545,7 +545,7 @@ conditional_t::func f_one_in_chance( const JsonObject &jo, std::string_view memb
 {
     dbl_or_var dov = get_dbl_or_var( jo, member );
     return [dov]( const_dialogue const & d ) {
-        return one_in( dov.evaluate( d ) );
+        return ccb::sim::random::chance( d.world(),  dov.evaluate( d ) );
     };
 }
 
@@ -574,7 +574,7 @@ conditional_t::func f_x_in_y_chance( const JsonObject &jo, std::string_view memb
     dbl_or_var dovx = get_dbl_or_var( var_obj, "x" );
     dbl_or_var dovy = get_dbl_or_var( var_obj, "y" );
     return [dovx, dovy]( const_dialogue const & d ) {
-        return x_in_y( dovx.evaluate( d ),
+        return ccb::sim::random::ratio( d.world(),  dovx.evaluate( d ),
                        dovy.evaluate( d ) );
     };
 }

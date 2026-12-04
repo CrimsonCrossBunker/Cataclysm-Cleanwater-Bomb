@@ -257,7 +257,7 @@ void apply_knockback_wall_bash( Character &ch, map &here, std::size_t force_rema
         }
     };
     for( const bodypart_id &bp : bps ) {
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( ch.world(),  2 ) ) {
             ch.deal_damage( nullptr, bp, damage_instance( damage_bash, force_remaining * dam_mult ) );
         }
     }
@@ -439,7 +439,8 @@ void knockback_player( game &gm, map &here, creature_tracker &creatures,
 bool prepare_fling_velocity( Creature *c, Character *you, float &flvel, bool intentional )
 {
     for( const effect &eff : c->get_effects_with_flag( json_flag_GRAB ) ) {
-        if( !x_in_y( flvel / 2, eff.get_intensity() ) ) {
+        if( !ccb::sim::random::ratio( ( you != nullptr ? you->world() : nullptr ),  flvel / 2,
+                                      eff.get_intensity() ) ) {
             c->add_msg_player_or_npc( m_warning,
                                       _( "You're almost sent flying, but something holds you in place!" ),
                                       _( "<npcname> is almost sent flying, but something holds them in place!" ) );
@@ -464,7 +465,7 @@ bool resolve_fling_step_collision( map &here, creature_tracker &creatures, Creat
     if( monster *const mon_ptr = creatures.creature_at<monster>( pt ) ) {
         monster &critter = *mon_ptr;
         force = std::min<float>( 1.5f * critter.type->hp, flvel );
-        const int damage = rng( force, force * 2.0f ) / 6;
+        const int damage = ccb::sim::random::range( here.world(),  force, force * 2.0f ) / 6;
         c->impact( damage, pt );
         const int zed_damage = std::max( 0,
                                          ( damage - critter.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) * 6 );
@@ -475,7 +476,7 @@ bool resolve_fling_step_collision( map &here, creature_tracker &creatures, Creat
     if( here.impassable( pt ) ) {
         force = !here.veh_at( pt ).obstacle_at_part() ?
                 std::min<float>( here.bash_strength( pt ), flvel ) : flvel - 1;
-        const int damage = rng( force, force * 2.0f ) / 9;
+        const int damage = ccb::sim::random::range( here.world(),  force, force * 2.0f ) / 9;
         c->impact( damage, pt );
         if( ccb::domains::maps::is_bashable( here, pt ) ) {
             ccb::domains::maps::bash( here, pt, flvel );
@@ -494,7 +495,8 @@ void finish_fling_landing( const game &gm, map &here, Creature *c, Character *yo
         if( thru && ccb::domains::maps::is_open_air( here, pos ) ) {
             ccb::domains::maps::creature_on_trap( here, *c, false );
         } else {
-            int force = rng( flvel, flvel * 2 ) / 9;
+            int force = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  flvel,
+                                                 flvel * 2 ) / 9;
             if( controlled ) {
                 force = std::max( force / 2 - 5, 0 );
             }

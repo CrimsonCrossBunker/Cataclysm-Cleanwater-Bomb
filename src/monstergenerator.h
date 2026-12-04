@@ -23,6 +23,11 @@
 class Creature;
 class JsonObject;
 class monster;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 enum class phase_id : int;
 struct dealt_projectile_attack;
 template <typename T> class generic_factory;
@@ -95,7 +100,7 @@ class MonsterGenerator
         std::optional<mon_action_death> get_death_function( const std::string &f ) const;
         std::optional<mon_action_defend> find_defense( const std::string &id ) const;
         const std::vector<mtype> &get_all_mtypes() const;
-        mtype_id get_valid_hallucination() const;
+        mtype_id get_valid_hallucination( const ccb::sim::WorldRuntime *world = nullptr ) const;
         friend struct mtype;
         friend struct special_attacks_reader;
         friend struct species_type;

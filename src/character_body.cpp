@@ -188,7 +188,7 @@ void ccb::domains::character::update_body_wetness( Character &char_self,  const 
                                          temp_mult / clothing_mult;
             const float turns_to_dry = to_turns<float>( drying ) / drying_rate;
             const float dry_per_turn = static_cast<float>( drench_cap ) / turns_to_dry;
-            char_self.mod_part_wetness( bp, roll_remainder( dry_per_turn ) * -1 );
+            char_self.mod_part_wetness( bp, roll_remainder( char_self.world(),  dry_per_turn ) * -1 );
 
             // Make evaporation reduce body heat
             // if under 50 in the menu or 7500 temp_conv you should be able to regulate temperature by sweating
@@ -832,16 +832,16 @@ void warn_part_temp_changes( Character &char_self, const bodypart_id &bp,
 
     const units::temperature conv_temp = char_self.get_part_temp_conv( bp );
     if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -10 ) &&
-        one_in( 200 ) ) {
+        ccb::sim::random::chance( char_self.world(),  200 ) ) {
         char_self.add_msg_if_player( m_bad, _( "The wind is making your %s feel quite cold." ),
                                      body_part_name( bp ) );
     } else if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -20 ) &&
-               one_in( 100 ) ) {
+               ccb::sim::random::chance( char_self.world(),  100 ) ) {
         char_self.add_msg_if_player( m_bad,
                                      _( "The wind is very strong; you should find some more wind-resistant clothing for your %s." ),
                                      body_part_name( bp ) );
     } else if( conv_temp <= BODYTEMP_COLD && windchill < units::from_fahrenheit_delta( -30 ) &&
-               one_in( 50 ) ) {
+               ccb::sim::random::chance( char_self.world(),  50 ) ) {
         char_self.add_msg_if_player( m_bad,
                                      _( "Your clothing is not providing enough protection from the wind for your %s!" ),
                                      body_part_name( bp ) );
@@ -946,7 +946,8 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
             if( char_self.get_part_frostbite_timer( bp ) < 2000 ) {
                 char_self.mod_part_frostbite_timer( bp, 3 );
             }
-            if( one_in( 100 ) && !char_self.has_effect( effect_frostbite, bp.id() ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  100 ) &&
+                !char_self.has_effect( effect_frostbite, bp.id() ) ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostnipped in the next few hours." ),
                                    body_part_name( bp ) );
             }
@@ -959,7 +960,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
                      ( Ftemperature < -5 && FBwindPower >= 10 &&
                        -4 * Ftemperature + 3 * FBwindPower - 170 >= 0 ) ) ) {
             char_self.mod_part_frostbite_timer( bp, 8 );
-            if( one_in( 100 ) && intense < 2 ) {
+            if( ccb::sim::random::chance( char_self.world(),  100 ) && intense < 2 ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten within the hour!" ),
                                    body_part_name( bp ) );
             }
@@ -969,7 +970,7 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
                        -4 * Ftemperature + 3 * FBwindPower - 170 < 0 ) ||
                      ( Ftemperature < -35 && FBwindPower >= 10 ) ) ) {
             char_self.mod_part_frostbite_timer( bp, 72 );
-            if( one_in( 100 ) && intense < 2 ) {
+            if( ccb::sim::random::chance( char_self.world(),  100 ) && intense < 2 ) {
                 char_self.add_msg_if_player( m_warning, _( "Your %s will be frostbitten any minute now!" ),
                                    body_part_name( bp ) );
             }
@@ -1285,7 +1286,7 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
         char_self.log_activity_level( char_self.metabolism().activity_history.average_activity( now ) );
 
         if( !foodless && rates.hunger > 0.0f ) {
-            char_self.mod_hunger( roll_remainder( rates.hunger * five_mins ) );
+            char_self.mod_hunger( roll_remainder( char_self.world(),  rates.hunger * five_mins ) );
             ccb::domains::character::mod_stored_calories( char_self,
                     -std::floor( five_mins * kcal_per_time * 1000 ) );
         }
@@ -1296,7 +1297,7 @@ void ccb::domains::character::update_stomach( Character &char_self,  const time_
     update_stomach_hunger_value( char_self, stomach_capacity );
 
     if( !foodless && rates.thirst > 0.0f ) {
-        char_self.mod_thirst( roll_remainder( rates.thirst * five_mins ) );
+        char_self.mod_thirst( roll_remainder( char_self.world(),  rates.thirst * five_mins ) );
     }
     if( mycus || no_thirst ) {
         char_self.set_thirst( 0 );

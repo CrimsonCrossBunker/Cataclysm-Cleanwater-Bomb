@@ -163,6 +163,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "count": {"type": "integer"},
                 "charges": {"type": "integer"},
                 "in_container": {"type": "boolean"},
+                "wear": {"type": "boolean"},
                 "monster_id": {"type": "string"},
                 "npc_id": {"type": "string"},
                 "dx": {"type": "integer"},

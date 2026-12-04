@@ -34,6 +34,11 @@ class item_stack;
 class map;
 class npc;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 using invstack = std::list<std::list<item> >;
 using invslice = std::vector<std::list<item> *>;
 using const_invslice = std::vector<const std::list<item> *>;
@@ -193,7 +198,8 @@ class inventory : public visitable
         /**
          * Randomly select items until the volume quota is filled.
          */
-        std::list<item> remove_randomly_by_volume( const units::volume &volume );
+        std::list<item> remove_randomly_by_volume( const units::volume &volume,
+                const ccb::sim::WorldRuntime *world = nullptr );
         std::list<item> reduce_stack( int position, int quantity );
 
         const item &find_item( int position ) const;

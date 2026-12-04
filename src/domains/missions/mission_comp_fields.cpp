@@ -239,12 +239,13 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
                 if( tmp.typeId() == selected_plant ) {
                     number_plots++;
 
-                    int plant_count = rng( skill_level / 2, skill_level );
+                    int plant_count = ccb::sim::random::range( p.world(),  skill_level / 2, skill_level );
                     plant_count *= bay.furn( plot )->plant->harvest_multiplier *
                                    options_manager::get_option<float>( ( p.world() != nullptr ? p.world()->options() :
                                        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
                     plant_count = std::max( plant_count, 1 );
-                    const int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
+                    const int seed_cnt = std::max( 1, ccb::sim::random::range( p.world(),  plant_count / 4,
+                                                   plant_count / 2 ) );
 
                     const tripoint_bub_ms bub_plot = bay_map->get_bub( bay.get_abs( plot ) );
 

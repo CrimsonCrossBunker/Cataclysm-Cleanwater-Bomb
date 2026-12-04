@@ -106,7 +106,7 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
             xp_multiplier = 0.5f;
         }
 
-        const int xp = roll_remainder( base_xp_per_tick * xp_multiplier );
+        const int xp = roll_remainder( who.world(),  base_xp_per_tick * xp_multiplier );
 
         xp_gained += xp;
         studying.gain_exp( who, xp );
@@ -423,7 +423,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
           who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ||
         spell_being_cast.is_valid_target( who, *target ) ) {
         const bool success = always_succeeds ||
-                             rng_float( 0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
+                             rng_float( who.world(),  0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
         const int exp_gained = spell_being_cast.casting_exp( who );
         if( !success ) {
             handle_spellcasting_failure( who, lifetime, spell_being_cast, sp, is_fake_spell,

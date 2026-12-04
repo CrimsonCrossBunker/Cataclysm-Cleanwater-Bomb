@@ -480,7 +480,7 @@ std::optional<std::string> make_inventory_turn_update( Character &who,
 bool apply_inventory_turn_update( Character &who, const JsonObject &message,
                                   pickup_client_state &state )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const int64_t revision = required_counter( message, "inventory_revision" );
     if( revision <= state.revision ) {
         return false;

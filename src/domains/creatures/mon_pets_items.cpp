@@ -4,6 +4,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "messages.h"
+#include "rng.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -344,7 +345,8 @@ bool monster::check_mech_powered() const
         return false;
     }
     const itype &type = *battery_item->type;
-    if( battery_item->ammo_remaining( ) <= type.magazine->capacity / 10 && one_in( 10 ) ) {
+    if( battery_item->ammo_remaining( ) <= type.magazine->capacity / 10 &&
+        ccb::sim::random::chance( world(),  10 ) ) {
         ccb::sim::messages::push( world(),  m_bad,
                                   _( "Your %s emits a beeping noise as its batteries start to get low." ),
                                   get_name() );
@@ -363,8 +365,8 @@ void monster::generate_inventory( bool disableDrops )
 
     const north_america::scoped_regional_loot loot( pos_abs().xy() );
     std::vector<item> new_items = item_group::items_from( type->death_drops,
-        calendar::start_of_cataclysm,
-        spawn_flags::use_spawn_rate );
+                                  calendar::start_of_cataclysm,
+                                  spawn_flags::use_spawn_rate, world() );
 
     for( item &it : new_items ) {
         if( has_flag( mon_flag_FILTHY ) ) {

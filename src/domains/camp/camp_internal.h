@@ -161,10 +161,14 @@ int om_harvest_ter_break( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_
 mass_volume om_harvest_itm( const npc_ptr &comp, const tripoint_abs_omt &omt_tgt,
                             int chance = 100, bool take = true );
 int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance = 100,
-                      bool estimate = false, bool force_cut_trunk = true );
-int om_cutdown_trees_est( const tripoint_abs_omt &omt_tgt, int chance = 100 );
-int om_cutdown_trees_logs( const tripoint_abs_omt &omt_tgt, int chance = 100 );
-int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance = 100 );
+                      bool estimate = false, bool force_cut_trunk = true,
+                      const ccb::sim::WorldRuntime *world = nullptr );
+int om_cutdown_trees_est( const tripoint_abs_omt &omt_tgt, int chance = 100,
+                          const ccb::sim::WorldRuntime *world = nullptr );
+int om_cutdown_trees_logs( const tripoint_abs_omt &omt_tgt, int chance = 100,
+                           const ccb::sim::WorldRuntime *world = nullptr );
+int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance = 100,
+                             const ccb::sim::WorldRuntime *world = nullptr );
 bool om_set_hide_site( npc &comp, const tripoint_abs_omt &omt_tgt,
                        const drop_locations &itms, const drop_locations &itms_rem = {} );
 tripoint_abs_omt om_target_tile(

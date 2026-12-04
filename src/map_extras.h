@@ -107,6 +107,11 @@ class map_extra
         cata::flat_set<std::string> flags_;
 };
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace MapExtras
 {
 using FunctionMap = std::unordered_map<map_extra_id, map_extra_pointer>;
@@ -122,7 +127,7 @@ void apply_function( const map_extra_id &id, tinymap &m,
 void load( const JsonObject &jo, const std::string &src );
 void check_consistency();
 
-void debug_spawn_test();
+void debug_spawn_test( const ccb::sim::WorldRuntime *world = nullptr );
 
 void clear();
 

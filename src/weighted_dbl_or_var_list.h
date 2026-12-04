@@ -146,9 +146,6 @@ template <typename T> struct weighted_dbl_or_var_list {
             }
             return nullptr;
         }
-        const T *pick() const {
-            return pick( rng_bits() );
-        }
 
         /**
          * This will return a pointer to an object from the list randomly selected
@@ -161,9 +158,6 @@ template <typename T> struct weighted_dbl_or_var_list {
                 return &( objects[pick_ent( randi )].first );
             }
             return nullptr;
-        }
-        T *pick() {
-            return pick( rng_bits() );
         }
 
         /**

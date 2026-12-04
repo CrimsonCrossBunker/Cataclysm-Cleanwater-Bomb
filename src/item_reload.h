@@ -17,6 +17,11 @@
 #include "type_id.h"
 #include "units.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 // Preview the same contents transition used by item::reload, without consuming
 // ammunition, ejecting items, spending linkages or mutating the character/world.
 // This is a prospective item, not permission to reload: callers must still
@@ -107,8 +112,12 @@ bool spill_contents( item &item_self, const tripoint_bub_ms &pos );
 bool spill_contents( item &item_self, map *here, const tripoint_bub_ms &pos );
 void on_pickup( item &item_self, Character &p );
 bool has_relic_activation( const item &item_self );
-bool set_fault( item &item_self, const fault_id &f_id, bool force = false, const Character *holder = nullptr, bool skip_rate_mult = false );
-void set_random_fault_of_type( item &item_self, const std::string &fault_type, bool force = false, const Character *holder = nullptr, bool skip_rate_mult = false );
+bool set_fault( item &item_self, const fault_id &f_id, bool force = false,
+                const Character *holder = nullptr, bool skip_rate_mult = false,
+                const ccb::sim::WorldRuntime *world = nullptr );
+void set_random_fault_of_type( item &item_self, const std::string &fault_type, bool force = false,
+                               const Character *holder = nullptr, bool skip_rate_mult = false,
+                               const ccb::sim::WorldRuntime *world = nullptr );
 bool has_fault( const item &item_self, const fault_id &fault );
 std::optional<side> covers_overlaps( const item &item_self, const item &rhs );
 bool is_sided( const item &item_self );

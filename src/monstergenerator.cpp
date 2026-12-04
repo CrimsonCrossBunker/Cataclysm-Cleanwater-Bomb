@@ -1572,9 +1572,9 @@ void mon_flag::reset()
     mon_flags.reset();
 }
 
-mtype_id MonsterGenerator::get_valid_hallucination() const
+mtype_id MonsterGenerator::get_valid_hallucination( const ccb::sim::WorldRuntime *world ) const
 {
-    return random_entry( hallucination_monsters );
+    return random_entry( world,  hallucination_monsters );
 }
 
 namespace

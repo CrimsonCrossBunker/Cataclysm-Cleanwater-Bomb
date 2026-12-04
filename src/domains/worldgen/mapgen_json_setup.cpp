@@ -558,7 +558,7 @@ void mapgen_function_json::generate( mapgendata &md )
         }
     }
 
-    const int rot = rotation.get() % 4;
+    const int rot = rotation.get( md.m.world() ) % 4;
     ccb::domains::maps::rotate( *(m),  4 - rot );
 
     if( ter.is_rotatable() || ter.is_linear() ) {

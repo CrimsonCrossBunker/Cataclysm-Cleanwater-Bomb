@@ -243,7 +243,7 @@ void grab_selection::deserialize( const JsonObject &data )
 std::optional<grab_selection> query_grab( Character &who, map &here,
         const tripoint_bub_ms &target )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     grab_selection choice;
     if( who.get_grab_type() != object_type::NONE || target == who.pos_bub() ) {
@@ -669,7 +669,7 @@ bool check_grabbed_veh_strength( Character &who, map &here, vehicle *grabbed_veh
         }
         who.mod_moves( -to_moves<int>( 4_seconds ) * str_req / std::max( 1, str ) );
         ccb::domains::character::burn_energy_all( who, -200 * str_req / std::max( 1, str ) );
-        const int ex = dice( 1, 6 ) - 1 + str_req;
+        const int ex = dice( who.world(),  1, 6 ) - 1 + str_req;
         if( ex > str + 1 ) {
             who.add_msg_if_player( m_bad, _( "You strain yourself to move the %s!" ), grabbed_vehicle->name );
             who.mod_moves( -to_moves<int>( 2_seconds ) );
@@ -816,7 +816,7 @@ bool finish_grabbed_veh_displacement( Character &who, map &here, vehicle *grabbe
         wheels.push_back( grabbed_vehicle->part( index ).get_base().uid().get_value() );
     }
     for( int64_t wheel : wheels ) {
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( who.world(),  2 ) ) {
             for( const vpart_reference &part : grabbed_vehicle->get_all_parts() ) {
                 if( part.part().get_base().uid().get_value() == wheel ) {
                     const auto position = part.pos_bub( here );

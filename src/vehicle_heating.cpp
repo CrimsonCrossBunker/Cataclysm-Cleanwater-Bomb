@@ -103,7 +103,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
         return std::nullopt;
     }
     // A tool description is queried here, not spawned into the simulated world.
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const item tool( type, calendar::now( who.world() ) );
     if( !tool.has_quality( quality_id( "HOTPLATE" ) ) ) {
         return std::nullopt;
@@ -579,7 +579,7 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
     if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {
         return std::nullopt;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const item tool( options[selected].first, calendar::now( who.world() ) );
     return select_mounted_heating( who, tool, here.get_bub( position ), options[selected].second );
 }

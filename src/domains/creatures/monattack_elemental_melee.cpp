@@ -8,6 +8,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -91,7 +92,9 @@ bool mattack::acid( monster *z )
             tripoint_bub_ms dest = hitp + tripoint_rel_ms( i, j, 0 );
             if( here.passable( dest ) &&
                 here.clear_path( dest, hitp, 6, 1, 100 ) &&
-                ( ( one_in( std::abs( j ) ) && one_in( std::abs( i ) ) ) || ( i == 0 && j == 0 ) ) ) {
+                ( ( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  std::abs( j ) ) &&
+                    ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  std::abs( i ) ) ) ||
+                  ( i == 0 && j == 0 ) ) ) {
                 here.add_field( dest, fd_acid, 2 );
             }
         }
@@ -119,7 +122,8 @@ bool mattack::acid_barf( monster *z )
     here.add_field( target->pos_bub(), fd_acid, 1 );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_acid, rng( 5, 12 ) );
+    damage_instance dam_inst = damage_instance( damage_acid,
+                               ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  5, 12 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -219,21 +223,23 @@ bool mattack::shockstorm( monster *z )
     if( !player_character.is_deaf() ) {
         sfx::play_variant_sound( "fire_gun", "bio_lightning", sfx::get_heard_volume( z_pos ) );
     }
-    tripoint_bub_ms tarp( target_pos.x() + rng( -1, 1 ) + rng( -1, 1 ),
-                          target_pos.y() + rng( -1, 1 ) + rng( -1, 1 ),
+    tripoint_bub_ms tarp( target_pos.x() + ccb::sim::random::range( player_character.world(),  -1,
+                          1 ) + ccb::sim::random::range( player_character.world(),  -1, 1 ),
+                          target_pos.y() + ccb::sim::random::range( player_character.world(),  -1,
+                                  1 ) + ccb::sim::random::range( player_character.world(),  -1, 1 ),
                           target_pos.z() );
     std::vector<tripoint_bub_ms> bolt = line_to( z_pos, tarp, 0, 0 );
     // Fill the LOS with electricity
     for( tripoint_bub_ms &i : bolt ) {
-        if( !one_in( 4 ) ) {
-            here.add_field( i, fd_electricity, rng( 1, 3 ) );
+        if( !ccb::sim::random::chance( player_character.world(),  4 ) ) {
+            here.add_field( i, fd_electricity, ccb::sim::random::range( player_character.world(),  1, 3 ) );
         }
     }
 
     // 3x3 cloud of electricity at the square hit
     for( const tripoint_bub_ms &dest : here.points_in_radius( tarp, 1 ) ) {
-        if( one_in( 3 ) ) {
-            here.add_field( dest, fd_electricity, rng( 4, 10 ) );
+        if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
+            here.add_field( dest, fd_electricity, ccb::sim::random::range( player_character.world(),  4, 10 ) );
         }
     }
 
@@ -243,7 +249,8 @@ bool mattack::shockstorm( monster *z )
 bool mattack::shocking_reveal( monster *z )
 {
     shockstorm( z );
-    const translation WHAT_A_SCOOP = SNIPPET.random_from_category( "clickbait" ).value_or(
+    const translation WHAT_A_SCOOP = SNIPPET.random_from_category( "clickbait",
+                                     ( z != nullptr ? z->world() : nullptr ) ).value_or(
                                          translation() );
     sounds::sound( z->pos_bub(), 10, sounds::sound_t::alert,
                    string_format( _( "the %s obnoxiously yelling \"%s!!!\"" ),
@@ -308,7 +315,8 @@ bool mattack::pull_metal_weapon( monster *z )
                 game_message_type m_type = ( g != nullptr &&
                                              foe == &( foe->world() != nullptr ? foe->world() : &g->runtime() )->u() ) ?
                                            m_bad : m_neutral;
-                if( rng( 1, 100 ) <= success ) {
+                if( ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1,
+                                             100 ) <= success ) {
                     item pulled_weapon = foe->remove_weapon();
                     projectile proj;
                     proj.speed = 50;
@@ -386,8 +394,9 @@ bool mattack::resurrect( monster *z )
 {
     map &here = target_map( z );
 
-    if( one_in( static_cast<int>( 15 * static_cast<double>( z->get_speed_base() ) /
-                                  static_cast<double>( z->type->speed ) ) ) ) {
+    if( ccb::sim::random::chance( here.world(),
+                                  static_cast<int>( 15 * static_cast<double>( z->get_speed_base() ) /
+                                          static_cast<double>( z->type->speed ) ) ) ) {
         z->set_speed_base( std::min( z->type->speed,
                                      static_cast<int>( z->get_speed_base() + .1 * z->type->speed ) ) );
     }
@@ -446,7 +455,8 @@ bool mattack::resurrect( monster *z )
 
     if( corpses.empty() ) {
         if( found_eligible_corpse ) {
-            if( sees_necromancer && x_in_y( 1, std::sqrt( lowest_raise_score / 30.0 ) ) ) {
+            if( sees_necromancer &&
+                ccb::sim::random::ratio( player_character.world(),  1, std::sqrt( lowest_raise_score / 30.0 ) ) ) {
                 ccb::sim::messages::push( player_character.world(),  m_info, _( "The %s gesticulates wildly." ),
                                           z->name() );
             }
@@ -473,7 +483,8 @@ bool mattack::resurrect( monster *z )
         return false;
     }
 
-    revive_selected_corpse( z, here, player_character, sees_necromancer, random_entry( corpses ) );
+    revive_selected_corpse( z, here, player_character, sees_necromancer,
+                            random_entry( player_character.world(),  corpses ) );
     return true;
 }
 
@@ -555,7 +566,7 @@ bool mattack::lunge( monster *z )
                                   z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
     bool seen = player_view.sees( here, *z );
     if( dist > 1 ) {
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  5 ) ) {
             // Out of range
             if( dist > 4 || !z->sees( here, *target ) ) {
                 return false;
@@ -579,7 +590,8 @@ bool mattack::lunge( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) );
 
     bodypart_id hit = target->get_random_body_part();
-    damage_instance dam_inst = damage_instance( damage_bash, rng( 3, 7 ) );
+    damage_instance dam_inst = damage_instance( damage_bash,
+                               ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  3, 7 ) );
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
@@ -606,7 +618,7 @@ bool mattack::lunge( monster *z )
                                        z->name(),
                                        body_part_name_accusative( hit ) );
     }
-    if( one_in( 6 ) ) {
+    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  6 ) ) {
         target->add_effect( effect_downed, 3_turns );
     }
     target->on_hit( &here, z, hit,  z->type->melee_skill );
@@ -632,8 +644,10 @@ bool mattack::evolve_kill_strike( monster *z )
 
     damage_instance damage( z->type->melee_damage );
     damage.mult_damage( 1.33f );
-    damage.add( damage_instance( damage_stab, dice( z->type->melee_dice, z->type->melee_sides ),
-                                 z->type->melee_dice_ap + rng( 5, 15 ), 1.0, 0.5 ) );
+    damage.add( damage_instance( damage_stab, dice( ( target != nullptr ? target->world() : nullptr ),
+                                 z->type->melee_dice, z->type->melee_sides ),
+                                 z->type->melee_dice_ap + ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),
+                                         5, 15 ), 1.0, 0.5 ) );
 
     if( target->dodge_check( z, bodypart_id( "torso" ), damage ) ) {
         game_message_type msg_type = ( g != nullptr &&

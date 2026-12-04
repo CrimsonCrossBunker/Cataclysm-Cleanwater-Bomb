@@ -39,25 +39,26 @@ tripoint_range<tripoint_bub_ms> points_in_level_range( const map &m, const int z
 std::optional<tripoint_bub_ms> random_point( const map &m,
         const std::function<bool( const tripoint_bub_ms & )> &predicate )
 {
-    return random_point( points_in_range_bub( m ), predicate );
+    return random_point( m.world(), points_in_range_bub( m ), predicate );
 }
 
 std::optional<tripoint_bub_ms> random_point_on_level( const map &m, const int z,
         const std::function<bool( const tripoint_bub_ms & )> &predicate )
 {
-    return random_point( points_in_level_range( m, z ), predicate );
+    return random_point( m.world(), points_in_level_range( m, z ), predicate );
 }
 
-std::optional<tripoint_bub_ms> random_point( const tripoint_range<tripoint_bub_ms> &range,
+std::optional<tripoint_bub_ms> random_point( const ccb::sim::WorldRuntime *const world,
+        const tripoint_range<tripoint_bub_ms> &range,
         const std::function<bool( const tripoint_bub_ms & )> &predicate )
 {
     // Optimist approach: just assume there are plenty of suitable places and a randomly
     // chosen point will have a good chance to hit one of them.
     // If there are only few suitable places, we have to find them all, otherwise this loop may never finish.
     for( int tries = 0; tries < 10; ++tries ) {
-        const tripoint_bub_ms p( rng( range.min().x(), range.max().x() ), rng( range.min().y(),
-                                 range.max().y() ),
-                                 rng( range.min().z(), range.max().z() ) );
+        const tripoint_bub_ms p( ccb::sim::random::range( world, range.min().x(), range.max().x() ),
+                                 ccb::sim::random::range( world, range.min().y(), range.max().y() ),
+                                 ccb::sim::random::range( world, range.min().z(), range.max().z() ) );
         if( predicate( p ) ) {
             return p;
         }
@@ -71,13 +72,13 @@ std::optional<tripoint_bub_ms> random_point( const tripoint_range<tripoint_bub_m
     if( suitable.empty() ) {
         return {};
     }
-    return random_entry( suitable );
+    return random_entry( world, suitable );
 }
 
-int rng_map_coord( int border )
+int rng_map_coord( const ccb::sim::WorldRuntime *const world, const int border )
 {
     // this assumes SEEY==SEEX
-    return rng( border, SEEX * 2 - 1 - border );
+    return ccb::sim::random::range( world, border, SEEX * 2 - 1 - border );
 }
 
 map_cursor::map_cursor( const tripoint_bub_ms &pos ) : pos_abs_( g ?

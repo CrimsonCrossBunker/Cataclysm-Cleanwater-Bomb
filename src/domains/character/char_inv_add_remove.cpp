@@ -585,7 +585,7 @@ void ccb::domains::character::load_carried_items( Character &char_self,  const J
 {
     // Default item construction rolls a display seed. Loading a carried snapshot
     // must not advance gameplay RNG while reconstructing those items.
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( char_self.world() ) );
     outfit restored_outfit;
     inventory restored_inventory;
     item restored_weapon;

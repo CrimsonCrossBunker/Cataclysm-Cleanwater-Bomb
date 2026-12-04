@@ -41,6 +41,7 @@
 #include "trait_group.h"
 #include "translations.h"
 #include "weighted_list.h"
+#include "rng.h"
 
 static const json_character_flag json_flag_ATTUNEMENT( "ATTUNEMENT" );
 static const json_character_flag json_flag_HERITAGE( "HERITAGE" );
@@ -934,14 +935,15 @@ nc_color mutation_branch::get_display_color() const
     }
 }
 
-const mutation_variant *mutation_branch::pick_variant() const
+const mutation_variant *mutation_branch::pick_variant(
+    const ccb::sim::WorldRuntime *world ) const
 {
     weighted_int_list<const mutation_variant *> options;
     for( const std::pair<const std::string, mutation_variant> &cur : variants ) {
         options.add( &cur.second, cur.second.weight );
     }
 
-    const mutation_variant **picked = options.pick();
+    const mutation_variant **picked = options.pick( ccb::sim::random::bits( world ) );
 
     if( picked == nullptr ) {
         return nullptr;

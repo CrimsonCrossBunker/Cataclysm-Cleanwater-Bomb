@@ -89,7 +89,8 @@ std::string get_property_string( const item &item_self, const std::string &prop,
 int64_t get_property_int64_t( const item &item_self, const std::string &prop, int64_t def = 0 );
 bool has_itype_variant( const item &item_self, bool check_option = true );
 const itype_variant_data &itype_variant( const item &item_self );
-void set_itype_variant( item &item_self, const std::string &variant );
+void set_itype_variant( item &item_self, const std::string &variant,
+                        const ccb::sim::WorldRuntime *world = nullptr );
 void clear_itype_variant( item &item_self );
 std::string variant_description( const item &item_self );
 bool release_monster( item &item_self, const tripoint_bub_ms &target, int radius = 0,
@@ -97,7 +98,7 @@ bool release_monster( item &item_self, const tripoint_bub_ms &target, int radius
 int contain_monster( item &item_self, const tripoint_bub_ms &target,
                      ccb::sim::WorldRuntime *world = nullptr );
 VisitResponse visit_contents( item &item_self, const std::function < VisitResponse( item *, item * ) > &func, item *parent = nullptr );
-void select_itype_variant( item &item_self );
+void select_itype_variant( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 bool can_have_itype_variant( const item &item_self );
 bool possible_itype_variant( const item &item_self, const std::string &test );
 } // namespace ccb::domains::items

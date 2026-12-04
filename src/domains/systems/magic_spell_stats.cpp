@@ -125,7 +125,7 @@ double spell::bash_scaling( const Creature &caster ) const
     const double leveled_scaling = type->min_bash_scaling.evaluate( d ) +  get_effective_level() *
                                    type->bash_scaling_increment.evaluate( d );
     if( has_flag( spell_flag::RANDOM_DAMAGE ) ) {
-        return rng( std::min( leveled_scaling,
+        return ccb::sim::random::range( caster.world(),  std::min( leveled_scaling,
                               static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ),
                     std::max( leveled_scaling,
                               static_cast<double>( type->max_bash_scaling.evaluate( d ) ) ) );
@@ -169,9 +169,10 @@ int spell::damage( const Creature &caster ) const
     const int leveled_damage = min_leveled_damage( caster );
 
     if( has_flag( spell_flag::RANDOM_DAMAGE ) ) {
-        return rng( std::min( leveled_damage, static_cast<int>( type->max_damage.evaluate( d ) ) ),
-                    std::max( leveled_damage,
-                              static_cast<int>( type->max_damage.evaluate( d ) ) ) ) * temp_damage_multiplyer;
+        return ccb::sim::random::range( caster.world(),  std::min( leveled_damage,
+                                        static_cast<int>( type->max_damage.evaluate( d ) ) ),
+                                        std::max( leveled_damage,
+                                                static_cast<int>( type->max_damage.evaluate( d ) ) ) ) * temp_damage_multiplyer;
     } else {
         if( type->min_damage.evaluate( d ) >= 0 ||
             type->max_damage.evaluate( d ) >= type->min_damage.evaluate( d ) ) {
@@ -268,8 +269,9 @@ int spell::aoe( const Creature &caster ) const
     int return_value;
 
     if( has_flag( spell_flag::RANDOM_AOE ) ) {
-        return_value = rng( std::min( leveled_aoe, static_cast<int>( type->max_aoe.evaluate( d ) ) ),
-                            std::max( leveled_aoe, static_cast<int>( type->max_aoe.evaluate( d ) ) ) );
+        return_value = ccb::sim::random::range( caster.world(),  std::min( leveled_aoe,
+                                                static_cast<int>( type->max_aoe.evaluate( d ) ) ),
+                                                std::max( leveled_aoe, static_cast<int>( type->max_aoe.evaluate( d ) ) ) );
     } else {
         if( type->max_aoe.evaluate( d ) >= type->min_aoe.evaluate( d ) ) {
             return_value = std::min( leveled_aoe, static_cast<int>( type->max_aoe.evaluate( d ) ) );
@@ -382,7 +384,7 @@ int spell::duration( const Creature &caster ) const
     const int leveled_duration = min_leveled_duration( caster );
     int return_value;
     if( has_flag( spell_flag::RANDOM_DURATION ) ) {
-        return_value = rng( std::min( leveled_duration,
+        return_value = ccb::sim::random::range( caster.world(),  std::min( leveled_duration,
                                       static_cast<int>( type->max_duration.evaluate( d ) ) ),
                             std::max( leveled_duration,
                                       static_cast<int>( type->max_duration.evaluate( d ) ) ) );

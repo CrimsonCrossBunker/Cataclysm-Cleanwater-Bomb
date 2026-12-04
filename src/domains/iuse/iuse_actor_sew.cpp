@@ -267,9 +267,10 @@ int apply_sew_mod_roll( Character *p, item &mod, const skill_id &used_skill,
     comps.emplace_back( repair_item, items_needed );
     p->mod_moves( -to_moves<int>( 30_seconds * p->fine_detail_vision_mod() ) );
     p->practice( used_skill, items_needed * 3 + 3 );
-    int rn = dice( 3, 2 + round( p->get_skill_level( used_skill ) ) );
-    rn += rng( 0, p->get_dex() / 2 );
-    rn += rng( 0, p->get_per() / 2 );
+    int rn = dice( ( p != nullptr ? p->world() : nullptr ),  3,
+                   2 + round( p->get_skill_level( used_skill ) ) );
+    rn += ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, p->get_dex() / 2 );
+    rn += ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, p->get_per() / 2 );
     rn -= mod_count * 10;
 
     if( rn <= 8 ) {

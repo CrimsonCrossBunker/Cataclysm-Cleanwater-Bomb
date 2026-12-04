@@ -97,7 +97,7 @@ item reload_tool( const map &here, const tripoint_bub_ms &tile )
         return type && type->ammo;
     } );
     const itype *tool = furniture.crafting_pseudo_item_type();
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     return tool && has_ammo ? item( tool, calendar::turn_zero ) : item();
 }
 

@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "rng.h"
 
 static const oter_str_id oter_forest( "forest" );
 static const oter_str_id oter_forest_thick( "forest_thick" );
@@ -45,7 +46,7 @@ void overmap::place_forest_trails()
             }
 
             // If we don't rng a forest based on our settings, move on.
-            if( !one_in( forest_trail.chance ) ) {
+            if( !ccb::sim::random::chance( world(),  forest_trail.chance ) ) {
                 continue;
             }
 
@@ -98,7 +99,7 @@ void overmap::place_forest_trails()
 
             // ...and then add our random points.
             int random_point_count = 0;
-            std::shuffle( forest_points.begin(), forest_points.end(), rng_get_engine() );
+            std::shuffle( forest_points.begin(), forest_points.end(), ccb::sim::random::engine( world() ) );
             for( const auto &random_point : forest_points ) {
                 if( random_point_count >= max_random_points ) {
                     break;
@@ -108,16 +109,16 @@ void overmap::place_forest_trails()
             }
 
             // Add our north/south/west/east-most points based on our configuration.
-            if( one_in( forest_trail.border_point_chance ) ) {
+            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
                 chosen_points.emplace_back( northmost );
             }
-            if( one_in( forest_trail.border_point_chance ) ) {
+            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
                 chosen_points.emplace_back( southmost );
             }
-            if( one_in( forest_trail.border_point_chance ) ) {
+            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
                 chosen_points.emplace_back( westmost );
             }
-            if( one_in( forest_trail.border_point_chance ) ) {
+            if( ccb::sim::random::chance( world(),  forest_trail.border_point_chance ) ) {
                 chosen_points.emplace_back( eastmost );
             }
 
@@ -160,8 +161,8 @@ void overmap::place_forest_trailheads()
 
     const auto try_place_trailhead_special = [&]( const tripoint_om_omt & trail_end,
     const om_direction::type & dir ) {
-        overmap_special_id trailhead = settings_forest_trail.trailheads.pick();
-        if( one_in( settings_forest_trail.trailhead_chance ) &&
+        overmap_special_id trailhead = settings_forest_trail.trailheads.pick( world() );
+        if( ccb::sim::random::chance( world(),  settings_forest_trail.trailhead_chance ) &&
             trailhead_close_to_road( trail_end ) &&
             can_place_special( *trailhead, trail_end, dir, false ) ) {
             const city &nearest_city = get_nearest_city( trail_end );
@@ -293,7 +294,7 @@ void overmap::place_swamps()
                 std::vector<point_om_omt> buffered_points =
                     closest_points_first(
                         pos.xy(),
-                        rng( settings_forest.river_floodplain_buffer_distance_min,
+                        ccb::sim::random::range( world(),  settings_forest.river_floodplain_buffer_distance_min,
                              settings_forest.river_floodplain_buffer_distance_max ) );
                 for( const point_om_omt &p : buffered_points )  {
                     if( !inbounds( p ) ) {
@@ -333,7 +334,8 @@ void overmap::place_swamps()
             const tripoint_om_omt pos( x, y, 0 );
             // If this was a part of our buffered floodplain, and the noise here meets the threshold, and the one_in rng
             // triggers, then we should flood this location and make it a swamp.
-            const bool should_flood = ( floodplain[x][y] > 0 && !one_in( floodplain[x][y] ) && swamp_noise[idx]
+            const bool should_flood = ( floodplain[x][y] > 0 &&
+                                        !ccb::sim::random::chance( world(),  floodplain[x][y] ) && swamp_noise[idx]
                                         > settings_forest.noise_threshold_swamp_adjacent_water );
 
             // If this location meets our isolated swamp threshold, regardless of floodplain values, we'll make it
@@ -365,7 +367,7 @@ void overmap::place_ravines()
     // The random return value was chosen because it easily produces decent looking windy ravines
     const pf::two_node_scoring_fn<point_om_omt> estimate =
     [&]( pf::directed_node<point_om_omt>, const std::optional<pf::directed_node<point_om_omt >> & ) {
-        return pf::node_score( 0, rng( 1, 2 ) );
+        return pf::node_score( 0, ccb::sim::random::range( world(),  1, 2 ) );
     };
     // A path is generated for each of ravine, and all its constituent points are stored within the
     // rift_points set. In the code block below, the set is then used to determine edges and place the
@@ -375,10 +377,11 @@ void overmap::place_ravines()
     const int ravine_depth = settings_ravine.ravine_depth;
 
     for( int n = 0; n < settings_ravine.num_ravines; n++ ) {
-        const point_rel_omt offset( rng( -ravine_range,
+        const point_rel_omt offset( ccb::sim::random::range( world(),  -ravine_range,
                                          ravine_range ),
-                                    rng( -ravine_range, ravine_range ) );
-        const point_om_omt origin( rng( 0, OMAPX ), rng( 0, OMAPY ) );
+                                    ccb::sim::random::range( world(),  -ravine_range, ravine_range ) );
+        const point_om_omt origin( ccb::sim::random::range( world(),  0, OMAPX ),
+                                   ccb::sim::random::range( world(),  0, OMAPY ) );
         const point_om_omt destination = origin + offset;
         if( !inbounds( destination, ravine_width * 3 ) ) {
             continue;

@@ -174,7 +174,7 @@ mutable_overmap_phase_remainder::satisfy_result mutable_overmap_phase_remainder:
             }
         }
 
-        if( auto chosen_result = random_entry_opt( pos_dir_options ) ) {
+        if( auto chosen_result = random_entry_opt( om.world(),  pos_dir_options ) ) {
             options.add( *chosen_result, rule.get_weight() );
         }
     }
@@ -183,7 +183,7 @@ mutable_overmap_phase_remainder::satisfy_result mutable_overmap_phase_remainder:
         return string_format( "%s: %s", io::enum_to_string( j->where.dir ), j->join->id );
     } );
 
-    if( satisfy_result *picked = options.pick() ) {
+    if( satisfy_result *picked = options.pick( ccb::sim::random::bits( om.world() ) ) ) {
         om_direction::type dir = picked->dir;
         const mutable_overmap_placement_rule_remainder &rule = *picked->rule;
         picked->description =
@@ -400,9 +400,10 @@ void mutable_overmap_placement_rule::deserialize( const JsonObject &jo )
     }
 }
 
-mutable_overmap_placement_rule_remainder mutable_overmap_placement_rule::realise() const
+mutable_overmap_placement_rule_remainder mutable_overmap_placement_rule::realise(
+    const ccb::sim::WorldRuntime *const world ) const
 {
-    return mutable_overmap_placement_rule_remainder{ this, max.sample(), weight };
+    return mutable_overmap_placement_rule_remainder{ this, max.sample( world ), weight };
 }
 
 cata::views::transform<std::vector<mutable_overmap_placement_rule_piece>, mutable_overmap_piece_candidate>
@@ -544,7 +545,8 @@ void joins_tracker::add_joins_for(
     consistency_check();
 }
 
-tripoint_om_omt joins_tracker::pick_top_priority() const
+tripoint_om_omt joins_tracker::pick_top_priority(
+    const ccb::sim::WorldRuntime *world ) const
 {
     cata_assert( any_unresolved() );
     auto priority_it =
@@ -553,7 +555,7 @@ tripoint_om_omt joins_tracker::pick_top_priority() const
         return !its.empty();
     } );
     cata_assert( priority_it != unresolved_priority_index.end() );
-    auto it = random_entry( *priority_it );
+    auto it = random_entry( world,  *priority_it );
     const tripoint_om_omt &pos = it->where.p;
     cata_assert( !postponed.any_at( pos ) );
     return pos;
@@ -855,10 +857,10 @@ special_placement_result mutable_overmap_special_data::place(
     add_ter( root_omt, origin, dir, {} );
 
     auto current_phase = phases.begin();
-    mutable_overmap_phase_remainder phase_remaining = current_phase->realise();
+    mutable_overmap_phase_remainder phase_remaining = current_phase->realise( om.world() );
 
     while( unresolved.any_unresolved() ) {
-        tripoint_om_omt next_pos = unresolved.pick_top_priority();
+        tripoint_om_omt next_pos = unresolved.pick_top_priority( om.world() );
         mutable_overmap_phase_remainder::satisfy_result satisfy_result =
             phase_remaining.satisfy( om, next_pos, unresolved );
         descriptions.push_back( std::move( satisfy_result.description ) );
@@ -881,7 +883,7 @@ special_placement_result mutable_overmap_special_data::place(
             descriptions.push_back(
                 // NOLINTNEXTLINE(cata-translate-string-literal)
                 string_format( "## Entering phase %td", current_phase - phases.begin() ) );
-            phase_remaining = current_phase->realise();
+            phase_remaining = current_phase->realise( om.world() );
             unresolved.restore_postponed();
         }
     }
@@ -890,7 +892,7 @@ special_placement_result mutable_overmap_special_data::place(
         // This is an error in the JSON; extract some useful info to help
         // the user debug it
         unresolved.restore_postponed();
-        tripoint_om_omt p = unresolved.pick_top_priority();
+        tripoint_om_omt p = unresolved.pick_top_priority( om.world() );
 
         const oter_id &current_terrain = om.ter( p );
         std::string joins = enumerate_as_string( unresolved.all_unresolved_at( p ),

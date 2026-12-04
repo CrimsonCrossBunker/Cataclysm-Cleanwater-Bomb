@@ -423,7 +423,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         practice_amount += bleed / 3.0f;
     }
     if( patient.has_effect( effect_bite, healed ) ) {
-        if( x_in_y( bite, 1.0f ) ) {
+        if( ccb::sim::random::ratio( player_character.world(),  bite, 1.0f ) ) {
             patient.remove_effect( effect_bite, healed );
             heal_msg( m_good, _( "You clean the wound." ), _( "The wound is cleaned." ) );
         } else {
@@ -432,7 +432,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         practice_amount += bite * 3.0f;
     }
     if( patient.has_effect( effect_infected, healed ) ) {
-        if( x_in_y( infect, 1.0f ) ) {
+        if( ccb::sim::random::ratio( player_character.world(),  infect, 1.0f ) ) {
             const time_duration infected_dur = patient.get_effect_dur( effect_infected, healed );
             patient.remove_effect( effect_infected, healed );
             patient.add_effect( effect_recover, infected_dur );

@@ -14,7 +14,7 @@
 struct int_distribution_impl {
     virtual ~int_distribution_impl() = default;
     virtual int minimum() const = 0;
-    virtual int sample() = 0;
+    virtual int sample( const ccb::sim::WorldRuntime *world ) = 0;
     virtual std::string description() const = 0;
     int blo = 0;
     int bhi = INT_MAX;
@@ -33,7 +33,7 @@ struct fixed_distribution : int_distribution_impl {
         return value;
     }
 
-    int sample() override {
+    int sample( const ccb::sim::WorldRuntime * ) override {
         return value;
     }
 
@@ -54,8 +54,8 @@ struct uniform_distribution : int_distribution_impl {
         return 0;
     }
 
-    int sample() override {
-        return dist( rng_get_engine() );
+    int sample( const ccb::sim::WorldRuntime *const world ) override {
+        return dist( ccb::sim::random::engine( world ) );
     }
 
     std::string description() const override {
@@ -76,9 +76,9 @@ struct binomial_distribution : int_distribution_impl {
         return 0;
     }
 
-    int sample() override {
+    int sample( const ccb::sim::WorldRuntime *const world ) override {
         dist.reset();
-        int distvalue = dist( rng_get_engine() );
+        int distvalue = dist( ccb::sim::random::engine( world ) );
         int rvalue = std::min( distvalue, bhi );
         rvalue = std::max( rvalue, blo );
         return rvalue;
@@ -103,9 +103,9 @@ struct poisson_distribution : int_distribution_impl {
         return 0;
     }
 
-    int sample() override {
+    int sample( const ccb::sim::WorldRuntime *const world ) override {
         dist.reset();
-        int rvalue = std::min( dist( rng_get_engine() ), bhi );
+        int rvalue = std::min( dist( ccb::sim::random::engine( world ) ), bhi );
         rvalue = std::max( rvalue, blo );
         return rvalue;
     }
@@ -152,9 +152,9 @@ int int_distribution::minimum() const
     return impl_->minimum();
 }
 
-int int_distribution::sample() const
+int int_distribution::sample( const ccb::sim::WorldRuntime *const world ) const
 {
-    return impl_->sample();
+    return impl_->sample( world );
 }
 
 std::string int_distribution::description() const

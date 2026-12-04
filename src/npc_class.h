@@ -30,6 +30,10 @@ struct shopkeeper_blacklist;
 struct shopkeeper_whitelist;
 struct shopkeeper_cons_rates;
 class Character;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace trait_group
 {
@@ -42,14 +46,14 @@ using Trait_group_tag = string_id<Trait_group>;
 class distribution
 {
     private:
-        std::function<float()> generator_function;
-        explicit distribution( const std::function<float()> &gen );
+        std::function<float( const ccb::sim::WorldRuntime * )> generator_function;
+        explicit distribution( const std::function<float( const ccb::sim::WorldRuntime * )> &gen );
 
     public:
         distribution();
         distribution( const distribution & );
 
-        float roll() const;
+        float roll( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         distribution operator+( const distribution &other ) const;
         distribution operator*( const distribution &other ) const;
@@ -58,7 +62,7 @@ class distribution
         static distribution constant( float val );
         static distribution rng_roll( int from, int to );
         static distribution dice_roll( int sides, int size );
-        static distribution one_in( float in );
+        static distribution chance( float in );
 };
 struct shopkeeper_item_group {
     item_group_id id = item_group_id( "EMPTY_GROUP" );
@@ -143,17 +147,17 @@ class npc_class
         std::string get_name() const;
         std::string get_job_description() const;
 
-        int roll_strength() const;
-        int roll_dexterity() const;
-        int roll_intelligence() const;
-        int roll_perception() const;
+        int roll_strength( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_dexterity( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_intelligence( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_perception( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
-        int roll_aggression() const;
-        int roll_bravery() const;
-        int roll_collector() const;
-        int roll_altruism() const;
+        int roll_aggression( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_bravery( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_collector( const ccb::sim::WorldRuntime *world = nullptr ) const;
+        int roll_altruism( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
-        int roll_skill( const skill_id & ) const;
+        int roll_skill( const skill_id &, const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         const std::vector<shopkeeper_item_group> &get_shopkeeper_items() const;
         const shopkeeper_cons_rates &get_shopkeeper_cons_rates() const;
@@ -171,7 +175,7 @@ class npc_class
 
         void load( const JsonObject &jo, std::string_view src );
 
-        static const npc_class_id &random_common();
+        static const npc_class_id &random_common( const ccb::sim::WorldRuntime *world = nullptr );
 
         static void load_npc_class( const JsonObject &jo, const std::string &src );
 

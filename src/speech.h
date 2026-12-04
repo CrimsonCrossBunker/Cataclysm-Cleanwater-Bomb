@@ -11,6 +11,11 @@
 
 class JsonObject;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 struct SpeechBubble {
     translation text;
     int volume = 0;
@@ -18,7 +23,8 @@ struct SpeechBubble {
 
 void load_speech( const JsonObject &jo );
 void reset_speech();
-const SpeechBubble &get_speech( const std::string &label );
+const SpeechBubble &get_speech( const std::string &label,
+                                const ccb::sim::WorldRuntime *world = nullptr );
 
 namespace cata::lua_platform::detail
 {

@@ -7,12 +7,19 @@
 #include <vector>
 
 #include "coords_fwd.h"
+#include "rng.h"
 #include "type_id.h"
 #include "weighted_list.h"
 
 class Creature;
 class JsonObject;
+class map;
 struct tripoint;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -34,7 +41,7 @@ class ter_furn_data
             list( list ), message( message ), message_good( message_good ) {}
 
         bool has_msg() const;
-        std::optional<T> pick() const;
+        std::optional<T> pick( const ccb::sim::WorldRuntime *world = nullptr ) const;
         void load( const JsonObject &jo );
 };
 
@@ -54,19 +61,19 @@ class ter_furn_transform
         std::map<field_type_id, ter_furn_data<field_type_id>> field_transform;
 
         std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> next_ter(
-            const ter_str_id &ter ) const;
+            const ter_str_id &ter, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> next_ter(
-            const std::string &flag ) const;
+            const std::string &flag, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<furn_str_id, std::pair<translation, bool>>> next_furn(
-            const furn_str_id &furn ) const;
+            const furn_str_id &furn, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<furn_str_id, std::pair<translation, bool>>> next_furn(
-            const std::string &flag ) const;
+            const std::string &flag, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> next_trap(
-            const trap_str_id &trap ) const;
+            const trap_str_id &trap, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> next_trap(
-            const std::string &flag ) const;
+            const std::string &flag, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<std::pair<field_type_id, std::pair<translation, bool>>> next_field(
-            const field_type_id &field )
+            const field_type_id &field, const ccb::sim::WorldRuntime *world = nullptr )
         const;
 
         template<class T, class K>
@@ -76,7 +83,7 @@ class ter_furn_transform
         template <class T, class K>
         std::optional<std::pair<T, std::pair<translation, bool>>> next( const std::map<K, ter_furn_data<T>>
                 &list,
-                const K &key ) const;
+                const K &key, const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     public:
 

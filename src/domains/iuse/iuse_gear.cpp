@@ -185,7 +185,8 @@ std::optional<int> iuse::scba_mask_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_SCBA_TANK_ON ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have an active air source." ), it->tname() );
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -205,7 +206,8 @@ std::optional<int> iuse::scba_tank_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_SCBA ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have a regulator to attach to your %s." ), it->tname() );
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "The valve on your %s is stuck!" ),
                               it->tname() );
         return std::nullopt;
@@ -223,7 +225,8 @@ std::optional<int> iuse::gasmask_activate( Character *p, item *it, const tripoin
 {
     if( it->ammo_remaining( ) == 0 ) {
         p->add_msg_if_player( _( "Your %s doesn't have a filter." ), it->tname() );
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -242,7 +245,8 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_PAPR_BLOWER ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have an active PAPR blower unit so the %s fails to function." ), it->tname() );
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -261,7 +265,7 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
     map &here = target_map( p );
 
     if( p && p->is_worn( *it ) ) {
-        if( ccb::domains::items::activation_success( *(it) ) ) {
+        if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             // In case if failed the previous tick.
             it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
         } else {
@@ -322,7 +326,7 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
 std::optional<int> iuse::papr_mask( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p && p->is_worn( *it ) ) {
-        if( ccb::domains::items::activation_success( *(it) ) ) {
+        if( ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             // In case if failed the previous tick.
             it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
         } else {
@@ -430,7 +434,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
     }
 
     if( ccb::domains::character::has_active_bionic( *(p),  bio_shock ) && p->get_power_level() >= bio_shock->power_trigger &&
-        one_in( 5 ) ) {
+        ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  5 ) ) {
         ccb::domains::character::mod_power_level( *(p),  -bio_shock->power_trigger );
 
         it->unset_flag( flag_NO_UNWIELD );
@@ -454,7 +458,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
             p2.y() != pos.y() ) ) {
 
         if( p->is_elec_immune() ) {
-            if( one_in( 10 ) ) {
+            if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
                 ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_good,
                                           _( "The cuffs try to shock you, but you're protected from electricity." ) );
             }
@@ -462,9 +466,11 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
             ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
                                       _( "Ouch, the cuffs shock you!" ) );
 
-            p->apply_damage( nullptr, bodypart_id( "arm_l" ), rng( 0, 2 ) );
-            p->apply_damage( nullptr, bodypart_id( "arm_r" ), rng( 0, 2 ) );
-            p->mod_pain( rng( 2, 5 ) );
+            p->apply_damage( nullptr, bodypart_id( "arm_l" ),
+                             ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 2 ) );
+            p->apply_damage( nullptr, bodypart_id( "arm_r" ),
+                             ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 2 ) );
+            p->mod_pain( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  2, 5 ) );
 
         }
 
@@ -535,7 +541,8 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
 std::optional<int> iuse::foodperson_voice( Character *p, item *, const tripoint_bub_ms &pos )
 {
     if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
-        const SpeechBubble &speech = get_speech( "foodperson_mask" );
+        const SpeechBubble &speech = get_speech( "foodperson_mask",
+                                     ( p != nullptr ? p->world() : nullptr ) );
         sounds::sound( pos, speech.volume, sounds::sound_t::alarm, speech.text.translated(), true, "speech",
                        "foodperson_mask" );
     }
@@ -552,7 +559,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
     time_duration shift = time_duration::from_turns( ccb::domains::items::magazine_current( *(it) )->ammo_remaining( ) *
         it->type->tool->turns_per_charge );
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_info, _( "Your HUD of your %s remains dark." ),
                               it->tname() );
         return std::nullopt;
@@ -570,7 +577,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "The %s display remains blank." ), it->tname() );
         return std::nullopt;
     }
@@ -628,7 +635,8 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     // Random 15% +- on the detection, no freebies here.
     int resonance_offset_low = 0.85 * actual_resonance;
     int resonance_offset_high = 1.15 * actual_resonance;
-    int detected_resonance = rng( resonance_offset_low, resonance_offset_high );
+    int detected_resonance = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                             resonance_offset_low, resonance_offset_high );
     // Different messages for different resonance levels? Dangerous resonance levels are in suffer::from_artifact_resonance
     p->add_msg_if_player(
         m_info, _( "Detected resonance approximately equal to %i units." ), detected_resonance );

@@ -10,6 +10,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -281,7 +282,8 @@ void npc::travel_overmap( const tripoint_abs_omt &pos )
 void npc::spawn_at_omt( const tripoint_abs_omt &p )
 {
     const int max_coord = coords::map_squares_per( coords::omt ) - 1;
-    const point_rel_ms local_pos( rng( 0, max_coord ), rng( 0, max_coord ) );
+    const point_rel_ms local_pos( ccb::sim::random::range( world(),  0, max_coord ),
+                                  ccb::sim::random::range( world(),  0, max_coord ) );
     spawn_at_precise( project_to<coords::ms>( p ) + local_pos );
 }
 

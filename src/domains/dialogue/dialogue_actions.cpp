@@ -3,6 +3,7 @@
 #include "player_control.h"
 #include "game.h"
 #include "mission.h"
+#include "rng.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -333,7 +334,7 @@ talk_effect_fun_t::func dialogue_action::set_actor_value( bool is_npc, std::stri
         std::vector<std::string> choices )
 {
     return [is_npc, key = std::move( key ), choices = std::move( choices )]( dialogue & d ) {
-        const std::string &value = choices[rng( 0, choices.size() - 1 )];
+        const std::string &value = choices[ccb::sim::random::range( d.world(),  0, choices.size() - 1 )];
         d.actor( is_npc )->set_value( key, value );
         ( d.world() != nullptr ? d.world() : &g->runtime() )->events()->send<event_type::u_var_changed>
         ( key, value );
@@ -392,7 +393,8 @@ static talk_effect_fun_t::func set_dialogue_string( var_info target, std::vector
         bool expand_tags )
 {
     return [target = std::move( target ), values = std::move( values ), expand_tags]( dialogue & d ) {
-        const auto chosen = values[rng( 0, values.size() - 1 )].evaluate( d );
+        const auto chosen = values[ccb::sim::random::range( d.world(),  0,
+                                                            values.size() - 1 )].evaluate( d );
         std::string value;
         if constexpr( std::is_same_v<Value, translation_or_var> ) {
             value = chosen.translated();

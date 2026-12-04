@@ -264,7 +264,7 @@ bool repair_item_actor::handle_components( Character &pl, const item &fix,
     // TODO: should 250_ml be part of the cost_scaling?
     const int items_needed = std::max<int>( 1, just_check ?
                                             std::ceil( ccb::domains::items::base_volume( fix ) * cost_scaling / 250_ml ) :
-                                            roll_remainder( ccb::domains::items::base_volume( fix ) * cost_scaling / 250_ml ) );
+                                            roll_remainder( pl.world(),  ccb::domains::items::base_volume( fix ) * cost_scaling / 250_ml ) );
 
     std::function<bool( const item & )> filter;
     if( fix.is_filthy() ) {
@@ -601,7 +601,7 @@ repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &
     }
     const auto chance = repair_chance( pl, *fix, action );
     int practice_amount = repair_recipe_difficulty( *fix ) / 2 + 1;
-    float roll_value = rng_float( 0.0, 1.0 );
+    float roll_value = rng_float( pl.world(),  0.0, 1.0 );
     enum roll_result {
         SUCCESS,
         FAILURE,

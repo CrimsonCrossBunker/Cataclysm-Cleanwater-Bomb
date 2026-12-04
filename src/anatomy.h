@@ -13,6 +13,11 @@
 class Creature;
 class JsonObject;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -47,9 +52,10 @@ class anatomy
         explicit anatomy( const std::vector<bodypart_id> &parts );
 
         /** Returns a random body_part token. main_parts_only will limit it to arms, legs, torso, and head. */
-        bodypart_id random_body_part() const;
+        bodypart_id random_body_part( const ccb::sim::WorldRuntime *world = nullptr ) const;
         // Returns a random bodypart determined by the attacks hitsize/limb restrictions
-        bodypart_id select_body_part( int min_hit, int max_hit, bool can_attack_high, int hit_roll ) const;
+        bodypart_id select_body_part( int min_hit, int max_hit, bool can_attack_high, int hit_roll,
+                                      const ccb::sim::WorldRuntime *world = nullptr ) const;
         bodypart_id select_blocking_part( const Creature *blocker, bool arm, bool leg,
                                           bool nonstandard ) const;
         std::vector<bodypart_id> get_all_eligable_parts( int min_hit, int max_hit,
@@ -59,7 +65,7 @@ class anatomy
         // Based on the value provided (which is between range_min and range_max),
         // select an appropriate body part to hit with a projectile attack
         bodypart_id select_body_part_projectile_attack( double range_min, double range_max,
-                double value ) const;
+                double value, const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         std::vector<bodypart_id> get_bodyparts() const;
         float get_size_ratio( const anatomy_id &base ) const;

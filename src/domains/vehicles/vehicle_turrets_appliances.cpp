@@ -380,7 +380,8 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
             }
 
             const double area_in_mm2 = std::pow( pt.info().bonus, 2 ) * M_PI;
-            const int qty = roll_remainder( funnel_charges_per_turn( area_in_mm2, accum_weather.rain_amount ) );
+            const int qty = roll_remainder( here.world(),  funnel_charges_per_turn( area_in_mm2,
+                                            accum_weather.rain_amount ) );
             int c_qty = qty + ( tank->can_reload( water_clean ) ?  tank->ammo_remaining( ) : 0 );
 
             if( qty > 0 ) {

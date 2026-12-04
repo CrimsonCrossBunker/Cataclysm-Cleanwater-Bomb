@@ -87,12 +87,12 @@ std::pair<skill_id, int> npc::best_combat_skill( combat_skills subset, bool rand
     if( tied_skills.size() == skill_subset.size() ) {
         default_skill.second = highest_level;
         if( randomize ) {
-            default_skill.first = random_entry( tied_skills ).first;
+            default_skill.first = random_entry( world(),  tied_skills ).first;
         }
         return default_skill;
     }
 
-    skill_id return_skill = randomize ? random_entry( tied_skills ).first :
+    skill_id return_skill = randomize ? random_entry( world(),  tied_skills ).first :
                             tied_skills.front().first;
     return std::pair<skill_id, int>( return_skill, highest_level );
 }
@@ -109,31 +109,31 @@ void npc::starting_weapon( const npc_class_id &type )
 
     if( best == skill_stabbing ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "stabbing",
-                Item_spawn_data_survivor_stabbing ) );
+                          Item_spawn_data_survivor_stabbing, world() ) );
     } else if( best == skill_bashing ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "bashing",
-                Item_spawn_data_survivor_bashing ) );
+                          Item_spawn_data_survivor_bashing, world() ) );
     } else if( best == skill_cutting ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "cutting",
-                Item_spawn_data_survivor_cutting ) );
+                          Item_spawn_data_survivor_cutting, world() ) );
     } else if( best == skill_throw ) {
-        set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "throw" ) );
+        set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "throw", world() ) );
     } else if( best == skill_archery ) {
-        set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "archery" ) );
-        item quiver = ccb::internal::npc_split::random_item_from( now, type, "quiver" );
+        set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "archery", world() ) );
+        item quiver = ccb::internal::npc_split::random_item_from( now, type, "quiver", world() );
         starting_inv_wear_item( this, quiver );
     } else if( best == skill_pistol ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "pistol",
-                Item_spawn_data_guns_pistol_common ) );
+                          Item_spawn_data_guns_pistol_common, world() ) );
     } else if( best == skill_shotgun ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "shotgun",
-                Item_spawn_data_guns_shotgun_common ) );
+                          Item_spawn_data_guns_shotgun_common, world() ) );
     } else if( best == skill_smg ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "smg",
-                Item_spawn_data_guns_smg_common ) );
+                          Item_spawn_data_guns_smg_common, world() ) );
     } else if( best == skill_rifle ) {
         set_wielded_item( ccb::internal::npc_split::random_item_from( now, type, "rifle",
-                Item_spawn_data_guns_rifle_common ) );
+                          Item_spawn_data_guns_rifle_common, world() ) );
     }
     item_location weapon = get_wielded_item();
     if( weapon ) {

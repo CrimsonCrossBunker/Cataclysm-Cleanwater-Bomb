@@ -3,6 +3,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "calendar.h"
+#include "rng.h"
 
 static const item_group_id Item_spawn_data_default_zombie_clothes( "default_zombie_clothes" );
 static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie_items" );
@@ -246,9 +247,9 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
     // migrate and spawn the item
     itype_id mig_type_id = item_controller->migrate_id( type_id );
     item new_item( mig_type_id, birthday );
-    ccb::domains::items::set_itype_variant( new_item,  variant );
+    ccb::domains::items::set_itype_variant( new_item,  variant, world() );
     new_item.set_owner( faction_id( faction ) );
-    if( one_in( 3 ) && new_item.has_flag( flag_VARSIZE ) ) {
+    if( ccb::sim::random::chance( world(),  3 ) && new_item.has_flag( flag_VARSIZE ) ) {
         new_item.set_flag( flag_FIT );
     }
 
@@ -264,7 +265,7 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
     }
 
     new_item.set_damage( damlevel );
-    ccb::domains::items::rand_degradation( new_item );
+    ccb::domains::items::rand_degradation( new_item, world() );
     for( const flag_id &flag : flags ) {
         new_item.set_flag( flag );
     }
@@ -462,7 +463,7 @@ void ccb::domains::maps::add_corpse( map &map_self,  const tripoint_bub_ms &p )
 {
     item body;
 
-    const bool isReviveSpecial = one_in( 10 );
+    const bool isReviveSpecial = ccb::sim::random::chance( map_self.world(),  10 );
 
     if( !isReviveSpecial ) {
         body = item::make_corpse();
@@ -472,7 +473,7 @@ void ccb::domains::maps::add_corpse( map &map_self,  const tripoint_bub_ms &p )
     }
 
     ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_clothes, p, calendar::turn_zero );
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( map_self.world(),  3 ) ) {
         ccb::domains::maps::put_items_from_loc( map_self,  Item_spawn_data_default_zombie_items, p, calendar::turn_zero );
     }
 

@@ -59,7 +59,7 @@ item_location resolve_bionic_water_source( Character &who, const item_source &so
 std::optional<item_source> query_bionic_water_source( Character &who )
 {
     const character_action_guard lifetime( who );
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     std::vector<item_source> sources;
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
                 who.world()->current_map() : g->runtime().current_map();
@@ -119,7 +119,7 @@ bool bionic_water_activity_actor::prepare( Character &who )
 std::optional<item> bionic_water_activity_actor::preview( Character &who ) const
 {
     const item_location target = resolve_bionic_water_source( who, corpse );
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     return target ? std::make_optional( water_from_corpse( *target,
                                         calendar::now( who.world() ) ) ) : std::nullopt;
 }

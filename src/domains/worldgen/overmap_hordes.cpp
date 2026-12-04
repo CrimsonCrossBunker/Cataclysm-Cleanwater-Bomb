@@ -1,5 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 /**
  * Let the group wander aimlessly, unless behaviour is set to city, in which case it will move to the city center.
@@ -30,13 +31,15 @@ void mongroup::wander( const overmap &om )
         point_abs_sm target_abs =
             project_to<coords::sm>( project_combine( om.pos(), target_city->pos ) );
         int range = target_city->size * 2;
-        point_rel_sm delta( rng( -range, range ), rng( -range, range ) );
+        point_rel_sm delta( ccb::sim::random::range( om.world(),  -range, range ),
+                            ccb::sim::random::range( om.world(),  -range, range ) );
         target = target_abs + delta;
         interest = 100;
     } else {
 
         // No city to target, wander aimlessly.
-        target = abs_pos.xy() + point_rel_sm( rng( -10, 10 ), rng( -10, 10 ) );
+        target = abs_pos.xy() + point_rel_sm( ccb::sim::random::range( om.world(),  -10, 10 ),
+                                              ccb::sim::random::range( om.world(),  -10, 10 ) );
         interest = 30;
     }
 }
@@ -91,7 +94,8 @@ void overmap::spawn_mongroup( const tripoint_om_sm &p, const mongroup_id &type, 
     tripoint_om_ms submap_origin = project_to<coords::ms>( p );
     point_rel_ms cursor{ 0, 0 };
     while( count > 0 ) {
-        for( MonsterGroupResult &result : MonsterGroupManager::GetResultFromGroup( type, &count ) ) {
+        for( MonsterGroupResult &result : MonsterGroupManager::GetResultFromGroup( type, &count, nullptr,
+                false, nullptr, false, world() ) ) {
             for( int i = 0; i < result.pack_size; ++i ) {
 
                 std::optional<tripoint_om_ms> open_space =
@@ -265,7 +269,8 @@ void overmap::move_nemesis()
         }
 
         //update the nemesis coordinates in abs_sm for movement across overmaps
-        if( one_in( movement_chance ) && rng( 0, 200 ) < mg.avg_speed() ) {
+        if( ccb::sim::random::chance( u.world(),  movement_chance ) &&
+            ccb::sim::random::range( u.world(),  0, 200 ) < mg.avg_speed() ) {
             if( mg.abs_pos.x() > mg.nemesis_target.x() ) {
                 mg.abs_pos.x()--;
             }
@@ -332,7 +337,7 @@ void overmap::signal_hordes( const tripoint_abs_ms &p, const int sig_power )
         const int inter_per_sig_power = 15; //Interest per signal value
         const int min_initial_inter = 30; //Min initial interest for horde
         const int calculated_inter = ( sig_power + 1 - dist ) * inter_per_sig_power; // Calculated interest
-        const int roll = rng( 0, mg.interest );
+        const int roll = ccb::sim::random::range( world(),  0, mg.interest );
         // Minimum capped calculated interest. Used to give horde enough interest to really investigate the target at start.
         const int min_capped_inter = std::max( min_initial_inter, calculated_inter );
         if( roll < min_capped_inter ) { //Rolling if horde interested in new signal
@@ -342,7 +347,7 @@ void overmap::signal_hordes( const tripoint_abs_ms &p, const int sig_power )
             if( targ_dist < 5 ) {  // If signal source already pursued by horde
                 mg.set_target( midpoint( mg.target, absp.xy() ) );
                 const int min_inc_inter = 3; // Min interest increase to already targeted source
-                const int inc_roll = rng( min_inc_inter, calculated_inter );
+                const int inc_roll = ccb::sim::random::range( world(),  min_inc_inter, calculated_inter );
                 mg.inc_interest( inc_roll );
                 add_msg_debug( debugmode::DF_OVERMAP, "horde inc interest %d dist %d", inc_roll, dist );
             } else { // New signal source

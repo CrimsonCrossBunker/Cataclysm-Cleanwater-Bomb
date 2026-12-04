@@ -24,6 +24,11 @@ class JsonObject;
 class JsonValue;
 class mapgendata;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 static const oter_str_id oter_ravine_floor( "ravine_floor" );
 
 const region_settings_id DEFAULT_REGION( "default" );
@@ -36,7 +41,7 @@ class building_bin
         building_bin() = default;
         //TODO: remove add
         void add( const overmap_special_id &building, int weight );
-        overmap_special_id pick() const;
+        overmap_special_id pick( const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::vector<std::string> all; // NOLINT(cata-serialize)
         void clear();
         void finalize();
@@ -71,16 +76,16 @@ struct region_settings_city {
     building_bin shops;
     building_bin parks;
 
-    overmap_special_id pick_house() const {
-        return houses.pick();
+    overmap_special_id pick_house( const ccb::sim::WorldRuntime *world = nullptr ) const {
+        return houses.pick( world );
     }
 
-    overmap_special_id pick_shop() const {
-        return shops.pick();
+    overmap_special_id pick_shop( const ccb::sim::WorldRuntime *world = nullptr ) const {
+        return shops.pick( world );
     }
 
-    overmap_special_id pick_park() const {
-        return parks.pick();
+    overmap_special_id pick_park( const ccb::sim::WorldRuntime *world = nullptr ) const {
+        return parks.pick( world );
     }
 
     weighted_int_list<overmap_special_id> get_all_houses() const {
@@ -120,7 +125,7 @@ struct groundcover_extra {
     int boosted_mpercent_coverage = 0;
     int boosted_other_mpercent    = 1;
 
-    ter_furn_id pick( bool boosted = false ) const;
+    ter_furn_id pick( bool boosted = false, const ccb::sim::WorldRuntime *world = nullptr ) const;
     void finalize();
     groundcover_extra() = default;
 };
@@ -165,7 +170,7 @@ struct forest_biome_mapgen {
     item_group_id item_group;
 
 
-    ter_furn_id pick() const;
+    ter_furn_id pick( const ccb::sim::WorldRuntime *world = nullptr ) const;
     bool was_loaded = false;
     void finalize();
     void load( const JsonObject &jo, std::string_view );
@@ -420,8 +425,8 @@ struct region_settings_terrain_furniture {
 
     std::set<region_terrain_furniture_id> ter_furn;
 
-    ter_id resolve( const ter_id & ) const;
-    furn_id resolve( const furn_id & ) const;
+    ter_id resolve( const ter_id &, const ccb::sim::WorldRuntime *world = nullptr ) const;
+    furn_id resolve( const furn_id &, const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     void finalize();
     bool was_loaded = false;
@@ -446,8 +451,8 @@ struct region_terrain_furniture {
     bool was_loaded = false;
     void finalize();
     void load( const JsonObject &jo, std::string_view );
-    ter_id resolve( const ter_id & ) const;
-    furn_id resolve( const furn_id & ) const;
+    ter_id resolve( const ter_id &, const ccb::sim::WorldRuntime *world = nullptr ) const;
+    furn_id resolve( const furn_id &, const ccb::sim::WorldRuntime *world = nullptr ) const;
     region_terrain_furniture() = default;
     static void load_region_terrain_furniture( const JsonObject &jo, const std::string &src );
     static void reset();

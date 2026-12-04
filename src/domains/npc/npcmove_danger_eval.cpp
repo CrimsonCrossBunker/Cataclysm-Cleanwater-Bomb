@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "clzones.h"
+#include "rng.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -80,8 +81,8 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
             tripoint_bub_ms destination = player_character.pos_bub();
             int loop_avoider = 0;
             while( !can_move_to( destination ) && loop_avoider < 10 ) {
-                destination.x() += rng( -2, 2 );
-                destination.y() += rng( -2, 2 );
+                destination.x() += ccb::sim::random::range( player_character.world(),  -2, 2 );
+                destination.y() += ccb::sim::random::range( player_character.world(),  -2, 2 );
                 loop_avoider += 1;
             }
             update_path( destination );
@@ -141,7 +142,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
                            identity_.name, pt.to_string_writable(), best_rating, num_points_searched );
             candidates.emplace_back( pos_bub() + displace_XY( pt_dir ) );
         } else if( cur_rating < best_rating ) {
-            if( one_in( 5 ) ) {
+            if( ccb::sim::random::chance( here.world(),  5 ) ) {
                 add_msg_debug( debugmode::DF_NPC_MOVEAI,
                                "<color_dark_gray>%s just wants to let you know, esteemed debugger, that they're still checking escape points but haven't found any new good ones.  Checked %i.</color>",
                                identity_.name, num_points_searched );
@@ -153,7 +154,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         num_points_searched += 1;
     }
     ( void )num_points_searched;
-    tripoint_bub_ms redirect_goal = random_entry( candidates );
+    tripoint_bub_ms redirect_goal = random_entry( here.world(),  candidates );
     add_msg_debug( debugmode::DF_NPC_MOVEAI, "%s is repositioning to %s", identity_.name,
                    redirect_goal.to_string_writable() );
     return redirect_goal;
@@ -348,7 +349,8 @@ float npc::evaluate_character( const Character &candidate, bool my_gun, bool ene
     // Anyway the higher your perception gets the more accurate and predictable your rating is.
     // this will become more valuable the more skilled we make NPCs at assessing enemies.
     // At time of writing they're bad at it so this is mostly just me patting myself on the back for adding a cool looking feature.
-    int perception_factor = rng( -10, 10 ) * perception_inverted;
+    int perception_factor = ccb::sim::random::range( candidate.world(),  -10,
+                            10 ) * perception_inverted;
 
     add_msg_debug( debugmode::DF_NPC_COMBATAI,
                    "<color_light_gray>%s randomizes %s threat by %1.1f%% based on perception factor %i.</color>  Final threat %1.2f",
@@ -370,7 +372,7 @@ float npc::evaluate_self( bool my_gun )
     // the worse pain the NPC is in, the more likely they are to overestimate the severity of their injuries.
     // the more perceptive they are, the more they're able to see how bad it really is.
     // Randomize it such that it becomes more swingy as their emotions and pain grow higher.
-    float pain_factor = rng( 0.0f,
+    float pain_factor = ccb::sim::random::range( world(),  0.0f,
                              static_cast<float>( get_pain() ) / static_cast<float>( get_per() ) );
     mem_combat.my_health = ( hp_percentage() - pain_factor ) / 100.0f;
     float armour = estimate_armour( *this );

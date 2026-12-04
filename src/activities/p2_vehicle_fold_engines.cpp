@@ -333,7 +333,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     {
         // Parse a detached layout. Checks neither publish a temporary vehicle
         // nor redistribute packed-item damage through gameplay RNG.
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( p.world() ) );
         vehicle preview{ vproto_id() };
         if( !ccb::domains::vehicles::topology::restore_folded_parts( preview,  it, false ) || !layout_fits( preview ) ) {
             return false;

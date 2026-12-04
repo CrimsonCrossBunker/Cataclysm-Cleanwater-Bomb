@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "game.h"
+#include "rng.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -421,7 +422,7 @@ void ccb::domains::maps::draw_square_ter( map &map_self,  const weighted_int_lis
                            const point_bub_ms &p2, bool avoid_creatures )
 {
     draw_square( [&map_self, f, avoid_creatures]( const point_bub_ms & p ) {
-        const ter_id *tid = f.pick();
+        const ter_id *tid = f.pick( ccb::sim::random::bits( map_self.world() ) );
         map_self.ter_set( p, tid != nullptr ? *tid : ter_str_id::NULL_ID(), avoid_creatures );
     }, p1, p2 );
 }
@@ -431,7 +432,7 @@ void ccb::domains::maps::draw_rough_circle_ter( map &map_self,  const ter_id &ty
 {
     draw_rough_circle( [&map_self, type]( const point_bub_ms & q ) {
         map_self.ter_set( q, type );
-    }, p, rad );
+    }, p, rad, map_self.world() );
 }
 
 
@@ -441,7 +442,7 @@ void ccb::domains::maps::draw_rough_circle_furn( map &map_self,  const furn_id &
         if( !ccb::domains::maps::is_open_air( map_self,  tripoint_bub_ms( q, map_self.abs_sub.z() ) ) ) {
             map_self.furn_set( q, type );
         }
-    }, p, rad );
+    }, p, rad, map_self.world() );
 }
 
 

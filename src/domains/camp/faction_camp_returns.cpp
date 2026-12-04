@@ -336,7 +336,8 @@ bool basecamp::gathering_return( const mission_id &miss_id, time_duration min_ti
     }
 
     time_duration mission_time = calendar::now( world() ) - comp->companion_mission_time;
-    if( one_in( danger ) && !survive_random_encounter( *comp, task_description, favor, threat ) ) {
+    if( ccb::sim::random::chance( ( comp != nullptr ? comp->world() : nullptr ),  danger ) &&
+        !survive_random_encounter( *comp, task_description, favor, threat ) ) {
         return false;
     }
     const std::string msg = string_format( _( "returns from %s carrying supplies and has a bit "
@@ -381,7 +382,7 @@ void basecamp::search_results( int skill, const item_group_id &group_id, int att
                                int difficulty )
 {
     for( int i = 0; i < attempts; i++ ) {
-        if( skill > rng( 0, difficulty ) ) {
+        if( skill > ccb::sim::random::range( world(),  0, difficulty ) ) {
             item result = item_group::item_from( group_id, calendar::now( world() ) );
             if( !result.is_null() ) {
                 place_results( result );
@@ -406,7 +407,7 @@ void basecamp::hunting_results( int skill, const mission_id &miss_id, int attemp
     const int total_chance = base_group_chance + mission_specific_chance;
     int successful_hunts = 0;
     for( int i = 0; i < attempts; i++ ) {
-        if( skill > rng( 0, difficulty ) ) {
+        if( skill > ccb::sim::random::range( world(),  0, difficulty ) ) {
             successful_hunts++;
         }
     }
@@ -418,7 +419,7 @@ void basecamp::hunting_results( int skill, const mission_id &miss_id, int attemp
     int results_from_base_group = 0;
     int results_from_mission_group = 0;
     for( ; successful_hunts > 0; successful_hunts-- ) {
-        if( x_in_y( base_group_chance, total_chance ) ) {
+        if( ccb::sim::random::ratio( world(),  base_group_chance, total_chance ) ) {
             results_from_base_group++;
         } else {
             results_from_mission_group++;
@@ -427,12 +428,12 @@ void basecamp::hunting_results( int skill, const mission_id &miss_id, int attemp
 
     while( results_from_base_group > 0 ) {
         make_corpse_from_group( MonsterGroupManager::GetResultFromGroup( GROUP_CAMP_HUNTING,
-                &results_from_base_group ) );
+                                &results_from_base_group, nullptr, false, nullptr, false, world() ) );
     }
 
     while( results_from_mission_group > 0 ) {
         make_corpse_from_group( MonsterGroupManager::GetResultFromGroup( mission_specific_group,
-                &results_from_mission_group ) );
+                                &results_from_mission_group, nullptr, false, nullptr, false, world() ) );
     }
 }
 
@@ -466,13 +467,13 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
         string_format( _( "While %s, a silent specter approaches %s…" ), situation, comp.get_name() ) );
     float skill_1 = comp.get_skill_level( skill_survival );
     float skill_2 = comp.get_skill_level( skill_speech );
-    if( skill_1 + favor > rng( 0, 10 ) ) {
+    if( skill_1 + favor > ccb::sim::random::range( comp.world(),  0, 10 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "%s notices the antlered horror and slips away before it gets too close." ),
                            comp.get_name() ) );
         talk_function::companion_skill_trainer( comp, "gathering", 10_minutes, 10 - favor );
-    } else if( skill_2 + favor > rng( 0, 10 ) ) {
+    } else if( skill_2 + favor > ccb::sim::random::range( comp.world(),  0, 10 ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "survive_random_encounter",
             string_format( _( "Another survivor approaches %s asking for directions." ), comp.get_name() ) );
@@ -494,9 +495,10 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
                       comp.get_skill_level( skill_cutting ) +
                       comp.get_skill_level( skill_stabbing ) +
                       comp.get_skill_level( skill_unarmed ) + comp.get_skill_level( skill_dodge );
-        int monsters = rng( 0, threat );
-        if( skill * rng( 8, 12 ) > ( monsters * rng( 8, 12 ) ) ) {
-            if( one_in( 2 ) ) {
+        int monsters = ccb::sim::random::range( comp.world(),  0, threat );
+        if( skill * ccb::sim::random::range( comp.world(),  8,
+                                             12 ) > ( monsters * ccb::sim::random::range( comp.world(),  8, 12 ) ) ) {
+            if( ccb::sim::random::chance( comp.world(),  2 ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "The bull moose charged %s from the tree line…" ), comp.get_name() ) );
@@ -523,7 +525,7 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
             }
             talk_function::companion_skill_trainer( comp, skill_combat, 10_minutes, 10 - favor );
         } else {
-            if( one_in( 2 ) ) {
+            if( ccb::sim::random::chance( comp.world(),  2 ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "survive_random_encounter",
                     string_format( _( "%s turned to find the hideous black eyes of a giant wasp "

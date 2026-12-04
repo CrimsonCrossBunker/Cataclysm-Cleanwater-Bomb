@@ -260,7 +260,8 @@ std::optional<int> consume_drug_iuse::use( Character *p, item &it, map *here,
     for( const auto &field : fields_produced ) {
         const field_type_id fid = field_type_id( field.first );
         for( int i = 0; i < 3; i++ ) {
-            point_rel_ms offset( rng( -2, 2 ), rng( -2, 2 ) );
+            point_rel_ms offset( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 ),
+                                 ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 ) );
             here->add_field( p->pos_bub( *here ) + offset, fid, field.second );
         }
     }
@@ -272,7 +273,8 @@ std::optional<int> consume_drug_iuse::use( Character *p, item &it, map *here,
         // have to update the daily estimate with the vitamins from the drug as well
         p->metabolism().daily_vitamins[v.first].first += lo;
 
-        p->vitamin_mod( v.first, rng( lo, high ) );
+        p->vitamin_mod( v.first, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  lo,
+                        high ) );
     }
 
     // Output message.

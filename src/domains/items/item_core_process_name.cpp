@@ -198,8 +198,8 @@ bool process_inactive_item( item &item_self, Character *carrier )
         return ccb::domains::items::process_gun_cooling( item_self, carrier );
     }
     if( ccb::domains::items::has_fault( item_self, fault_emp_reboot ) ) {
-        if( one_in( 60 ) ) {
-            if( !one_in( 20 ) ) {
+        if( ccb::sim::random::chance( ( carrier != nullptr ? carrier->world() : nullptr ),  60 ) ) {
+            if( !ccb::sim::random::chance( ( carrier != nullptr ? carrier->world() : nullptr ),  20 ) ) {
                 ccb::domains::items::remove_fault( item_self, fault_emp_reboot );
                 if( carrier ) {
                     carrier->add_msg_if_player( m_good, _( "Your %s reboots successfully." ),

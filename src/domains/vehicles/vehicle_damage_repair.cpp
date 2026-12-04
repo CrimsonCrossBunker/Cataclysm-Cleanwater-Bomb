@@ -154,14 +154,15 @@ void ccb::domains::vehicles::collision::damage_all_parts( vehicle &veh_self,  fl
             continue;
         }
 
-        int roll = dice( 1, 1000 );
+        int roll = dice( veh_self.world(),  1, 1000 );
         int pct_af = ( percent_of_parts_to_affect * 1000.0f );
         if( roll < pct_af ) {
             double dist = damage_size == 0.0f ? 1.0f :
                           clamp( 1.0f - trig_dist( damage_origin, part.precalc[0].xy() ) /
                                  damage_size, 0.0f, 1.0f );
             // Drop by 10-120% of max HP (anything over 100 = broken)
-            const float roll = rng_float( hp_percent_loss_min * dist, hp_percent_loss_max * dist );
+            const float roll = rng_float( veh_self.world(),  hp_percent_loss_min * dist,
+                                          hp_percent_loss_max * dist );
             if( veh_self.mod_hp( part, -part.info().durability * roll ) ) {
                 part.ammo_unset();
             }
@@ -219,10 +220,10 @@ void ccb::domains::vehicles::fuel::do_engine_damage( vehicle &veh_self,  map &he
 {
     strain = std::min( 25, strain );
     if( ccb::domains::vehicles::fuel::is_engine_on( veh_self,  vp ) && !ccb::domains::vehicles::fuel::is_perpetual_type( veh_self,  vp ) && ccb::domains::vehicles::fuel::engine_fuel_left( veh_self,  here, vp ) &&
-        rng( 1, 100 ) < strain ) {
-        const int dmg = rng( 0, strain * 4 );
+        ccb::sim::random::range( here.world(),  1, 100 ) < strain ) {
+        const int dmg = ccb::sim::random::range( here.world(),  0, strain * 4 );
         ccb::domains::vehicles::collision::damage_direct( veh_self,  here, vp, dmg );
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( here.world(),  2 ) ) {
             ccb::sim::messages::push( here.world(),  _( "Your engine emits a high pitched whine." ) );
         } else {
             ccb::sim::messages::push( here.world(),  _( "Your engine emits a loud grinding sound." ) );
@@ -258,7 +259,8 @@ int ccb::domains::vehicles::collision::damage( vehicle &veh_self,  map &here, in
         }
     }
 
-    int target_part = vp_initial.info().has_flag( VPFLAG_ROTOR ) ? p : random_entry( parts_here );
+    int target_part = vp_initial.info().has_flag( VPFLAG_ROTOR ) ? p : random_entry( here.world(),
+                      parts_here );
 
     // Parts integrated inside a door or board are protected by boards and closed doors
     if( veh_self.part( target_part ).info().has_flag( "BOARD_INTERNAL" ) ) {
@@ -321,7 +323,7 @@ void ccb::domains::vehicles::collision::damage_all( vehicle &veh_self,  map &her
         const vpart_info &vpi = vp.info();
         const int distance = 1 + square_dist( vp.mount, impact );
         if( distance > 1 ) {
-            int net_dmg = rng( dmg1, dmg2 ) / ( distance * distance );
+            int net_dmg = ccb::sim::random::range( here.world(),  dmg1, dmg2 ) / ( distance * distance );
             if( vpi.location != vpart_location_structure || !vpi.has_flag( "PROTRUSION" ) ||
                 vpi.has_flag( "SHOCK_IMMUNE" ) || vpi.has_flag( "SHOCK_RESISTANT" ) ) {
                 if( vpi.has_flag( "SHOCK_IMMUNE" ) ) {
@@ -348,7 +350,7 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
     /* Already-destroyed part - chance it could be torn off into pieces.
      * Chance increases with damage, and decreases with part max durability
      * (so lights, etc are easily removed; frames and plating not so much) */
-    if( rng( 0, vpi.durability / 10 ) >= dmg ) {
+    if( ccb::sim::random::range( here.world(),  0, vpi.durability / 10 ) >= dmg ) {
         return dmg;
     }
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
@@ -356,7 +358,8 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
         for( const item &piece : pt.pieces_for_broken_part( calendar::now( here.world() ) ) ) {
             // inside the loop, so each piece goes to a different place
             // TODO: this may spawn items behind a wall
-            const tripoint_bub_ms where = random_entry( here.points_in_radius( pos, SCATTER_DISTANCE ) );
+            const tripoint_bub_ms where = random_entry( here.world(),  here.points_in_radius( pos,
+                                          SCATTER_DISTANCE ) );
             // TODO: balance audit, ensure that less pieces are generated than one would need
             // to build the component (smash a vehicle box that took 10 lumps of steel,
             // find 12 steel lumps scattered after atom-smashing it with a tree trunk)
@@ -484,7 +487,7 @@ bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &h
 
     int explosion_chance = type == damage_heat ? data.explosion_chance_hot :
                            data.explosion_chance_cold;
-    if( one_in( explosion_chance ) ) {
+    if( ccb::sim::random::chance( here.world(),  explosion_chance ) ) {
         ( *( veh_self.world() != nullptr &&
              veh_self.world()->events() != nullptr ? veh_self.world()->events() : g->runtime().events() ) ).send
         < event_type::fuel_tank_explodes > ( veh_self.name );
@@ -523,7 +526,7 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
         // Volatile fuel still has a chance to explode.
         if( type == damage_heat && vp.is_fuel_store() ) {
             ccb::domains::vehicles::collision::explode_fuel( veh_self,  here, vp, type );
-        } else if( vpi.has_flag( "FRAGILE_COMPONENTS" ) && one_in( 5 ) ) {
+        } else if( vpi.has_flag( "FRAGILE_COMPONENTS" ) && ccb::sim::random::chance( here.world(),  5 ) ) {
             // Then any damage has a chance to cause faults, even if it would be nulled out.
             ccb::domains::items::set_random_fault_of_type( vp.base,  "mechanical_damage" );
         }
@@ -615,10 +618,12 @@ void ccb::domains::vehicles::fuel::leak_fuel( const vehicle &veh_self,  map &her
     // leak up to 1/3 of remaining fuel per iteration and continue until the part is empty
     const itype *fuel = item::find_type( pt.ammo_current() );
     while( !tiles.empty() && pt.ammo_remaining( ) ) {
-        int qty = pt.ammo_consume( rng( 0, std::max( pt.ammo_remaining( ) / 3, 1 ) ),
+        int qty = pt.ammo_consume( ccb::sim::random::range( here.world(),  0,
+                                   std::max( pt.ammo_remaining( ) / 3, 1 ) ),
                                    &here, veh_self.bub_part_pos( here, pt ) );
         if( qty > 0 ) {
-            here.add_item_or_charges( random_entry( tiles ), item( fuel, calendar::now( veh_self.world() ),
+            here.add_item_or_charges( random_entry( here.world(),  tiles ), item( fuel,
+                                      calendar::now( veh_self.world() ),
                                       qty ) );
         }
     }

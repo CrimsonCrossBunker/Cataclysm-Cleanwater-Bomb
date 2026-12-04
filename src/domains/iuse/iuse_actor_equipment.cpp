@@ -170,7 +170,8 @@ std::optional<int> fireweapon_off_actor::use( Character *p, item &it,
 
     // Uses the moves specified by iuse_actor's definition
     p->mod_moves( -moves );
-    if( rng( 0, 10 ) - it.damage_level() > success_chance && !p->is_underwater() ) {
+    if( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0,
+                                 10 ) - it.damage_level() > success_chance && !p->is_underwater() ) {
         if( noise > 0 ) {
             const map *bubble_map = resolve_bubble_map( here, p );
 
@@ -245,7 +246,8 @@ std::optional<int> fireweapon_on_actor::use( Character *p, item &it,
         }
         return 0;
 
-    } else if( p && one_in( noise_chance ) ) {
+    } else if( p &&
+               ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  noise_chance ) ) {
         p->add_msg_if_player( "%s", noise_message );
     }
 
@@ -447,12 +449,12 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     if( morale_effect >= 0 && calendar::once_every( p->world(), description_frequency ) ) {
         if( !player_descriptions.empty() &&
             p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
-            desc = random_entry( player_descriptions ).translated();
+            desc = random_entry( ( p != nullptr ? p->world() : nullptr ),  player_descriptions ).translated();
         } else if( !npc_descriptions.empty() &&
                    !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
             //~ %1$s: npc name, %2$s: npc action description
             desc = string_format( pgettext( "play music", "%1$s %2$s" ), p->disp_name( false ),
-                                  random_entry( npc_descriptions ) );
+                                  random_entry( ( p != nullptr ? p->world() : nullptr ),  npc_descriptions ) );
         }
     } else if( morale_effect < 0 && calendar::once_every( p->world(), 1_minutes ) ) {
         // No musical skills = possible morale penalty

@@ -18,6 +18,11 @@ class JsonArray;
 class JsonObject;
 class cata_path;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -91,6 +96,7 @@ class snippet_library
          * in the JSON files.
          */
         std::string expand( const std::string &str ) const;
+        std::string expand( const std::string &str, const ccb::sim::WorldRuntime *world ) const;
         /**
          * Expand snippet tags using a caller-supplied random seed.  This is
          * intended for runtimes which own an isolated random stream.
@@ -103,6 +109,8 @@ class snippet_library
          * in the category has an id, snippet_id::NULL_ID() is returned.
          */
         snippet_id random_id_from_category( const std::string &cat ) const;
+        snippet_id random_id_from_category( const std::string &cat,
+                                            const ccb::sim::WorldRuntime *world ) const;
         /**
          * Select an identified snippet using a caller-supplied random seed.
          */
@@ -115,6 +123,8 @@ class snippet_library
          * call `expand()` to do that.
          */
         std::optional<translation> random_from_category( const std::string &cat ) const;
+        std::optional<translation> random_from_category( const std::string &cat,
+                const ccb::sim::WorldRuntime *world ) const;
         /**
          * Use the given seed to select a random snippet from the category.
          * For the same seed, the returned snippet stays the same *in a single

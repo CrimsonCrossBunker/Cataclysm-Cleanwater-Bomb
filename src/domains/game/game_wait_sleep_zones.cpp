@@ -444,7 +444,7 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
                 "game::stairs_web_descend",
                 _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
             rope_ladder = true;
-            if( rng( 4, 8 ) < who.get_skill_level( skill_dodge ) ) {
+            if( ccb::sim::random::range( who.world(),  4, 8 ) < who.get_skill_level( skill_dodge ) ) {
                 who.add_msg_if_player(
                     _( "You attach a web and dive down headfirst, flipping upright and landing on your feet." ) );
             } else {

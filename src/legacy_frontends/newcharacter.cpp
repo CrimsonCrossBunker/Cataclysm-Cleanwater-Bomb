@@ -502,6 +502,7 @@ bool avatar::create( character_type type, const std::string &tempname )
             if( !get_option<std::string>( "DEF_CHAR_NAME" ).empty() ) {
                 identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
             }
+            ccb::domains::character::randomize_blood( *this );
             ccb::domains::character::randomize_cosmetics( *this );
             break;
         case character_type::RANDOM:

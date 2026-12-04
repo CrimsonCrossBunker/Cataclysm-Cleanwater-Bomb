@@ -561,11 +561,12 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
                             + tool_effect;
 
     // A standard deviation of 2 means that about 2/3 of rolls will come within 2 points of your mean_roll. Lockpicking
-    int pick_roll = std::round( normal_roll( mean_roll, 2 ) );
+    int pick_roll = std::round( normal_roll( who.world(),  mean_roll, 2 ) );
 
     // Lock_roll should be replaced with a flat value defined by the door, soon.
     // In the meantime, let's roll 3d5-3, giving us a range of 0-12.
-    int lock_roll = rng( 0, 4 ) + rng( 0, 4 ) + rng( 0, 4 );
+    int lock_roll = ccb::sim::random::range( who.world(),  0,
+                    4 ) + ccb::sim::random::range( who.world(),  0, 4 ) + ccb::sim::random::range( who.world(),  0, 4 );
 
     add_msg_debug( debugmode::DF_ACT_LOCKPICK, "Rolled %i. Mean_roll %g. Difficulty %i.",
                    pick_roll, mean_roll, lock_roll );
@@ -588,7 +589,8 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         who.practice( skill_traps, xp_gain );
     }
 
-    if( !perfect && ter_type == ter_t_door_locked_alarm && ( lock_roll + dice( 1, 30 ) ) > pick_roll ) {
+    if( !perfect && ter_type == ter_t_door_locked_alarm &&
+        ( lock_roll + dice( who.world(),  1, 30 ) ) > pick_roll ) {
         sounds::sound( who.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ), true,
                        "environment",
                        "alarm" );

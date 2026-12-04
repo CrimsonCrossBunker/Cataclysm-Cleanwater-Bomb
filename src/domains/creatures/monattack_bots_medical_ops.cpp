@@ -4,6 +4,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 namespace
 {
@@ -87,7 +88,7 @@ bool mattack::nurse_assist( monster *z )
                                   z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
     const bool u_see = player_view.sees( here, *z );
 
-    if( u_see && one_in( 100 ) ) {
+    if( u_see && ccb::sim::random::chance( here.world(),  100 ) ) {
         ccb::sim::messages::push( here.world(),  m_info, _( "The %s is scanning its surroundings." ),
                                   z->name() );
     }
@@ -114,7 +115,8 @@ bool mattack::nurse_assist( monster *z )
             sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                            SNIPPET.expand( target->identity().male
                                            ? _( "a soft robotic voice say, \"Welcome doctor <male_full_name>.  I'll be your assistant today.\"" )
-                                           : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ) ) );
+                                           : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ),
+                                           ( target != nullptr ? target->world() : nullptr ) ) );
             target->add_effect( effect_assisted, 20_turns, false, 12 );
             return true;
         }
@@ -131,20 +133,21 @@ bool mattack::nurse_operate( monster *z )
     Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
     const bool u_see = player_character.sees( here, *z );
 
-    if( u_see && one_in( 100 ) ) {
+    if( u_see && ccb::sim::random::chance( player_character.world(),  100 ) ) {
         ccb::sim::messages::push( player_character.world(),  m_info,
                                   _( "The %s is scanning its surroundings." ), z->name() );
     }
 
     if( ( ( player_character.is_wearing( itype_badge_doctor ) ||
-            z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) && u_see ) && one_in( 100 ) ) {
+            z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) && u_see ) &&
+        ccb::sim::random::chance( player_character.world(),  100 ) ) {
 
         ccb::sim::messages::push( player_character.world(),  m_info,
                                   _( "The %s doesn't seem to register you as a doctor." ), z->name() );
     }
 
     if( z->ammo[itype_anesthetic] == 0 && u_see ) {
-        if( one_in( 100 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  100 ) ) {
             ccb::sim::messages::push( player_character.world(),  m_info,
                                       _( "The %s looks at its empty anesthesia kit with a dejected look." ), z->name() );
         }
@@ -170,7 +173,7 @@ bool mattack::nurse_operate( monster *z )
     }
     if( found_target && z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) {
         // 50% chance to not turn hostile again
-        if( one_in( 2 ) ) {
+        if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
             return false;
         }
     }
@@ -252,7 +255,8 @@ bool mattack::check_money_left( monster *z )
                          z->get_name() );
             }
 
-            const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done" );
+            const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done",
+                                                 ( z != nullptr ? z->world() : nullptr ) );
             sounds::sound( z->pos_bub(), speech_no_time.volume,
                            sounds::sound_t::electronic_speech, speech_no_time.text );
             z->remove_effect( effect_paid );
@@ -262,7 +266,8 @@ bool mattack::check_money_left( monster *z )
         const time_duration time_left = z->get_effect_dur( effect_pet );
         if( time_left < 1_minutes ) {
             if( calendar::once_every( z->world(), 20_seconds ) ) {
-                const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship" );
+                const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship",
+                                                      ( z != nullptr ? z->world() : nullptr ) );
                 sounds::sound( z->pos_bub(), speech_time_low.volume,
                                sounds::sound_t::electronic_speech, speech_time_low.text );
             }
@@ -270,7 +275,8 @@ bool mattack::check_money_left( monster *z )
     }
     if( z->friendly == -1 && !z->has_effect( effect_paid ) ) {
         if( calendar::once_every( z->world(), 3_hours ) ) {
-            const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked" );
+            const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked",
+                    ( z != nullptr ? z->world() : nullptr ) );
             sounds::sound( z->pos_bub(), speech_override_start.volume,
                            sounds::sound_t::electronic_speech, speech_override_start.text );
         }
@@ -299,7 +305,7 @@ bool mattack::bio_op_random_biojutsu( monster *z )
     Character *foe = dynamic_cast< Character * >( target );
 
     do {
-        choice = rng( 1, 3 );
+        choice = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1, 3 );
         redo = false;
 
         // ignore disarm if the target isn't a "player" or isn't armed
@@ -358,10 +364,10 @@ bool mattack::bio_op_takedown( monster *z )
         target->on_dodge( z, z->type->melee_skill );
         return true;
     }
-    int dam = rng( 3, 9 );
+    int dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  3, 9 );
     if( foe == nullptr ) {
         // Handle mons earlier - less to check for
-        dam = rng( 6, 18 );
+        dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  6, 18 );
         // Always aim for the torso
         target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
         // Two hits - "leg" and torso
@@ -376,7 +382,7 @@ bool mattack::bio_op_takedown( monster *z )
     }
     // Yes, it has the CQC bionic.
     bodypart_id hit = bodypart_str_id::NULL_ID();
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  2 ) ) {
         hit = bodypart_id( "leg_l" );
     } else {
         hit = bodypart_id( "leg_r" );
@@ -392,8 +398,10 @@ bool mattack::bio_op_takedown( monster *z )
     if( target->has_grab_break_tec() ) {
         ///\EFFECT_STR increases chance to avoid being grabbed
         ///\EFFECT_DEX increases chance to avoid being grabbed
-        int defender_check = rng( 0, std::max( foe->get_dex(), foe->get_str() ) );
-        int attacker_check = rng( 0, z->type->melee_sides + z->type->melee_dice );
+        int defender_check = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  0,
+                             std::max( foe->get_dex(), foe->get_str() ) );
+        int attacker_check = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  0,
+                             z->type->melee_sides + z->type->melee_dice );
         const ma_technique grab_break = foe->progression().martial_arts_data->get_grab_break( *foe );
 
         if( foe->get_effect_int( effect_stunned ) ) {
@@ -410,16 +418,16 @@ bool mattack::bio_op_takedown( monster *z )
         }
     }
     if( !target->is_immune_effect( effect_downed ) ) {
-        if( one_in( 4 ) ) {
+        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
             hit = bodypart_id( "head" );
             // 50% damage buff for the headshot.
-            dam = rng( 9, 21 );
+            dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  9, 21 );
             target->add_msg_if_player( m_bad, _( "and slams you, face first, to the ground for %d damage!" ),
                                        dam );
             foe->deal_damage( z, bodypart_id( "head" ), damage_instance( damage_bash, dam ) );
         } else {
             hit = bodypart_id( "torso" );
-            dam = rng( 6, 18 );
+            dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  6, 18 );
             target->add_msg_if_player( m_bad, _( "and slams you to the ground for %d damage!" ), dam );
             foe->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
         }
@@ -428,7 +436,7 @@ bool mattack::bio_op_takedown( monster *z )
                foe->progression().martial_arts_data->selected_has_weapon( foe->get_wielded_item()->typeId() ) ) {
         // Saved by the tentacle-bracing! :)
         hit = bodypart_id( "torso" );
-        dam = rng( 3, 9 );
+        dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  3, 9 );
         target->add_msg_if_player( m_bad, _( "and slams you for %d damage!" ), dam );
         foe->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
     }
@@ -472,12 +480,13 @@ bool mattack::bio_op_impale( monster *z )
     }
 
     // Yes, it has the CQC bionic.
-    int dam = rng( 8, 24 );
+    int dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  8, 24 );
     bool do_bleed = false;
     int t_dam;
 
-    if( one_in( 4 ) ) {
-        dam = rng( 12, 36 ); // 50% damage buff for the crit.
+    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
+        dam = ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  12,
+                                       36 ); // 50% damage buff for the crit.
         do_bleed = true;
     }
 
@@ -485,7 +494,9 @@ bool mattack::bio_op_impale( monster *z )
         // Handle mons earlier - less to check for
         target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_stab, dam ) );
         if( do_bleed ) {
-            target->add_effect( effect_source( z ), effect_bleed, rng( 3_minutes, 10_minutes ),
+            target->add_effect( effect_source( z ), effect_bleed,
+                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  3_minutes,
+                                        10_minutes ),
                                 target->get_random_body_part_of_type( bp_type::torso ) );
         }
         if( seen ) {
@@ -508,7 +519,9 @@ bool mattack::bio_op_impale( monster *z )
         target->add_msg_if_player( m_bad, _( "and deals %d damage!" ), t_dam );
 
         if( do_bleed ) {
-            target->add_effect( effect_source( z ), effect_bleed, rng( 75_turns, 125_turns ), hit );
+            target->add_effect( effect_source( z ), effect_bleed,
+                                ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  75_turns, 125_turns ),
+                                hit );
         }
     } else {
         target->add_msg_player_or_npc( _( "but fails to penetrate your armor!" ),
@@ -562,16 +575,18 @@ bool mattack::bio_op_disarm( monster *z )
     }
 
     int mon_stat = z->type->melee_dice * z->type->melee_sides;
-    int my_roll = dice( 3, 2 * mon_stat );
-    my_roll += dice( 3, z->type->melee_skill );
+    int my_roll = dice( ( target != nullptr ? target->world() : nullptr ),  3, 2 * mon_stat );
+    my_roll += dice( ( target != nullptr ? target->world() : nullptr ),  3, z->type->melee_skill );
 
     /** @ARM_STR increases chance to avoid disarm, primary stat */
     /** @EFFECT_DEX increases chance to avoid disarm, secondary stat */
     /** Grip and reaction scores increase the  chance to avoid/ resist disarm */
     /** @EFFECT_MELEE increases chance to avoid disarm */
-    int their_roll = dice( 3, foe->get_limb_score( limb_score_grip ) * ( ccb::domains::character::get_arm_str( *(foe) ) +
-        foe->get_dex() ) );
-    their_roll += dice( 3, round( foe->get_skill_level( skill_melee ) ) );
+    int their_roll = dice( ( target != nullptr ? target->world() : nullptr ),  3,
+                           foe->get_limb_score( limb_score_grip ) * ( ccb::domains::character::get_arm_str( *( foe ) ) +
+                                   foe->get_dex() ) );
+    their_roll += dice( ( target != nullptr ? target->world() : nullptr ),  3,
+                        round( foe->get_skill_level( skill_melee ) ) );
     their_roll *= foe->get_limb_score( limb_score_reaction );
 
     item_location it = foe->get_wielded_item();
@@ -580,7 +595,9 @@ bool mattack::bio_op_disarm( monster *z )
 
     if( my_roll >= their_roll && !it->has_flag( flag_NO_UNWIELD ) ) {
         target->add_msg_if_player( m_bad, _( "and throws it to the ground!" ) );
-        tripoint_bub_ms tp = foe->pos_bub( here ) + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
+        tripoint_bub_ms tp = foe->pos_bub( here ) + tripoint( ccb::sim::random::range( (
+                                 target != nullptr ? target->world() : nullptr ),  -1, 1 ),
+                             ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  -1, 1 ), 0 );
         if( !here.can_put_items( tp ) ) {
             tp = foe->pos_bub( here );
         }

@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
+#include "rng.h"
 
 static field              nulfield;          // Returned when &field_at() is asked for an OOB value
 
@@ -395,7 +396,8 @@ void ccb::domains::maps::add_splash( map &map_self,  const field_type_id &type, 
     }
     // TODO: use Bresenham here and take obstacles into account
     for( const tripoint_bub_ms &pnt : map_self.points_in_radius( center, radius ) ) {
-        if( trig_dist( pnt, center ) <= radius && !one_in( intensity ) ) {
+        if( trig_dist( pnt, center ) <= radius &&
+            !ccb::sim::random::chance( map_self.world(),  intensity ) ) {
             ccb::domains::maps::add_splatter( map_self,  type, pnt );
         }
     }

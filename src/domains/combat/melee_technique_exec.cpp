@@ -245,7 +245,7 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
 
     // If we have negative weighting then roll to see if it's valid this time
     if( !manual_activation && tec_id->weighting < 0 &&
-        !one_in( std::abs( tec_id->weighting ) ) ) {
+        !ccb::sim::random::chance( char_self.world(),  std::abs( tec_id->weighting ) ) ) {
         add_msg_debug( debugmode::DF_MELEE,
                        "Negative technique weighting failed weight roll, attack discarded" );
         return std::nullopt;
@@ -430,7 +430,7 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
 {
     add_msg_debug( debugmode::DF_MELEE, "Chose technique %s\ndmg before tec:", technique.name );
     print_damage_info( di );
-    int rep = rng( technique.repeat_min, technique.repeat_max );
+    int rep = ccb::sim::random::range( attacker.world(),  technique.repeat_min, technique.repeat_max );
     add_msg_debug( debugmode::DF_MELEE, "Tech repeats %d times", rep );
 
     for( const damage_type &dt : damage_type::get_all() ) {
@@ -457,7 +457,8 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
     for( int i = 0; i < rep; i++ ) {
         for( const tech_effect_data &eff : technique.tech_effects ) {
             // Add the tech's effects if it rolls the chance and either did damage or ignores it
-            if( x_in_y( eff.chance, 100 ) && ( di.total_damage() != 0 || !eff.on_damage ) ) {
+            if( ccb::sim::random::ratio( attacker.world(),  eff.chance, 100 ) && ( di.total_damage() != 0 ||
+                    !eff.on_damage ) ) {
                 const bool flag_matches = eff.req_flag == json_flag_NULL || attacker.has_flag( eff.req_flag );
                 const bool condition_matches = !eff.has_condition || eff.condition( d );
                 if( flag_matches && condition_matches ) {
@@ -468,7 +469,8 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
         }
 
         if( technique.down_dur > 0 && t.get_throw_resist() == 0 ) {
-            t.add_effect( effect_downed, rng( 1_turns, time_duration::from_turns( technique.down_dur ) ) );
+            t.add_effect( effect_downed, ccb::sim::random::range( attacker.world(),  1_turns,
+                          time_duration::from_turns( technique.down_dur ) ) );
             damage_unit &bash = get_damage_unit( di.damage_units, damage_bash );
             if( bash.amount > 0 ) {
                 bash.amount += 3;
@@ -476,7 +478,8 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
         }
 
         if( technique.stun_dur > 0 ) {
-            t.add_effect( effect_stunned, rng( 1_turns, time_duration::from_turns( technique.stun_dur ) ) );
+            t.add_effect( effect_stunned, ccb::sim::random::range( attacker.world(),  1_turns,
+                          time_duration::from_turns( technique.stun_dur ) ) );
         }
 
         ccb::sim::scripting::domain_script_port( ( attacker.world() != nullptr ? attacker.world() :
@@ -531,10 +534,13 @@ static void apply_technique_knockback( Character &attacker, map &here,
         return;
     }
     const tripoint_bub_ms prev_pos = t_pos; // track target startpoint for knockback_follow
-    const point_rel_ms kb_offset( rng( -technique.knockback_spread, technique.knockback_spread ),
-                                  rng( -technique.knockback_spread, technique.knockback_spread ) );
+    const point_rel_ms kb_offset( ccb::sim::random::range( attacker.world(),
+                                  -technique.knockback_spread, technique.knockback_spread ),
+                                  ccb::sim::random::range( attacker.world(),  -technique.knockback_spread,
+                                          technique.knockback_spread ) );
     tripoint_bub_ms kb_point( pos.x() + kb_offset.x(), pos.y() + kb_offset.y(), pos.z() );
-    for( int dist = rng( 1, technique.knockback_dist ); dist > 0; dist-- ) {
+    for( int dist = ccb::sim::random::range( attacker.world(),  1, technique.knockback_dist ); dist > 0;
+         dist-- ) {
         t.knock_back_from( kb_point );
     }
 
@@ -621,7 +627,7 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
         // hit only one valid target (pierce through doesn't spread out)
         if( technique.aoe == "impale" ) {
             // TODO: what if targets is empty
-            Creature *const v = random_entry( targets );
+            Creature *const v = random_entry( attacker.world(),  targets );
             targets.clear();
             targets.push_back( v );
         }

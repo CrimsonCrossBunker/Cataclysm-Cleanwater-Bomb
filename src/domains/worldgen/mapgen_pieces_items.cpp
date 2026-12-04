@@ -71,7 +71,8 @@ class jmapgen_vending_machine : public jmapgen_piece_with_has_vehicle_collision
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
             dat.m.furn_set( r, furn_str_id::NULL_ID() );
             item_group_id chosen_id = group_id.get( dat );
             if( chosen_id.is_null() ) {
@@ -103,8 +104,9 @@ class jmapgen_toilet : public jmapgen_piece_with_has_vehicle_collision
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
-            const int charges = amount.get();
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
+            const int charges = amount.get( dat.m.world() );
             dat.m.furn_set( r, furn_str_id::NULL_ID() );
             if( charges == 0 ) {
                 dat.m.place_toilet( r );
@@ -150,11 +152,12 @@ class jmapgen_gaspump : public jmapgen_piece_with_has_vehicle_collision
 
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            const tripoint_bub_ms r( x.get(), y.get(), dat.zlevel() + z.get() );
-            int charges = amount.get() * 100;
+            const tripoint_bub_ms r( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                     dat.zlevel() + z.get( dat.m.world() ) );
+            int charges = amount.get( dat.m.world() ) * 100;
             dat.m.furn_set( r, furn_str_id::NULL_ID() );
             if( charges == 0 ) {
-                charges = rng( 10000, 50000 );
+                charges = ccb::sim::random::range( dat.m.world(),  10000, 50000 );
             }
             itype_id chosen_fuel = fuel.get( dat );
             if( chosen_fuel.is_null() ) {
@@ -181,7 +184,7 @@ class jmapgen_liquid_item : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            if( one_in( chance.get() ) ) {
+            if( ccb::sim::random::chance( dat.m.world(),  chance.get( dat.m.world() ) ) ) {
                 itype_id chosen_id = liquid.get( dat );
                 if( chosen_id.is_null() ) {
                     return;
@@ -191,7 +194,7 @@ class jmapgen_liquid_item : public jmapgen_piece
 
                 if( amount.val > -1 ) {
                     if( amount.valmax > -1 ) {
-                        newliquid.charges = amount.get();
+                        newliquid.charges = amount.get( dat.m.world() );
                     } else {
                         newliquid.charges = amount.val;
                     }
@@ -204,7 +207,8 @@ class jmapgen_liquid_item : public jmapgen_piece
                 }
                 if( newliquid.charges > 0 ) {
                     dat.m.add_item_or_charges(
-                        tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ), newliquid );
+                        tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                         dat.zlevel() + z.get( dat.m.world() ) ), newliquid );
                 }
             }
         }
@@ -236,10 +240,11 @@ class jmapgen_corpse : public jmapgen_piece
             if( monster_group.empty() ) {
                 return;
             }
-            const mtype_id &corpse_type = random_entry_ref( monster_group );
+            const mtype_id &corpse_type = random_entry_ref( dat.m.world(),  monster_group );
             item corpse = item::make_corpse( corpse_type,
                                              std::max( calendar::now( dat.m.world() ) - age, calendar::start_of_cataclysm ) );
-            dat.m.add_item_or_charges( tripoint_bub_ms( x.get(), y.get(), dat.zlevel() + z.get() ),
+            dat.m.add_item_or_charges( tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                       dat.zlevel() + z.get( dat.m.world() ) ),
                                        corpse );
         }
 };
@@ -277,9 +282,10 @@ class jmapgen_item_group : public jmapgen_piece
         }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            dat.m.place_items( group_id, chance.get(), point_bub_ms( x.val, y.val ), point_bub_ms( x.valmax,
-                    y.valmax ),
-                               dat.zlevel() + z.get(), true,
+            dat.m.place_items( group_id, chance.get( dat.m.world() ), point_bub_ms( x.val, y.val ),
+                               point_bub_ms( x.valmax,
+                                             y.valmax ),
+                               dat.zlevel() + z.get( dat.m.world() ), true,
                                calendar::start_of_cataclysm, 0, 0, faction );
         }
 };
@@ -317,18 +323,19 @@ class jmapgen_spawn_item : public jmapgen_piece
             }
             chosen_id = item_controller->migrate_id( chosen_id );
 
-            const int c = chance.get();
+            const int c = chance.get( dat.m.world() );
 
             const float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options()
                 : nullptr ),  "ITEM_SPAWNRATE" );
-            int spawn_count = ( c == 100 ) ? 1 : roll_remainder( c * spawn_rate / 100.0f );
+            int spawn_count = ( c == 100 ) ? 1 : roll_remainder( dat.m.world(),  c * spawn_rate / 100.0f );
             const std::string &civic_variant = north_america::civic_flag_variant();
             const bool can_localize = chosen_id == itype_american_flag && variant.empty() &&
                                       !civic_variant.empty() && itype_national_flag.is_valid();
             for( int i = 0; i < spawn_count; i++ ) {
-                const tripoint_bub_ms pos( x.get(), y.get(), dat.zlevel() + z.get() );
+                const tripoint_bub_ms pos( x.get( dat.m.world() ), y.get( dat.m.world() ),
+                                           dat.zlevel() + z.get( dat.m.world() ) );
                 const bool localize = can_localize && is_civic_flagpole( dat.m, pos );
-                dat.m.spawn_item( pos, localize ? itype_national_flag : chosen_id, amount.get(), 0,
+                dat.m.spawn_item( pos, localize ? itype_national_flag : chosen_id, amount.get( dat.m.world() ), 0,
                                   calendar::start_of_cataclysm, 0, flags,
                                   localize ? civic_variant : variant, faction );
             }
@@ -451,18 +458,19 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
 
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &context ) const override {
-            const int c = chance.get();
+            const int c = chance.get( dat.m.world() );
 
             const float spawn_rate = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options()
-                : nullptr ),  "ITEM_SPAWNRATE" );
-            if( !x_in_y( ( c == 100 ) ? 1 : c * spawn_rate / 100.0f, 1 ) ) {
+                                     : nullptr ),  "ITEM_SPAWNRATE" );
+            if( !ccb::sim::random::ratio( dat.m.world(), ( c == 100 ) ? 1 : c * spawn_rate / 100.0f, 1 ) ) {
                 return;
             }
 
-            const jmapgen_int px( x.get() );
-            const jmapgen_int py( y.get() );
-            const jmapgen_int pz( z.get() );
-            const tripoint_bub_ms pos( px.get(), py.get(), dat.zlevel() + pz.get() );
+            const jmapgen_int px( x.get( dat.m.world() ) );
+            const jmapgen_int py( y.get( dat.m.world() ) );
+            const jmapgen_int pz( z.get( dat.m.world() ) );
+            const tripoint_bub_ms pos( px.get( dat.m.world() ), py.get( dat.m.world() ),
+                                       dat.zlevel() + pz.get( dat.m.world() ) );
             const furn_id chosen_furn = furniture.get( dat );
             dat.m.furn_set( pos, furn_str_id::NULL_ID() );
             if( item_spawner ) {
@@ -471,7 +479,7 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
             if( item_group_spawner ) {
                 if( chosen_furn->has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
                     item seed = item_group::item_from( item_group_spawner->group_id,
-                                                       calendar::start_of_cataclysm );
+                                                       calendar::start_of_cataclysm, dat.m.world() );
                     if( !seed.is_seed() ) {
                         return;
                     }
@@ -525,20 +533,22 @@ class jmapgen_loot : public jmapgen_piece
 
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &/*context*/ ) const override {
-            if( rng( 0, 99 ) < chance ) {
+            if( ccb::sim::random::range( dat.m.world(),  0, 99 ) < chance ) {
                 const Item_spawn_data *const isd = &result_group;
                 std::vector<item> spawn;
                 spawn.reserve( 20 );
                 isd->create( spawn, calendar::start_of_cataclysm,
-                             spawn_flags::use_spawn_rate );
-                const tripoint_bub_ms pos( rng( x.val, x.valmax ), rng( y.val, y.valmax ),
-                                           dat.zlevel() + z.get() );
+                             spawn_flags::use_spawn_rate, dat.m.world() );
+                const tripoint_bub_ms pos( ccb::sim::random::range( dat.m.world(),  x.val, x.valmax ),
+                                           ccb::sim::random::range( dat.m.world(),  y.val, y.valmax ),
+                                           dat.zlevel() + z.get( dat.m.world() ) );
                 const std::string &civic_variant = north_america::civic_flag_variant();
                 if( !civic_variant.empty() && is_civic_flagpole( dat.m, pos ) &&
                     itype_national_flag.is_valid() ) {
                     for( item &it : spawn ) {
                         if( it.typeId() == itype_american_flag && !ccb::domains::items::has_itype_variant( it,  false ) ) {
-                            ccb::domains::items::set_itype_variant( it.convert( itype_national_flag ),  civic_variant );
+                            ccb::domains::items::set_itype_variant( it.convert( itype_national_flag ),  civic_variant,
+                                                                    dat.m.world() );
                         }
                     }
                 }

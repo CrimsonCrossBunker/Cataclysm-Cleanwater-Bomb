@@ -29,6 +29,11 @@ class item_pocket;
 class map;
 struct itype;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::domains::items
 {
 bool default_container_pocket( const item_pocket &pocket );
@@ -91,8 +96,11 @@ bool can_attach_as_pocket( const item &item_self );
 int obtain_cost( const item &item_self, const item &it );
 int insert_cost( const item &item_self, const item &it );
 void force_insert_item( item &item_self, const item &it, pocket_type pk_type );
-item in_its_container( const item &item_self, int qty = 0 );
-item in_container( const item &item_self, const itype_id &container_type, int qty = 0, bool sealed = true, const std::string &container_variant = "" );
+item in_its_container( const item &item_self, int qty = 0,
+                       const ccb::sim::WorldRuntime *world = nullptr );
+item in_container( const item &item_self, const itype_id &container_type, int qty = 0,
+                   bool sealed = true, const std::string &container_variant = "",
+                   const ccb::sim::WorldRuntime *world = nullptr );
 void add_automatic_whitelist( item &item_self );
 void clear_automatic_whitelist( item &item_self );
 bool is_funnel_container( const item &item_self, units::volume &bigger_than );

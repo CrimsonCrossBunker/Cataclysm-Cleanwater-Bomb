@@ -15,6 +15,11 @@
 class JsonOut;
 class JsonValue;
 class item;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 template<typename T>
 class ret_val;
 
@@ -48,7 +53,7 @@ class item_components
         void add( item &new_it );
         ret_val<item> remove( itype_id it_id );
         // components must not be empty!
-        item get_and_remove_random_entry();
+        item get_and_remove_random_entry( const ccb::sim::WorldRuntime *world = nullptr );
 
         // used to distribute the components of a finished craft to the resulting items
         item_components split( int batch_size, size_t offset, bool is_cooked, const time_point &now );

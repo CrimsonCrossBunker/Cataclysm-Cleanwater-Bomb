@@ -299,8 +299,10 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
 
     // dodging throws of our aim unless we are either skilled at dodging or using a small weapon
     if( is_armed() && inventory_.weapon.is_gun() ) {
-        body_state_.recoil += std::max( inventory_.weapon.volume() / 250_ml - get_skill_level( skill_dodge ), 0.0f ) * rng( 0,
-            100 );
+        body_state_.recoil += std::max( inventory_.weapon.volume() / 250_ml - get_skill_level(
+                                            skill_dodge ), 0.0f ) * ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),
+                                                    0,
+                                                    100 );
         body_state_.recoil = std::min( MAX_RECOIL, body_state_.recoil );
     }
 
@@ -405,7 +407,7 @@ bool Character::uncanny_dodge()
 bool Character::check_avoid_friendly_fire() const
 {
     double chance = enchantment_cache->modify_value( enchant_vals::mod::AVOID_FRIENDRY_FIRE, 0.0 );
-    return rng( 0, 99 ) < chance * 100.0;
+    return ccb::sim::random::range( world(),  0, 99 ) < chance * 100.0;
 }
 
 
@@ -529,7 +531,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
                                _( "Your offensive defense system shocks %s in mid-attack!" ),
                                _( "<npcname>'s offensive defense system shocks %s in mid-attack!" ),
                                source->disp_name() );
-        int shock = rng( 1, 4 );
+        int shock = ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1, 4 );
         ccb::domains::character::mod_power_level( *this,  -shock * trigger_cost_base );
         damage_instance ods_shock_damage;
         // FIXME: Hardcoded damage type
@@ -539,7 +541,8 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
     if( !ccb::domains::character::wearing_something_on( *this,  bp_hit ) &&
         ( has_trait( trait_SPINES ) || has_trait( trait_QUILLS ) ) ) {
-        int spine = rng( 1, has_trait( trait_QUILLS ) ? 20 : 8 );
+        int spine = ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1,
+                                             has_trait( trait_QUILLS ) ? 20 : 8 );
         add_msg_player_or_npc( m_good, _( "Your %1$s puncture %2$s in mid-attack!" ),
                                _( "<npcname>'s %1$s puncture %2$s in mid-attack!" ),
                                ( has_trait( trait_QUILLS ) ? _( "quills" ) : _( "spines" ) ),
@@ -554,7 +557,7 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
         add_msg_player_or_npc( m_good, _( "Your thorns scrape %s in mid-attack!" ),
                                _( "<npcname>'s thorns scrape %s in mid-attack!" ),
                                source->disp_name() );
-        int thorn = rng( 1, 4 );
+        int thorn = ccb::sim::random::range( ( source != nullptr ? source->world() : nullptr ),  1, 4 );
         damage_instance thorn_damage;
         // FIXME: Hardcoded damage type
         thorn_damage.add_damage( damage_cut, thorn );
@@ -567,7 +570,8 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
                                _( "%1$s gets a load of <npcname>'s hair stuck in!" ),
                                source->disp_name() );
         source->add_effect( effect_stunned, 2_turns );
-        if( one_in( 3 ) ) { // In the eyes!
+        if( ccb::sim::random::chance( ( source != nullptr ? source->world() : nullptr ),
+                                      3 ) ) { // In the eyes!
             source->add_effect( effect_blind, 2_turns );
         }
     }
@@ -590,11 +594,12 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
             rolls++;
         }
 
-        if( stability_roll() < dice( rolls, 10 ) ) {
+        if( stability_roll() < dice( ( source != nullptr ? source->world() : nullptr ),  rolls, 10 ) ) {
             add_msg_player_or_npc( m_bad, _( "You lose your balance while being hit!" ),
                                    _( "<npcname> loses their balance while being hit!" ) );
             if( in_skater_vehicle ) {
-                g->fling_creature( this, rng_float( 0_degrees, 360_degrees ), 10 );
+                g->fling_creature( this, rng_float( ( source != nullptr ? source->world() : nullptr ),  0_degrees,
+                                                    360_degrees ), 10 );
             }
             // This kind of downing is not subject to immunity.
             add_effect( effect_downed, 2_turns, false, 0, true );

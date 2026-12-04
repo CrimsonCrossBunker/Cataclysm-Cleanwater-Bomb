@@ -3,6 +3,7 @@
 #include "ranged.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -420,9 +421,11 @@ sol::table knockback_character(
     tripoint_bub_ms direction = options.direction ?
                                 combat_bub_position( *options.direction ) : actor_position;
     if( direction == target ) {
-        point random_direction( rng( -1, 1 ), rng( -1, 1 ) );
+        point random_direction( ccb::sim::random::range( here.world(),  -1, 1 ),
+                                ccb::sim::random::range( here.world(),  -1, 1 ) );
         while( random_direction == point::zero ) {
-            random_direction = point( rng( -1, 1 ), rng( -1, 1 ) );
+            random_direction = point( ccb::sim::random::range( here.world(),  -1, 1 ),
+                                      ccb::sim::random::range( here.world(),  -1, 1 ) );
         }
         direction += random_direction;
     }

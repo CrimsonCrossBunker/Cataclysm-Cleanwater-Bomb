@@ -353,9 +353,9 @@ skill_id Skill::from_legacy_int( const int legacy_id )
     return skills.front().ident(); // return a non-null id because callers might not expect a null-id
 }
 
-skill_id Skill::random_skill()
+skill_id Skill::random_skill( const ccb::sim::WorldRuntime *world )
 {
-    return random_entry_ref( skills ).ident();
+    return random_entry_ref( world,  skills ).ident();
 }
 
 bool Skill::can_chr_use( Character &chr ) const
@@ -558,10 +558,11 @@ void SkillLevel::practice( const time_point &now )
 }
 
 void SkillLevel::readBook( int minimumGain, int maximumGain, const time_point &now,
-                           int maximumLevel )
+                           int maximumLevel, const ccb::sim::WorldRuntime *world )
 {
     if( knowledgeLevel() < maximumLevel || maximumLevel < 0 ) {
-        knowledge_train( ( knowledgeLevel() + 1 ) * rng( minimumGain, maximumGain ) * 100 );
+        knowledge_train( ( knowledgeLevel() + 1 ) * ccb::sim::random::range( world,  minimumGain,
+                         maximumGain ) * 100 );
     }
 
     practice( now );

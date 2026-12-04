@@ -12,6 +12,7 @@
 #include "message_routing.h"
 #include "messages.h"
 #include "options.h"
+#include "rng.h"
 
 namespace ccb::sim
 {
@@ -181,6 +182,93 @@ inline void add_msg( const game_message_params &params, const translation &msg, 
         return;
     }
     return add_msg( params, string_format( msg.translated(), std::forward<Args>( args )... ) );
+}
+
+// Legacy global RNG facades retained strictly for legacy_frontends, main.cpp, and legacy Catch2 tests.
+const ccb::sim::WorldRuntime *legacy_rng_world() noexcept;
+cata_default_random_engine &rng_get_engine();
+void rng_set_engine_seed( unsigned int seed );
+unsigned int rng_bits();
+int rng( int lo, int hi );
+time_duration rng( time_duration lo, time_duration hi );
+bool one_in( int chance );
+bool x_in_y( double x, double y );
+bool x_in_y( const time_duration &a, const time_duration &b );
+double rng_float( double lo, double hi );
+template<typename U>
+units::quantity<double, U> rng_float( units::quantity<double, U> lo,
+                                      units::quantity<double, U> hi )
+{
+    return ::rng_float( legacy_rng_world(), lo, hi );
+}
+units::angle random_direction();
+bool one_turn_in( const time_duration &duration );
+int dice( int number, int sides );
+int roll_remainder( double value );
+inline int roll_remainder( float value )
+{
+    return ::roll_remainder( legacy_rng_world(), value );
+}
+double rng_normal( double lo, double hi );
+inline double rng_normal( double hi )
+{
+    return ::rng_normal( legacy_rng_world(), hi );
+}
+double normal_roll( double mean, double stddev );
+double exponential_roll( double lambda );
+double chi_squared_roll( double trial_num );
+double rng_exponential( double min, double mean );
+inline double rng_exponential( double mean )
+{
+    return ::rng_exponential( legacy_rng_world(), mean );
+}
+std::string random_string( size_t length );
+
+template<typename C, typename D, typename V = typename C::value_type>
+inline V random_entry( const C &container, D default_value )
+{
+    return ::random_entry( legacy_rng_world(), container, std::move( default_value ) );
+}
+template<typename C>
+inline auto random_entry_opt( C &container ) ->
+std::optional<decltype( std::ref( *container.begin() ) )>
+{
+    return ::random_entry_opt( legacy_rng_world(), container );
+}
+template<typename C, typename V = typename C::value_type>
+inline V random_entry( const C &container )
+{
+    return ::random_entry( legacy_rng_world(), container );
+}
+template<typename C, typename V = typename C::value_type>
+inline std::enable_if_t < !is_std_array<C>::value, const V & >
+random_entry_ref( const C &container )
+{
+    return ::random_entry_ref( legacy_rng_world(), container );
+}
+template<typename V, std::size_t N>
+inline const V &random_entry_ref( const std::array<V, N> &container )
+{
+    return ::random_entry_ref( legacy_rng_world(), container );
+}
+template<typename C, typename V = typename C::value_type>
+inline V random_entry_removed( C &container )
+{
+    return ::random_entry_removed( legacy_rng_world(), container );
+}
+
+std::optional<tripoint_bub_ms> random_point( const tripoint_range<tripoint_bub_ms> &range,
+        const std::function<bool( const tripoint_bub_ms & )> &predicate );
+int rng_map_coord( int border );
+template<typename Point>
+Point rng_map_point( int border = 0 )
+{
+    return ::rng_map_point<Point>( legacy_rng_world(), border );
+}
+template<typename Tripoint>
+Tripoint rng_map_point( int border, int z )
+{
+    return ::rng_map_point<Tripoint>( legacy_rng_world(), border, z );
 }
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H

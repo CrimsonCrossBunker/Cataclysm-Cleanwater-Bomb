@@ -524,15 +524,19 @@ static void finalize_camera_photo_shot( map &here, Character *p, item *edevice_p
                                   photo_quality_name( photo_quality ) );
         }
         std::vector<std::string> blinded_names;
-        for( monster *const &monster_p : monster_vec ) {
-            if( dist < 4 && one_in( dist + 2 ) && monster_p->has_flag( mon_flag_SEES ) ) {
-                monster_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
+        for( monster * const &monster_p : monster_vec ) {
+            if( dist < 4 && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  dist + 2 ) &&
+                monster_p->has_flag( mon_flag_SEES ) ) {
+                monster_p->add_effect( effect_blind,
+                                       ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  5_turns, 10_turns ) );
                 blinded_names.push_back( monster_p->name() );
             }
         }
-        for( Character *const &character_p : character_vec ) {
-            if( dist < 4 && one_in( dist + 2 ) && !character_p->is_blind() ) {
-                character_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
+        for( Character * const &character_p : character_vec ) {
+            if( dist < 4 && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  dist + 2 ) &&
+                !character_p->is_blind() ) {
+                character_p->add_effect( effect_blind,
+                                         ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  5_turns, 10_turns ) );
                 blinded_names.push_back( character_p->get_name() );
             }
         }
@@ -579,7 +583,7 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
     std::vector<tripoint_bub_ms> trajectory = line_to( p->pos_bub(), aim_point, 0, 0 );
     trajectory.push_back( aim_point );
 
-    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( _( "You press the trigger on you %s, but nothing happens." ), it->tname() );
         return std::nullopt;
     }
@@ -609,8 +613,10 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
 
         const int dist = rl_dist( p->pos_bub(), trajectory_point );
         const int camera_bonus = it->has_flag( flag_CAMERA_PRO ) ? 10 : 0;
-        int photo_quality = std::clamp( 20 - rng( dist, dist * 2 ) * 2 +
-                                        rng( camera_bonus / 2, camera_bonus ), 0, 5 );
+        int photo_quality = std::clamp( 20 - ccb::sim::random::range( ( p != nullptr ? p->world() :
+                                        nullptr ),  dist, dist * 2 ) * 2 +
+                                        ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  camera_bonus / 2, camera_bonus ),
+                                        0, 5 );
         if( p->is_blind() ) {
             photo_quality /= 2;
         }

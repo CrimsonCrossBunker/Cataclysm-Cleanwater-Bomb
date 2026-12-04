@@ -97,32 +97,34 @@ time_duration field_entry::set_field_age( const time_duration &new_age )
     return age = new_age;
 }
 
-void field_entry::initialize_decay( const time_point &now )
+void field_entry::initialize_decay( const time_point &now,
+                                    const ccb::sim::WorldRuntime *world )
 {
     if( type.obj().linear_half_life ) {
         decay_time = now - age + type.obj().half_life;
     } else {
         std::exponential_distribution<> d( 1.0f / ( M_LOG2E * to_turns<float>
                                            ( type.obj().half_life ) ) );
-        decay_time = now - age + time_duration::from_turns( d( rng_get_engine() ) );
+        decay_time = now - age + time_duration::from_turns( d( ccb::sim::random::engine( world ) ) );
     }
 }
 
-void field_entry::do_decay( const time_point &now )
+void field_entry::do_decay( const time_point &now,
+                            const ccb::sim::WorldRuntime *world )
 {
     // Bypass set_field_age() so we don't reset decay_time;
     age += 1_turns;
     if( type.obj().half_life > 0_turns && get_field_age() > 0_turns ) {
         // Legacy handling for fire because it's weird and complicated.
         if( type == field_fd_fire ) {
-            if( to_turns<int>( type->half_life ) < dice( 2, to_turns<int>( age ) ) ) {
+            if( to_turns<int>( type->half_life ) < dice( world,  2, to_turns<int>( age ) ) ) {
                 set_field_age( 0_turns );
                 set_field_intensity( get_field_intensity() - 1 );
             }
             return;
         }
         if( decay_time == calendar::turn_zero ) {
-            initialize_decay( now );
+            initialize_decay( now, world );
         }
         if( decay_time <= now ) {
             set_field_age( 0_turns );

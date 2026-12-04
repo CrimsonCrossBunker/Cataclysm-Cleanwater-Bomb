@@ -194,7 +194,7 @@ void efile_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     //computer practice
-    if( one_in( 3 ) && computer_low_skill ) {
+    if( ccb::sim::random::chance( who.world(),  3 ) && computer_low_skill ) {
         if( who.practice( skill_computer, 1 ) ) {
             computer_low_skill = false;
         }

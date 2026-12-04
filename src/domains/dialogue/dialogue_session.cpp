@@ -3,6 +3,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -95,7 +96,7 @@ bool dialogue::prepare_topic()
     last_topic_ = topic.id;
     bool native_line = false;
     {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
         prepared_challenge_ = make_dynamic_line( topic, native_line );
     }
     if( !mission_dialogue::participants_live( *this ) ) {
@@ -118,7 +119,7 @@ bool dialogue::prepare_topic()
         return false;
     }
     {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
         parse_tags( prepared_challenge_, *actor( false ), *actor( true ), *this, topic.item_type );
     }
     apply_speaker_effects( topic );
@@ -214,7 +215,7 @@ bool dialogue::advance_conversation( talk_topic next )
     if( next.id == "TALK_DONE" || topic_stack.empty() ) {
         std::string farewell;
         {
-            const restore_on_out_of_scope restore_rng( rng_get_engine() );
+            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
             farewell = bye_message( actor( true )->get_npc() );
         }
         done = true;

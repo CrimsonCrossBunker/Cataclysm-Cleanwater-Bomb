@@ -40,7 +40,8 @@ int neighbor_count( const std::vector<std::vector<int>> &cells, const int width,
 
 std::vector<std::vector<int>> generate_cellular_automaton(
                                const int width, const int height, const int alive, const int iterations,
-                               const int birth_limit, const int stasis_limit )
+                               const int birth_limit, const int stasis_limit,
+                               const ccb::sim::WorldRuntime *world )
 {
     std::vector<std::vector<int>> current( width, std::vector<int>( height, 0 ) );
     std::vector<std::vector<int>> next( width, std::vector<int>( height, 0 ) );
@@ -48,7 +49,7 @@ std::vector<std::vector<int>> generate_cellular_automaton(
     // Initialize our initial set of cells.
     for( int i = 0; i < width; i++ ) {
         for( int j = 0; j < height; j++ ) {
-            current[i][j] = x_in_y( alive, 100 );
+            current[i][j] = ccb::sim::random::ratio( world,  alive, 100 );
         }
     }
 

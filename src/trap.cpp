@@ -323,7 +323,7 @@ bool trap::detect_trap( const tripoint_bub_ms &pos, const Character &p ) const
     const float mean_roll = weighted_stat_average + ( traps_skill_level / 3.0f ) +
                             proficiency_effect - distance_penalty - sleepiness_penalty - encumbrance_penalty;
 
-    const int roll = std::round( normal_roll( mean_roll, 3 ) );
+    const int roll = std::round( normal_roll( p.world(),  mean_roll, 3 ) );
 
     add_msg_debug( debugmode::DF_CHARACTER,
                    "Character %s rolling to detect trap %s. Actual roll: %i, average roll: %f, roll required to detect: %i.",
@@ -418,7 +418,7 @@ bool trap::has_sound_trigger() const
     return !is_null() && has_sound_thresh;
 }
 
-bool trap::triggered_by_sound( int vol, int dist ) const
+bool trap::triggered_by_sound( int vol, int dist, const ccb::sim::WorldRuntime *world ) const
 {
     const int volume = vol - dist;
     // now determine sound threshold probabilities
@@ -434,7 +434,7 @@ bool trap::triggered_by_sound( int vol, int dist ) const
         sound_chance = 25 + ( 75 * ( volume - sound_min ) / sound_range );
     }
     //debugmsg("Sound chance: %d%%", sound_chance);
-    return !is_null() && ( rng( 0, 100 ) <= sound_chance );
+    return !is_null() && ( ccb::sim::random::range( world,  0, 100 ) <= sound_chance );
 }
 
 void trap::on_disarmed( map &m, const tripoint_bub_ms &p ) const

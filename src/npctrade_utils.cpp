@@ -73,11 +73,12 @@ void _consume_item( item_location elem, consume_queue &consumed, consume_cache &
     }
 }
 
-dest_t _get_shuffled_point_set( std::unordered_set<tripoint_abs_ms> const &set )
+dest_t _get_shuffled_point_set( std::unordered_set<tripoint_abs_ms> const &set,
+                                const ccb::sim::WorldRuntime *world )
 {
     dest_t ret;
     std::copy( set.begin(), set.end(), std::back_inserter( ret ) );
-    std::shuffle( ret.begin(), ret.end(), rng_get_engine() );
+    std::shuffle( ret.begin(), ret.end(), ccb::sim::random::engine( world ) );
     return ret;
 }
 
@@ -158,13 +159,13 @@ std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
     std::list<item> leftovers;
     dest_t const fallback = _get_shuffled_point_set(
                                 zmgr.get_near( zone_type_LOOT_UNSORTED, loc_abs, pickup_range, nullptr,
-                                        fac_id ) );
+                                        fac_id ), here.world() );
     for( item const &it : items ) {
         zone_type_id const zid =
             zmgr.get_near_zone_type_for_item( it, loc_abs, pickup_range, fac_id );
 
         dest_t dest = zid.is_valid() ? _get_shuffled_point_set( zmgr.get_near(
-                          zid, loc_abs, pickup_range, &it, fac_id ) )
+                          zid, loc_abs, pickup_range, &it, fac_id ), here.world() )
                       : dest_t();
         std::copy( fallback.begin(), fallback.end(), std::back_inserter( dest ) );
 

@@ -170,6 +170,9 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             raise AssertionError(f"Turn advance did not settle: {step}")
         print("[7/18] advance turn ok")
 
+        assert client.call_tool(
+            "ccb_debug_action", {"action": "give_item", "item_id": "duffelbag", "count": 1, "wear": True}
+        )["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1})["ok"]
         assert client.call_tool(
             "ccb_debug_action",

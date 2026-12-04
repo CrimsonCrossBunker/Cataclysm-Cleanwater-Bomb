@@ -231,7 +231,7 @@ static std::string translate_gendered_line(
 dynamic_line_t dynamic_line_t::choose( std::vector<dynamic_line_t> lines )
 {
     return dynamic_line_t( [lines = std::move( lines )]( dialogue & d ) {
-        return random_entry_ref( lines )( d );
+        return random_entry_ref( d.world(),  lines )( d );
     } );
 }
 

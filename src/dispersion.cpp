@@ -4,14 +4,14 @@
 
 #include "rng.h"
 
-double dispersion_sources::roll() const
+double dispersion_sources::roll( const ccb::sim::WorldRuntime *world ) const
 {
     double this_roll = 0.0;
     for( const double &source : linear_sources ) {
-        this_roll += rng_float( 0.0, source );
+        this_roll += rng_float( world,  0.0, source );
     }
     for( const double &source : normal_sources ) {
-        this_roll += rng_normal( source );
+        this_roll += rng_normal( world,  source );
     }
     for( const double &source : multipliers ) {
         this_roll *= source;

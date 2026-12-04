@@ -227,7 +227,7 @@ bool select_client_ground_food( Character &who, map &here )
     const ground_food_target target = ground_food_target::capture( here, position );
     const itype_id food_type = ground_food_item( kind );
     const bool preview = !food_type.is_null() && !who.has_effect( effect_hunger_engorged );
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const bool accepted = !preview ||
                           ccb::domains::character::will_eat( who,  item( food_type, calendar::now( who.world() ), 1 ),
                                   true ).success();
@@ -271,7 +271,7 @@ void start_item_consumption( Character &who, const item_location &source, bool r
             select_client_healing( who, source, nullptr, reprompt );
             return;
         }
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         if( !supports_owned_consumption( *source ) ) {
             ccb::sim::messages::push( who.world(),  m_info,
                      _( "This item requires a targeted or scripted use action that is not yet available in multiplayer." ) );

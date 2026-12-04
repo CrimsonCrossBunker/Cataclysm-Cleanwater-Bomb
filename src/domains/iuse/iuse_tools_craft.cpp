@@ -221,7 +221,8 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
         return 0;
     }
 
-    const int success = round( p->get_skill_level( skill_firstaid ) ) - rng( 0, 6 );
+    const int success = round( p->get_skill_level( skill_firstaid ) ) - ccb::sim::random::range( (
+                            p != nullptr ? p->world() : nullptr ),  0, 6 );
     if( success > 0 ) {
         p->add_msg_if_player( m_good, _( "You carefully prepare the CBM for sterilization." ) );
         bionic.get_item()->unset_flag( flag_NO_PACKED );
@@ -613,7 +614,8 @@ std::optional<int> iuse::break_stick( Character *p, item *it, const tripoint_bub
     if( p->get_str() < 5 ) {
         p->add_msg_if_player( _( "You are too weak to even try." ) );
         return std::nullopt;
-    } else if( p->get_str() <= rng( 5, 11 ) ) {
+    } else if( p->get_str() <= ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  5,
+               11 ) ) {
         p->add_msg_if_player(
             _( "You use all your strength, but the stick won't break.  Perhaps try again?" ) );
         return std::nullopt;
@@ -621,7 +623,7 @@ std::optional<int> iuse::break_stick( Character *p, item *it, const tripoint_bub
     std::vector<item_comp> comps;
     comps.emplace_back( it->typeId(), 1 );
     p->consume_items( comps, 1, is_crafting_component );
-    int chance = rng( 0, 100 );
+    int chance = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 100 );
     map &here = target_map( p );
     if( chance <= 20 ) {
         p->add_msg_if_player( _( "You try to break the stick in two, but it shatters into splinters." ) );

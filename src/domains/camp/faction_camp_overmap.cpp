@@ -81,7 +81,7 @@ int om_harvest_ter( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_id &t,
     const tripoint_omt_ms mapmin{ 0, 0, omt_tgt.z() };
     const tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_tgt.z() };
     for( const tripoint_omt_ms &p : target_bay.points_in_rectangle( mapmin, mapmax ) ) {
-        if( target_bay.ter( p ) == t && x_in_y( chance, 100 ) ) {
+        if( target_bay.ter( p ) == t && ccb::sim::random::ratio( comp.world(),  chance, 100 ) ) {
             total++;
             if( estimate ) {
                 continue;
@@ -106,22 +106,26 @@ int om_harvest_ter( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_id &t,
     return total;
 }
 
-int om_cutdown_trees_est( const tripoint_abs_omt &omt_tgt, int chance )
+int om_cutdown_trees_est( const tripoint_abs_omt &omt_tgt, int chance,
+                          const ccb::sim::WorldRuntime *world )
 {
-    return om_cutdown_trees( omt_tgt, chance, true, false );
+    return om_cutdown_trees( omt_tgt, chance, true, false, world );
 }
-int om_cutdown_trees_logs( const tripoint_abs_omt &omt_tgt, int chance )
+int om_cutdown_trees_logs( const tripoint_abs_omt &omt_tgt, int chance,
+                           const ccb::sim::WorldRuntime *world )
 {
-    return om_cutdown_trees( omt_tgt, chance, false, true );
+    return om_cutdown_trees( omt_tgt, chance, false, true, world );
 }
-int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance )
+int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance,
+                             const ccb::sim::WorldRuntime *world )
 {
-    return om_cutdown_trees( omt_tgt, chance, false, false );
+    return om_cutdown_trees( omt_tgt, chance, false, false, world );
 }
 int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate,
-                      bool force_cut_trunk )
+                      bool force_cut_trunk, const ccb::sim::WorldRuntime *world )
 {
-    smallmap target_bay( &g->runtime() );
+    smallmap target_bay( world != nullptr ? const_cast<ccb::sim::WorldRuntime *>
+                         ( world ) : &g->runtime() );
     // Redundant as long as map operations used aren't using get_map() transitively, but this makes it safe to do so later.
     swap_map swap( *target_bay.cast_to_map() );
     target_bay.load( omt_tgt, false );
@@ -130,13 +134,16 @@ int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate
     tripoint_omt_ms mapmin{ 0, 0, omt_tgt.z() };
     tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_tgt.z() + 1 };
     for( const tripoint_omt_ms &p : target_bay.points_in_rectangle( mapmin, mapmax ) ) {
-        if( target_bay.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) && rng( 0, 100 ) < chance ) {
+        if( target_bay.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) &&
+            ccb::sim::random::range( world,  0, 100 ) < chance ) {
             total++;
             if( estimate ) {
                 continue;
             }
             // get a random number that is either 1 or -1
-            point_rel_ms dir( 3 * ( 2 * rng( 0, 1 ) - 1 ) + rng( -1, 1 ), 3 * rng( -1, 1 ) + rng( -1, 1 ) );
+            point_rel_ms dir( 3 * ( 2 * ccb::sim::random::range( world,  0,
+                                    1 ) - 1 ) + ccb::sim::random::range( world,  -1, 1 ), 3 * ccb::sim::random::range( world,  -1,
+                                            1 ) + ccb::sim::random::range( world,  -1, 1 ) );
 
             target_bay.cut_down_tree( p, dir );
             target_bay.collapse_at( p, true, true, false );
@@ -155,7 +162,8 @@ int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate
         const ter_id &t = target_bay.ter( p );
         if( t == ter_t_trunk || t == ter_t_stump ) {
             target_bay.ter_set( p, ter_t_dirt );
-            target_bay.spawn_item( p, itype_log, rng( 2, 3 ), 0, calendar::now( target_bay.world() ) );
+            target_bay.spawn_item( p, itype_log, ccb::sim::random::range( world,  2, 3 ), 0,
+                                   calendar::now( target_bay.world() ) );
             harvested++;
         }
     }
@@ -185,7 +193,8 @@ mass_volume om_harvest_itm( const npc_ptr &comp, const tripoint_abs_omt &omt_tgt
                 total_m += i.weight( true );
                 total_v += i.volume( true );
                 total_num += 1;
-                if( take && x_in_y( chance, 100 ) ) {
+                if( take &&
+                    ccb::sim::random::ratio( ( comp != nullptr ? comp->world() : nullptr ),  chance, 100 ) ) {
                     if( comp ) {
                         comp->companion_mission_inv.push_back( i );
                     }

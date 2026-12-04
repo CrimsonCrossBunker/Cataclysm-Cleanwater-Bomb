@@ -252,7 +252,7 @@ void place_megacity_quads( overmap &om, std::unordered_set<point_om_omt> &city_t
         {quarter_OMAPX * 3, quarter_OMAPY * 3, 0}
     };
     for( tripoint_om_omt selected_point : megacity_quad_points ) {
-        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
+        city tmp( SNIPPET.expand( city_settings.name_snippet, om.world() ) );
         tmp.pos_om = om.pos();
         om.ter_set( selected_point, oter_road_nesw ); // every city starts with an intersection
         city_tiles.insert( selected_point.xy() );
@@ -275,16 +275,16 @@ void place_overmap_city_seeds( overmap &om, std::unordered_set<point_om_omt> &ci
 {
     // place a seed for num_cities_on_this_overmap cities, and maybe one more
     while( om.cities.size() < num_cities_on_this_overmap_count && !city_candidates.empty() ) {
-        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
+        city tmp( SNIPPET.expand( city_settings.name_snippet, om.world() ) );
         tmp.pos_om = om.pos();
         if( use_random_cities ) {
             // randomly make some cities smaller or larger
-            int size = rng( op_city_size - 1, max_city_size );
-            if( one_in( 3 ) ) { // 33% tiny
+            int size = ccb::sim::random::range( om.world(),  op_city_size - 1, max_city_size );
+            if( ccb::sim::random::chance( om.world(),  3 ) ) { // 33% tiny
                 size = size * 1 / 3;
-            } else if( one_in( 2 ) ) { // 33% small
+            } else if( ccb::sim::random::chance( om.world(),  2 ) ) { // 33% small
                 size = size * 2 / 3;
-            } else if( one_in( 2 ) ) { // 17% large
+            } else if( ccb::sim::random::chance( om.world(),  2 ) ) { // 17% large
                 size = size * 3 / 2;
             } else {           // 17% huge
                 size = size * 2;
@@ -294,7 +294,7 @@ void place_overmap_city_seeds( overmap &om, std::unordered_set<point_om_omt> &ci
             size = std::min( size, 55 );
             // TODO: put cities closer to the edge when they can span overmaps
             // don't draw cities across the edge of the map, they will get clipped
-            const tripoint_om_omt selected_point = random_entry_removed( city_candidates );
+            const tripoint_om_omt selected_point = random_entry_removed( om.world(),  city_candidates );
             if( atlas_world ) {
                 size = std::min( std::max( op_city_size, 2 ),
                                  north_america::rural_town_size( atlas_origin + selected_point.xy().raw() ) );
@@ -313,7 +313,7 @@ void place_overmap_city_seeds( overmap &om, std::unordered_set<point_om_omt> &ci
             tmp.pos = selected_point.xy();
             tmp.size = size;
         } else {
-            tmp = random_entry( cities_to_place );
+            tmp = random_entry( om.world(),  cities_to_place );
             om.ter_set( tripoint_om_omt( tmp.pos, 0 ), oter_road_nesw );
             city_tiles.insert( tmp.pos );
         }
@@ -389,7 +389,7 @@ void overmap::place_cities()
     } else {
         // Random cities if no cities were defined in regional settings
         const double density = atlas_world ? north_america::rural_city_multiplier( pos() ) : 1.0;
-        num_cities_on_this_overmap = roll_remainder( density * omts_per_overmap *
+        num_cities_on_this_overmap = roll_remainder( world(),  density * omts_per_overmap *
                                      city_map_coverage_ratio / omts_per_city );
     }
 
@@ -689,15 +689,15 @@ void populate_atlas_neighborhood_lots(
                                         city_tiles, placed_unique, footprints );
     };
 
-    std::shuffle( fronts.begin(), fronts.end(), rng_get_engine() );
+    std::shuffle( fronts.begin(), fronts.end(), ccb::sim::random::engine( om.world() ) );
     for( const atlas_lot &lot : fronts ) {
         // Buildings with a larger footprint get first choice of contiguous lots.
         const int frequency = lot.zone == urban_zone::downtown ? 4 : lot.dense ? 8 : 14;
-        if( !one_in( frequency ) || city_tiles.count( lot.pos.xy() ) ) {
+        if( !ccb::sim::random::chance( om.world(),  frequency ) || city_tiles.count( lot.pos.xy() ) ) {
             continue;
         }
         const auto &large = buildings_for( lot.zone ).large;
-        const overmap_special_id &building = random_entry( large );
+        const overmap_special_id &building = random_entry( om.world(),  large );
         for( unsigned i = 0; i < lot.frontage; ++i ) {
             if( try_place( lot, building, lot.entrances[i] ) ) {
                 break;
@@ -709,23 +709,27 @@ void populate_atlas_neighborhood_lots(
         if( city_tiles.count( lot.pos.xy() ) ) {
             continue;
         }
-        const om_direction::type dir = lot.entrances[rng( 0, lot.frontage - 1 )];
+        const om_direction::type dir = lot.entrances[ccb::sim::random::range( om.world(),  0,
+                                                                lot.frontage - 1 )];
         const bool mixed_housing = ( lot.zone == urban_zone::commercial ||
-                                     lot.zone == urban_zone::institutional ) && one_in( 5 );
+                                     lot.zone == urban_zone::institutional ) && ccb::sim::random::chance( om.world(),  5 );
         const urban_zone use = mixed_housing ? urban_zone::housing : lot.zone;
         const bool housing = use == urban_zone::housing;
-        if( one_in( 26 ) && try_place( lot, city_spec.pick_park(), dir ) ) {
+        if( ccb::sim::random::chance( om.world(),  26 ) &&
+            try_place( lot, city_spec.pick_park( om.world() ), dir ) ) {
             continue;
         }
-        if( housing && one_in( 3 ) && try_place( lot, lot.regional_house, dir ) ) {
+        if( housing && ccb::sim::random::chance( om.world(),  3 ) &&
+            try_place( lot, lot.regional_house, dir ) ) {
             continue;
         }
-        if( one_in( 3 ) && ( housing || use == urban_zone::commercial ) &&
-            try_place( lot, housing ? city_spec.pick_house() : city_spec.pick_shop(), dir ) ) {
+        if( ccb::sim::random::chance( om.world(),  3 ) && ( housing || use == urban_zone::commercial ) &&
+            try_place( lot, housing ? city_spec.pick_house( om.world() ) : city_spec.pick_shop( om.world() ),
+                       dir ) ) {
             continue;
         }
         const auto &small = buildings_for( use ).small;
-        const int first = rng( 0, static_cast<int>( small.size() ) - 1 );
+        const int first = ccb::sim::random::range( om.world(),  0, static_cast<int>( small.size() ) - 1 );
         for( std::size_t i = 0; i < small.size(); ++i ) {
             if( try_place( lot, small[( first + i ) % small.size()], dir ) ) {
                 break;
@@ -742,7 +746,7 @@ void populate_atlas_neighborhood_lots(
         for( const atlas_lot &lot : lots ) {
             const auto facing = lot.entrances[0];
             if( city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
-                try_place( lot, random_entry( green_space ), facing );
+                try_place( lot, random_entry( om.world(),  green_space ), facing );
             }
         }
     }
@@ -798,7 +802,7 @@ void overmap::build_cities()
         if( atlas && north_america::in_urban_footprint( origin + c.pos.raw() ) ) {
             continue;
         }
-        const om_direction::type start_dir = om_direction::random();
+        const om_direction::type start_dir = om_direction::random( world() );
         om_direction::type cur_dir = start_dir;
 
         // Track placed CITY_UNIQUE buildings
@@ -829,14 +833,16 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
     //Parks are nearly guaranteed to have a non-zero chance of spawning anywhere in the city.
     int shop_normal = shop_radius;
     if( shop_sigma > 0 ) {
-        shop_normal = std::max( shop_normal, static_cast<int>( normal_roll( shop_radius, shop_sigma ) ) );
+        shop_normal = std::max( shop_normal, static_cast<int>( normal_roll( world(),  shop_radius,
+                                shop_sigma ) ) );
     }
     int park_normal = park_radius;
     if( park_sigma > 0 ) {
-        park_normal = std::max( park_normal, static_cast<int>( normal_roll( park_radius, park_sigma ) ) );
+        park_normal = std::max( park_normal, static_cast<int>( normal_roll( world(),  park_radius,
+                                park_sigma ) ) );
     }
     if( try_regional_house && town_dist >= std::max( shop_normal, park_normal ) &&
-        north_america::active() && one_in( 3 ) ) {
+        north_america::active() && ccb::sim::random::chance( world(),  3 ) ) {
         const point_abs_omt placement = project_to<coords::omt>( pos() ) + building_pos.xy().raw();
         const point_abs_ms center = project_to<coords::ms>( placement ) + point( SEEX, SEEY );
         const overmap_special_id house = north_america::regional_house_for(
@@ -856,7 +862,7 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
     };
     auto pick_building = building_type_to_pick();
     for( int attempt = 0; attempt < 24; ++attempt ) {
-        const overmap_special_id ret = pick_building( city_spec );
+        const overmap_special_id ret = pick_building( city_spec, world() );
         if( ret.is_null() ) {
             return ret;
         }
@@ -1022,7 +1028,7 @@ void overmap::build_city_street(
     const auto to = street_path.nodes.end();
 
     //Alternate wide and thin blocks
-    int new_width = block_width == 2 ? rng( 3, 5 ) : 2;
+    int new_width = block_width == 2 ? ccb::sim::random::range( world(),  3, 5 ) : 2;
 
     for( auto iter = from; iter != to; ++iter ) {
         --c;
@@ -1030,8 +1036,8 @@ void overmap::build_city_street(
         const tripoint_om_omt rp( iter->pos, 0 );
         if( c >= 2 && c < croad - block_width ) {
             croad = c;
-            int left = cs - rng( 1, 3 );
-            int right = cs - rng( 1, 3 );
+            int left = cs - ccb::sim::random::range( world(),  1, 3 );
+            int right = cs - ccb::sim::random::range( world(),  1, 3 );
 
             //Remove 1 length road nubs
             if( left == 1 ) {
@@ -1049,28 +1055,29 @@ void overmap::build_city_street(
 
             const oter_id &oter = ter( rp );
             // TODO: Get rid of the hardcoded terrain ids.
-            if( one_in( 2 ) && oter->get_line() == 15 && oter->type_is( oter_type_id( "road" ) ) ) {
+            if( ccb::sim::random::chance( world(),  2 ) && oter->get_line() == 15 &&
+                oter->type_is( oter_type_id( "road" ) ) ) {
                 ter_set( rp, oter_road_nesw_manhole.id() );
             }
         }
 
-        if( !one_in( BUILDINGCHANCE ) ) {
+        if( !ccb::sim::random::chance( world(),  BUILDINGCHANCE ) ) {
             place_building( rp, om_direction::turn_left( dir ), town, placed_unique_buildings );
         }
-        if( !one_in( BUILDINGCHANCE ) ) {
+        if( !ccb::sim::random::chance( world(),  BUILDINGCHANCE ) ) {
             place_building( rp, om_direction::turn_right( dir ), town, placed_unique_buildings );
         }
     }
 
     // If we're big, make a right turn at the edge of town.
     // Seems to make little neighborhoods.
-    cs -= rng( 1, 3 );
+    cs -= ccb::sim::random::range( world(),  1, 3 );
 
     if( cs >= 2 && c == 0 ) {
         const auto &last_node = street_path.nodes.back();
-        const om_direction::type rnd_dir = om_direction::turn_random( dir );
+        const om_direction::type rnd_dir = om_direction::turn_random( dir, world() );
         build_city_street( connection, last_node.pos, cs, rnd_dir, town, placed_unique_buildings );
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( world(),  5 ) ) {
             build_city_street( connection, last_node.pos, cs, om_direction::opposite( rnd_dir ),
                                town, placed_unique_buildings, new_width );
         }

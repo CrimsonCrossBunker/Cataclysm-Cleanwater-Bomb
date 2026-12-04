@@ -151,7 +151,7 @@ void construct::done_dig_pit( const tripoint_bub_ms &p, Character &who )
 void construct::done_trunk_plank( const tripoint_bub_ms &/*p*/, Character &player_character )
 {
     const character_action_guard lifetime( player_character );
-    int num_logs = rng( 2, 3 );
+    int num_logs = ccb::sim::random::range( player_character.world(),  2, 3 );
     for( int i = 0; i < num_logs; ++i ) {
         if( !lifetime || ccb::domains::character::cant_do_mounted( player_character ) ) {
             return;
@@ -513,16 +513,16 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
 {
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
                 who.world()->current_map() : g->runtime().current_map();
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( who.world(),  10 ) ) {
         static const std::array<mtype_id, 5> monids = {
             { mon_zombie, mon_zombie_fat, mon_zombie_rot, mon_skeleton, mon_zombie_crawler }
         };
 
-        g->place_critter_at( random_entry( monids ), p );
+        g->place_critter_at( random_entry( who.world(),  monids ), p );
         here.furn_set( p, furn_f_coffin_o );
         who.add_msg_if_player( m_warning, _( "Something crawls out of the coffin!" ) );
     } else {
-        here.spawn_item( p, itype_bone_human, rng( 5, 15 ) );
+        here.spawn_item( p, itype_bone_human, ccb::sim::random::range( who.world(),  5, 15 ) );
         here.furn_set( p, furn_f_coffin_c );
     }
     std::vector<item *> dropped =
@@ -532,8 +532,8 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
     for( item * const &it : dropped ) {
         if( it->is_armor() ) {
             it->set_flag( json_flag_FILTHY );
-            it->set_damage( rng( 1, it->max_damage() - 1 ) );
-            ccb::domains::items::rand_degradation( *( it ) );
+            it->set_damage( ccb::sim::random::range( who.world(),  1, it->max_damage() - 1 ) );
+            ccb::domains::items::rand_degradation( *( it ), who.world() );
         }
     }
     ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::exhumes_grave>
@@ -637,7 +637,7 @@ void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Cha
 {
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
                 who.world()->current_map() : g->runtime().current_map();
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( who.world(),  10 ) ) {
         here.ter_set( p, ter_t_dirt );
     }
 

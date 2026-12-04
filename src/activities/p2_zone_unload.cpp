@@ -49,7 +49,7 @@ void mop_activity_actor::start( player_activity &act, Character & )
 void mop_activity_actor::finish( player_activity &act, Character &who )
 {
     // Blind character have a 1/3 chance of actually mopping.
-    const bool will_mop = one_in( who.is_blind() ? 1 : 3 );
+    const bool will_mop = ccb::sim::random::chance( who.world(),  who.is_blind() ? 1 : 3 );
     if( will_mop ) {
         map &here = target_map( who );
         ccb::domains::maps::mop_spills( here,  here.get_bub( act.placement ) );

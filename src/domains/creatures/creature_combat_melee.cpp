@@ -304,15 +304,15 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
         div = 5.0f;
     } else if( du.type == damage_heat ) {
         // heat damage sets us on fire sometimes
-        if( rng( 0, 100 ) < adjusted_damage ) {
-            add_effect( source, effect_onfire, rng( 1_turns, 3_turns ), bp );
+        if( ccb::sim::random::range( here.world(),  0, 100 ) < adjusted_damage ) {
+            add_effect( source, effect_onfire, ccb::sim::random::range( here.world(),  1_turns, 3_turns ), bp );
             ccb::internal::creature_split::notify_pyromania_fire_seen( here, *this );
         }
     } else if( du.type == damage_electric ) {
         // Electrical damage adds a major speed/dex debuff
         const double multiplier = electric_status_chance_multiplier();
         const int chance = std::log10( ( adjusted_damage + 2 ) * 0.5 ) * 100 * multiplier;
-        if( x_in_y( chance, 100 ) ) {
+        if( ccb::sim::random::ratio( here.world(),  chance, 100 ) ) {
             const int duration = std::max( adjusted_damage / 10.0 * multiplier, 2.0 );
             add_effect( source, effect_zapped, 1_turns * duration );
         }
@@ -325,7 +325,7 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
     on_damage_of_type( source, adjusted_damage, du.type, bp );
 
     damage += adjusted_damage;
-    pain += roll_remainder( adjusted_damage / div );
+    pain += roll_remainder( here.world(),  adjusted_damage / div );
 }
 
 void Creature::heal_bp( bodypart_id /* bp */, int /* dam */ )
@@ -363,7 +363,7 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     // Pull creature
     const int str = get_longpull_strength();
     const int odds = units::to_kilogram( c->get_weight() ) / ( str * 3 );
-    if( one_in( clamp<int>( odds * odds, 1, 1000 ) ) ) {
+    if( ccb::sim::random::chance( here.world(),  clamp<int>( odds * odds, 1, 1000 ) ) ) {
         add_msg_if_player( m_good, _( "You pull %1$s towards you with your %2$s!" ), c->disp_name(),
                            name );
         c->add_msg_if_player( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false, true ), name );
@@ -420,7 +420,7 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
     }
 
     // Chance to remove last known location
-    if( one_in( 2 ) ) {
+    if( ccb::sim::random::chance( world(),  2 ) ) {
         ccb::domains::maps::set_field_intensity( target_map( *this ), p, field_fd_last_known, 0 );
     }
 
@@ -442,7 +442,7 @@ bool Creature::dodge_check( float hit_roll, bool force_try, float )
     const float dodge_chance = 1 - normal_roll_chance( 2.5f, 1.25f, dodge_ability - hit_roll );
     if( dodge_chance >= 0.8f || force_try ) {
         on_try_dodge();
-        float attack_roll = hit_roll + rng_normal( 0, 5 );
+        float attack_roll = hit_roll + rng_normal( world(),  0, 5 );
         return dodge_ability > attack_roll;
     }
     add_msg_if_player( m_warning,
@@ -537,9 +537,10 @@ void Creature::process_damage_over_time()
             for( const bodypart_id &bp : DoT->bps ) {
                 const double dmg_amount = DoT->amount;
                 if( dmg_amount < 0.0 ) {
-                    heal_bp( bp.id(), roll_remainder( -dmg_amount ) );
+                    heal_bp( bp.id(), roll_remainder( world(),  -dmg_amount ) );
                 } else if( dmg_amount > 0.0 ) {
-                    deal_damage( nullptr, bp.id(), damage_instance( DoT->type, roll_remainder( dmg_amount ) ) );
+                    deal_damage( nullptr, bp.id(), damage_instance( DoT->type, roll_remainder( world(),
+                                 dmg_amount ) ) );
                 }
             }
             DoT->duration -= 1_turns;

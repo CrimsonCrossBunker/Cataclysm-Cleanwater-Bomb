@@ -108,11 +108,11 @@ ret_val<item> item_components::remove( itype_id it_id )
     return ret_val<item>::make_success( itm );
 }
 
-item item_components::get_and_remove_random_entry()
+item item_components::get_and_remove_random_entry( const ccb::sim::WorldRuntime *world )
 {
     comp_iterator iter = comps.begin();
-    std::advance( iter, rng( 0, comps.size() - 1 ) );
-    item ret = random_entry_removed( iter->second );
+    std::advance( iter, ccb::sim::random::range( world,  0, comps.size() - 1 ) );
+    item ret = random_entry_removed( world,  iter->second );
     if( iter->second.empty() ) {
         comps.erase( iter );
     }

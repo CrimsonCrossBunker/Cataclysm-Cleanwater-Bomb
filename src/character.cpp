@@ -192,7 +192,8 @@ object_type Character::get_grab_type() const
 // *INDENT-OFF*
 Character::Character()
 {
-    ccb::domains::character::randomize_blood( *this );
+    body_state_.my_blood_type = blood_type::blood_O;
+    body_state_.blood_rh_factor = true;
     body_state_.cached_organic_size = 1.0f;
     body_state_.str_max = 8;
     body_state_.dex_max = 8;
@@ -674,7 +675,8 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         return false;
     }
     const std::string name = loc->display_name();
-    if( tool.value() == CRUSH_HAMMER && one_in( 1 + who.get_dex() / 4 ) ) {
+    if( tool.value() == CRUSH_HAMMER &&
+        ccb::sim::random::chance( who.world(),  1 + who.get_dex() / 4 ) ) {
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
         const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );

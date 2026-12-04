@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "monster_target_selection.h"
 #include "rng.h"
 

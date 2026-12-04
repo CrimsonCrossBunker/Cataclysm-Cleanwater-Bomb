@@ -22,12 +22,14 @@
 #include "flexbuffer_json.h"
 #include "mapgen.h"
 #include "mapgen_parameter.h"
+#include "map.h"
 #include "mapgen_primitives.h"
 #include "mapgendata.h"
 #include "memory_fast.h"
 #include "options.h"
 #include "point.h"
 #include "ret_val.h"
+#include "rng.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "type_id.h"
@@ -535,8 +537,8 @@ class mapgen_value
                 list.deserialize( jo.get_member( "distribution" ) );
             }
 
-            Id get( const mapgendata & ) const override {
-                return *list.pick();
+            Id get( const mapgendata &dat ) const override {
+                return *list.pick( ccb::sim::random::bits( dat.m.world() ) );
             }
 
             void check( const std::string &context, const mapgen_parameters & ) const override {

@@ -271,9 +271,10 @@ std::string melee_message( const ma_technique &tec, Character &p,
     const bool cutting = dominant_type.first == damage_cut;
     size_t index;
     if( total_dam > 30 ) {
-        index = cutting ? rng( 0, 4 ) : rng( 0, 2 );
+        index = cutting ? ccb::sim::random::range( p.world(),  0, 4 ) : ccb::sim::random::range( p.world(),
+                0, 2 );
     } else if( total_dam > 20 ) {
-        index = cutting ? rng( 5, 6 ) : 3;
+        index = cutting ? ccb::sim::random::range( p.world(),  5, 6 ) : 3;
     } else if( total_dam > 10 ) {
         index = cutting ? 7 : 4;
     } else {

@@ -127,7 +127,8 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
 
     //spawn the corpse, rotten by a part of the duration
     here.add_item_or_charges( pos, item::make_corpse( fish->type->id,
-                              calendar::now( runtime() ) + rng( 0_turns,
+                              calendar::now( runtime() ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                                      0_turns,
                                       catch_duration ) ) );
     if( sim_world().u.sees( here, pos ) ) {
         sim_world().u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );

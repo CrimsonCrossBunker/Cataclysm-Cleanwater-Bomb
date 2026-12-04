@@ -22,6 +22,11 @@ class VehicleGroup;
 class VehicleSpawn;
 class map;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 namespace detail
@@ -48,8 +53,8 @@ class VehicleGroup
             vehicles.add( type, probability );
         }
 
-        const vproto_id &pick() const {
-            return *vehicles.pick();
+        const vproto_id &pick( const ccb::sim::WorldRuntime *world = nullptr ) const {
+            return *vehicles.pick( ccb::sim::random::bits( world ) );
         }
 
         std::vector<vproto_id> all_possible_results() const;
@@ -72,8 +77,8 @@ struct VehicleFacings {
     explicit VehicleFacings( std::vector<units::angle> values )
         : values( std::move( values ) ) {}
 
-    units::angle pick() const {
-        return random_entry( values );
+    units::angle pick( const ccb::sim::WorldRuntime *world = nullptr ) const {
+        return random_entry( world, values );
     }
 
     std::vector<units::angle> values;
@@ -83,11 +88,11 @@ struct VehicleLocation {
     VehicleLocation( const jmapgen_int &x, const jmapgen_int &y, const VehicleFacings &facings )
         : x( x ), y( y ), facings( facings ) {}
 
-    units::angle pick_facing() const {
-        return facings.pick();
+    units::angle pick_facing( const ccb::sim::WorldRuntime *world = nullptr ) const {
+        return facings.pick( world );
     }
 
-    point_bub_ms pick_point() const;
+    point_bub_ms pick_point( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     jmapgen_int x;
     jmapgen_int y;
@@ -104,7 +109,7 @@ struct VehiclePlacement {
         locations.emplace_back( x, y, facings );
     }
 
-    const VehicleLocation *pick() const;
+    const VehicleLocation *pick( const ccb::sim::WorldRuntime *world = nullptr ) const;
     static void load( const JsonObject &jo );
     static void reset();
 

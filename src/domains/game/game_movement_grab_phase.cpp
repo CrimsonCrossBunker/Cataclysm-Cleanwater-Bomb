@@ -405,7 +405,7 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
     if( !canmove ) { // NOLINT(bugprone-branch-clone)
         return 50 * weary_mult;
     } else if( str_req > str &&
-               one_in( std::max( 20 - ( str_req - str ), 2 ) ) ) {
+               ccb::sim::random::chance( who.world(),  std::max( 20 - ( str_req - str ), 2 ) ) ) {
         return 100 * weary_mult;
     } else if( !src_item_ok && !dst_item_ok && dst_items > 0 ) {
         return 50 * weary_mult;
@@ -453,7 +453,7 @@ bool check_furn_move_constraints( Character &who, const furn_t &furntype, bool c
         return true;
         ///\EFFECT_STR determines ability to drag furniture
     } else if( str_req > str &&
-               one_in( std::max( 20 - str_req - str, 2 ) ) ) {
+               ccb::sim::random::chance( who.world(),  std::max( 20 - str_req - str, 2 ) ) ) {
         who.add_msg_if_player( m_bad, _( "You strain yourself trying to move the heavy %s!" ),
                                furntype.name() );
         who.mod_pain( 1 ); // Hurt ourselves.
@@ -469,7 +469,7 @@ bool check_furn_move_constraints( Character &who, const furn_t &furntype, bool c
         if( move_penalty <= 1000 ) {
             if( str >= str_req - 3 ) {
                 who.add_msg_if_player( m_bad, _( "The %s is really heavy!" ), furntype.name() );
-                if( one_in( 3 ) ) {
+                if( ccb::sim::random::chance( who.world(),  3 ) ) {
                     who.add_msg_if_player( m_bad, _( "You fail to move the %s." ), furntype.name() );
                     return true;
                 }
@@ -482,7 +482,7 @@ bool check_furn_move_constraints( Character &who, const furn_t &furntype, bool c
             who.add_msg_if_player( _( "Moving the heavy %s is taking a lot of time!" ),
                                    furntype.name() );
         } else if( move_penalty > 200 ) {
-            if( one_in( 3 ) ) { // Nag only occasionally.
+            if( ccb::sim::random::chance( who.world(),  3 ) ) { // Nag only occasionally.
                 who.add_msg_if_player( _( "It takes some time to move the heavy %s." ),
                                        furntype.name() );
             }

@@ -7,6 +7,7 @@
 #include "game.h"
 #include "clzones.h"
 #include "options.h"
+#include "rng.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -79,14 +80,17 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
     }
     if( ai_cache.total_danger < 1.0f ) {
         if( spriority == sounds::sound_t::movement && !body_state_.in_vehicle ) {
-            warn_about( "movement_noise", rng( 1, 10 ) * 1_minutes, description );
+            warn_about( "movement_noise", ccb::sim::random::range( player_character.world(),  1,
+                        10 ) * 1_minutes, description );
         } else if( spriority > sounds::sound_t::movement ) {
             if( ( spriority == sounds::sound_t::speech || spriority == sounds::sound_t::alert ||
                   spriority == sounds::sound_t::order ) && sound_source &&
                 !has_faction_relationship( *sound_source, npc_factions::relationship::knows_your_voice ) ) {
-                warn_about( "speech_noise", rng( 1, 10 ) * 1_minutes );
+                warn_about( "speech_noise", ccb::sim::random::range( player_character.world(),  1,
+                            10 ) * 1_minutes );
             } else if( spriority > sounds::sound_t::activity ) {
-                warn_about( "combat_noise", rng( 1, 10 ) * 1_minutes );
+                warn_about( "combat_noise", ccb::sim::random::range( player_character.world(),  1,
+                            10 ) * 1_minutes );
             }
             bool should_check = rl_dist( pos_bub(), spos ) < investigate_dist;
             if( should_check ) {
@@ -317,7 +321,7 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
                  const_dialogue const &d,
                  const itype_id &item_type )
 {
-    phrase = SNIPPET.expand( phrase );
+    phrase = SNIPPET.expand( phrase, u.world() );
 
     const Character *u_chr = u.get_const_character();
     const Character *me_chr = me.get_const_character();

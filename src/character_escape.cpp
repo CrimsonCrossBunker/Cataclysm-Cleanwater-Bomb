@@ -73,7 +73,7 @@ bool ccb::domains::character::can_escape_trap( const Character &char_self,  int 
 {
     int chance = ccb::domains::character::get_arm_str( char_self );
     chance *= manip ? char_self.get_limb_score( limb_score_manip ) : char_self.get_limb_score( limb_score_grip );
-    return x_in_y( chance, difficulty );
+    return ccb::sim::random::ratio( char_self.world(),  chance, difficulty );
 }
 
 void ccb::domains::character::try_remove_downed( Character &char_self )
@@ -86,7 +86,7 @@ void ccb::domains::character::try_remove_downed( Character &char_self )
     // Always 2,5% chance to stand up
     chance += char_self.has_flag( json_flag_DOWNED_RECOVERY ) ? 20 : 1;
     if( !char_self.has_flag( json_flag_CANNOT_MOVE ) ) {
-        if( !x_in_y( chance, 40 ) ) {
+        if( !ccb::sim::random::ratio( char_self.world(),  chance, 40 ) ) {
             char_self.add_msg_if_player( _( "You struggle to stand." ) );
         } else {
             char_self.add_msg_player_or_npc( m_good,
@@ -113,7 +113,8 @@ void ccb::domains::character::try_remove_bear_trap( Character &char_self )
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 18 ) {
-            if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 200 ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
+                                         200 ) ) {
                 mon->remove_effect( effect_beartrap );
                 char_self.remove_effect( effect_beartrap );
                 here.spawn_item( char_self.pos_bub(), itype_beartrap );
@@ -146,7 +147,8 @@ void ccb::domains::character::try_remove_lightsnare( Character &char_self )
 {
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
-        if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 12 ) ) {
+        if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
+                                     12 ) ) {
             mon->remove_effect( effect_lightsnare );
             char_self.remove_effect( effect_lightsnare );
             ccb::sim::messages::push( char_self.world(),  _( "The %s escapes the light snare!" ),
@@ -172,7 +174,8 @@ void ccb::domains::character::try_remove_heavysnare( Character &char_self )
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 7 ) {
-            if( x_in_y( mon->type->melee_dice * mon->type->melee_sides, 32 ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
+                                         32 ) ) {
                 mon->remove_effect( effect_heavysnare );
                 char_self.remove_effect( effect_heavysnare );
                 here.spawn_item( char_self.pos_bub(), itype_rope_6 );
@@ -216,8 +219,9 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         if( mon->has_effect_with_flag( json_flag_GRAB ) ) {
             for( const effect &grab : mon->get_effects_with_flag( json_flag_GRAB ) ) {
                 const efftype_id effid = grab.get_effect_type()->id;
-                if( !x_in_y( mon->type->melee_skill + mon->type->melee_damage.total_damage(),
-                             mon->get_effect_int( effid ) ) ) {
+                if( !ccb::sim::random::ratio( char_self.world(),
+                                              mon->type->melee_skill + mon->type->melee_damage.total_damage(),
+                                              mon->get_effect_int( effid ) ) ) {
                     ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s tries to break free, but fails!" ),
                                               mon->get_name() );
                     return false;
@@ -229,7 +233,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
             }
         } else {
             // No chivalrous zombies letting you go after pulling you off your horse
-            if( one_in( 4 ) ) {
+            if( ccb::sim::random::chance( char_self.world(),  4 ) ) {
                 ccb::sim::messages::push( char_self.world(),  m_bad, _( "You are pulled from your %s!" ),
                                           mon->get_name() );
                 ccb::domains::character::forced_dismount( char_self );
@@ -287,9 +291,11 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
             std::vector<item_pocket *> pd = char_self.inventory_state().worn.grab_drop_pockets( eff.get_bp() );
             if( !pd.empty() ) {
                 // choose an item to be ripped off
-                int index = rng( 0, pd.size() - 1 );
-                int chance = rng( 0, char_self.get_effect_int( eff.get_id(), eff.get_bp() ) );
-                int sturdiness = rng( 0, pd[index]->get_pocket_data()->ripoff * 10 );
+                int index = ccb::sim::random::range( char_self.world(),  0, pd.size() - 1 );
+                int chance = ccb::sim::random::range( char_self.world(),  0, char_self.get_effect_int( eff.get_id(),
+                                                      eff.get_bp() ) );
+                int sturdiness = ccb::sim::random::range( char_self.world(),  0,
+                                 pd[index]->get_pocket_data()->ripoff * 10 );
                 add_msg_debug( debugmode::DF_MATTACK, "Tearoff pocket %s chosen, sturdiness %d, tearing chance %d",
                                pd[index]->get_name(), sturdiness, chance );
                 // the item is ripped off your character
@@ -312,7 +318,8 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
             float stat_factor = std::max( char_self.get_str() / 2, char_self.get_dex() / 3 );
             float limb_factor = ccb::domains::character::get_modifier( char_self,  character_modifier_grab_break_limb_mod );
             escape_chance = ( skill_factor * limb_factor ) * 100 + stat_factor;
-            grabber_roll = std::max( grabber_roll, escape_chance ) + rng( 1, 10 );
+            grabber_roll = std::max( grabber_roll, escape_chance ) + ccb::sim::random::range( char_self.world(),
+                           1, 10 );
             escape_chance += grab_break_factor;
             if( char_self.has_trait( trait_SLIMY ) || char_self.has_trait( trait_VISCOUS ) ) {
                 const float slime_factor = char_self.inventory_state().worn.clothing_wetness_mult( eff.get_bp() ) * 6;
@@ -338,7 +345,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
 
             // Every attempt burns some stamina - maybe some moves?
             ccb::domains::character::burn_energy_arms( char_self,  -5 * eff.get_intensity() );
-            if( x_in_y( escape_chance, grabber_roll ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  escape_chance, grabber_roll ) ) {
                 grabber->remove_grab( eff.get_bp().id() );
                 add_msg_debug( debugmode::DF_MATTACK, "Removed grab effect %s from monster %s",
                                eff.get_bp()->name, grabber->name() );
@@ -373,7 +380,7 @@ void ccb::domains::character::try_remove_webs( Character &char_self )
 {
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
-        if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
+        if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
                     6 * char_self.get_effect_int( effect_webbed ) ) ) {
             ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free of the webs!" ),
                                       mon->get_name() );
@@ -395,7 +402,7 @@ void ccb::domains::character::try_remove_impeding_effect( Character &char_self )
         const efftype_id &eff_id = eff.get_id();
         if( char_self.is_mounted() ) {
             auto *mon = char_self.body_state().mounted_creature.get();
-            if( x_in_y( mon->type->melee_dice * mon->type->melee_sides,
+            if( ccb::sim::random::ratio( char_self.world(),  mon->type->melee_dice * mon->type->melee_sides,
                         6 * char_self.get_effect_int( eff_id ) ) ) {
                 ccb::sim::messages::push( char_self.world(),  _( "The %s breaks free!" ), mon->get_name() );
                 mon->remove_effect( eff_id );

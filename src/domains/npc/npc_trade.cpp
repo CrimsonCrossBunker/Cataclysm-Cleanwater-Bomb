@@ -9,6 +9,7 @@
 #include "sim/world/world_runtime.h"
 #include "options.h"
 #include "game.h"
+#include "rng.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -213,7 +214,8 @@ void npc::shop_restock()
             item my_currency( identity_.my_fac->currency );
             if( !my_currency.is_null() ) {
                 my_currency.set_owner( *this );
-                int my_amount = rng( 5, 15 ) * shop_value / 100 / ccb::domains::items::price( my_currency,  true );
+                int my_amount = ccb::sim::random::range( world(),  5,
+                                15 ) * shop_value / 100 / ccb::domains::items::price( my_currency,  true );
                 for( int lcv = 0; lcv < my_amount; lcv++ ) {
                     ret.push_back( my_currency );
                 }
@@ -241,13 +243,14 @@ void npc::shop_restock()
         int count = 0;
         bool last_item = false;
         while( shop_value > 0 && !last_item ) {
-            item tmpit = item_group::item_from( random_entry( value_groups ), calendar::now( world() ) );
+            item tmpit = item_group::item_from( random_entry( world(),  value_groups ),
+                                                calendar::now( world() ) );
             if( !tmpit.is_null() ) {
                 tmpit.set_owner( *this );
                 ret.push_back( tmpit );
                 shop_value -= ccb::domains::items::price( tmpit,  true );
                 count += 1;
-                last_item = count > 10 && one_in( 100 );
+                last_item = count > 10 && ccb::sim::random::chance( world(),  100 );
             }
         }
 
@@ -255,8 +258,8 @@ void npc::shop_restock()
         const float spawn_rate = options_manager::get_option<float>( world() != nullptr ? world()->options()
             : ( g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_SPAWNRATE" );
         if( spawn_rate < 1 ) {
-            ret.remove_if( [spawn_rate]( auto & ) {
-                return !( rng_float( 0, 1 ) < spawn_rate );
+            ret.remove_if( [this, spawn_rate]( auto & ) {
+                return !( rng_float( world(),  0, 1 ) < spawn_rate );
             } );
         }
     }

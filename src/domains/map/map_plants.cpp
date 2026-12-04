@@ -6,6 +6,7 @@
 
 #include "game.h"
 #include "options.h"
+#include "rng.h"
 static const itype_id itype_maple_sap( "maple_sap" );
 static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
@@ -454,7 +455,7 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
         }
     }
 
-    int new_charges = roll_remainder( time_producing / turns_to_produce );
+    int new_charges = roll_remainder( map_self.world(),  time_producing / turns_to_produce );
     // Not enough time to produce 1 charge of sap
     if( new_charges <= 0 ) {
         return;
@@ -476,7 +477,7 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
                 sap.charges = std::min( sap.charges, capacity );
 
                 // The environment might have poisoned the sap with animals passing by, insects, leaves or contaminants in the ground
-                sap.poison = one_in( 10 ) ? 1 : 0;
+                sap.poison = ccb::sim::random::chance( map_self.world(),  10 ) ? 1 : 0;
 
                 it.put_in( sap, pocket_type::CONTAINER );
             }
@@ -509,10 +510,12 @@ void ccb::domains::maps::cut_down_tree( map &map_self,  tripoint_bub_ms p, point
         return;
     }
 
-    tripoint_bub_ms to = p + 3 * dir + point( rng( -1, 1 ), rng( -1, 1 ) );
+    tripoint_bub_ms to = p + 3 * dir + point( ccb::sim::random::range( map_self.world(),  -1, 1 ),
+                         ccb::sim::random::range( map_self.world(),  -1, 1 ) );
 
     // TODO: make line_to type aware.
-    std::vector<tripoint_bub_ms> tree = line_to( p, to, rng( 1, 8 ) );
+    std::vector<tripoint_bub_ms> tree = line_to( p, to, ccb::sim::random::range( map_self.world(),  1,
+                                        8 ) );
     bool shattered_tree = false;
     const int bash_strength = 79; // arbitrary bash strength, not enough to ever destroy concrete wall
     const int bash_attempts = 1;

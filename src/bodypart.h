@@ -28,6 +28,11 @@
 class Creature;
 class JsonObject;
 class JsonOut;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class time_duration;
 struct body_part_type;
 struct localized_comparator;
@@ -357,7 +362,8 @@ struct body_part_type {
 
         // return a random sub part from the weighted list of subparts
         // if secondary is true instead returns a part from only the secondary sublocations
-        sub_bodypart_id random_sub_part( bool secondary ) const;
+        sub_bodypart_id random_sub_part( bool secondary,
+                                         const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         void load( const JsonObject &jo, std::string_view src );
         void finalize();
@@ -517,8 +523,10 @@ class bodypart
         const std::vector<wound> &get_wounds() const;
         std::vector<wound> &get_wounds();
 
-        void add_or_worsen_wound( wound_type_id wd );
-        void add_or_worsen_wound( const wound &wd );
+        void add_or_worsen_wound( wound_type_id wd,
+                                  const ccb::sim::WorldRuntime *world = nullptr );
+        void add_or_worsen_wound( const wound &wd,
+                                  const ccb::sim::WorldRuntime *world = nullptr );
 
         void add_wound( const wound &wd );
         void add_wound( wound_type_id wd );

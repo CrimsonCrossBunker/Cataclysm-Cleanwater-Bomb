@@ -7,6 +7,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "cata_scope_helpers.h"
 #include "json.h"
 #include "json_loader.h"

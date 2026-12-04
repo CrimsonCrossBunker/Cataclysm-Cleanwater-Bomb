@@ -166,7 +166,8 @@ sol::table constants_snapshot( sol::this_state lua )
 
 int random_integer(
     const std::int64_t minimum,
-    const std::int64_t maximum )
+    const std::int64_t maximum,
+    const ccb::sim::WorldRuntime *world )
 {
     if( minimum < minimum_random_integer ||
         maximum > maximum_random_integer ||
@@ -175,12 +176,13 @@ int random_integer(
             "services.random.int requires an ordered range within "
             "-1000000000..1000000000" );
     }
-    return rng( static_cast<int>( minimum ), static_cast<int>( maximum ) );
+    return ccb::sim::random::range( world, static_cast<int>( minimum ), static_cast<int>( maximum ) );
 }
 
 bool random_chance(
     const std::int64_t numerator,
-    const std::int64_t denominator )
+    const std::int64_t denominator,
+    const ccb::sim::WorldRuntime *world )
 {
     if( denominator <= 0 ||
         denominator > maximum_random_denominator ||
@@ -190,7 +192,8 @@ bool random_chance(
             "services.random.chance requires 0 <= numerator <= denominator "
             "<= 1000000000" );
     }
-    return x_in_y(
+    return ccb::sim::random::ratio(
+               world,
                static_cast<double>( numerator ),
                static_cast<double>( denominator ) );
 }
@@ -207,7 +210,8 @@ std::string option_string( const std::string &name )
             nullptr ),  name );
 }
 
-double random_real( const double minimum, const double maximum )
+double random_real( const double minimum, const double maximum,
+                    const ccb::sim::WorldRuntime *world )
 {
     if( !std::isfinite( minimum ) || !std::isfinite( maximum ) ||
         minimum < -maximum_random_real ||
@@ -217,7 +221,7 @@ double random_real( const double minimum, const double maximum )
             "services.random.real requires a finite ordered range within "
             "-1000000000..1000000000" );
     }
-    return rng_float( minimum, maximum );
+    return rng_float( world, minimum, maximum );
 }
 
 void validate_mod_id_text(
@@ -375,33 +379,33 @@ void install_world_info_api(
     sol::table random = state.create_table();
     random.set_function(
         "int",
-        [require_read, has_active_callback](
+        [require_read, has_active_callback, resolve_world](
             const std::int64_t minimum,
     const std::int64_t maximum ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.int" );
-        return random_integer( minimum, maximum );
+        return random_integer( minimum, maximum, resolve_world ? resolve_world() : nullptr );
     } );
     random.set_function(
         "chance",
-        [require_read, has_active_callback](
+        [require_read, has_active_callback, resolve_world](
             const std::int64_t numerator,
     const std::int64_t denominator ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.chance" );
-        return random_chance( numerator, denominator );
+        return random_chance( numerator, denominator, resolve_world ? resolve_world() : nullptr );
     } );
     random.set_function(
         "real",
-        [require_read, has_active_callback](
+        [require_read, has_active_callback, resolve_world](
             const double minimum,
     const double maximum ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.real" );
-        return random_real( minimum, maximum );
+        return random_real( minimum, maximum, resolve_world ? resolve_world() : nullptr );
     } );
     services["random"] = std::move( random );
 

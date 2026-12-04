@@ -336,7 +336,7 @@ void mission_type::set_platform_name( translation value )
 }
 
 mission_type_id mission_type::get_random_id( const mission_origin origin,
-        const tripoint_abs_omt &p )
+        const tripoint_abs_omt &p, const ccb::sim::WorldRuntime *world )
 {
     std::vector<mission_type_id> valid;
     for( const mission_type &t : get_all() ) {
@@ -347,5 +347,5 @@ mission_type_id mission_type::get_random_id( const mission_origin origin,
             valid.push_back( t.id );
         }
     }
-    return random_entry( valid, mission_type_id::NULL_ID() );
+    return random_entry( world,  valid, mission_type_id::NULL_ID() );
 }

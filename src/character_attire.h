@@ -23,6 +23,11 @@
 #include "ret_val.h"
 #include "subbodypart.h"
 #include "type_id.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 #include "units.h"
 #include "visitable.h"
 
@@ -162,7 +167,7 @@ class outfit
         void check_rigid_sidedness( item &clothing ) const;
         int amount_worn( const itype_id &clothing ) const;
         int worn_guns() const;
-        int clatter_sound() const;
+        int clatter_sound( const ccb::sim::WorldRuntime *world = nullptr ) const;
         bool adjust_worn( npc &guy );
         float clothing_wetness_mult( const bodypart_id &bp, bool permeability_check = false ) const;
         void damage_mitigate( const bodypart_id &bp, damage_unit &dam ) const;

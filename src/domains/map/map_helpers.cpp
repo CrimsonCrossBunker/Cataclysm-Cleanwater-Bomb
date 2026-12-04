@@ -4,6 +4,7 @@
 #include "output.h"
 #include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "rng.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 
@@ -186,7 +187,7 @@ void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
     }
     if( curr_trap.can_see( p, you ) ) {
         if( curr_trap.sym == '%' ) {
-            memory_sym = sym = wild_syms[rng( 1, 5 ) - 1];
+            memory_sym = sym = wild_syms[ccb::sim::random::range( you.world(),  1, 5 ) - 1];
         } else {
             memory_sym = sym = curr_trap.sym;
         }
@@ -201,7 +202,7 @@ void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
         if( field_symbol == "&" || fe == nullptr ) {
             // invisible field
         } else if( field_symbol == "*" ) {
-            memory_sym = sym = wild_syms[rng( 1, 5 ) - 1];
+            memory_sym = sym = wild_syms[ccb::sim::random::range( you.world(),  1, 5 ) - 1];
         } else if( ( field_symbol != "%" && fid.obj().priority > 1 ) ||
                    ( field_symbol != "%" && sym == '.' ) ) {
             memory_sym = sym = static_cast<uint8_t>( field_symbol[0] );

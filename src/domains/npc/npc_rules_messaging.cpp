@@ -8,6 +8,7 @@
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "messages.h"
+#include "rng.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -233,7 +234,7 @@ void npc::process_turn()
                          std::max( 0, op_of_u.fear );
         // Being barely hungry and thirsty, not in pain and not wounded means good care
         int state_penalty = get_hunger() + get_thirst() + ( 100 - hp_percentage() ) + get_pain();
-        if( x_in_y( trust_chance, 240 + 10 * op_penalty + state_penalty ) ) {
+        if( ccb::sim::random::ratio( world(),  trust_chance, 240 + 10 * op_penalty + state_penalty ) ) {
             op_of_u.trust++;
         }
 

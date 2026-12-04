@@ -17,7 +17,7 @@ shearing_roll shearing_entry::roll( const monster &mon ) const
     roll.amount += amount;
 
     if( random_max ) {
-        roll.amount += rng( random_min, random_max );
+        roll.amount += ccb::sim::random::range( mon.world(),  random_min, random_max );
     }
 
     if( ratio_mass ) {

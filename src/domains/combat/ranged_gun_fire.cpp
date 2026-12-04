@@ -256,13 +256,13 @@ static void apply_consumable_gunmod_wear( Character &char_self, item &it )
         const int initstate = it.damage();
         // fuzz damage if it's small
         if( dmgamt < 1000 ) {
-            dmgamt = rng( dmgamt, dmgamt + 200 );
+            dmgamt = ccb::sim::random::range( char_self.world(),  dmgamt, dmgamt + 200 );
         }
         // ignore damage if inconsequential.
         if( dmgamt < 800 ) {
             dmgamt = 0;
         }
-        if( one_in( modconsume ) ) {
+        if( ccb::sim::random::chance( char_self.world(),  modconsume ) ) {
             if( ccb::domains::items::mod_damage( *mod, dmgamt ) ) {
                 char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is destroyed by your shot!" ),
                                                  _( "<npcname>'s attached %s is destroyed by their shot!" ),
@@ -285,8 +285,10 @@ static void apply_gun_cycling_and_fouling( Character &char_self, item &it, const
         return;
     }
     if( ccb::domains::items::has_ammo( it ) &&
-        ( ( ccb::domains::items::ammo_data( it )->ammo->recoil < ccb::domains::items::min_cycle_recoil( it ) ) ||
-          ( ccb::domains::items::has_fault_flag( it, "BAD_CYCLING" ) && one_in( 16 ) ) ) &&
+        ( ( ccb::domains::items::ammo_data( it )->ammo->recoil < ccb::domains::items::min_cycle_recoil(
+                it ) ) ||
+          ( ccb::domains::items::has_fault_flag( it, "BAD_CYCLING" ) &&
+            ccb::sim::random::chance( char_self.world(),  16 ) ) ) &&
         ccb::domains::items::faults_potential( it ).count( fault_gun_chamber_spent ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s fails to cycle!" ),
                                          _( "<npcname>'s %s fails to cycle!" ),
@@ -338,7 +340,7 @@ bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it
     const auto &curammo_effects = ccb::domains::items::ammo_effects( it );
     const islot_gun &firing = *it.type->gun;
     if( !it.has_flag( flag_NEVER_JAMS ) &&
-        x_in_y( dirt_dbl * dirt_dbl * dirt_dbl, 1000000000000.0 ) ) {
+        ccb::sim::random::ratio( char_self.world(),  dirt_dbl * dirt_dbl * dirt_dbl, 1000000000000.0 ) ) {
         char_self.add_msg_player_or_npc(
             _( "Your %s misfires with a muffled click!" ),
             _( "<npcname>'s %s misfires with a muffled click!" ),
@@ -355,17 +357,19 @@ bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it
     const double jam_chance = compute_gun_jam_chance( it, firing );
     const int effective_durability = firing.durability;
     if( char_self.is_underwater() && !it.has_flag( flag_WATERPROOF_GUN ) &&
-        one_in( effective_durability ) ) {
+        ccb::sim::random::chance( char_self.world(),  effective_durability ) ) {
         char_self.add_msg_player_or_npc( _( "Your %s misfires with a wet click!" ),
                                          _( "<npcname>'s %s misfires with a wet click!" ),
                                          it.tname() );
         return false;
-    } else if( one_in( ( 2 << effective_durability ) * 3 ) && !it.has_flag( flag_NEVER_JAMS ) ) {
+    } else if( ccb::sim::random::chance( char_self.world(), ( 2 << effective_durability ) * 3 ) &&
+               !it.has_flag( flag_NEVER_JAMS ) ) {
         char_self.add_msg_player_or_npc( _( "Your %s malfunctions!" ),
                                          _( "<npcname>'s %s malfunctions!" ),
                                          it.tname() );
         return false;
-    } else if( x_in_y( jam_chance, 1 ) && !it.has_flag( flag_NEVER_JAMS ) &&
+    } else if( ccb::sim::random::ratio( char_self.world(),  jam_chance, 1 ) &&
+               !it.has_flag( flag_NEVER_JAMS ) &&
                !it.has_var( "u_know_round_in_chamber" ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s malfunctions!" ),
                                          _( "<npcname>'s %s malfunctions!" ),
@@ -379,7 +383,7 @@ bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it
     }
 
     if( ccb::domains::items::has_fault_flag( it, "UNLUBRICATED" ) &&
-        x_in_y( dirt_dbl, dirt_max_dbl ) ) {
+        ccb::sim::random::ratio( char_self.world(),  dirt_dbl, dirt_max_dbl ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s emits a grimace-inducing screech!" ),
                                          _( "<npcname>'s %s emits a grimace-inducing screech!" ),
                                          it.tname() );
@@ -389,8 +393,10 @@ bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it
     apply_gun_cycling_and_fouling( char_self, it, firing, curammo_effects, dirt, dirt_dbl,
                                    dirt_max_dbl );
 
-    if( ( dirt_dbl > 5000 && x_in_y( dirt_dbl * dirt_dbl * dirt_dbl, 5555555555555 ) ) ||
-        ( curammo_effects.count( ammo_effect_MATCHHEAD ) && one_in( 256 ) ) ) {
+    if( ( dirt_dbl > 5000 &&
+          ccb::sim::random::ratio( char_self.world(),  dirt_dbl * dirt_dbl * dirt_dbl, 5555555555555 ) ) ||
+        ( curammo_effects.count( ammo_effect_MATCHHEAD ) &&
+          ccb::sim::random::chance( char_self.world(),  256 ) ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the high pressure!" ),
                                          _( "<npcname>'s %s is damaged by the high pressure!" ),
                                          it.tname() );
@@ -436,7 +442,8 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
     }
 
     if( heat > threshold ) {
-        if( ccb::domains::items::faults_potential( it ).count( fault_overheat_safety ) && !one_in( gun_type.durability ) ) {
+        if( ccb::domains::items::faults_potential( it ).count( fault_overheat_safety ) &&
+            !ccb::sim::random::chance( char_self.world(),  gun_type.durability ) ) {
             char_self.add_msg_if_player( m_bad,
                                _( "Your %s displays a warning sequence as its active cooling cycle engages." ),
                                it.tname() );
@@ -446,7 +453,7 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
 
         //Overall the durability of the gun greatly conditions what sort of failures are possible.
         //A durability above 8 prevents the most serious failures
-        int fault_roll = rng( 5, 15 ) - gun_type.durability;
+        int fault_roll = ccb::sim::random::range( char_self.world(),  5, 15 ) - gun_type.durability;
         if( ccb::domains::items::faults_potential( it ).count( fault_overheat_explosion ) && fault_roll > 9 ) {
             char_self.add_msg_if_player( m_bad,
                                _( "Your %s revs and chokes violently as its internal containment fields detune!" ),
@@ -467,7 +474,8 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
                                _( "The cooling system of your %s chokes and vents a dense cloud of superheated coolant." ),
                                it.tname() );
             for( int i = 0; i < 3; i++ ) {
-                here.add_field( char_self.pos_bub() + point( rng( -1, 1 ), rng( -1, 1 ) ), field_type_id( "fd_nuke_gas" ),
+                here.add_field( char_self.pos_bub() + point( ccb::sim::random::range( char_self.world(),  -1, 1 ),
+                                ccb::sim::random::range( char_self.world(),  -1, 1 ) ), field_type_id( "fd_nuke_gas" ),
                                 3 );
             }
             it.set_var( "gun_heat", heat - gun_type.cooling_value * 4.0 );
@@ -524,7 +532,7 @@ int roll_firearm_burst_rounds( const Character &shooter, const item &gun, int es
 {
     const auto [minimum, maximum] = firearm_burst_round_range( estimate,
         shooter.get_skill_level( ccb::domains::items::gun_skill( gun ) ) );
-    return minimum == maximum ? minimum : rng( minimum, maximum );
+    return minimum == maximum ? minimum : ccb::sim::random::range( shooter.world(),  minimum, maximum );
 }
 
 } // namespace ccb::internal::combat_split
@@ -550,7 +558,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
         return;
     }
     int curshot = 0;
-    if( one_in( 50 ) ) {
+    if( ccb::sim::random::chance( here.world(),  50 ) ) {
         add_msg_if_player_sees( *this, m_info, _( "%s shoots something." ), disp_name() );
     }
     while( curshot != shots ) {
@@ -604,7 +612,7 @@ bool prepare_gun_to_fire( Character &who, item &it )
                                    it.tname() );
             ccb::domains::items::remove_fault( it,  fault_fail_to_feed );
             it.set_var( "u_know_round_in_chamber", true );
-        } else if( one_in( std::max( 7.0f,
+        } else if( ccb::sim::random::chance( who.world(),  std::max( 7.0f,
                                      ( 15.0f - ( 4.0f * who.get_skill_level( skill_gun ) ) ) ) ) ) {
             who.add_msg_if_player( m_good,
                                    _( "Your %s has some mechanical malfunction.  You tried to quickly fix it, and it works now!" ),

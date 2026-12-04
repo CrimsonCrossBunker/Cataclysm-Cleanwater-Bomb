@@ -216,10 +216,11 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
 
         if( mon->type->id == mon_dog_thing ) {
             if( !halluc ) {
-                p->deal_damage( mon, bodypart_id( "hand_r" ), damage_instance( damage_cut, rng( 1, 10 ) ) );
+                p->deal_damage( mon, bodypart_id( "hand_r" ), damage_instance( damage_cut,
+                                ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  1, 10 ) ) );
             }
             p->add_msg_if_player( m_bad, _( "You want to feed it the dog food, but it bites your fingers!" ) );
-            if( one_in( 5 ) ) {
+            if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  5 ) ) {
                 p->add_msg_if_player(
                     _( "Apparently, it's more interested in your flesh than the dog food in your hand!" ) );
                 if( halluc ) {
@@ -232,7 +233,7 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
             return std::nullopt;
         }
 
-        if( halluc && one_in( 4 ) ) {
+        if( halluc && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  4 ) ) {
             p->add_msg_if_player( _( "You try to feed the %1$s some %2$s, but it vanishes!" ),
                                   mon->type->nname(), it->tname() );
             mon->die( &here, nullptr );
@@ -311,7 +312,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to cast your line, but something with your %s prevents it from reeling out." ),
                               it->tname() );
@@ -364,7 +365,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You fail to place your %s such that the holes in it are blocked!" ),
                               it->tname() );
@@ -401,14 +402,17 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
 
         int success = -50;
         const float surv = player.get_skill_level( skill_survival );
-        const int attempts = rng( it->ammo_remaining( ),
-                                  it->ammo_remaining( ) * it->ammo_remaining( ) );
+        const int attempts = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                             it->ammo_remaining( ),
+                             it->ammo_remaining( ) * it->ammo_remaining( ) );
         for( int i = 0; i < attempts; i++ ) {
             /** @EFFECT_SURVIVAL randomly increases number of fish caught in fishing trap */
-            success += rng( round( surv ), round( surv * surv ) );
+            success += ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  round( surv ),
+                                                round( surv * surv ) );
         }
 
-        int bait_consumed = rng( 0, it->ammo_remaining( ) + 1 );
+        int bait_consumed = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0,
+                            it->ammo_remaining( ) + 1 );
         if( bait_consumed > it->ammo_remaining( ) ) {
             bait_consumed = it->ammo_remaining( );
         }
@@ -422,12 +426,13 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         } else if( success < 1500 ) {
             fishes = 2;
         } else {
-            fishes = rng( 3, 5 );
+            fishes = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  3, 5 );
         }
 
         if( fishes == 0 ) {
-            ccb::domains::items::ammo_consume( *(it),  it->ammo_remaining( ), pos, nullptr );
-            player.practice( skill_survival, rng( 5, 15 ) );
+            ccb::domains::items::ammo_consume( *( it ),  it->ammo_remaining( ), pos, nullptr );
+            player.practice( skill_survival, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                             5, 15 ) );
 
             return 0;
         }
@@ -437,33 +442,37 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                 MAX_VIEW_DISTANCE, pos );
         std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
         for( int i = 0; i < fishes; i++ ) {
-            player.practice( skill_survival, rng( 3, 10 ) );
+            player.practice( skill_survival, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                             3, 10 ) );
             if( !fishables.empty() ) {
-                monster *chosen_fish = random_entry( fishables );
+                monster *chosen_fish = random_entry( ( p != nullptr ? p->world() : nullptr ),  fishables );
                 // reduce the abstract fish_population marker of that fish
                 chosen_fish->fish_population -= 1;
                 if( chosen_fish->fish_population <= 0 ) {
                     g->catch_a_monster( chosen_fish, pos, p, 300_hours ); //catch the fish!
                 } else {
                     here.add_item_or_charges( pos, item::make_corpse( chosen_fish->type->id,
-                                              calendar::now( here.world() ) + rng( 0_turns,
+                                              calendar::now( here.world() ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                                                      0_turns,
                                                       3_hours ) ) );
                 }
             } else {
                 //there will always be a chance that the player will get lucky and catch a fish
                 //not existing in the fishables vector. (maybe it was in range, but wandered off)
                 //lets say it is a 5% chance per fish to catch
-                if( one_in( 20 ) ) {
+                if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  20 ) ) {
                     const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
                             GROUP_FISH, true );
-                    const mtype_id &fish_mon = random_entry_ref( fish_group );
+                    const mtype_id &fish_mon = random_entry_ref( ( p != nullptr ? p->world() : nullptr ),  fish_group );
                     //Yes, we can put fishes in the trap like knives in the boot,
                     //and then get fishes via activation of the item,
                     //but it's not as comfortable as if you just put fishes in the same tile with the trap.
                     //Also: corpses and comestibles do not rot in containers like this, but on the ground they will rot.
                     //we don't know when it was caught so use a random turn
-                    here.add_item_or_charges( pos, item::make_corpse( fish_mon, ccb::domains::items::birthday( *(it) ) + rng( 0_turns,
-                            3_hours ) ) );
+                    here.add_item_or_charges( pos, item::make_corpse( fish_mon,
+                                              ccb::domains::items::birthday( *( it ) ) + ccb::sim::random::range( ( p != nullptr ? p->world() :
+                                                      nullptr ),  0_turns,
+                                                      3_hours ) ) );
                     break; //this can happen only once
                 }
             }
@@ -487,7 +496,8 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
     }
     p->add_msg_if_player( _( "You blow your dog whistle." ) );
 
-    bool success = ccb::domains::items::activation_success( *(it) );
+    bool success = ccb::domains::items::activation_success( *( it ),
+                   ( p != nullptr ? p->world() : nullptr ) );
 
     // Can the Character hear the dog whistle?
     auto hearing_check = [p, &here]( const Character & who ) -> bool {
@@ -503,16 +513,19 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
     }
 
     for( const npc &subject : g->all_npcs() ) {
-        if( !( one_in( 3 ) && hearing_check( subject ) ) ) {
+        if( !( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ), 3 ) &&
+               hearing_check( subject ) ) ) {
             continue;
         }
 
         std::optional<translation> npc_message;
 
         if( p->attitude_to( subject ) == Creature::Attitude::HOSTILE ) {
-            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_hostile" );
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_hostile",
+                          ( p != nullptr ? p->world() : nullptr ) );
         } else {
-            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_not_hostile" );
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_not_hostile",
+                          ( p != nullptr ? p->world() : nullptr ) );
         }
 
         if( npc_message ) {
@@ -520,8 +533,10 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
         }
     }
 
-    if( hearing_check( *p ) && one_in( 3 ) ) {
-        std::optional<translation> your_message = SNIPPET.random_from_category( "dogwhistle_message_you" );
+    if( hearing_check( *p ) &&
+        ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ), 3 ) ) {
+        std::optional<translation> your_message = SNIPPET.random_from_category( "dogwhistle_message_you",
+                ( p != nullptr ? p->world() : nullptr ) );
         if( your_message ) {
             p->add_msg_if_player( m_info, your_message.value().translated() );
         }

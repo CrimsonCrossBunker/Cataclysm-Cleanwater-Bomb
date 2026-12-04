@@ -8,6 +8,7 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
+#include "rng.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );
@@ -349,7 +350,8 @@ static void process_vehicle_recharger( vehicle &cur_veh, int part, vehicle_part 
     }
 
     int dischargeable = turns_elapsed * recharge_part.info().bonus;
-    dischargeable = ( dischargeable / 1000 ) + x_in_y( dischargeable % 1000, 1000 );
+    dischargeable = ( dischargeable / 1000 ) + ccb::sim::random::ratio( here.world(),
+                    dischargeable % 1000, 1000 );
 
     bool is_running = false;
     for( item &n : cur_veh.get_items( vp ) ) {
@@ -376,14 +378,15 @@ static void process_vehicle_recharger( vehicle &cur_veh, int part, vehicle_part 
         }
 
         if( chargeable > 0 ) {
-            const int needed_for_full_charge = ( chargeable * 7 / 6 ) + x_in_y( chargeable * 7 % 6, 6 );
+            const int needed_for_full_charge = ( chargeable * 7 / 6 ) + ccb::sim::random::ratio( here.world(),
+                                               chargeable * 7 % 6, 6 );
             const int to_discharge = std::min( needed_for_full_charge, dischargeable );
             const int discharged = to_discharge -
                                    ccb::domains::vehicles::power_grid::discharge_battery( cur_veh, here, to_discharge );
 
             int charged = {};
             if( discharged < to_discharge || needed_for_full_charge >= dischargeable ) {
-                charged = ( discharged * 6 / 7 ) + x_in_y( discharged * 6 % 7, 7 );
+                charged = ( discharged * 6 / 7 ) + ccb::sim::random::ratio( here.world(),  discharged * 6 % 7, 7 );
                 dischargeable = 0;
             } else {
                 charged = chargeable;

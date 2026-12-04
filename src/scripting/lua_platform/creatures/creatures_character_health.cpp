@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/prompts/scripting_prompt_port.h"
+#include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -329,7 +330,8 @@ sol::table pick_character_body_part(
     } else {
         picked = candidates.at(
                      static_cast<std::size_t>(
-                         rng( 0, static_cast<int>( candidates.size() - 1 ) ) ) );
+                         ccb::sim::random::range( ( character != nullptr ? character->world() : nullptr ),  0,
+                                 static_cast<int>( candidates.size() - 1 ) ) ) );
     }
     sol::table value = state.create_table();
     value["accepted"] = picked.has_value();

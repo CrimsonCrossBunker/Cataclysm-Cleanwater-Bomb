@@ -142,9 +142,10 @@ int start_location::targets_count() const
     return _locations.size();
 }
 
-omt_types_parameters start_location::random_target() const
+omt_types_parameters start_location::random_target(
+    const ccb::sim::WorldRuntime *world ) const
 {
-    return random_entry( _locations );
+    return random_entry( world,  _locations );
 }
 
 bool start_location::requires_city() const
@@ -314,8 +315,9 @@ static void board_up( tinymap &m, const tripoint_range<tripoint_omt_ms> &range )
         }
     }
     while( ( !furnitures1.empty() || !furnitures2.empty() ) && !boardables.empty() ) {
-        const tripoint_omt_ms fp = random_entry_removed( furnitures1.empty() ? furnitures2 : furnitures1 );
-        const tripoint_omt_ms bp = random_entry_removed( boardables );
+        const tripoint_omt_ms fp = random_entry_removed( m.world(),
+                                   furnitures1.empty() ? furnitures2 : furnitures1 );
+        const tripoint_omt_ms bp = random_entry_removed( m.world(),  boardables );
         m.furn_set( bp, m.furn( fp ) );
         m.furn_set( fp, furn_str_id::NULL_ID() );
         map_stack destination_items = m.i_at( bp );
@@ -344,8 +346,8 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
     // Spiral out from the world origin scanning for a compatible starting location,
     // creating overmaps as necessary.
     const int radius = 3;
-    const omt_types_parameters chosen_target = random_target();
     overmapbuffer &omb = *g->runtime().overmaps();
+    const omt_types_parameters chosen_target = random_target( omb.world() );
     if( outskirts ) {
         // Some scenarios require a specific city building. Limit the preference
         // to the immediate area, then allow their normal starting location.
@@ -405,7 +407,8 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
             }
         }
     }
-    const std::pair<tripoint_om_omt, omt_types_parameters> random_valid = random_entry( valid,
+    const std::pair<tripoint_om_omt, omt_types_parameters> random_valid = random_entry( omap.world(),
+            valid,
             std::make_pair( tripoint_om_omt::invalid, omt_types_parameters() ) );
     const tripoint_om_omt omtstart = random_valid.first;
     if( omtstart != tripoint_om_omt::min ) {
@@ -610,8 +613,9 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     };
 
     while( !found_good_spot && tries < 100 ) {
-        tripoint_bub_ms rand_point( HALF_MAPSIZE_X + rng( 0, SEEX * 2 - 1 ),
-                                    HALF_MAPSIZE_Y + rng( 0, SEEY * 2 - 1 ),
+        tripoint_bub_ms rand_point( HALF_MAPSIZE_X + ccb::sim::random::range( you.world(),  0,
+                                    SEEX * 2 - 1 ),
+                                    HALF_MAPSIZE_Y + ccb::sim::random::range( you.world(),  0, SEEY * 2 - 1 ),
                                     you.posz() );
         found_good_spot = check_spot( rand_point );
     }
@@ -658,7 +662,7 @@ void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
             }
         }
     }
-    std::shuffle( valid.begin(), valid.end(), rng_get_engine() );
+    std::shuffle( valid.begin(), valid.end(), ccb::sim::random::engine( m.world() ) );
     for( size_t i = 0; i < std::min( count, valid.size() ); i++ ) {
         m.add_field( valid[i], fd_fire, 3 );
     }
@@ -682,7 +686,7 @@ void start_location::handle_heli_crash( avatar &you ) const
         if( bp == bodypart_id( "head" ) || bp == bodypart_id( "torso" ) ) {
             continue;// Skip head + torso for balance reasons.
         }
-        const int roll = static_cast<int>( rng( 1, 8 ) );
+        const int roll = static_cast<int>( ccb::sim::random::range( you.world(),  1, 8 ) );
         switch( roll ) {
             // Damage + Bleed
             case 1:
@@ -695,7 +699,8 @@ void start_location::handle_heli_crash( avatar &you ) const
             case 5: {
                 const int maxHp = you.get_hp_max( bp );
                 // Body part health will range from 33% to 66% with occasional bleed
-                const int dmg = static_cast<int>( rng( maxHp / 3, maxHp * 2 / 3 ) );
+                const int dmg = static_cast<int>( ccb::sim::random::range( you.world(),  maxHp / 3,
+                                                  maxHp * 2 / 3 ) );
                 you.apply_damage( nullptr, bp, dmg );
                 break;
             }
@@ -720,11 +725,12 @@ static void add_monsters( const tripoint_abs_omt &omtstart, const mongroup_id &t
 }
 
 void start_location::surround_with_monsters(
-    const tripoint_abs_omt &omtstart, const mongroup_id &type, float expected_points ) const
+    const tripoint_abs_omt &omtstart, const mongroup_id &type, float expected_points,
+    const ccb::sim::WorldRuntime *world ) const
 {
     for( const tripoint_abs_omt &p : points_in_radius( omtstart, 1 ) ) {
         if( p != omtstart ) {
-            add_monsters( p, type, roll_remainder( expected_points / 8.0f ) );
+            add_monsters( p, type, roll_remainder( world,  expected_points / 8.0f ) );
         }
     }
 }

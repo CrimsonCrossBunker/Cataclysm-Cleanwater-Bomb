@@ -339,17 +339,17 @@ const scenario *scenario::generic()
 // Strategy: a third of the time, return the generic scenario.  Otherwise, return a scenario,
 // weighting 0 cost scenario more likely--the weight of a scenario with cost n is 2/(|n|+2),
 // e.g., cost 1 is 2/3rds as likely, cost -2 is 1/2 as likely.
-const scenario *scenario::weighted_random()
+const scenario *scenario::weighted_random( const ccb::sim::WorldRuntime *world )
 {
-    if( one_in( 3 ) ) {
+    if( ccb::sim::random::chance( world,  3 ) ) {
         return generic();
     }
 
     const auto &list = all_scenarios.get_all();
     while( true ) {
-        const scenario &scen = random_entry_ref( list );
+        const scenario &scen = random_entry_ref( world,  list );
 
-        if( x_in_y( 2, std::abs( scen.point_cost() ) + 2 ) ) {
+        if( ccb::sim::random::ratio( world,  2, std::abs( scen.point_cost() ) + 2 ) ) {
             return &scen;
         }
         // else reroll in the while loop.
@@ -488,9 +488,10 @@ start_location_id scenario::start_location() const
 {
     return _allowed_locs.front();
 }
-start_location_id scenario::random_start_location() const
+start_location_id scenario::random_start_location(
+    const ccb::sim::WorldRuntime *world ) const
 {
-    return random_entry( _allowed_locs );
+    return random_entry( world,  _allowed_locs );
 }
 
 bool scenario::scen_is_blacklisted() const
@@ -679,18 +680,20 @@ bool scenario::has_hard_requirement() const
     return hard_requirement;
 }
 
-const profession *scenario::weighted_random_profession( bool is_npc ) const
+const profession *scenario::weighted_random_profession( bool is_npc,
+        const ccb::sim::WorldRuntime *world ) const
 {
     // Strategy: 1/3 of the time, return the generic profession (if it's permitted).
     // Otherwise, the weight of each permitted profession is 2 / ( |point cost| + 2 )
     const auto choices = permitted_professions( is_npc );
-    if( one_in( 3 ) && choices.front() == profession::generic()->ident() ) {
+    if( ccb::sim::random::chance( world,  3 ) && choices.front() == profession::generic()->ident() ) {
         return profession::generic();
     }
 
     while( true ) {
-        const string_id<profession> &candidate = random_entry_ref( choices );
-        if( candidate->can_pick().success() && x_in_y( 2, 2 + std::abs( candidate->point_cost() ) ) ) {
+        const string_id<profession> &candidate = random_entry_ref( world,  choices );
+        if( candidate->can_pick().success() &&
+            ccb::sim::random::ratio( world,  2, 2 + std::abs( candidate->point_cost() ) ) ) {
             return &candidate.obj();
         }
     }

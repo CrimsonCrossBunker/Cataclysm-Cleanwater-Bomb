@@ -505,7 +505,8 @@ void forage_activity_actor::start( player_activity &act, Character &who )
     act.placement = *target;
     // Duration is derived only on the authority from the native skill/perception formula.
     moves = 100000 / ( 2 * who.get_skill_level( skill_survival ) + 5 );
-    moves /= rng( std::max( 4, who.get_per() ), 4 + who.get_per() * 2 );
+    moves /= ccb::sim::random::range( who.world(),  std::max( 4, who.get_per() ),
+                                      4 + who.get_per() * 2 );
     act.moves_total = moves;
     act.moves_left = moves;
     act.auto_resume = true;
@@ -532,7 +533,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     const tripoint_bub_ms bush = here.get_bub( position );
     here.ter_set( bush, ccb::domains::maps::get_ter_transforms_into( here,  bush ) );
     const ter_id depleted = here.ter( bush );
-    const int veggy_chance = rng( 1, 100 );
+    const int veggy_chance = ccb::sim::random::range( who.world(),  1, 100 );
     item_group_id group;
     switch( foraging_season ) {
         case SPRING:
@@ -553,7 +554,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     std::vector<item> generated;
     if( veggy_chance < round( who.get_skill_level( skill_survival ) * 3 + who.get_per() - 2 ) ) {
         for( item &value : item_group::items_from( group, calendar::now( who.world() ),
-                spawn_flags::use_spawn_rate ) ) {
+                spawn_flags::use_spawn_rate, who.world() ) ) {
             // Roll hidden properties once per new stack, without poisoning an
             // older stack already on the player's tile when the yields merge.
             const bool merged = value.count_by_charges() &&
@@ -565,17 +566,17 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
             }
         }
         for( item &value : generated ) {
-            if( value.has_flag( flag_FORAGE_POISON ) && one_in( 10 ) ) {
+            if( value.has_flag( flag_FORAGE_POISON ) && ccb::sim::random::chance( who.world(),  10 ) ) {
                 value.set_flag( flag_HIDDEN_POISON );
-                value.poison = rng( 2, 7 );
-            } else if( value.has_flag( flag_FORAGE_HALLU ) && one_in( 10 ) ) {
+                value.poison = ccb::sim::random::range( who.world(),  2, 7 );
+            } else if( value.has_flag( flag_FORAGE_HALLU ) && ccb::sim::random::chance( who.world(),  10 ) ) {
                 value.set_flag( flag_HIDDEN_HALLU );
             }
         }
     }
-    if( one_in( 10 ) ) {
+    if( ccb::sim::random::chance( who.world(),  10 ) ) {
         for( item &value : item_group::items_from( Item_spawn_data_SUS_trash_forest_no_manmade,
-                calendar::now( who.world() ), spawn_flags::use_spawn_rate ) ) {
+                calendar::now( who.world() ), spawn_flags::use_spawn_rate, who.world() ) ) {
             generated.push_back( std::move( value ) );
         }
     }

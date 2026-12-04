@@ -43,10 +43,10 @@ void wound_type::load( const JsonObject &jo, const std::string_view & )
     optional( jo, was_loaded, "blacklist_body_part_types", blacklist_body_part_types );
 }
 
-wound::wound( wound_type_id wd ) :
+wound::wound( wound_type_id wd, const ccb::sim::WorldRuntime *world ) :
     type( wd ),
-    healing_time( wd->evaluate_healing_time() ),
-    pain( wd->evaluate_pain() )
+    healing_time( wd->evaluate_healing_time( world ) ),
+    pain( wd->evaluate_pain( world ) )
 {}
 
 namespace
@@ -325,14 +325,14 @@ bool wound_type::allowed_on_bodypart( bodypart_str_id bp_id ) const
     return true;
 }
 
-int wound_type::evaluate_pain() const
+int wound_type::evaluate_pain( const ccb::sim::WorldRuntime *world ) const
 {
-    return rng( pain_.first, pain_.second );
+    return ccb::sim::random::range( world,  pain_.first, pain_.second );
 }
 
-time_duration wound_type::evaluate_healing_time() const
+time_duration wound_type::evaluate_healing_time( const ccb::sim::WorldRuntime *world ) const
 {
-    return rng( healing_time_.first, healing_time_.second );
+    return ccb::sim::random::range( world,  healing_time_.first, healing_time_.second );
 }
 
 int wound_type::get_limit() const

@@ -99,7 +99,7 @@ bool pay_requirements( Character &who, map &here, const command &choice,
     auto components = choice.components;
     auto tools = choice.tools;
     {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
         if( !validate_requirement_selection( who, *sterilization, components, tools ) ) {
             return false;
         }
@@ -181,7 +181,7 @@ std::optional<command> inspect( Character &who, map &here, const tripoint_bub_ms
 
 bool confirm_start( Character &who, command &choice )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
                 who.world()->current_map() : g->runtime().current_map();

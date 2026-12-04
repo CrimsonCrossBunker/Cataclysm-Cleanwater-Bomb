@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );
@@ -312,7 +313,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     std::vector<item_pricing> giving = npc_trading::init_selling( p );
     int chosen = -1;
     while( chosen == -1 && !giving.empty() ) {
-        int index = rng( 0, giving.size() - 1 );
+        int index = ccb::sim::random::range( player_character.world(),  0, giving.size() - 1 );
         if( giving[index].price < op.owed + allowance ) {
             chosen = index;
         } else {
@@ -354,7 +355,7 @@ void talk_function::lesser_give_aid( npc &p, Character &player_character )
 {
     for( const bodypart_id &bp :
          player_character.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        player_character.heal( bp, rng( 5, 15 ) );
+        player_character.heal( bp, ccb::sim::random::range( player_character.world(),  5, 15 ) );
         if( player_character.has_effect( effect_bleed, bp.id() ) ) {
             player_character.remove_effect( effect_bleed, bp );
         }
@@ -378,7 +379,7 @@ void talk_function::lesser_give_all_aid( npc &p, Character &player_character )
             rl_dist( guy.pos_bub(), player_character.pos_bub() ) < pickup_range ) {
             for( const bodypart_id &bp :
                  guy.get_all_body_parts( get_body_part_flags::only_main ) ) {
-                guy.heal( bp, rng( 5, 15 ) );
+                guy.heal( bp, ccb::sim::random::range( player_character.world(),  5, 15 ) );
                 if( guy.has_effect( effect_bleed, bp.id() ) ) {
                     guy.remove_effect( effect_bleed, bp );
                 }
@@ -398,7 +399,7 @@ void talk_function::give_aid( npc &p, Character &player_character )
 {
     for( const bodypart_id &bp :
          player_character.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        player_character.heal( bp, 5 * rng( 2, 5 ) );
+        player_character.heal( bp, 5 * ccb::sim::random::range( player_character.world(),  2, 5 ) );
         if( player_character.has_effect( effect_bite, bp.id() ) ) {
             player_character.remove_effect( effect_bite, bp );
         }
@@ -427,7 +428,7 @@ void talk_function::give_all_aid( npc &p, Character &player_character )
             rl_dist( guy.pos_bub(), player_character.pos_bub() ) < pickup_range ) {
             for( const bodypart_id &bp :
                  guy.get_all_body_parts( get_body_part_flags::only_main ) ) {
-                guy.heal( bp, 5 * rng( 2, 5 ) );
+                guy.heal( bp, 5 * ccb::sim::random::range( player_character.world(),  2, 5 ) );
                 if( guy.has_effect( effect_bite, bp.id() ) ) {
                     guy.remove_effect( effect_bite, bp );
                 }

@@ -201,7 +201,7 @@ bool collect_gas( Character &who, item &batch )
         }
         if( result.first->phase == phase_id::GAS ) {
             item product( result.first, birthday );
-            ccb::domains::items::set_itype_variant( product,  result.second );
+            ccb::domains::items::set_itype_variant( product,  result.second, who.world() );
             award_gas( who, product, amount, multiplier );
         }
     }
@@ -227,7 +227,7 @@ bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const 
             continue;
         }
         item product( result.first, ccb::domains::items::birthday( batch ) );
-        ccb::domains::items::set_itype_variant( product,  result.second );
+        ccb::domains::items::set_itype_variant( product,  result.second, who.world() );
         if( product.made_of_from_type( phase_id::LIQUID ) ) {
             product.charges = static_cast<int>( quantity );
             item &placed = ccb::domains::maps::add_item_unprocessed( here,  pos, std::move( product ), true );

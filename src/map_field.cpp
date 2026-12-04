@@ -163,7 +163,7 @@ int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field
 {
     int total_damage = 0;
     const int intensity = cur.get_field_intensity();
-    const int damage = rng( 1, ( scale + intensity ) / 2 );
+    const int damage = ccb::sim::random::range( you.world(),  1, ( scale + intensity ) / 2 );
     // A bit ugly, but better than being annoyed by acid when in hazmat
     if( you.get_armor_type( damage_acid, bp ) < damage ) {
         const dealt_damage_instance ddi = you.deal_damage( nullptr, bp, damage_instance( damage_acid,
@@ -171,8 +171,9 @@ int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field
         total_damage += ddi.total_damage();
     }
     // Represents acid seeping in rather than being splashed on
-    you.add_env_effect( effect_corroding, bp, 2 + intensity, time_duration::from_turns( rng( 2,
-                        1 + intensity ) ), bp, false, 0 );
+    you.add_env_effect( effect_corroding, bp, 2 + intensity,
+                        time_duration::from_turns( ccb::sim::random::range( you.world(),  2,
+                                1 + intensity ) ), bp, false, 0 );
     return total_damage;
 }
 
@@ -332,7 +333,7 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
                           winddirection,
                           sheltered );
 
-    if( rng( 1, 100 - windpower ) > percent_spread ) {
+    if( ccb::sim::random::range( map_self.world(),  1, 100 - windpower ) > percent_spread ) {
         return;
     }
 
@@ -348,7 +349,8 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
     }
 
     auto neighs = ccb::domains::maps::get_neighbors( map_self,  p );
-    size_t end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
+    size_t end_it = static_cast<size_t>( ccb::sim::random::range( map_self.world(),  0,
+                                         neighs.size() - 1 ) );
     std::vector<size_t> spread;
     // Then, spread to a nearby point.
     // If not possible (or randomly), try to spread up
@@ -363,10 +365,10 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
         }
     }
 
-    if( !spread.empty() && one_in( spread.size() ) ) {
+    if( !spread.empty() && ccb::sim::random::chance( map_self.world(),  spread.size() ) ) {
         // Construct the destination from offset and p
         if( sheltered || windpower < 5 ) {
-            std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( spread ) ];
+            std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( map_self.world(),  spread ) ];
             ccb::domains::maps::gas_spread_to( map_self,  cur, n.second, n.first );
         } else {
             std::vector<size_t> neighbour_vec;
@@ -380,12 +382,12 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
                 if( ( neigh.pos_ != remove_tile.pos_ &&
                       neigh.pos_ != remove_tile2.pos_ &&
                       neigh.pos_ != remove_tile3.pos_ ) ||
-                    x_in_y( 1, std::max( 2, windpower ) ) ) {
+                    ccb::sim::random::ratio( map_self.world(),  1, std::max( 2, windpower ) ) ) {
                     neighbour_vec.push_back( i );
                 }
             }
             if( !neighbour_vec.empty() ) {
-                std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( neighbour_vec ) ];
+                std::pair<tripoint_bub_ms, maptile> &n = neighs[ random_entry( map_self.world(),  neighbour_vec ) ];
                 ccb::domains::maps::gas_spread_to( map_self,  cur, n.second, n.first );
             }
         }
@@ -449,7 +451,8 @@ void ccb::domains::maps::create_hot_air( map &map_self,  const tripoint_bub_ms &
     }
 
     for( int counter = 0; counter < 5; counter++ ) {
-        tripoint_bub_ms dst( p + point( rng( -1, 1 ), rng( -1, 1 ) ) );
+        tripoint_bub_ms dst( p + point( ccb::sim::random::range( map_self.world(),  -1, 1 ),
+                                        ccb::sim::random::range( map_self.world(),  -1, 1 ) ) );
         map_self.add_field( dst, hot_air, 1 );
     }
 }
@@ -532,7 +535,7 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                 // Don't process "newborn" fields. This gives the player time to run if they need to.
                 const time_point now = calendar::now( map_self.world() );
                 if( cur.get_field_age() == 0_turns ) {
-                    cur.do_decay( now );
+                    cur.do_decay( now, map_self.world() );
                     if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
                         ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                     }
@@ -544,7 +547,7 @@ void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const
                     proc( p, cur, pd );
                 }
 
-                cur.do_decay( now );
+                cur.do_decay( now, map_self.world() );
                 if( !cur.is_field_alive() || cur.get_field_intensity() != prev_intensity ) {
                     ccb::domains::maps::on_field_modified( map_self,  p, *pd.cur_fd_type );
                 }
@@ -563,7 +566,7 @@ static void field_processor_upgrade_intensity( const tripoint_bub_ms &, field_en
     if( int_level.intensity_upgrade_chance > 0 &&
         int_level.intensity_upgrade_duration > 0_turns &&
         calendar::once_every( pd.here.world(), int_level.intensity_upgrade_duration ) &&
-        one_in( int_level.intensity_upgrade_chance ) ) {
+        ccb::sim::random::chance( pd.here.world(),  int_level.intensity_upgrade_chance ) ) {
         cur.mod_field_intensity( 1 );
     }
 }
@@ -639,10 +642,10 @@ void field_processor_spread_gas( const tripoint_bub_ms &p, field_entry &cur, fie
 }
 
 static void field_processor_fd_fungal_haze( const tripoint_bub_ms &p, field_entry &cur,
-        field_proc_data &/*pd*/ )
+        field_proc_data &pd )
 {
     // if( cur_fd_type_id == fd_fungal_haze ) {
-    if( one_in( 10 - 2 * cur.get_field_intensity() ) ) {
+    if( ccb::sim::random::chance( pd.here.world(),  10 - 2 * cur.get_field_intensity() ) ) {
         // Haze'd terrain
         fungal_effects().spread_fungus( p );
     }
@@ -656,7 +659,8 @@ static void field_processor_extra_radiation( const tripoint_bub_ms &p, field_ent
     // Apply radiation
     const field_intensity_level &ilevel = cur.get_intensity_level();
     if( ilevel.extra_radiation_max > 0 ) {
-        int extra_radiation = rng( ilevel.extra_radiation_min, ilevel.extra_radiation_max );
+        int extra_radiation = ccb::sim::random::range( pd.here.world(),  ilevel.extra_radiation_min,
+                              ilevel.extra_radiation_max );
         ccb::domains::maps::adjust_radiation( pd.here,  p, extra_radiation );
     }
 }
@@ -681,7 +685,7 @@ void field_processor_wandering_field( const tripoint_bub_ms &p, field_entry &cur
 void field_processor_fd_fire_vent( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd )
 {
     if( cur.get_field_intensity() > 1 ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( pd.here.world(),  3 ) ) {
             cur.set_field_intensity( cur.get_field_intensity() - 1 );
         }
         ccb::domains::maps::create_hot_air( pd.here,  p, cur.get_field_intensity() );
@@ -709,7 +713,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
 {
     // Higher chance of spreading for intense fields
     int current_intensity = cur.get_field_intensity();
-    if( one_in( current_intensity * 2 ) ) {
+    if( ccb::sim::random::chance( pd.here.world(),  current_intensity * 2 ) ) {
         return;
     }
 
@@ -757,7 +761,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
     std::vector<tripoint_bub_ms> *target_vector = nullptr;
     while( current_intensity > 0 ) {
 
-        if( here_impassable && one_in( 3 ) ) {
+        if( here_impassable && ccb::sim::random::chance( pd.here.world(),  3 ) ) {
             // Electricity in impassable tiles will find a way to the ground sometimes
             cur.set_field_intensity( --current_intensity );
             continue;
@@ -772,7 +776,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
         switch( vector_choice ) {
             default:
             case 0:
-                if( here_impassable && !one_in( 5 ) ) {
+                if( here_impassable && !ccb::sim::random::chance( pd.here.world(),  5 ) ) {
                     return;
                 }
                 target_vector = &grounded_tiles;
@@ -789,7 +793,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
             return;
         }
 
-        int vector_index = rng( 0, target_vector->size() - 1 );
+        int vector_index = ccb::sim::random::range( pd.here.world(),  0, target_vector->size() - 1 );
         auto target_it = target_vector->begin() + vector_index;
         tripoint_bub_ms target_point = *target_it;
 
@@ -809,7 +813,7 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
 
         cur.set_field_intensity( --current_intensity );
 
-        if( one_in( current_intensity * 2 ) ) {
+        if( ccb::sim::random::chance( pd.here.world(),  current_intensity * 2 ) ) {
             // Weaker fields have a harder time spreading
             break;
         }
@@ -822,16 +826,18 @@ void field_processor_monster_spawn( const tripoint_bub_ms &p, field_entry &cur,
     const field_intensity_level &int_level = cur.get_intensity_level();
     int monster_spawn_chance = int_level.monster_spawn_chance;
     int monster_spawn_count = int_level.monster_spawn_count;
-    if( monster_spawn_count > 0 && monster_spawn_chance > 0 && one_in( monster_spawn_chance ) ) {
+    if( monster_spawn_count > 0 && monster_spawn_chance > 0 &&
+        ccb::sim::random::chance( pd.here.world(),  monster_spawn_chance ) ) {
         for( ; monster_spawn_count > 0; monster_spawn_count-- ) {
             std::vector<MonsterGroupResult> spawn_details =
-                MonsterGroupManager::GetResultFromGroup( int_level.monster_spawn_group, &monster_spawn_count );
+                MonsterGroupManager::GetResultFromGroup( int_level.monster_spawn_group, &monster_spawn_count,
+                        nullptr, false, nullptr, false, pd.here.world() );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;
                 }
                 if( const std::optional<tripoint_bub_ms> spawn_point =
-                        random_point( points_in_radius( p, int_level.monster_spawn_radius ),
+                        random_point( pd.here.world(),  points_in_radius( p, int_level.monster_spawn_radius ),
                 [&pd]( const tripoint_bub_ms & n ) {
                 return pd.here.passable_through( n );
                 } ) ) {
@@ -864,7 +870,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
                 item tmp = *pushee;
                 ccb::domains::items::set_age( tmp,  0_turns, calendar::now( pd.here.world() ) );
                 pushee = items.erase( pushee );
-                tripoint_bub_ms newp = random_entry( valid );
+                tripoint_bub_ms newp = random_entry( pd.here.world(),  valid );
                 pd.here.add_item_or_charges( newp, tmp );
                 const tripoint_abs_ms impact = pd.here.get_abs( newp );
                 if( Character *const target = creatures.creature_at<Character>( impact ) ) {
@@ -890,32 +896,33 @@ static void field_processor_fd_shock_vent( const tripoint_bub_ms &p, field_entry
         field_proc_data &pd )
 {
     if( cur.get_field_intensity() > 1 ) {
-        if( one_in( 5 ) ) {
+        if( ccb::sim::random::chance( pd.here.world(),  5 ) ) {
             cur.set_field_intensity( cur.get_field_intensity() - 1 );
         }
     } else {
         cur.set_field_intensity( 3 );
-        int num_bolts = rng( 3, 6 );
+        int num_bolts = ccb::sim::random::range( pd.here.world(),  3, 6 );
         for( int i = 0; i < num_bolts; i++ ) {
             point_rel_ms dir;
             while( dir == point_rel_ms::zero ) {
-                dir = { rng( -1, 1 ), rng( -1, 1 ) };
+                dir = { ccb::sim::random::range( pd.here.world(),  -1, 1 ), ccb::sim::random::range( pd.here.world(),  -1, 1 ) };
             }
-            int dist = rng( 4, 12 );
+            int dist = ccb::sim::random::range( pd.here.world(),  4, 12 );
             point_bub_ms bolt = p.xy();
             for( int n = 0; n < dist; n++ ) {
                 bolt += dir;
-                pd.here.add_field( tripoint_bub_ms( bolt, p.z() ), fd_electricity, rng( 2, 3 ) );
-                if( one_in( 4 ) ) {
+                pd.here.add_field( tripoint_bub_ms( bolt, p.z() ), fd_electricity,
+                                   ccb::sim::random::range( pd.here.world(),  2, 3 ) );
+                if( ccb::sim::random::chance( pd.here.world(),  4 ) ) {
                     if( dir.x() == 0 ) {
-                        dir.x() = rng( 0, 1 ) * 2 - 1;
+                        dir.x() = ccb::sim::random::range( pd.here.world(),  0, 1 ) * 2 - 1;
                     } else {
                         dir.x() = 0;
                     }
                 }
-                if( one_in( 4 ) ) {
+                if( ccb::sim::random::chance( pd.here.world(),  4 ) ) {
                     if( dir.y() == 0 ) {
-                        dir.y() = rng( 0, 1 ) * 2 - 1;
+                        dir.y() = ccb::sim::random::range( pd.here.world(),  0, 1 ) * 2 - 1;
                     } else {
                         dir.y() = 0;
                     }
@@ -938,7 +945,8 @@ static void field_processor_fd_acid_vent( const tripoint_bub_ms &p, field_entry 
         for( const tripoint_bub_ms &t : points_in_radius( p, 5 ) ) {
             const field_entry *acid = pd.here.get_field( t, fd_acid );
             if( acid && acid->get_field_intensity() == 0 ) {
-                int new_intensity = 3 - rl_dist( p, t ) / 2 + ( one_in( 3 ) ? 1 : 0 );
+                int new_intensity = 3 - rl_dist( p, t ) / 2 + ( ccb::sim::random::chance( pd.here.world(),
+                                    3 ) ? 1 : 0 );
                 if( new_intensity > 3 ) {
                     new_intensity = 3;
                 }
@@ -954,7 +962,8 @@ void field_processor_fd_incendiary( const tripoint_bub_ms &p, field_entry &cur,
                                     field_proc_data &pd )
 {
     // Needed for variable scope
-    tripoint_bub_ms dst( p + point( rng( -1, 1 ), rng( -1, 1 ) ) );
+    tripoint_bub_ms dst( p + point( ccb::sim::random::range( pd.here.world(),  -1, 1 ),
+                                    ccb::sim::random::range( pd.here.world(),  -1, 1 ) ) );
 
     if( pd.here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE, dst ) ||
         pd.here.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH, dst ) ||
@@ -985,10 +994,12 @@ static void field_processor_fd_fungicidal_gas( const tripoint_bub_ms &p, field_e
     const ter_t &ter = pd.map_tile.get_ter_t();
     const furn_t &frn = pd.map_tile.get_furn_t();
     const int intensity = cur.get_field_intensity();
-    if( ter.has_flag( ter_furn_flag::TFLAG_FUNGUS ) && one_in( 10 / intensity ) ) {
+    if( ter.has_flag( ter_furn_flag::TFLAG_FUNGUS ) &&
+        ccb::sim::random::chance( pd.here.world(),  10 / intensity ) ) {
         pd.here.ter_set( p, ter_t_dirt );
     }
-    if( frn.has_flag( ter_furn_flag::TFLAG_FUNGUS ) && one_in( 10 / intensity ) ) {
+    if( frn.has_flag( ter_furn_flag::TFLAG_FUNGUS ) &&
+        ccb::sim::random::chance( pd.here.world(),  10 / intensity ) ) {
         pd.here.furn_set( p, furn_str_id::NULL_ID() );
     }
 }
@@ -1057,8 +1068,8 @@ static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const 
     }
 
     here.spawn_items( p, new_content );
-    smoke = roll_remainder( frd.smoke_produced );
-    time_added = 1_turns * roll_remainder( frd.fuel_produced );
+    smoke = roll_remainder( here.world(),  frd.smoke_produced );
+    time_added = 1_turns * roll_remainder( here.world(),  frd.fuel_produced );
 }
 
 static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, field_entry &cur,
@@ -1078,23 +1089,24 @@ static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, fie
 
     if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE ) ) {
         add_flammable_feed( false );
-        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+        if( intensity > 1 && ccb::sim::random::chance( here.world(),  200 - intensity * 50 ) ) {
             ccb::domains::maps::bash( here, p, 999, false, true, true );
         }
-    } else if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) && one_in( 3 ) ) {
+    } else if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
+               ccb::sim::random::chance( here.world(),  3 ) ) {
         add_flammable_feed( true );
-        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+        if( intensity > 1 && ccb::sim::random::chance( here.world(),  200 - intensity * 50 ) ) {
             ccb::domains::maps::bash( here, p, 999, false, true, true );
         }
     } else if( ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
         add_flammable_feed( false );
-        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+        if( intensity > 1 && ccb::sim::random::chance( here.world(),  200 - intensity * 50 ) ) {
             ccb::domains::maps::bash( here, p, 999, false, true, true );
-            here.spawn_item( p, itype_ash, 1, rng( 10, 1000 ) );
+            here.spawn_item( p, itype_ash, 1, ccb::sim::random::range( here.world(),  10, 1000 ) );
         }
     } else if( frn.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
         add_flammable_feed( false );
-        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+        if( intensity > 1 && ccb::sim::random::chance( here.world(),  200 - intensity * 50 ) ) {
             here.furn_set( p, furn_f_ash );
             here.add_item_or_charges( p, item( itype_ash ) );
         }
@@ -1111,7 +1123,7 @@ static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, fie
                 if( new_intensity < 3 && intensity == fire_there->get_field_intensity() ) {
                     new_intensity++;
                 }
-                if( fire_there->get_field_intensity() < 3 || one_in( 10 ) ) {
+                if( fire_there->get_field_intensity() < 3 || ccb::sim::random::chance( here.world(),  10 ) ) {
                     cur.set_field_intensity( intensity - 1 );
                 }
                 fire_there->set_field_intensity( new_intensity );
@@ -1123,14 +1135,15 @@ static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, fie
 }
 
 static void fire_boost_or_grow_intensity(
+    const ccb::sim::WorldRuntime *world,
     std::array<std::pair<tripoint_bub_ms, maptile>, 8> &neighs,
     const std::vector<size_t> &neighbour_vec, field_entry &cur,
     const bool sheltered, const int windpower, const bool in_pit, int &adjacent_fires )
 {
-    if( cur.get_field_intensity() > 1 && one_in( 3 ) ) {
+    if( cur.get_field_intensity() > 1 && ccb::sim::random::chance( world,  3 ) ) {
         const bool use_all = sheltered || windpower < 5;
         const size_t total = use_all ? neighs.size() : neighbour_vec.size();
-        const size_t end_it = static_cast<size_t>( rng( 0, total - 1 ) );
+        const size_t end_it = static_cast<size_t>( ccb::sim::random::range( world,  0, total - 1 ) );
         for( size_t i = ( end_it + 1 ) % total, count = 0;
              count != total && cur.get_field_age() < 0_turns;
              i = ( i + 1 ) % total, count++ ) {
@@ -1193,9 +1206,9 @@ static void fire_spread_to_neighbors(
 
     const bool use_all = sheltered || windpower < 5;
     const size_t total = use_all ? neighs.size() : neighbour_vec.size();
-    const size_t end_i = static_cast<size_t>( rng( 0, total - 1 ) );
+    const size_t end_i = static_cast<size_t>( ccb::sim::random::range( here.world(),  0, total - 1 ) );
     for( size_t i = ( end_i + 1 ) % total, count = 0; count != total; i = ( i + 1 ) % total, count++ ) {
-        if( one_in( cur.get_field_intensity() * 2 ) ) {
+        if( ccb::sim::random::chance( here.world(),  cur.get_field_intensity() * 2 ) ) {
             continue;
         }
         if( !use_all && neighbour_vec.empty() ) {
@@ -1213,18 +1226,18 @@ static void fire_spread_to_neighbors(
                                       cur.get_field_intensity(), nearwebfld != nullptr );
         const ter_t &dster = dst.get_ter_t();
         const furn_t &dsfrn = dst.get_furn_t();
-        const int power = cur.get_field_intensity() + one_in( 5 );
-        if( can_spread && rng( 1, 100 ) < spread_chance &&
+        const int power = cur.get_field_intensity() + ccb::sim::random::chance( here.world(),  5 );
+        if( can_spread && ccb::sim::random::range( here.world(),  1, 100 ) < spread_chance &&
             ( in_pit == ( dster.id.id() == ter_t_pit ) ) &&
             (
                 ( power >= 2 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE ) &&
-                  one_in( 2 ) ) ||
+                  ccb::sim::random::chance( here.world(),  2 ) ) ||
                 ( power >= 2 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) &&
-                  one_in( 2 ) ) ||
+                  ccb::sim::random::chance( here.world(),  2 ) ) ||
                 ( power >= 3 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
-                  one_in( 5 ) ) ||
+                  ccb::sim::random::chance( here.world(),  5 ) ) ||
                 nearwebfld ||
-                ( one_in( 5 ) && dst.get_item_count() > 0 &&
+                ( ccb::sim::random::chance( here.world(),  5 ) && dst.get_item_count() > 0 &&
                   ccb::domains::maps::flammable_items_at( here, p + eight_horizontal_neighbors[i] ) )
             ) ) {
             if( here.add_field( dst_p, ::fd_fire, 1, 2_minutes, true, cur.get_effect_source() ) ) {
@@ -1242,13 +1255,14 @@ static void fire_emit_smoke_and_hot_air( map &here, const tripoint_bub_ms &p,
         const int windpower, const int smoke, const int adjacent_fires )
 {
     if( !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
-        rng( 0, 100 - windpower ) <= smoke &&
-        rng( 3, 35 ) < cur.get_field_intensity() * 10 ) {
+        ccb::sim::random::range( here.world(),  0, 100 - windpower ) <= smoke &&
+        ccb::sim::random::range( here.world(),  3, 35 ) < cur.get_field_intensity() * 10 ) {
         bool smoke_up = p.z() < OVERMAP_HEIGHT;
         if( smoke_up ) {
             const tripoint_bub_ms up{ p + tripoint::above };
             if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, up ) ) {
-                here.add_field( up, fd_smoke, rng( 1, cur.get_field_intensity() ), 0_turns, false );
+                here.add_field( up, fd_smoke, ccb::sim::random::range( here.world(),  1,
+                                cur.get_field_intensity() ), 0_turns, false );
             } else {
                 smoke_up = false;
             }
@@ -1257,7 +1271,7 @@ static void fire_emit_smoke_and_hot_air( map &here, const tripoint_bub_ms &p,
             here.add_field( p, fd_smoke, cur.get_field_intensity(), 0_turns, false );
         }
     }
-    if( adjacent_fires < 5 && rng( 0, 4 - adjacent_fires ) ) {
+    if( adjacent_fires < 5 && ccb::sim::random::range( here.world(),  0, 4 - adjacent_fires ) ) {
         ccb::domains::maps::create_hot_air( here, p, cur.get_field_intensity() );
     }
 }
@@ -1314,14 +1328,15 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     const maptile &remove_tile3 = std::get<2>( maptiles );
     std::vector<size_t> neighbour_vec;
     neighbour_vec.reserve( neighs.size() );
-    const size_t end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
+    const size_t end_it = static_cast<size_t>( ccb::sim::random::range( here.world(),  0,
+                          neighs.size() - 1 ) );
     for( size_t i = ( end_it + 1 ) % neighs.size(), count = 0;
          count != neighs.size(); i = ( i + 1 ) % neighs.size(), count++ ) {
         const maptile &neigh = neighs[i].second;
         if( ( neigh.pos().x() != remove_tile.pos().x() && neigh.pos().y() != remove_tile.pos().y() ) ||
             ( neigh.pos().x() != remove_tile2.pos().x() && neigh.pos().y() != remove_tile2.pos().y() ) ||
             ( neigh.pos().x() != remove_tile3.pos().x() && neigh.pos().y() != remove_tile3.pos().y() ) ||
-            x_in_y( 1, std::max( 2, windpower ) ) ) {
+            ccb::sim::random::ratio( here.world(),  1, std::max( 2, windpower ) ) ) {
             neighbour_vec.push_back( i );
         }
     }
@@ -1329,7 +1344,8 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     const bool in_pit = ter.id.id() == ter_t_pit;
     int adjacent_fires = 0;
     if( can_spread ) {
-        fire_boost_or_grow_intensity( neighs, neighbour_vec, cur, sheltered, windpower, in_pit,
+        fire_boost_or_grow_intensity( here.world(), neighs, neighbour_vec, cur, sheltered, windpower,
+                                      in_pit,
                                       adjacent_fires );
     }
     fire_spread_to_neighbors( here, p, cur, neighs, neighbour_vec, sheltered, windpower, can_spread,
@@ -1393,7 +1409,8 @@ void char_field_acid( map & here, Character & you, field_entry & cur, bool /*ins
             total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bp, 2 );
         }
         total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "torso" ), 2 );
-        if( ( !ccb::domains::character::has_two_arms_lifting( you ) && one_in( 4 ) ) || one_in( 2 ) ) {
+        if( ( !ccb::domains::character::has_two_arms_lifting( you ) &&
+              ccb::sim::random::chance( you.world(),  4 ) ) || ccb::sim::random::chance( you.world(),  2 ) ) {
             total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "arm_l" ), 1 );
             total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "arm_r" ), 1 );
             total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "head" ), 1 );
@@ -1441,7 +1458,8 @@ void char_field_fire( map & here, Character & you, field_entry & cur, bool insid
     const int raw_intensity = cur.get_field_intensity();
     const int adjusted_intensity = ccb::sim::map::FireBurnPlan::character_fire_intensity(
                                        raw_intensity, you.body_state().in_vehicle, inside );
-    if( raw_intensity == 1 || ( raw_intensity == 2 && !one_in( 10 ) ) ) {
+    if( raw_intensity == 1 || ( raw_intensity == 2 &&
+                                !ccb::sim::random::chance( you.world(),  10 ) ) ) {
         skip_rest = true;
         return;
     }
@@ -1500,7 +1518,7 @@ void char_field_fire( map & here, Character & you, field_entry & cur, bool insid
     int total_damage = 0;
     for( const bodypart_id &part_burned : parts_burned ) {
         const dealt_damage_instance dealt = you.deal_damage( cur.get_causer(), part_burned,
-                                            damage_instance( damage_heat, rng( burn_min, burn_max ) ) );
+                                            damage_instance( damage_heat, ccb::sim::random::range( you.world(),  burn_min, burn_max ) ) );
         total_damage += dealt.type_damage( damage_heat );
     }
     if( total_damage > 0 ) {
@@ -1513,10 +1531,11 @@ void char_field_fire( map & here, Character & you, field_entry & cur, bool insid
 
 void char_field_tear_gas( map & /*here*/, Character & you, field_entry & cur, bool inside, bool & /*skip_rest*/ )
 {
-    if( ( cur.get_field_intensity() > 1 || !one_in( 3 ) ) && ( !inside || one_in( 3 ) ) ) {
+    if( ( cur.get_field_intensity() > 1 || !ccb::sim::random::chance( you.world(),  3 ) ) &&
+        ( !inside || ccb::sim::random::chance( you.world(),  3 ) ) ) {
         you.add_env_effect( effect_teargas, bodypart_id( "mouth" ), 5, 20_seconds );
     }
-    if( cur.get_field_intensity() > 1 && ( !inside || one_in( 3 ) ) ) {
+    if( cur.get_field_intensity() > 1 && ( !inside || ccb::sim::random::chance( you.world(),  3 ) ) ) {
         you.add_env_effect( effect_blind, bodypart_id( "eyes" ), cur.get_field_intensity() * 2,
                                 10_seconds );
     }
@@ -1524,7 +1543,8 @@ void char_field_tear_gas( map & /*here*/, Character & you, field_entry & cur, bo
 
 void char_field_fungal_haze( map & /*here*/, Character & you, field_entry & /*cur*/, bool inside, bool & /*skip_rest*/ )
 {
-    if( !you.has_trait( trait_M_IMMUNE ) && ( !inside || one_in( 4 ) ) ) {
+    if( !you.has_trait( trait_M_IMMUNE ) && ( !inside ||
+            ccb::sim::random::chance( you.world(),  4 ) ) ) {
         you.add_env_effect( effect_fungus, bodypart_id( "mouth" ), 4, 10_minutes, true );
         you.add_env_effect( effect_fungus, bodypart_id( "eyes" ), 4, 10_minutes, true );
     }
@@ -1537,10 +1557,13 @@ void char_field_flame_burst( map & here, Character & you, field_entry & /*cur*/,
     }
     if( !you.has_flag( json_flag_HEATSINK ) ) {
         you.add_msg_player_or_npc( m_bad, _( "You're torched by flames!" ),
-                                       _( "<npcname> is torched by flames!" ) );
-        you.deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
-        you.deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
-        you.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, rng( 4, 9 ) ) );
+                                   _( "<npcname> is torched by flames!" ) );
+        you.deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_heat,
+                         ccb::sim::random::range( you.world(),  2, 6 ) ) );
+        you.deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_heat,
+                         ccb::sim::random::range( you.world(),  2, 6 ) ) );
+        you.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat,
+                         ccb::sim::random::range( you.world(),  4, 9 ) ) );
         you.check_dead_state( &here );
     } else {
         you.add_msg_player_or_npc( _( "These flames do not burn you." ),
@@ -1555,7 +1578,7 @@ void char_field_electricity( map & /*here*/, Character & you, field_entry & cur,
         return;
     }
     const bodypart_id &main_part = bodypart_id( "torso" );
-    const int dmg = std::max( 1, rng( cur.get_field_intensity() / 2,
+    const int dmg = std::max( 1, ccb::sim::random::range( you.world(),  cur.get_field_intensity() / 2,
                                       cur.get_field_intensity() ) );
     const int main_part_damage = you.deal_damage( nullptr, main_part,
                                  damage_instance( damage_electric, dmg ) ).total_damage();
@@ -1574,7 +1597,7 @@ void char_field_electricity( map & /*here*/, Character & you, field_entry & cur,
 void char_field_fatigue( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
 {
     if( !you.body_state().in_vehicle &&
-        rng( 0, 2 ) < cur.get_field_intensity() &&
+        ccb::sim::random::range( you.world(),  0, 2 ) < cur.get_field_intensity() &&
         ( you.world() != nullptr && you.world()->controls() != nullptr ?
           you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ) {
         you.add_msg_if_player( m_bad, _( "You're violently teleported!" ) );
@@ -1594,12 +1617,12 @@ void char_field_incendiary( map & /*here*/, Character & you, field_entry & cur, 
         cur.get_field_intensity() == 1 ) {
         you.add_msg_player_or_npc( m_bad, _( "The incendiary burns you!" ),
                                        _( "The incendiary burns <npcname>!" ) );
-        you.hurtall( rng( 1, 3 ), nullptr );
+        you.hurtall( ccb::sim::random::range( you.world(),  1, 3 ), nullptr );
     } else {
         you.add_msg_player_or_npc( m_bad, _( "The incendiary melts into your skin!" ),
                                        _( "The incendiary melts into <npcname>s skin!" ) );
         you.add_effect( effect_onfire, 8_turns, bodypart_id( "torso" ) );
-        you.hurtall( rng( 2, 6 ), nullptr );
+        you.hurtall( ccb::sim::random::range( you.world(),  2, 6 ), nullptr );
     }
 }
 
@@ -1622,7 +1645,7 @@ void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, boo
           ( you.has_trait( trait_THRESH_INSECT ) || you.has_trait( trait_THRESH_SPIDER ) ) ) ) {
         inhaled |= you.add_env_effect( effect_badpoison, bodypart_id( "mouth" ), 5,
                                            intensity * 1_minutes );
-        you.hurtall( rng( intensity, intensity * 2 ), nullptr );
+        you.hurtall( ccb::sim::random::range( you.world(),  intensity, intensity * 2 ), nullptr );
         you.add_msg_if_player( m_bad, _( "The %s burns your skin." ), cur.name() );
     }
     if( inhaled ) {
@@ -1633,7 +1656,8 @@ void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, boo
 void mon_field_acid( map & here, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
 {
     if( !z.flies() ) {
-        const int d = rng( cur.get_field_intensity(), cur.get_field_intensity() * 3 );
+        const int d = ccb::sim::random::range( here.world(),  cur.get_field_intensity(),
+                                               cur.get_field_intensity() * 3 );
         z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, d ) );
         z.check_dead_state( &here );
     }
@@ -1685,21 +1709,21 @@ void mon_field_fire( map & /*here*/, monster & z, field_entry & cur, int & dam, 
     dam -= z.get_armor_type( damage_heat, bodypart_id( "torso" ) );
     const int intensity = cur.get_field_intensity();
     if( intensity == 1 ) {
-        dam += rng( 2, 6 );
+        dam += ccb::sim::random::range( z.world(),  2, 6 );
     } else if( intensity == 2 ) {
-        dam += rng( 6, 12 );
+        dam += ccb::sim::random::range( z.world(),  6, 12 );
         if( !z.flies() ) {
             z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
             if( dam > 0 ) {
-                z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
+                z.add_effect( effect_onfire, 1_turns * ccb::sim::random::range( z.world(),  dam / 2, dam * 2 ) );
             }
         }
     } else if( intensity == 3 ) {
-        dam += rng( 10, 20 );
-        if( !z.flies() || one_in( 3 ) ) {
+        dam += ccb::sim::random::range( z.world(),  10, 20 );
+        if( !z.flies() || ccb::sim::random::chance( z.world(),  3 ) ) {
             z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
             if( dam > 0 ) {
-                z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
+                z.add_effect( effect_onfire, 1_turns * ccb::sim::random::range( z.world(),  dam / 2, dam * 2 ) );
             }
         }
     }
@@ -1711,11 +1735,11 @@ void mon_field_smoke( map & /*here*/, monster & z, field_entry & cur, int & /*da
         return;
     }
     if( cur.get_field_intensity() == 3 ) {
-        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.1, 0.2 ) );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( z.world(),  0.1, 0.2 ) );
     }
     if( z.made_of( material_veggy ) ) {
         z.mod_moves( -to_moves<int>( 1_seconds ) *
-                         rng_float( 0.01, cur.get_field_intensity() * 0.12 ) );
+                     rng_float( z.world(),  0.01, cur.get_field_intensity() * 0.12 ) );
     }
 }
 
@@ -1726,11 +1750,11 @@ void mon_field_tear_gas( map & /*here*/, monster & z, field_entry & cur, int & /
     }
     const int intensity = cur.get_field_intensity();
     if( intensity == 3 ) {
-        z.add_effect( effect_stunned, rng( 1_minutes, 2_minutes ) );
+        z.add_effect( effect_stunned, ccb::sim::random::range( z.world(),  1_minutes, 2_minutes ) );
     } else if( intensity == 2 ) {
-        z.add_effect( effect_stunned, rng( 5_turns, 10_turns ) );
+        z.add_effect( effect_stunned, ccb::sim::random::range( z.world(),  5_turns, 10_turns ) );
     } else {
-        z.add_effect( effect_stunned, rng( 1_turns, 5_turns ) );
+        z.add_effect( effect_stunned, ccb::sim::random::range( z.world(),  1_turns, 5_turns ) );
     }
     if( z.has_flag( mon_flag_SEES ) ) {
         z.add_effect( effect_blind, intensity * 8_turns );
@@ -1740,8 +1764,9 @@ void mon_field_tear_gas( map & /*here*/, monster & z, field_entry & cur, int & /
 void mon_field_relax_gas( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
 {
     if( z.made_of_any( Creature::cmat_fleshnveg ) && !z.has_flag( mon_flag_NO_BREATHE ) ) {
-        z.add_effect( effect_stunned, rng( cur.get_field_intensity() * 4_turns,
-                                               cur.get_field_intensity() * 8_turns ) );
+        z.add_effect( effect_stunned, ccb::sim::random::range( z.world(),
+                      cur.get_field_intensity() * 4_turns,
+                      cur.get_field_intensity() * 8_turns ) );
     }
 }
 
@@ -1749,7 +1774,8 @@ void mon_field_dazzling( map & /*here*/, monster & z, field_entry & cur, int & /
 {
     if( z.has_flag( mon_flag_SEES ) && !z.has_flag( mon_flag_ELECTRONIC ) ) {
         z.add_effect( effect_blind, cur.get_field_intensity() * 12_turns );
-        z.add_effect( effect_stunned, cur.get_field_intensity() * rng( 5_turns, 12_turns ) );
+        z.add_effect( effect_stunned, cur.get_field_intensity() * ccb::sim::random::range( z.world(),
+                      5_turns, 12_turns ) );
     }
 }
 
@@ -1768,18 +1794,18 @@ void mon_field_nuke_gas( map & /*here*/, monster & z, field_entry & cur, int & d
     }
     const int intensity = cur.get_field_intensity();
     if( intensity == 3 ) {
-        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.6, 1.2 ) );
-        dam += rng( 30, 50 );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( z.world(),  0.6, 1.2 ) );
+        dam += ccb::sim::random::range( z.world(),  30, 50 );
     } else if( intensity == 2 ) {
-        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.2, 0.5 ) );
-        dam += rng( 10, 25 );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( z.world(),  0.2, 0.5 ) );
+        dam += ccb::sim::random::range( z.world(),  10, 25 );
     } else {
-        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.0, 0.15 ) );
-        dam += rng( 0, 12 );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( z.world(),  0.0, 0.15 ) );
+        dam += ccb::sim::random::range( z.world(),  0, 12 );
     }
     if( z.made_of( material_veggy ) ) {
         z.mod_moves( -to_moves<int>( 1_seconds ) *
-                         rng_float( intensity * 0.05, intensity * 0.12 ) );
+                     rng_float( z.world(),  intensity * 0.05, intensity * 0.12 ) );
         dam *= intensity;
     }
 }
@@ -1790,20 +1816,21 @@ void mon_field_flame_burst( map & /*here*/, monster & z, field_entry & /*cur*/, 
         early_return = true;
         return;
     }
-    dam += mon_fire_material_base( z, 50, -25 ) + rng( 0, 8 );
+    dam += mon_fire_material_base( z, 50, -25 ) + ccb::sim::random::range( z.world(),  0, 8 );
     z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
 }
 
 void mon_field_electricity( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
 {
-    const int field_dmg = std::max( 1, rng( cur.get_field_intensity() / 2,
-                                            cur.get_field_intensity() ) );
+    const int field_dmg = std::max( 1, ccb::sim::random::range( z.world(),
+                                    cur.get_field_intensity() / 2,
+                                    cur.get_field_intensity() ) );
     z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_electric, field_dmg ) );
 }
 
 void mon_field_fatigue( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
 {
-    if( rng( 0, 2 ) < cur.get_field_intensity() ) {
+    if( ccb::sim::random::range( z.world(),  0, 2 ) < cur.get_field_intensity() ) {
         dam += cur.get_field_intensity();
         teleport::teleport_creature( z );
     }
@@ -1818,18 +1845,18 @@ void mon_field_incendiary( map & /*here*/, monster & z, field_entry & cur, int &
     dam += mon_fire_material_base( z, 20, -5 );
     const int intensity = cur.get_field_intensity();
     if( intensity == 1 ) {
-        dam += rng( 2, 6 );
+        dam += ccb::sim::random::range( z.world(),  2, 6 );
     } else if( intensity == 2 ) {
-        dam += rng( 6, 12 );
+        dam += ccb::sim::random::range( z.world(),  6, 12 );
         z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
         if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
-            z.add_effect( effect_onfire, rng( 8_turns, 12_turns ) );
+            z.add_effect( effect_onfire, ccb::sim::random::range( z.world(),  8_turns, 12_turns ) );
         }
     } else if( intensity == 3 ) {
-        dam += rng( 10, 20 );
+        dam += ccb::sim::random::range( z.world(),  10, 20 );
         z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
         if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
-            z.add_effect( effect_onfire, rng( 12_turns, 16_turns ) );
+            z.add_effect( effect_onfire, ccb::sim::random::range( z.world(),  12_turns, 16_turns ) );
         }
     }
 }
@@ -1839,8 +1866,8 @@ void mon_field_fungal_haze( map & /*here*/, monster & z, field_entry & cur, int 
     if( !z.type->in_species( species_FUNGUS ) &&
         !z.type->has_flag( mon_flag_NO_BREATHE ) && !z.make_fungus() ) {
         const int intensity = cur.get_field_intensity();
-        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-        dam += rng( 0, 10 * intensity );
+        z.mod_moves( -ccb::sim::random::range( z.world(),  10 * intensity, 30 * intensity ) );
+        dam += ccb::sim::random::range( z.world(),  0, 10 * intensity );
     }
 }
 
@@ -1848,8 +1875,8 @@ void mon_field_fungicidal_gas( map & /*here*/, monster & z, field_entry & cur, i
 {
     if( z.type->in_species( species_FUNGUS ) ) {
         const int intensity = cur.get_field_intensity();
-        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-        dam += rng( 4, 7 * intensity );
+        z.mod_moves( -ccb::sim::random::range( z.world(),  10 * intensity, 30 * intensity ) );
+        dam += ccb::sim::random::range( z.world(),  4, 7 * intensity );
     }
 }
 
@@ -1857,8 +1884,8 @@ void mon_field_insecticidal_gas( map & /*here*/, monster & z, field_entry & cur,
 {
     if( z.made_of( material_iflesh ) && !z.has_flag( mon_flag_INSECTICIDEPROOF ) ) {
         const int intensity = cur.get_field_intensity();
-        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-        dam += rng( 4, 7 * intensity );
+        z.mod_moves( -ccb::sim::random::range( z.world(),  10 * intensity, 30 * intensity ) );
+        dam += ccb::sim::random::range( z.world(),  4, 7 * intensity );
     }
 }
 
@@ -1948,16 +1975,18 @@ void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
 
         if( cur.get_intensity_level().extra_radiation_min > 0 ) {
             const field_intensity_level &int_level = cur.get_intensity_level();
-            const float rads = rng( int_level.extra_radiation_min + 1,
+            const float rads = ccb::sim::random::range( you.world(),  int_level.extra_radiation_min + 1,
                                     int_level.extra_radiation_max * ( int_level.extra_radiation_max + 1 ) );
             const bool rad_proof = !ccb::domains::character::irradiate( you, rads );
             if( int_level.extra_radiation_min > 0 && !rad_proof ) {
                 you.add_msg_if_player( m_bad, int_level.radiation_hurt_message.translated() );
-                you.hurtall( rng( int_level.radiation_hurt_damage_min, int_level.radiation_hurt_damage_max ),
+                you.hurtall( ccb::sim::random::range( you.world(),  int_level.radiation_hurt_damage_min,
+                                                      int_level.radiation_hurt_damage_max ),
                              nullptr );
             }
         }
-        if( const int chance = std::get<0>( ft->npc_complain_data ); chance > 0 && one_in( chance ) ) {
+        if( const int chance = std::get<0>( ft->npc_complain_data ); chance > 0 &&
+            ccb::sim::random::chance( you.world(),  chance ) ) {
             const auto &npc_complain_data = ft->npc_complain_data;
             you.complain_if_autonomous( std::get<1>( npc_complain_data ),
                                         std::get<2>( npc_complain_data ),
@@ -1989,24 +2018,25 @@ void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,  const s
         if( !inside_vehicle && fe.immune_outside_vehicle ) {
             continue;
         }
-        if( in_vehicle && !one_in( fe.chance_in_vehicle ) ) {
+        if( in_vehicle && !ccb::sim::random::chance( map_self.world(),  fe.chance_in_vehicle ) ) {
             continue;
         }
-        if( inside_vehicle && !one_in( fe.chance_inside_vehicle ) ) {
+        if( inside_vehicle && !ccb::sim::random::chance( map_self.world(),  fe.chance_inside_vehicle ) ) {
             continue;
         }
-        if( !inside_vehicle && !one_in( fe.chance_outside_vehicle ) ) {
+        if( !inside_vehicle && !ccb::sim::random::chance( map_self.world(),  fe.chance_outside_vehicle ) ) {
             continue;
         }
 
-        const effect field_fx = fe.get_effect( calendar::now( map_self.world() ) );
+        const effect field_fx = fe.get_effect( calendar::now( map_self.world() ), map_self.world() );
         if( critter.is_immune_effect( field_fx.get_id() ) ||
             critter.check_immunity_data( fe.immunity_data ) ) {
             continue;
         }
         bool effect_added = false;
         if( fe.is_environmental ) {
-            effect_added = critter.add_env_effect( fe.id, fe.bp.id(), fe.intensity,  fe.get_duration() );
+            effect_added = critter.add_env_effect( fe.id, fe.bp.id(), fe.intensity,
+                                                   fe.get_duration( map_self.world() ) );
         } else {
             effect_added = true;
             critter.add_effect( field_fx.get_id(), field_fx.get_duration(), field_fx.get_bp(),
@@ -2129,9 +2159,9 @@ void map::emit_field( const tripoint_bub_ms &pos, const emit_id &src, float mul 
         cata::lua_platform::invoke_emission_profile_handler(
             src.str(), pos, fallback ).value_or( fallback );
     const float chance = profile.chance * mul;
-    if( x_in_y( chance, 100 ) ) {
+    if( ccb::sim::random::ratio( world(),  chance, 100 ) ) {
         const int qty = chance > 100.0f ?
-                        roll_remainder( profile.quantity * chance / 100.0f ) :
+                        roll_remainder( world(),  profile.quantity * chance / 100.0f ) :
                         profile.quantity;
         ccb::domains::maps::propagate_field( *this,  pos, field_type_id( profile.field ), qty, profile.intensity );
     }
@@ -2169,7 +2199,7 @@ void ccb::domains::maps::propagate_field( map &map_self,  const tripoint_bub_ms 
         int increment = std::max<int>( 1, amount / gas_front.size() );
 
         while( !gas_front.empty() ) {
-            gas_blast gp = random_entry_removed( gas_front );
+            gas_blast gp = random_entry_removed( map_self.world(),  gas_front );
             closed.insert( gp.second );
             const int cur_intensity = map_self.get_field_intensity( gp.second, type );
             if( cur_intensity < max_intensity ) {

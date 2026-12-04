@@ -400,7 +400,7 @@ bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms
     report_slow_walk( who, here, pos, dest_loc, mcost_from );
     if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( who ) &&
         !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, dest_loc ) &&
-        one_in( 80 + who.get_dex() + who.get_int() ) ) {
+        ccb::sim::random::chance( who.world(),  80 + who.get_dex() + who.get_int() ) ) {
         who.add_msg_if_player( _( "Your tentacles stick to the ground, but you pull them free." ) );
         who.mod_sleepiness( 1 );
     }

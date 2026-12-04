@@ -164,7 +164,7 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
     const int disease_rarity = static_cast<int>( health_factor + env_factor );
     add_msg_debug( debugmode::DF_CHAR_HEALTH, "disease_rarity = %d", disease_rarity );
 
-    if( one_in( disease_rarity ) ) {
+    if( ccb::sim::random::chance( char_self.world(),  disease_rarity ) ) {
         // Normal people get sick about 2-4 times/year. If they are disease resistant, it's 1 time per year.
         const int base_diseases_per_year = char_self.has_trait( trait_DISRESISTANT ) ? 1 : 3;
         const time_duration immunity_duration = calendar::season_length() * 4 / base_diseases_per_year;
@@ -178,11 +178,12 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
 
         if( is_flu && !already_has_flu ) {
             // Total duration of symptoms
-            time_duration total_duration = rng( 3_days, 10_days );
+            time_duration total_duration = ccb::sim::random::range( char_self.world(),  3_days, 10_days );
             // Time before first symptoms
-            time_duration incubation_period = rng( 18_hours, 36_hours );
+            time_duration incubation_period = ccb::sim::random::range( char_self.world(),  18_hours, 36_hours );
             // Time from first symptoms to full blown disease
-            time_duration warning_period = std::min( rng( 18_hours, 36_hours ), total_duration );
+            time_duration warning_period = std::min( ccb::sim::random::range( char_self.world(),  18_hours,
+                                           36_hours ), total_duration );
 
             add_msg_debug( debugmode::DF_CHAR_HEALTH, "Queuing flu: incubation %d h, warning %d h, total %d h",
                            to_hours<int>( incubation_period ),
@@ -195,11 +196,12 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
 
         } else if( !already_has_cold ) {
             // Total duration of symptoms
-            time_duration total_duration = rng( 1_days, 14_days );
+            time_duration total_duration = ccb::sim::random::range( char_self.world(),  1_days, 14_days );
             // Time before first symptoms
-            time_duration incubation_period = rng( 18_hours, 36_hours );
+            time_duration incubation_period = ccb::sim::random::range( char_self.world(),  18_hours, 36_hours );
             // Time from first symptoms to full blown disease
-            time_duration warning_period = std::min( rng( 18_hours, 36_hours ), total_duration );
+            time_duration warning_period = std::min( ccb::sim::random::range( char_self.world(),  18_hours,
+                                           36_hours ), total_duration );
 
             add_msg_debug( debugmode::DF_CHAR_HEALTH, "Queuing cold: incubation %d h, warning %d h, total %d h",
                            to_hours<int>( incubation_period ),
@@ -229,7 +231,8 @@ void ccb::domains::character::cough( Character &char_self,  bool harmful, int lo
         const int stam = char_self.get_stamina();
         const int malus = char_self.get_stamina_max() * 0.05; // 5% max stamina
         char_self.mod_stamina( -malus );
-        if( stam < malus && x_in_y( malus - stam, malus ) && one_in( 20 ) ) {
+        if( stam < malus && ccb::sim::random::ratio( char_self.world(),  malus - stam, malus ) &&
+            ccb::sim::random::chance( char_self.world(),  20 ) ) {
             char_self.apply_damage( nullptr, body_part_torso, 1 );
         }
     }
@@ -340,7 +343,7 @@ void Character::vomit()
             if( it.get_id() == effect_foodpoison ) {
                 it.mod_duration( -30_minutes );
             } else if( it.get_id() == effect_drunk ) {
-                it.mod_duration( rng( -10_minutes, -50_minutes ) );
+                it.mod_duration( ccb::sim::random::range( world(),  -10_minutes, -50_minutes ) );
             }
         }
     }
@@ -402,7 +405,7 @@ void ccb::domains::character::blossoms( Character &char_self )
                   char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
                 g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( char_self.pos_bub(), 2 ) ) {
-        here.add_field( tmp, fd_fungal_haze, rng( 1, 2 ) );
+        here.add_field( tmp, fd_fungal_haze, ccb::sim::random::range( char_self.world(),  1, 2 ) );
     }
 }
 
@@ -471,12 +474,13 @@ void ccb::domains::character::rooted( Character &char_self )
             if( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) {
                 time_to_full += -14400;    // -4 hours
             }
-            if( x_in_y( 96, time_to_full ) ) {
+            if( ccb::sim::random::ratio( char_self.world(),  96, time_to_full ) ) {
                 char_self.vitamin_mod( vitamin_iron, 1 );
                 char_self.vitamin_mod( vitamin_calcium, 1 );
                 char_self.mod_daily_health( 5, 50 );
             }
-            if( char_self.get_thirst() > -40 && x_in_y( 288, time_to_full ) ) {
+            if( char_self.get_thirst() > -40 &&
+                ccb::sim::random::ratio( char_self.world(),  288, time_to_full ) ) {
                 char_self.mod_thirst( -1 );
             }
         }

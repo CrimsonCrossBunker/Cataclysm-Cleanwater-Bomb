@@ -25,6 +25,11 @@ struct const_dialogue;
 struct damage_instance;
 struct resistances;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 // Information about an attack on a weak point.
 struct weakpoint_attack {
     enum class attack_type : int {
@@ -205,7 +210,8 @@ struct weakpoints {
     bool was_loaded = false;
 
     // Selects a weakpoint to hit.
-    const weakpoint *select_weakpoint( const weakpoint_attack &attack ) const;
+    const weakpoint *select_weakpoint( const weakpoint_attack &attack,
+                                       const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     void clear();
     // load inline definition

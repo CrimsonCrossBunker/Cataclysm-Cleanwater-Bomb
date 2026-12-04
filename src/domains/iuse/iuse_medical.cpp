@@ -209,7 +209,7 @@ std::optional<int> iuse::antibiotic( Character *p, item *, const tripoint_bub_ms
                               _( "You take some antibiotics." ),
                               _( "<npcname> takes some antibiotics." ) );
     if( p->has_effect( effect_tetanus ) ) {
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  3 ) ) {
             p->remove_effect( effect_tetanus );
             p->add_msg_if_player( m_good, _( "The muscle spasms start to go away." ) );
         } else {
@@ -221,7 +221,8 @@ std::optional<int> iuse::antibiotic( Character *p, item *, const tripoint_bub_ms
                               _( "Maybe this is just the placebo effect, but you feel a little better as the dose settles in." ) );
     }
     p->add_effect( effect_antibiotic, 12_hours );
-    p->add_effect( effect_antibiotic_visible, rng( 9_hours, 15_hours ) );
+    p->add_effect( effect_antibiotic_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  9_hours, 15_hours ) );
     return 1;
 }
 
@@ -277,7 +278,7 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
     }
 
     p->add_msg_player_or_npc( _( "You use your fungicide." ), _( "<npcname> uses some fungicide." ) );
-    if( has_fungus && one_in( 3 ) ) {
+    if( has_fungus && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  3 ) ) {
         // this is not a medicine, the effect is shorter
         p->add_effect( effect_antifungal, 1_hours );
         if( p->has_effect( effect_fungus ) ) {
@@ -287,12 +288,12 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
     }
     creature_tracker &creatures = ( *( p->world() != nullptr &&
                                        p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
-    if( has_spores && one_in( 2 ) ) {
+    if( has_spores && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) ) {
         if( !p->has_effect( effect_fungus ) ) {
             p->add_msg_if_player( m_warning, _( "Your skin grows warm for a moment." ) );
         }
         p->remove_effect( effect_spores );
-        int spore_count = rng( 1, 6 );
+        int spore_count = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  1, 6 );
         map &here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
                     ? p->world()->current_map()
                     : g->runtime().current_map();
@@ -303,7 +304,8 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
             if( dest == p->pos_bub() ) {
                 continue;
             }
-            if( here.passable( dest ) && x_in_y( spore_count, 8 ) ) {
+            if( here.passable( dest ) &&
+                ccb::sim::random::ratio( ( p != nullptr ? p->world() : nullptr ),  spore_count, 8 ) ) {
                 if( monster *const mon_ptr = creatures.creature_at<monster>( dest ) ) {
                     monster &critter = *mon_ptr;
                     if( !critter.type->in_species( species_FUNGUS ) ) {
@@ -358,7 +360,7 @@ std::optional<int> iuse::antiparasitic( Character *p, item *, const tripoint_bub
             p->add_msg_if_player( m_good, _( "Your bowels clench as something inside them dies." ) );
         } else {
             p->add_msg_if_player( m_mixed, _( "Your bowels spasm painfully as something inside them dies." ) );
-            p->mod_pain( rng( 8, 24 ) );
+            p->mod_pain( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  8, 24 ) );
         }
     }
     if( p->has_effect( effect_bloodworms ) ) {
@@ -376,7 +378,7 @@ std::optional<int> iuse::antiparasitic( Character *p, item *, const tripoint_bub
         } else {
             p->add_msg_if_player( m_mixed,
                                   _( "Your head pounds like a sore tooth as something inside of it dies." ) );
-            p->mod_pain( rng( 8, 24 ) );
+            p->mod_pain( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  8, 24 ) );
         }
     }
     if( p->has_effect( effect_paincysts ) ) {
@@ -394,7 +396,8 @@ std::optional<int> iuse::anticonvulsant( Character *p, item *, const tripoint_bu
 {
     p->add_msg_if_player( _( "You take some anticonvulsant medication." ) );
     /** @EFFECT_STR reduces duration of anticonvulsant medication */
-    time_duration duration = 8_hours - p->get_str() * rng( 0_turns, 10_minutes );
+    time_duration duration = 8_hours - p->get_str() * ccb::sim::random::range( (
+                                 p != nullptr ? p->world() : nullptr ),  0_turns, 10_minutes );
     if( p->has_trait( trait_TOLERANCE ) ) {
         duration -= 1_hours;
     }
@@ -413,7 +416,7 @@ std::optional<int> iuse::anticonvulsant( Character *p, item *, const tripoint_bu
 
 std::optional<int> iuse::flu_vaccine( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inject the vaccine, but the %s injector is stuck." ),
                               it->tname() );
         return std::nullopt;
@@ -458,7 +461,8 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
         }
     }
     /** @EFFECT_STR increases EATPOISON trait effectiveness (50-90%) */
-    if( p->has_trait( trait_EATPOISON ) && ( !one_in( p->get_str() / 2 ) ) ) {
+    if( p->has_trait( trait_EATPOISON ) &&
+        ( !ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  p->get_str() / 2 ) ) ) {
         return 1;
     }
     p->add_effect( effect_poison, 1_hours );
@@ -484,7 +488,7 @@ std::optional<int> iuse::flusleep( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::inhaler( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *(it) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_player_or_npc( m_bad, _( "You try to take a puff from your %s, but nothing happens." ),
                                   _( "<npcname> tries to take a a puff from their %s, but nothing happens." ), it->tname(),
                                   it->tname() );
@@ -495,18 +499,21 @@ std::optional<int> iuse::inhaler( Character *p, item *it, const tripoint_bub_ms 
                               _( "<npcname> takes a puff from their inhaler." ) );
     if( !p->remove_effect( effect_asthma ) ) {
         p->mod_sleepiness( -3 ); // if we don't have asthma can be used as stimulant
-        if( one_in( 20 ) ) {   // with a small but significant risk of adverse reaction
-            p->add_effect( effect_shakes, rng( 2_minutes, 5_minutes ) );
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),
+                                      20 ) ) {   // with a small but significant risk of adverse reaction
+            p->add_effect( effect_shakes, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                           2_minutes, 5_minutes ) );
         }
     }
-    p->add_effect( effect_took_antiasthmatic, rng( 6_hours, 12_hours ) );
+    p->add_effect( effect_took_antiasthmatic,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  6_hours, 12_hours ) );
     p->remove_effect( effect_smoke_lungs );
     return 1;
 }
 
 std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
         ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
                                   _( "You try to take a deep breath from your %s, but something blocks the flow." ),
                                   it->tname() );
@@ -578,7 +585,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
         item acid( itype_blood_acid, calendar::now( p->world() ) );
         ccb::domains::items::set_item_temperature( acid,  blood_temp );
         it->put_in( acid, pocket_type::CONTAINER );
-        if( one_in( 3 ) ) {
+        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  3 ) ) {
             if( ccb::domains::items::inc_damage( *(it) ) ) {
                 p->add_msg_if_player( m_info, _( "…but acidic blood melts the %s, destroying it!" ),
                                       it->tname() );
@@ -635,7 +642,8 @@ std::optional<int> iuse::jet_injector( Character *p, item *it, const tripoint_bu
         p->add_msg_if_player( m_info, _( "The jet injector is empty." ) );
         return std::nullopt;
 
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inject yourself with the %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -669,7 +677,8 @@ std::optional<int> iuse::stimpack( Character *p, item *it, const tripoint_bub_ms
         p->add_msg_if_player( m_info, _( "The stimulant delivery system is empty." ) );
         return std::nullopt;
 
-    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
+    } else if( !ccb::domains::items::activation_success( *( it ),
+               ( p != nullptr ? p->world() : nullptr ) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to inject yourself with the %s, but nothing happens." ), it->tname() );
         return std::nullopt;
@@ -696,7 +705,7 @@ std::optional<int> iuse::radglove( Character *p, item *it, const tripoint_bub_ms
         p->add_msg_if_player( m_info, _( "The radiation biomonitor needs batteries to function." ) );
         return std::nullopt;
     } else {
-        if( !ccb::domains::items::activation_success( *(it) ) ) {
+        if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
             p->add_msg_if_player( m_bad, _( "You try to activate your %s, but it won't provide any readings." ),
                                   it->tname() );
             return std::nullopt;
@@ -727,7 +736,8 @@ std::optional<int> iuse::weak_antibiotic( Character *p, item *it, const tripoint
         p->add_msg_if_player( m_good, _( "The throbbing of the infection diminishes.  Slightly." ) );
     }
     p->add_effect( effect_weak_antibiotic, 12_hours );
-    p->add_effect( effect_weak_antibiotic_visible, rng( 9_hours, 15_hours ) );
+    p->add_effect( effect_weak_antibiotic_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  9_hours, 15_hours ) );
     return 1;
 }
 
@@ -738,7 +748,8 @@ std::optional<int> iuse::strong_antibiotic( Character *p, item *it, const tripoi
         p->add_msg_if_player( m_good, _( "You feel much better - almost entirely." ) );
     }
     p->add_effect( effect_strong_antibiotic, 12_hours );
-    p->add_effect( effect_strong_antibiotic_visible, rng( 9_hours, 15_hours ) );
+    p->add_effect( effect_strong_antibiotic_visible,
+                   ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  9_hours, 15_hours ) );
     return 1;
 }
 

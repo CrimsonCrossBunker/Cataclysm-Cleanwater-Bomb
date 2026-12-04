@@ -404,7 +404,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
                 ccb::sim::messages::push( who.world(),  m_info,
                                           _( "Exhuming a grave is really against your beliefs." ) );
                 who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );
-                if( one_in( 3 ) ) {
+                if( ccb::sim::random::chance( who.world(),  3 ) ) {
                     who.vomit();
                 }
             } else {
@@ -420,7 +420,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
         } else if( !who.has_trait( trait_EATDEAD ) && !who.has_trait( trait_SAPROVORE ) ) {
             who.add_msg_if_player( m_bad, _( "Exhuming this grave is utterly disgusting!" ) );
             who.add_morale( morale_gravedigger, -25, -50, 2_hours, 1_hours );
-            if( one_in( 5 ) ) {
+            if( ccb::sim::random::chance( who.world(),  5 ) ) {
                 who.vomit();
             }
         }

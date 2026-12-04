@@ -184,7 +184,7 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
 
     double forcefield = char_self.enchantment_cache->modify_value( enchant_vals::mod::FORCEFIELD, 0.0 );
 
-    if( rng( 0, 99 ) < forcefield * 100.0 ) {
+    if( ccb::sim::random::range( char_self.world(),  0, 99 ) < forcefield * 100.0 ) {
         char_self.add_msg_if_player( m_good,
                            _( "The incoming attack was made ineffective." ) );
         damage_mitigated = true;
@@ -206,13 +206,13 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
             bool absorbed = false;
             if( elem.amount > 0 && char_self.get_power_level() > bio_ads->power_trigger ) {
                 if( elem.type == damage_bash ) {
-                    elem.amount -= rng( 1, 4 );
+                    elem.amount -= ccb::sim::random::range( char_self.world(),  1, 4 );
                     absorbed = true;
                 } else if( elem.type == damage_cut ) {
-                    elem.amount -= rng( 2, 8 );
+                    elem.amount -= ccb::sim::random::range( char_self.world(),  2, 8 );
                     absorbed = true;
                 } else if( elem.type == damage_stab || elem.type == damage_bullet ) {
-                    elem.amount -= rng( 4, 16 );
+                    elem.amount -= ccb::sim::random::range( char_self.world(),  4, 16 );
                     absorbed = true;
                 }
                 if( absorbed ) {

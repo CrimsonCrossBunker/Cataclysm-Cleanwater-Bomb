@@ -9,6 +9,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -65,7 +66,7 @@ void monster::reset_special_rng( const std::string &special_name )
 {
     dialogue d( talker::create( this ),
                 talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
-    set_special( special_name, rng( 0,
+    set_special( special_name, ccb::sim::random::range( world(),  0,
                                     type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
 }
 
@@ -184,7 +185,7 @@ void monster::process_turn()
                 }
                 const ter_id &t = here.ter( zap );
                 if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
-                    if( one_in( 4 ) ) {
+                    if( ccb::sim::random::chance( here.world(),  4 ) ) {
                         explosion_handler::explosion( this, pos_bub(), 40, 0.8, true );
                         add_msg_if_player_sees( zap, m_warning, _( "The %s explodes in a fiery inferno!" ),
                                                 here.tername( zap ) );
@@ -208,7 +209,8 @@ void monster::process_turn()
                     ccb::sim::messages::push( player_character.world(),  m_bad, _( "Lightning strikes the %s!" ),
                                               name() );
                     ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your vision goes white!" ) );
-                    player_character.add_effect( effect_blind, rng( 1_minutes, 2_minutes ) );
+                    player_character.add_effect( effect_blind, ccb::sim::random::range( player_character.world(),
+                                                 1_minutes, 2_minutes ) );
                 }
                 add_effect( effect_supercharged, 12_hours );
             } else if( has_effect( effect_supercharged ) &&
@@ -447,12 +449,13 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
     }
 
     const north_america::scoped_regional_loot loot( pos_abs().xy() );
+    const ccb::sim::WorldRuntime *const drop_world = ( here != nullptr ? here->world() : world() );
     std::vector<item> new_items = item_group::items_from( type->death_drops,
-        calendar::start_of_cataclysm,
-        spawn_flags::use_spawn_rate );
+                                  calendar::start_of_cataclysm,
+                                  spawn_flags::use_spawn_rate, drop_world );
 
     for( item &e : new_items ) {
-        ccb::domains::items::randomize_rot( e, calendar::now( here != nullptr ? here->world() : world() ) );
+        ccb::domains::items::randomize_rot( e, calendar::now( drop_world ), drop_world );
         ccb::domains::items::preserve_location( e,  pos_abs() );
     }
 
@@ -522,7 +525,7 @@ void monster::spawn_dissectables_on_death( item *corpse ) const
     for( const harvest_entry &entry : *type->dissect ) {
         std::vector<item> dissectables = item_group::items_from( item_group_id( entry.drop ),
                                          calendar::now( world() ),
-                                         spawn_flags::use_spawn_rate );
+                                         spawn_flags::use_spawn_rate, world() );
         for( item &dissectable : dissectables ) {
             if( !entry.type.is_null() || dissectable.runtime_state().corpse_data_ ) {
                 dissectable.runtime_state().ensure_corpse_data().dropped_from = entry.type;

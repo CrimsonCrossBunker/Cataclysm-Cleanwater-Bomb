@@ -245,7 +245,7 @@ static std::string str_to_illiterate_str( std::string s )
         return s;
     } else {
         for( char &i : s ) {
-            i = i + rng( 0, 5 ) - rng( 0, 5 );
+            i = i + rng_visual( 0, 5 ) - rng_visual( 0, 5 );
             if( i < ' ' ) {
                 // some control character, most likely not handled correctly be the print functions
                 i = ' ';

@@ -196,8 +196,10 @@ inline constexpr int NPC_THIRST_CONSUME = 40;  // "Thirsty"
 inline constexpr int NPC_HUNGER_CONSUME = 80;  // 50% of what's needed to refuse training.
 
 item random_item_from( const time_point &now, const npc_class_id &type, const std::string &what,
-                       const item_group_id &fallback );
-item random_item_from( const time_point &now, const npc_class_id &type, const std::string &what );
+                       const item_group_id &fallback,
+                       const ccb::sim::WorldRuntime *world = nullptr );
+item random_item_from( const time_point &now, const npc_class_id &type, const std::string &what,
+                       const ccb::sim::WorldRuntime *world = nullptr );
 std::string npc_action_name( npc_action action );
 void print_action( const char *prepend, npc_action action );
 std::optional<tripoint_bub_ms> nearest_passable( const tripoint_bub_ms &p,

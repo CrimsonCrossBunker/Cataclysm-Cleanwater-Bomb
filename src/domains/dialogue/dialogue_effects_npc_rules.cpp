@@ -6,6 +6,7 @@
 #include "game.h"
 #include "mission.h"
 #include "messages.h"
+#include "rng.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -302,23 +303,24 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
                 talker *target_talker = d.actor( !is_npc );
                 sid = target_talker->get_value( snip_id.evaluate( d ) + "_snippet_id" ).to_string();
                 if( sid.empty() ) {
-                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ) ).c_str();
+                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ), d.world() ).c_str();
                     target_talker->set_value( snip_id.evaluate( d ) + "_snippet_id", sid );
                     if( store_in_lore ) {
                         target->record_seen_snippet( snippet_id( sid ) );
                     }
                 }
                 translated_message = SNIPPET.expand( SNIPPET.get_snippet_by_id( snippet_id( sid ) ).value_or(
-                        translation() ).translated() );
+                        translation() ).translated(), d.world() );
             } else {
                 if( store_in_lore ) {
-                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ) ).c_str();
+                    sid = SNIPPET.random_id_from_category( snip_id.evaluate( d ), d.world() ).c_str();
                     target->record_seen_snippet( snippet_id( sid ) );
                     translated_message = SNIPPET.expand( SNIPPET.get_snippet_by_id( snippet_id( sid ) ).value_or(
-                            translation() ).translated() );
+                            translation() ).translated(), d.world() );
                 } else {
-                    translated_message = SNIPPET.expand( SNIPPET.random_from_category( snip_id.evaluate( d ) ).value_or(
-                            translation() ).translated() );
+                    translated_message = SNIPPET.expand( SNIPPET.random_from_category( snip_id.evaluate( d ),
+                                                         d.world() ).value_or(
+                                                                 translation() ).translated(), d.world() );
                 }
             }
         } else {
@@ -335,8 +337,9 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
                         : g->runtime().current_map();
             if( !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
                 if( !outdoor_only || here.get_abs_sub().z() >= 0 ||
-                    one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() / target->hearing_ability() ),
-                                      1 ) ) ) {
+                    ccb::sim::random::chance( d.world(),  std::max( roll_remainder( d.world(),
+                                              2.0f * here.get_abs_sub().z() / target->hearing_ability() ),
+                                              1 ) ) ) {
                     display = true;
                 }
             }

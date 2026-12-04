@@ -339,7 +339,7 @@ int _trading_price( Character const &buyer, Character const &seller, item_locati
 int npc_trading::trading_price( Character const &buyer, Character const &seller,
                                 trade_entry_t const &it )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( buyer.world() ) );
     return _trading_price( buyer, seller, it.first, it.second );
 }
 
@@ -408,7 +408,7 @@ std::optional<int> trade_side_value( const Character &buyer, const Character &se
     const npc *merchant_seller = npc_trading::merchant( seller );
     int64_t value = 0;
     for( const auto &line : lines ) {
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( buyer.world() ) );
         const Character *carrier = line.first.carrier();
         if( ( carrier && carrier != &seller ) || !line.first->is_owned_by( seller ) ) {
             return std::nullopt;
@@ -449,7 +449,7 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
     const Character &player, const npc &trader, const trade_select_t &sales,
     const trade_select_t &purchases, int service_cost, bool use_bank )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( player.world() ) );
     if( &player == &trader || !player.getID().is_valid() ||
         !( ( player.world() != nullptr && player.world()->controls() != nullptr ) ?
            player.world()->controls()->controlled( player ) :

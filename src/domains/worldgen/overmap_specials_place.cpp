@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "messages.h"
+#include "rng.h"
 void city_buildings::load( const JsonObject &jo, const std::string &src )
 {
     // Just an alias
@@ -47,7 +48,7 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
         }
     }
     // Pick first valid rotation at random.
-    std::shuffle( first, last, rng_get_engine() );
+    std::shuffle( first, last, ccb::sim::random::engine( world() ) );
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
         return can_place_special( special, p, elem, must_be_unexplored );
     } );
@@ -227,7 +228,7 @@ std::vector<tripoint_om_omt> overmap::place_special(
                     dec.type = sg.type;
                     dec.ordinal = ord;
                     dec.st = pp_sub_decision::status::not_evaluated;
-                    dec.seed = rng_bits();
+                    dec.seed = ccb::sim::random::bits( world() );
                     resolved.sub_decisions.push_back( dec );
                 }
                 type_counts[sg.type]++;
@@ -248,8 +249,8 @@ std::vector<tripoint_om_omt> overmap::place_special(
     // Place spawns.
     const overmap_special_spawns &spawns = special.get_monster_spawns();
     if( spawns.group ) {
-        const int pop = rng( spawns.population.min, spawns.population.max );
-        const int rad = rng( spawns.radius.min, spawns.radius.max );
+        const int pop = ccb::sim::random::range( world(),  spawns.population.min, spawns.population.max );
+        const int rad = ccb::sim::random::range( world(),  spawns.radius.min, spawns.radius.max );
         spawn_mon_group(
             mongroup( spawns.group, project_to<coords::sm>( project_combine( pos(), p ) ), pop ),
             rad );
@@ -269,7 +270,8 @@ std::vector<tripoint_om_omt> overmap::place_special(
     return result.omts_used;
 }
 
-om_special_sectors get_sectors( const int sector_width )
+om_special_sectors get_sectors( const int sector_width,
+                                const ccb::sim::WorldRuntime *world )
 {
     std::vector<point_om_omt> res;
 
@@ -280,7 +282,7 @@ om_special_sectors get_sectors( const int sector_width )
             res.emplace_back( x, y );
         }
     }
-    std::shuffle( res.begin(), res.end(), rng_get_engine() );
+    std::shuffle( res.begin(), res.end(), ccb::sim::random::engine( world ) );
     return om_special_sectors{ res, sector_width };
 }
 
@@ -290,11 +292,12 @@ bool overmap::place_special_attempt(
 {
     const point_om_omt p2( sector );
 
-    const tripoint_om_omt p( rng( p2.x(), p2.x() + sector_width - 1 ),
-                             rng( p2.y(), p2.y() + sector_width - 1 ), 0 );
+    const tripoint_om_omt p( ccb::sim::random::range( world(),  p2.x(), p2.x() + sector_width - 1 ),
+                             ccb::sim::random::range( world(),  p2.y(), p2.y() + sector_width - 1 ), 0 );
     const city &nearest_city = get_nearest_city( p );
 
-    std::shuffle( enabled_specials.begin(), enabled_specials.end(), rng_get_engine() );
+    std::shuffle( enabled_specials.begin(), enabled_specials.end(),
+                  ccb::sim::random::engine( world() ) );
     std::set<int> priorities;
     for( const overmap_special_placement &os : enabled_specials ) {
         priorities.emplace( os.special_details->get_priority() );
@@ -354,7 +357,7 @@ void overmap::place_specials_pass(
     const bool place_optional, const bool must_be_unexplored )
 {
     // Walk over sectors in random order, to minimize "clumping".
-    std::shuffle( sectors.sectors.begin(), sectors.sectors.end(), rng_get_engine() );
+    std::shuffle( sectors.sectors.begin(), sectors.sectors.end(), ccb::sim::random::engine( world() ) );
     for( auto it = sectors.sectors.begin(); it != sectors.sectors.end(); ) {
         const size_t attempts = 10;
         bool placed = false;
@@ -440,7 +443,8 @@ void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &e
                 omb.get_deck_state( id, occ_min, occ_max );
 
             if( deck.to_place <= 0 ) {
-                if( deck.successes_remain > 0 && x_in_y( deck.successes_remain, deck.cards_remain ) ) {
+                if( deck.successes_remain > 0 &&
+                    ccb::sim::random::ratio( om.world(),  deck.successes_remain, deck.cards_remain ) ) {
                     deck.successes_remain--;
                     deck.cards_remain--;
                     deck.to_place++;
@@ -494,7 +498,7 @@ void overflow_mandatory_specials_to_neighbor( const overmap &om,
         }
     }
     if( !nearest_candidates.empty() ) {
-        const point_abs_om new_om_addr = random_entry( nearest_candidates );
+        const point_abs_om new_om_addr = random_entry( om.world(),  nearest_candidates );
         omb.create_custom_overmap( new_om_addr, custom_overmap_specials );
     } else {
         std::string msg =
@@ -556,7 +560,7 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
     if( !any_candidates ) {
         return;
     }
-    om_special_sectors sectors = get_sectors( OMSPEC_FREQ );
+    om_special_sectors sectors = get_sectors( OMSPEC_FREQ, world() );
 
     place_specials_pass( enabled_specials, sectors, false, false );
     if( north_america::active() ) {

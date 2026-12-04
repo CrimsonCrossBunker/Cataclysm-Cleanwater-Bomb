@@ -7,6 +7,7 @@
 #include <string>
 
 #include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 inline std::string capture_rng_state()
 {

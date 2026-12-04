@@ -8,23 +8,39 @@
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "debug.h"
+#include "sim/world/world_runtime.h"
 #include "units.h"
 
-unsigned int rng_bits()
+namespace ccb::sim::random
+{
+
+unsigned int bits( const WorldRuntime *const world )
 {
     // Whole uint range.
     static std::uniform_int_distribution<unsigned int> rng_uint_dist;
-    return rng_uint_dist( rng_get_engine() );
+    return rng_uint_dist( engine( world ) );
 }
 
-int rng( int lo, int hi )
+int range( const WorldRuntime *const world, int lo, int hi )
 {
     static std::uniform_int_distribution<int> rng_int_dist;
     if( lo > hi ) {
         std::swap( lo, hi );
     }
-    return rng_int_dist( rng_get_engine(), std::uniform_int_distribution<>::param_type( lo, hi ) );
+    return rng_int_dist( engine( world ), std::uniform_int_distribution<>::param_type( lo, hi ) );
 }
+
+bool chance( const WorldRuntime *const world, const int n )
+{
+    return n <= 1 || range( world, 0, n - 1 ) == 0;
+}
+
+bool ratio( const WorldRuntime *const world, const double x, const double y )
+{
+    return rng_float( world, 0.0, 1.0 ) <= x / y;
+}
+
+} // namespace ccb::sim::random
 
 int rng_visual( int lo, int hi )
 {
@@ -36,22 +52,23 @@ int rng_visual( int lo, int hi )
     return std::uniform_int_distribution<int>( lo, hi )( engine );
 }
 
-double rng_float( double lo, double hi )
+double rng_float( const ccb::sim::WorldRuntime *const world, double lo, double hi )
 {
     static std::uniform_real_distribution<double> rng_real_dist;
     if( lo > hi ) {
         std::swap( lo, hi );
     }
     if( std::isfinite( lo ) && std::isfinite( hi ) ) {
-        return rng_real_dist( rng_get_engine(), std::uniform_real_distribution<>::param_type( lo, hi ) );
+        return rng_real_dist( ccb::sim::random::engine( world ),
+                              std::uniform_real_distribution<>::param_type( lo, hi ) );
     }
     debugmsg( "rng_float called with nan/inf" );
     return 0;
 }
 
-units::angle random_direction()
+units::angle random_direction( const ccb::sim::WorldRuntime *const world )
 {
-    return rng_float( 0_pi_radians, 2_pi_radians );
+    return rng_float( world, 0_pi_radians, 2_pi_radians );
 }
 
 // Returns the area under a curve with provided standard deviation and center
@@ -87,75 +104,66 @@ float normal_roll_chance( float center, float stddev, float difficulty )
     return 0.5 * compl_erf;
 }
 
-double normal_roll( double mean, double stddev )
+double normal_roll( const ccb::sim::WorldRuntime *const world, double mean, double stddev )
 {
     static std::normal_distribution<double> rng_normal_dist;
     // Clear cached state -- some implementations (Box-Muller) generate pairs
     // and cache the spare, which survives engine re-seeding.
     rng_normal_dist.reset();
-    return rng_normal_dist( rng_get_engine(), std::normal_distribution<>::param_type( mean, stddev ) );
+    return rng_normal_dist( ccb::sim::random::engine( world ),
+                            std::normal_distribution<>::param_type( mean, stddev ) );
 }
 
-double exponential_roll( double lambda )
+double exponential_roll( const ccb::sim::WorldRuntime *const world, double lambda )
 {
     static std::exponential_distribution<double> rng_exponential_dist;
     rng_exponential_dist.reset();
-    return rng_exponential_dist( rng_get_engine(),
+    return rng_exponential_dist( ccb::sim::random::engine( world ),
                                  std::exponential_distribution<>::param_type( lambda ) );
 }
 
-double chi_squared_roll( double trial_num )
+double chi_squared_roll( const ccb::sim::WorldRuntime *const world, double trial_num )
 {
     static std::chi_squared_distribution<double> rng_chi_squared_dist;
     // chi_squared internally uses gamma_distribution which may cache state.
     rng_chi_squared_dist.reset();
-    return rng_chi_squared_dist( rng_get_engine(),
+    return rng_chi_squared_dist( ccb::sim::random::engine( world ),
                                  std::chi_squared_distribution<>::param_type( trial_num ) );
 }
 
-double rng_exponential( double min, double mean )
+double rng_exponential( const ccb::sim::WorldRuntime *const world, double min, double mean )
 {
     const double adjusted_mean = mean - min;
     if( adjusted_mean <= 0.0 ) {
         return 0.0;
     }
     // lambda = 1 / mean
-    return min + exponential_roll( 1.0 / adjusted_mean );
+    return min + exponential_roll( world, 1.0 / adjusted_mean );
 }
 
-bool one_in( int chance )
+bool one_turn_in( const ccb::sim::WorldRuntime *const world, const time_duration &duration )
 {
-    return chance <= 1 || rng( 0, chance - 1 ) == 0;
+    return ccb::sim::random::chance( world, to_turns<int>( duration ) );
 }
 
-bool one_turn_in( const time_duration &duration )
-{
-    return one_in( to_turns<int>( duration ) );
-}
-
-bool x_in_y( double x, double y )
-{
-    return rng_float( 0.0, 1.0 ) <= x / y;
-}
-
-int dice( int number, int sides )
+int dice( const ccb::sim::WorldRuntime *const world, int number, int sides )
 {
     int ret = 0;
     for( int i = 0; i < number; i++ ) {
-        ret += rng( 1, sides );
+        ret += ccb::sim::random::range( world, 1, sides );
     }
     return ret;
 }
 
 // probabilistically round a double to an int
 // 1.3 has a 70% chance of rounding to 1, 30% chance to 2.
-int roll_remainder( double value )
+int roll_remainder( const ccb::sim::WorldRuntime *const world, double value )
 {
     double integ;
     double frac = modf( value, &integ );
-    if( value > 0.0 && value > integ && x_in_y( frac, 1.0 ) ) {
+    if( value > 0.0 && value > integ && ccb::sim::random::ratio( world, frac, 1.0 ) ) {
         integ++;
-    } else if( value < 0.0 && value < integ && x_in_y( -frac, 1.0 ) ) {
+    } else if( value < 0.0 && value < integ && ccb::sim::random::ratio( world, -frac, 1.0 ) ) {
         integ--;
     }
 
@@ -193,7 +201,7 @@ std::vector<int> rng_sequence( size_t count, int lo, int hi, int seed )
     return result;
 }
 
-double rng_normal( double lo, double hi )
+double rng_normal( const ccb::sim::WorldRuntime *const world, double lo, double hi )
 {
     if( lo > hi ) {
         std::swap( lo, hi );
@@ -203,7 +211,7 @@ double rng_normal( double lo, double hi )
     if( range == 0.0 ) {
         return hi;
     }
-    double val = normal_roll( ( hi + lo ) / 2, range );
+    double val = normal_roll( world, ( hi + lo ) / 2, range );
     return clamp( val, lo, hi );
 }
 
@@ -220,38 +228,41 @@ static thread_local bool tl_is_worker = false;
 // NOLINTNEXTLINE(cata-determinism)
 static thread_local cata_default_random_engine tl_worker_engine;
 
-cata_default_random_engine &rng_get_engine()
-{
-    if( tl_is_worker ) {
-        return tl_worker_engine;
-    }
-    // NOLINTNEXTLINE(cata-determinism)
-    static cata_default_random_engine eng( rng_get_first_seed() );
-    return eng;
-}
-
 void rng_set_worker_seed( unsigned int seed )
 {
     tl_is_worker = true;
     tl_worker_engine.seed( seed );
 }
 
-void rng_set_engine_seed( unsigned int seed )
+cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const world )
 {
-    if( seed != 0 ) {
-        rng_get_engine().seed( seed );
+    if( tl_is_worker ) {
+        return tl_worker_engine;
+    }
+    if( world != nullptr ) {
+        return world->rng_engine();
+    }
+    // NOLINTNEXTLINE(cata-determinism)
+    static cata_default_random_engine detached_fallback_engine( rng_get_first_seed() );
+    return detached_fallback_engine;
+}
+
+void ccb::sim::random::seed( const WorldRuntime *const world, const unsigned int s )
+{
+    if( s != 0 ) {
+        engine( world ).seed( s );
     }
 }
 
-std::string random_string( size_t length )
+std::string random_string( const ccb::sim::WorldRuntime *const world, size_t length )
 {
-    auto randchar = []() -> char {
+    auto randchar = [world]() -> char {
         // NOLINTNEXTLINE(modernize-avoid-c-arrays)
         static constexpr char charset[] =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         "abcdefghijklmnopqrstuvwxyz";
         static constexpr size_t num_chars = sizeof( charset ) - 1;
-        return charset[rng( 0, num_chars - 1 )];
+        return charset[ccb::sim::random::range( world, 0, num_chars - 1 )];
     };
     std::string str( length, 0 );
     std::generate_n( str.begin(), length, randchar );

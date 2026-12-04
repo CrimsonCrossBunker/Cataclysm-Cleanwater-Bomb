@@ -144,7 +144,8 @@ item::item()
     ccb::domains::items::select_itype_variant( *this );
 }
 
-item::item( const itype *type, time_point turn, int qty ) : type( type ),
+item::item( const itype *type, time_point turn, int qty,
+            const ccb::sim::WorldRuntime *const world ) : type( type ),
     uid_( generate_next_item_uid() )
 {
     runtime_state_.bday = turn;
@@ -201,30 +202,30 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
 
     if( has_flag( flag_NANOFAB_TEMPLATE ) ) {
         itype_id nanofab_recipe =
-            item_group::item_from( type->nanofab_template_group ).typeId();
+            item_group::item_from( type->nanofab_template_group, world ).typeId();
         set_var( "NANOFAB_ITEM_ID", nanofab_recipe.str() );
     }
 
     if( type->trait_group.is_valid() ) {
-        for( const trait_and_var &tr : trait_group::traits_from( type->trait_group ) ) {
+        for( const trait_and_var &tr : trait_group::traits_from( type->trait_group, world ) ) {
             template_traits.push_back( tr.trait );
         }
     }
 
-    ccb::domains::items::select_itype_variant( *this );
+    ccb::domains::items::select_itype_variant( *this, world );
     if( type->gun ) {
         for( const itype_id &mod : type->gun->built_in_mods ) {
-            item it( mod, turn, qty );
+            item it( mod, turn, qty, world );
             it.set_flag( flag_IRREMOVABLE );
             put_in( it, pocket_type::MOD );
         }
         for( const itype_id &mod : type->gun->default_mods ) {
-            put_in( item( mod, turn, qty ), pocket_type::MOD );
+            put_in( item( mod, turn, qty, world ), pocket_type::MOD );
         }
 
     } else if( type->magazine ) {
         if( type->magazine->count > 0 ) {
-            put_in( item( type->magazine->default_ammo, turn, type->magazine->count ),
+            put_in( item( type->magazine->default_ammo, turn, type->magazine->count, world ),
                     pocket_type::MAGAZINE );
         }
 
@@ -243,15 +244,16 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
     }
 
     if( !type->snippet_category.empty() ) {
-        snip_id = SNIPPET.random_id_from_category( type->snippet_category );
+        snip_id = SNIPPET.random_id_from_category( type->snippet_category, world );
     }
 
     if( type->expand_snippets ) {
-        set_var( "description", SNIPPET.expand( type->description.translated() ) );
+        set_var( "description", SNIPPET.expand( type->description.translated(), world ) );
     }
 
     if( ccb::domains::items::has_itype_variant( *this ) && ccb::domains::items::itype_variant( *this ).expand_snippets ) {
-        set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( *this ) ) );
+        set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( *this ),
+                                                world ) );
     }
 
     if( runtime_state_.current_phase == phase_id::PNULL ) {
@@ -263,20 +265,25 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ),
     }
 }
 
-item::item( const itype_id &id, time_point turn, int qty )
-    : item( find_type( id ), turn, qty ) {}
+item::item( const itype_id &id, time_point turn, int qty,
+            const ccb::sim::WorldRuntime *const world )
+    : item( find_type( id ), turn, qty, world ) {}
 
-item::item( const itype *type, time_point turn, default_charges_tag )
-    : item( type, turn, type->charges_default() ) {}
+item::item( const itype *type, time_point turn, default_charges_tag,
+            const ccb::sim::WorldRuntime *const world )
+    : item( type, turn, type->charges_default(), world ) {}
 
-item::item( const itype_id &id, time_point turn, default_charges_tag tag )
-    : item( find_type( id ), turn, tag ) {}
+item::item( const itype_id &id, time_point turn, default_charges_tag tag,
+            const ccb::sim::WorldRuntime *const world )
+    : item( find_type( id ), turn, tag, world ) {}
 
-item::item( const itype *type, time_point turn, solitary_tag )
-    : item( type, turn, type->count_by_charges() ? 1 : -1 ) {}
+item::item( const itype *type, time_point turn, solitary_tag,
+            const ccb::sim::WorldRuntime *const world )
+    : item( type, turn, type->count_by_charges() ? 1 : -1, world ) {}
 
-item::item( const itype_id &id, time_point turn, solitary_tag tag )
-    : item( find_type( id ), turn, tag ) {}
+item::item( const itype_id &id, time_point turn, solitary_tag tag,
+            const ccb::sim::WorldRuntime *const world )
+    : item( find_type( id ), turn, tag, world ) {}
 
 safe_reference<item> item::get_safe_reference()
 {
@@ -385,7 +392,7 @@ void item::reuse_current_nodes( std::list<item> &existing, std::list<item> &inco
 }
 
 item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &name,
-                        const int upgrade_time )
+                        const int upgrade_time, const ccb::sim::WorldRuntime *world )
 {
     if( !mt.is_valid() ) {
         debugmsg( "tried to make a corpse with an invalid mtype id" );
@@ -397,7 +404,7 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
     result.runtime_state_.ensure_corpse_data().corpse = &mt.obj();
 
     if( result.runtime_state_.corpse_ptr()->has_flag( mon_flag_REVIVES ) ) {
-        if( one_in( 20 ) ) {
+        if( ccb::sim::random::chance( world,  20 ) ) {
             result.set_flag( flag_REVIVE_SPECIAL );
         }
         result.set_var( "upgrade_time", upgrade_time );

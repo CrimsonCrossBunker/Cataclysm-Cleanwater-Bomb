@@ -422,14 +422,15 @@ void autodoc_execute_treat_wounds( Character &you, Character &patient )
                                            _( "The Autodoc detected a bacterial infection in <npcname>'s body, but as it also detected they've already taken antibiotics, it decided not to apply another dose right now." ) );
         } else {
             patient.add_effect( effect_strong_antibiotic, 12_hours );
-            patient.add_effect( effect_strong_antibiotic_visible, rng( 9_hours, 15_hours ) );
+            patient.add_effect( effect_strong_antibiotic_visible, ccb::sim::random::range( you.world(),
+                                9_hours, 15_hours ) );
             patient.mod_pain( 3 );
             patient.add_msg_player_or_npc( m_good,
                                            _( "The Autodoc detected a bacterial infection in your body and injected antibiotics to treat it." ),
                                            _( "The Autodoc detected a bacterial infection in <npcname>'s body and injected antibiotics to treat it." ) );
 
             if( patient.has_effect( effect_tetanus ) ) {
-                if( one_in( 3 ) ) {
+                if( ccb::sim::random::chance( you.world(),  3 ) ) {
                     patient.remove_effect( effect_tetanus );
                     patient.add_msg_if_player( m_good, _( "The muscle spasms start to go away." ) );
                 } else {

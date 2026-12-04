@@ -3,6 +3,7 @@
 #include "options.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "rng.h"
 static const mongroup_id GROUP_NEMESIS( "GROUP_NEMESIS" );
 static const mongroup_id GROUP_OCEAN_DEEP( "GROUP_OCEAN_DEEP" );
 static const mongroup_id GROUP_OCEAN_SHORE( "GROUP_OCEAN_SHORE" );
@@ -68,7 +69,8 @@ void place_city_horde_mongroups( overmap &om )
     float spawn_density = options_manager::get_option<float>( opts, "SPAWN_DENSITY" );
 
     for( city &elem : om.cities ) {
-        if( elem.size > city_spawn_threshold || one_in( city_spawn_chance ) ) {
+        if( elem.size > city_spawn_threshold ||
+            ccb::sim::random::chance( om.world(),  city_spawn_chance ) ) {
             // with the default numbers (80 scalar, 1 density), a size 16 city
             // will produce 1280 zombies.
             int desired_zombies = elem.size * city_spawn_scalar * spawn_density;
@@ -102,7 +104,7 @@ void place_city_horde_mongroups( overmap &om )
                         // the shuffling is so they aren't all aligned consistently.
                         int new_size = 4 - ( trig_dist( target_omt, city_center ) / city_distance_increment );
                         if( new_size > 0 ) {
-                            std::shuffle( local_sm_list.begin(), local_sm_list.end(), rng_get_engine() );
+                            std::shuffle( local_sm_list.begin(), local_sm_list.end(), ccb::sim::random::engine( om.world() ) );
                             submap_list.insert( submap_list.end(), local_sm_list.begin(),
                                                 local_sm_list.begin() + new_size );
                         }
@@ -123,7 +125,7 @@ void place_city_horde_mongroups( overmap &om )
 
             // if there aren't enough roads, we'll just reuse them, re-shuffled.
             while( desired_zombies > 0 ) {
-                std::shuffle( submap_list.begin(), submap_list.end(), rng_get_engine() );
+                std::shuffle( submap_list.begin(), submap_list.end(), ccb::sim::random::engine( om.world() ) );
                 for( tripoint_om_sm const &s : submap_list ) {
                     if( desired_zombies <= 0 ) {
                         break;
@@ -157,7 +159,8 @@ void place_swamp_and_river_mongroups( const overmap &om, const region_settings &
                     tripoint_om_omt p( x, y, 0 );
                     float norm_factor = std::abs( GROUP_SWAMP->freq_total / 1000.0f );
                     unsigned int pop =
-                        std::round( norm_factor * rng( swamp_count * 8, swamp_count * 25 ) );
+                        std::round( norm_factor * ccb::sim::random::range( om.world(),  swamp_count * 8,
+                                    swamp_count * 25 ) );
                     spawn_group(
                         mongroup(
                             GROUP_SWAMP, project_combine( om.pos(), project_to<coords::sm>( p ) ),
@@ -183,7 +186,8 @@ void place_swamp_and_river_mongroups( const overmap &om, const region_settings &
                     tripoint_om_omt p( x, y, 0 );
                     float norm_factor = std::abs( GROUP_RIVER->freq_total / 1000.0f );
                     unsigned int pop =
-                        std::round( norm_factor * rng( river_count * 8, river_count * 25 ) );
+                        std::round( norm_factor * ccb::sim::random::range( om.world(),  river_count * 8,
+                                    river_count * 25 ) );
                     spawn_group(
                         mongroup( GROUP_RIVER, project_combine( om.pos(), project_to<coords::sm>( p ) ),
                                   pop ), 3 );
@@ -252,14 +256,14 @@ void overmap::place_mongroups()
                     if( am_deep ) {
                         float norm_factor = std::abs( GROUP_OCEAN_DEEP->freq_total / 1000.0f );
                         unsigned int pop =
-                            std::round( norm_factor * rng( ocean_count * 8, ocean_count * 25 ) );
+                            std::round( norm_factor * ccb::sim::random::range( world(),  ocean_count * 8, ocean_count * 25 ) );
                         spawn_mon_group(
                             mongroup( GROUP_OCEAN_DEEP, project_combine( pos(), project_to<coords::sm>( p ) ),
                                       pop ), 3 );
                     } else {
                         float norm_factor = std::abs( GROUP_OCEAN_SHORE->freq_total / 1000.0f );
                         unsigned int pop =
-                            std::round( norm_factor * rng( ocean_count * 8, ocean_count * 25 ) );
+                            std::round( norm_factor * ccb::sim::random::range( world(),  ocean_count * 8, ocean_count * 25 ) );
                         spawn_mon_group(
                             mongroup( GROUP_OCEAN_SHORE, project_combine( pos(), project_to<coords::sm>( p ) ),
                                       pop ), 3 );
@@ -351,7 +355,7 @@ void overmap::add_mon_group( const mongroup &group, int radius )
                 // single population unit, this *should* on average give the correct
                 // total population.
                 const int mod = static_cast<int>( 10000.0 * ( pop_here - p ) );
-                if( x_in_y( mod, 10000 ) ) {
+                if( ccb::sim::random::ratio( world(),  mod, 10000 ) ) {
                     p++;
                 }
             }

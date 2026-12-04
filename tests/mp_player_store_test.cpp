@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "mp_player_store.h"

@@ -155,49 +155,63 @@ bool string_id<effect_type>::is_valid() const
 
 static void weed_msg_high( Character &p, const int smarts )
 {
-    switch( rng( 0, 5 ) ) {
+    switch( ccb::sim::random::range( p.world(),  0, 5 ) ) {
         case 0:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_1" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_1",
+                                 p.world() ).value_or( translation() ) );
             return;
         case 1:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_1" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_1",
+                                 p.world() ).value_or( translation() ) );
             p.mod_hunger( 2 );
             return;
         case 2:
             if( smarts > 8 ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Timothy_Leary" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Timothy_Leary",
+                                     p.world() ).value_or( translation() ) );
             } else if( smarts < 3 ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_IASIF" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_IASIF",
+                                     p.world() ).value_or( translation() ) );
             } else {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Durr" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Durr",
+                                     p.world() ).value_or( translation() ) );
             }
             return;
         case 3:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_1" ).value_or( translation() ) );
-            if( one_in( 2 ) ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_2" ).value_or( translation() ) );
-                if( one_in( 2 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_3" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_1",
+                                 p.world() ).value_or( translation() ) );
+            if( ccb::sim::random::chance( p.world(),  2 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_2",
+                                     p.world() ).value_or( translation() ) );
+                if( ccb::sim::random::chance( p.world(),  2 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_3",
+                                         p.world() ).value_or( translation() ) );
                 }
             }
             return;
         case 4:
             if( p.has_amount( itype_money_one, 1 ) ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_1" ).value_or( translation() ) );
-                if( one_in( 2 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_2" ).value_or( translation() ) );
-                    if( one_in( 3 ) ) {
-                        p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_3" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_1",
+                                     p.world() ).value_or( translation() ) );
+                if( ccb::sim::random::chance( p.world(),  2 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_2",
+                                         p.world() ).value_or( translation() ) );
+                    if( ccb::sim::random::chance( p.world(),  3 ) ) {
+                        p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_3",
+                                             p.world() ).value_or( translation() ) );
                     }
                 }
             } else if( p.has_amount( itype_holybook_bible, 1 ) ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bible" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bible",
+                                     p.world() ).value_or( translation() ) );
             } else {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Big_Lebowski" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Big_Lebowski",
+                                     p.world() ).value_or( translation() ) );
             }
             return;
         case 5:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Mitch_Hedberg" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Mitch_Hedberg",
+                                 p.world() ).value_or( translation() ) );
             return;
         default:
             return;
@@ -206,32 +220,42 @@ static void weed_msg_high( Character &p, const int smarts )
 
 static void weed_msg_medium( Character &p, const int smarts )
 {
-    switch( rng( 0, 5 ) ) {
+    switch( ccb::sim::random::range( p.world(),  0, 5 ) ) {
         case 0:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bob_Marley" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bob_Marley",
+                                 p.world() ).value_or( translation() ) );
             return;
         case 1:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_2" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_2",
+                                 p.world() ).value_or( translation() ) );
             return;
         case 2:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_2" ).value_or( translation() ) );
-            if( smarts > 2 && one_in( 2 ) ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_3" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_2",
+                                 p.world() ).value_or( translation() ) );
+            if( smarts > 2 && ccb::sim::random::chance( p.world(),  2 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_3",
+                                     p.world() ).value_or( translation() ) );
             }
             return;
         case 3:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bill_Hicks" ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bill_Hicks",
+                                 p.world() ).value_or( translation() ) );
             return;
         case 4:
-            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_1" ).value_or( translation() ) );
-            for( const char *cat : { "weed_Steve_Martin_2", "weed_Steve_Martin_3",
-                                     "weed_Steve_Martin_4", "weed_Steve_Martin_5" } ) {
-                if( one_in( 4 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( cat ).value_or( translation() ) );
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_1",
+                                 p.world() ).value_or( translation() ) );
+            for( const char *cat : {
+                     "weed_Steve_Martin_2", "weed_Steve_Martin_3",
+                     "weed_Steve_Martin_4", "weed_Steve_Martin_5"
+                 } ) {
+                if( ccb::sim::random::chance( p.world(),  4 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( cat,
+                                         p.world() ).value_or( translation() ) );
                 }
             }
             if( smarts > 2 ) {
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_6" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_6",
+                                     p.world() ).value_or( translation() ) );
             }
             return;
         default:
@@ -243,29 +267,35 @@ void weed_msg( Character &p )
 {
     const time_duration howhigh = p.get_effect_dur( effect_weed_high );
     const int smarts = p.get_int();
-    if( howhigh > 12_minutes && one_in( 7 ) ) {
+    if( howhigh > 12_minutes && ccb::sim::random::chance( p.world(),  7 ) ) {
         weed_msg_high( p, smarts );
-    } else if( howhigh > 10_minutes && one_in( 5 ) ) {
+    } else if( howhigh > 10_minutes && ccb::sim::random::chance( p.world(),  5 ) ) {
         weed_msg_medium( p, smarts );
-    } else if( howhigh > 5_minutes && one_in( 3 ) ) {
-        switch( rng( 0, 5 ) ) {
+    } else if( howhigh > 5_minutes && ccb::sim::random::chance( p.world(),  3 ) ) {
+        switch( ccb::sim::random::range( p.world(),  0, 5 ) ) {
             case 0:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Cheech_and_Chong" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Cheech_and_Chong",
+                                     p.world() ).value_or( translation() ) );
                 return;
             case 1:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_1" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_1",
+                                     p.world() ).value_or( translation() ) );
                 p.mod_hunger( 4 );
                 if( p.has_trait( trait_VEGETARIAN ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_2" ).value_or( translation() ) );
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_2",
+                                         p.world() ).value_or( translation() ) );
                 } else if( p.has_trait( trait_LACTOSE ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_3" ).value_or( translation() ) );
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_3",
+                                         p.world() ).value_or( translation() ) );
                 }
                 return;
             case 2:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_4" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_4",
+                                     p.world() ).value_or( translation() ) );
                 return;
             case 3:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_4" ).value_or( translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_4",
+                                     p.world() ).value_or( translation() ) );
                 return;
             case 4:
                 weed_msg( p );
@@ -1080,14 +1110,15 @@ std::vector<efftype_id> effect::get_blocks_effects() const
     return ret;
 }
 
-int effect::get_mod( const std::string &arg, bool reduced ) const
+int effect::get_mod( const std::string &arg, bool reduced,
+                     const ccb::sim::WorldRuntime *world ) const
 {
     double min = eff_type->get_mod_value( arg, mod_action::MIN, reduced, get_effective_intensity() );
     double max = eff_type->get_mod_value( arg, mod_action::MAX, reduced, get_effective_intensity() );
 
     if( static_cast<int>( max ) != 0 ) {
         // Return a random value between [min, max]
-        return static_cast<int>( rng( min, max ) );
+        return static_cast<int>( ccb::sim::random::range( world,  min, max ) );
     } else {
         // Else return the minimum value
         return min;
@@ -1171,7 +1202,7 @@ double effect::get_percentage( const std::string &arg, int val, bool reduced ) c
 }
 
 bool effect::activated( const time_point &when, const std::string &arg, int val, bool reduced,
-                        double mod ) const
+                        double mod, const ccb::sim::WorldRuntime *world ) const
 {
     int top = eff_type->get_mod_value( arg, mod_action::CHANCE_TOP, reduced, intensity );
 
@@ -1201,9 +1232,9 @@ bool effect::activated( const time_point &when, const std::string &arg, int val,
     // else the formula is x_in_y(top, bot).
     // mod multiplies the overall percentage chances
     if( !bot ) {
-        return x_in_y( mod, top );
+        return ccb::sim::random::ratio( world,  mod, top );
     } else {
-        return x_in_y( top * mod, bot );
+        return ccb::sim::random::ratio( world,  top * mod, bot );
     }
 }
 
@@ -1450,7 +1481,8 @@ std::vector<effect_dur_mod> effect::get_effect_dur_scaling() const
     return eff_type->effect_dur_scaling;
 }
 
-bool effect::kill_roll( bool reduced, bool is_monster ) const
+bool effect::kill_roll( bool reduced, bool is_monster,
+                        const ccb::sim::WorldRuntime *world ) const
 {
     if( eff_type->monster_only_death_roll && !is_monster ) {
         return false;
@@ -1463,7 +1495,7 @@ bool effect::kill_roll( bool reduced, bool is_monster ) const
 
     const int idx = cap_to_size( chances.size(), intensity );
     const std::pair<int, int> &chance = chances[idx];
-    return x_in_y( chance.first, chance.second );
+    return ccb::sim::random::ratio( world,  chance.first, chance.second );
 }
 
 std::string effect::get_death_message() const

@@ -13,6 +13,11 @@
 class JsonObject;
 struct oter_t;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class content_transaction;
@@ -32,7 +37,7 @@ struct overmap_location {
         const std::vector<std::string> &get_flags() const {
             return flags;
         }
-        oter_type_id get_random_terrain() const;
+        oter_type_id get_random_terrain( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         // Used by generic_factory
         string_id<overmap_location> id;

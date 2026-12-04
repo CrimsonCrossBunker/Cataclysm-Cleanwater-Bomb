@@ -93,17 +93,20 @@ static void scatter_chunks( map *here, const itype_id &chunk_name, int chunk_amt
     int placed_chunks = 0;
     while( placed_chunks < chunk_amt ) {
         bool drop_chunks = true;
-        tripoint_bub_ms tarp( z.pos_bub( *here ) + point( rng( -distance, distance ),
-                              rng( -distance,
+        tripoint_bub_ms tarp( z.pos_bub( *here ) + point( ccb::sim::random::range( (
+                                  here != nullptr ? here->world() : nullptr ),  -distance, distance ),
+                              ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  -distance,
                                    distance ) ) );
         const std::vector<tripoint_bub_ms> traj = line_to( z.pos_bub( *here ), tarp );
 
         for( size_t j = 0; j < traj.size(); j++ ) {
             tarp = traj[j];
-            if( one_in( 2 ) && z.bloodType().id() ) {
-                ccb::domains::maps::add_splatter( *(here),  z.bloodType(), tarp );
+            if( ccb::sim::random::chance( ( here != nullptr ? here->world() : nullptr ),  2 ) &&
+                z.bloodType().id() ) {
+                ccb::domains::maps::add_splatter( *( here ),  z.bloodType(), tarp );
             } else {
-                ccb::domains::maps::add_splatter( *(here),  z.gibType(), tarp, rng( 1, j + 1 ) );
+                ccb::domains::maps::add_splatter( *( here ),  z.gibType(), tarp,
+                                                  ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, j + 1 ) );
             }
             if( here->impassable( tarp ) ) {
                 ccb::domains::maps::bash( *(here),  tarp, distance );
@@ -146,7 +149,7 @@ item_location mdeath::splatter( map *here, monster &z )
         int number_of_gibs = std::min( std::floor( corpse_damage ) - 1, 1 + max_hp / 5.0f );
 
         if( z.type->size >= creature_size::medium ) {
-            number_of_gibs += rng( 1, 6 );
+            number_of_gibs += ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, 6 );
             const map *bubble_map = ( here && here->world() ) ? &here->bubble_map() :
                                     ( z.world() ? &z.bubble_map() :
                                       ( g ? g->runtime().primary_map() : nullptr ) );
@@ -156,20 +159,25 @@ item_location mdeath::splatter( map *here, monster &z )
         }
 
         for( int i = 0; i < number_of_gibs; ++i ) {
-            ccb::domains::maps::add_splatter( *(here),  type_gib, random_entry( area ), rng( 1, i + 1 ) );
-            ccb::domains::maps::add_splatter( *(here),  type_blood, random_entry( area ) );
+            ccb::domains::maps::add_splatter( *( here ),  type_gib,
+                                              random_entry( ( here != nullptr ? here->world() : nullptr ),  area ),
+                                              ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, i + 1 ) );
+            ccb::domains::maps::add_splatter( *( here ),  type_blood,
+                                              random_entry( ( here != nullptr ? here->world() : nullptr ),  area ) );
         }
     }
     // 1% of the weight of the monster is the base, with overflow damage as a multiplier
-    int gibbed_weight = rng( 0, std::round( to_gram( z.get_weight() ) / 100.0 *
-                                            ( overflow_damage / max_hp + 1 ) ) );
+    int gibbed_weight = ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  0,
+                        std::round( to_gram( z.get_weight() ) / 100.0 *
+                                    ( overflow_damage / max_hp + 1 ) ) );
     const int z_weight = to_gram( z.get_weight() );
     // limit gibbing to 15%
     gibbed_weight = std::min( gibbed_weight, z_weight * 15 / 100 );
 
     if( gibbable ) {
         float overflow_ratio = overflow_damage / max_hp + 1.0f;
-        int gib_distance = std::round( rng( 2, 4 ) );
+        int gib_distance = std::round( ccb::sim::random::range( ( here != nullptr ? here->world() :
+                                       nullptr ),  2, 4 ) );
         for( const harvest_entry &entry : *z.type->harvest ) {
             // only flesh and bones survive.
             if( entry.type == harvest_drop_flesh || entry.type == harvest_drop_bone ) {

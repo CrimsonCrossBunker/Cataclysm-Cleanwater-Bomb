@@ -46,7 +46,8 @@ Character *mounted_rider_hit_redirect( Creature &target )
     }
     monster *mons = target.as_monster();
     if( mons && mons->mounted_player && !mons->has_flag( mon_flag_MECH_DEFENSIVE ) &&
-        one_in( std::max( 2, mons->get_size() - mons->mounted_player->get_size() ) ) ) {
+        ccb::sim::random::chance( target.world(),  std::max( 2,
+                                  mons->get_size() - mons->mounted_player->get_size() ) ) ) {
         return mons->mounted_player;
     }
     return nullptr;

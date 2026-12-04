@@ -284,6 +284,10 @@ def run_scenario(
 
         # 3. Combat (weapon equip + melee strike + cleanup)
         assert client.call_tool(
+            "ccb_debug_action",
+            {"action": "give_item", "item_id": "duffelbag", "count": 1, "wear": True},
+        )["ok"]
+        assert client.call_tool(
             "ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1}
         )["ok"]
         assert client.call_tool(
@@ -326,19 +330,27 @@ def run_scenario(
         turn_start: int | None = None
         turn_end: int | None = None
         craft_done = False
-        for _ in range(6):
-            step_res = client.call_tool("ccb_step_turn", {"turns": 10, "process_activities": True})
-            if not step_res.get("ok") or step_res.get("turns_stepped", 0) < 1:
-                raise AssertionError(f"step_turn after craft failed: {step_res}")
-            if turn_start is None:
-                turn_start = int(step_res["turn_before"])
-            turn_end = int(step_res["turn_after"])
-            snap_craft = client.call_tool("ccb_snapshot", {"radius": 2})
-            p_craft = snap_craft.get("player", {})
-            inv_ids = {str(it.get("id", "")) for it in p_craft.get("inventory", [])}
-            if str(p_craft.get("wielded", "")) != "craft" and "bandages_makeshift" in inv_ids:
-                craft_done = True
-                break
+        assert client.call_tool(
+            "ccb_prompt_control", {"action": "set_policy", "policy": "cancel"}
+        )["ok"]
+        try:
+            for _ in range(6):
+                step_res = client.call_tool("ccb_step_turn", {"turns": 10, "process_activities": True})
+                if not step_res.get("ok") or step_res.get("turns_stepped", 0) < 1:
+                    raise AssertionError(f"step_turn after craft failed: {step_res}")
+                if turn_start is None:
+                    turn_start = int(step_res["turn_before"])
+                turn_end = int(step_res["turn_after"])
+                snap_craft = client.call_tool("ccb_snapshot", {"radius": 2})
+                p_craft = snap_craft.get("player", {})
+                inv_ids = {str(it.get("id", "")) for it in p_craft.get("inventory", [])}
+                if str(p_craft.get("wielded", "")) != "craft" and "bandages_makeshift" in inv_ids:
+                    craft_done = True
+                    break
+        finally:
+            assert client.call_tool(
+                "ccb_prompt_control", {"action": "set_policy", "policy": "first_enabled"}
+            )["ok"]
         if not craft_done:
             raise AssertionError("bandages_makeshift craft did not finish within 60 turns")
         print(f"[4/8] craft ok (turns={turn_start}->{turn_end})")

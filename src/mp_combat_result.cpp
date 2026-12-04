@@ -48,7 +48,7 @@ std::string make_combat_result( const Character &actor, pickup_host_state &state
 
 bool apply_combat_result( Character &actor, const JsonObject &message, pickup_client_state &state )
 {
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( actor.world() ) );
     const int stamina = message.get_int( "stamina" );
     const int focus = message.get_int( "focus" );
     const double recoil = message.get_float( "recoil" );

@@ -294,7 +294,8 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     npc_ptr recruit;
     //Success of finding an NPC to recruit, based on survival/tracking
     float skill = comp->get_skill_level( skill_survival );
-    if( rng( 1, 20 ) + skill > 17 ) {
+    if( ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  1,
+                                 20 ) + skill > 17 ) {
         recruit = make_shared_fast<npc>();
         recruit->bind_world( world() );
         recruit->normalize();
@@ -310,7 +311,8 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     }
     //Chance of convincing them to come back
     skill = ( 100 * comp->get_skill_level( skill_speech ) + score ) / 100;
-    if( rng( 1, 20 ) + skill  > 19 ) {
+    if( ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  1,
+                                 20 ) + skill  > 19 ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::recruit_return",
             string_format( _( "%s convinced %s to hear a recruitment offer from you…" ), comp->get_name(),
@@ -324,13 +326,15 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     }
     //Stat window
     //Stat window
-    int appeal = rng( -5, 3 ) + std::min( skill / 3, 3.0f );
-    int food_desire = rng( 0, 5 );
+    int appeal = ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  -5,
+                                          3 ) + std::min( skill / 3, 3.0f );
+    int food_desire = ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  0, 5 );
     if( !ccb::sim::prompts::negotiate_camp_recruit_offer( *this, *recruit, appeal, food_desire ) ) {
         return;
     }
     // Roll for recruitment
-    if( rng( 1, 20 ) + appeal >= 10 ) {
+    if( ccb::sim::random::range( ( comp != nullptr ? comp->world() : nullptr ),  1,
+                                 20 ) + appeal >= 10 ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::recruit_return",
             string_format( _( "%s has been convinced to join!" ), recruit->get_name() ) );

@@ -433,13 +433,13 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
             you.add_msg_if_player( m_info,
                                    _( "We have altered this unit's configuration to extract and provide local nutriment.  The Mycus provides." ) );
         } else if( you.has_trait( trait_M_DEFENDER ) || ( ( you.has_trait( trait_M_SPORES ) ||
-                you.has_trait( trait_M_FERTILE ) ) && one_in( 2 ) ) ) {
+                   you.has_trait( trait_M_FERTILE ) ) && ccb::sim::random::chance( you.world(),  2 ) ) ) {
             g->place_critter_at( mon_fungal_blossom, examp );
             if( lifetime && context ) {
                 you.add_msg_if_player( m_info,
                                        _( "The seed blooms forth!  We have brought true beauty to this world." ) );
             }
-        } else if( you.has_trait( trait_THRESH_MYCUS ) || one_in( 4 ) ) {
+        } else if( you.has_trait( trait_THRESH_MYCUS ) || ccb::sim::random::chance( you.world(),  4 ) ) {
             here.furn_set( examp, furn_f_flower_marloss );
             you.add_msg_if_player( m_info, _( "The seed blossoms rather rapidly…" ) );
         } else {
@@ -456,13 +456,14 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }
     const int skill_level = round( you.get_skill_level( skill_survival ) );
     ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
-    int plant_count = rng( skill_level / 2, skill_level );
+    int plant_count = ccb::sim::random::range( you.world(),  skill_level / 2, skill_level );
     const auto &fp = here.furn( examp )->plant;
     plant_count *= fp->harvest_multiplier * ::options_manager::get_option<float>( (
             you.world() != nullptr ? you.world()->options() : ( g != nullptr ? g->runtime().options() :
                 nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
-    const int seed_count = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
+    const int seed_count = std::max( 1, ccb::sim::random::range( you.world(),  plant_count / 4,
+                                     plant_count / 2 ) );
     const int stage_idx = get_plant_current_stage_idx_from_effective( here, examp );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";

@@ -391,7 +391,7 @@ static hack_result hack_attempt( map &here, Character &who, item_location &tool 
     // only skilled supergenius never cause short circuits, but the odds are low for people
     // with moderate skills
     const int hack_stddev = 5;
-    int success = std::ceil( normal_roll( hack_level( who, tool ), hack_stddev ) );
+    int success = std::ceil( normal_roll( who.world(),  hack_level( who, tool ), hack_stddev ) );
     if( success < 0 ) {
         who.add_msg_if_player( _( "You cause a short circuit!" ) );
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
@@ -634,11 +634,11 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
     vehicle &veh = *found;
 
     int skill = round( ccb::domains::character::get_average_skill_level( who,  skill_mechanics ) );
-    if( skill > rng( 1, 6 ) ) {
+    if( skill > ccb::sim::random::range( who.world(),  1, 6 ) ) {
         // Success
         who.add_msg_if_player( _( "You found the wire that starts the engine." ) );
         veh.is_locked = false;
-    } else if( skill > rng( 0, 4 ) ) {
+    } else if( skill > ccb::sim::random::range( who.world(),  0, 4 ) ) {
         // Soft fail
         who.add_msg_if_player( _( "You found a wire that looks like the right one." ) );
         veh.is_alarm_on = ccb::domains::vehicles::interaction::has_security_working( veh,  here );
