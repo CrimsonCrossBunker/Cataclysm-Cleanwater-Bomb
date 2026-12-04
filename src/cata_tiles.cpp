@@ -4282,18 +4282,49 @@ bool cata_tiles::draw_sprite_at(
 
     const bool recolored = rp.tint || rp.frozen_fallback ||
                            ( rp.color_grading && rp.color_grading->active() );
-    const cata_shader::variant_kind variant = recolored ? cata_shader::variant_kind::NORMAL
-            : compute_variant_kind( rp.ll, rp.use_night_vision_tiles );
+    // Prepare the sprite texture before binding its lighting shader.
+    if( rp.tint ) {
+        if( const texture *tinted = tileset_ptr->get_tinted_tile(
+                                        renderer, sprite_index, *rp.tint, sprite_tex ) ) {
+            sprite_tex = tinted;
+        } else if( renderer_boundary_recovery_pending() ||
+                   display_buffer_scope_recovery_pending() ) {
+            display_buffer_scope_signal_recovery_required();
+            throw std::runtime_error(
+                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
+        }
+    }
+
+    const auto apply_mask = [&]( const color_grading_mask & mask, const std::string &filter = "" ) {
+        if( const texture *graded = tileset_ptr->get_color_graded_tile(
+                                        renderer, sprite_index, mask, sprite_tex, filter ) ) {
+            sprite_tex = graded;
+        } else if( renderer_boundary_recovery_pending() ||
+                   display_buffer_scope_recovery_pending() ) {
+            display_buffer_scope_signal_recovery_required();
+            throw std::runtime_error(
+                "cata_tiles::draw_sprite_at: color grading lost render target boundary" );
+        }
+    };
+    if( rp.color_grading && rp.color_grading->active() ) {
+        apply_mask( *rp.color_grading );
+    }
+    if( rp.frozen_fallback ) {
+        apply_mask( frozen_color_grading_mask() );
+    }
+
+    const cata_shader::variant_kind variant = compute_variant_kind( rp.ll,
+            rp.use_night_vision_tiles );
     bool shader_bound = false;
-    // Try the GPU shader variant first. On success the main atlas drives
-    // the render and the variant transform happens per-pixel in the
+    // Try the GPU shader variant first. On success the prepared source texture
+    // drives the render and the variant transform happens per-pixel in the
     // fragment shader. On unsupported variant (untinted NORMAL, custom MEMORY
     // preset, clean session-disable) try_begin reports use_atlas; abort_frame
     // means undefined shader state -- latch recovery and throw.
     const bool use_subtile_angle = rotate_sprite && pending_part_exact_angle_deg_.has_value();
     const bool scene_lit = smooth_lighting::lit_path_for( smooth_lighting_active,
                            rp.light == draw_light::scene, lit_extent.covers( rp.pos ) ) &&
-                           !recolored && !allow_diagonal_rota && !use_subtile_angle;
+                           !allow_diagonal_rota && !use_subtile_angle;
     // sprites that keep their lit_level's look draw classic while lighting is on
     const bool shown_unlit = smooth_lighting_active && !scene_lit;
     if( test_draw_light_log && test_draw_id ) {
@@ -4310,7 +4341,7 @@ bool cata_tiles::draw_sprite_at(
     if( cata_shader::variant_pass *vp = get_shared_variant_pass() ) {
         vp->set_lit_suspended( shown_unlit );
         const cata_shader::variant_pass::begin_result br =
-            vp->try_begin( variant, !recolored && m_zlev_tint_bound );
+            vp->try_begin( variant, m_zlev_tint_bound );
         if( br == cata_shader::variant_pass::begin_result::abort_frame ) {
             display_buffer_scope_signal_recovery_required();
             throw std::runtime_error(
@@ -4322,7 +4353,21 @@ bool cata_tiles::draw_sprite_at(
     //use night vision colors when in use
     //then use low light tile if available
     if( !shader_bound ) {
-        if( rp.ll == lit_level::MEMORIZED ) {
+        if( recolored ) {
+            std::string filter;
+            if( variant == cata_shader::variant_kind::MEMORY ) {
+                filter = tileset_ptr->get_memory_map_mode_at_upload();
+            } else if( variant == cata_shader::variant_kind::SHADOW ) {
+                filter = "color_pixel_grayscale";
+            } else if( variant == cata_shader::variant_kind::NIGHT ) {
+                filter = "color_pixel_nightvision";
+            } else if( variant == cata_shader::variant_kind::OVEREXPOSED ) {
+                filter = "color_pixel_overexposed";
+            }
+            if( !filter.empty() ) {
+                apply_mask( color_grading_mask{}, filter );
+            }
+        } else if( rp.ll == lit_level::MEMORIZED ) {
             if( const texture *ptr = tileset_ptr->get_memory_tile( sprite_index ) ) {
                 sprite_tex = ptr;
             }
@@ -4341,37 +4386,6 @@ bool cata_tiles::draw_sprite_at(
                 sprite_tex = ptr;
             }
         }
-    }
-
-    // Recolor the chosen (light-adjusted) sprite toward the vehicle part's paint.
-    if( rp.tint ) {
-        if( const texture *tinted = tileset_ptr->get_tinted_tile(
-                                        renderer, sprite_index, *rp.tint, sprite_tex ) ) {
-            sprite_tex = tinted;
-        } else if( renderer_boundary_recovery_pending() ||
-                   display_buffer_scope_recovery_pending() ) {
-            display_buffer_scope_signal_recovery_required();
-            throw std::runtime_error(
-                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
-        }
-    }
-
-    const auto apply_mask = [&]( const color_grading_mask & mask ) {
-        if( const texture *graded = tileset_ptr->get_color_graded_tile(
-                                        renderer, sprite_index, mask, sprite_tex ) ) {
-            sprite_tex = graded;
-        } else if( renderer_boundary_recovery_pending() ||
-                   display_buffer_scope_recovery_pending() ) {
-            display_buffer_scope_signal_recovery_required();
-            throw std::runtime_error(
-                "cata_tiles::draw_sprite_at: color grading lost render target boundary" );
-        }
-    };
-    if( rp.color_grading && rp.color_grading->active() ) {
-        apply_mask( *rp.color_grading );
-    }
-    if( rp.frozen_fallback ) {
-        apply_mask( frozen_color_grading_mask() );
     }
 
     int width = 0;

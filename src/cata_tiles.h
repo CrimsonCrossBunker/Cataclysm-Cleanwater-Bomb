@@ -410,7 +410,7 @@ class tileset
         std::vector<texture> silhouette_tile_values;
 
         // Source identity includes the sprite and its lighting variant.
-        using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float>;
+        using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float, std::string>;
         mutable std::map<tint_key, texture> tinted_tile_values;
 
         // Descriptors recorded during JSON parsing; replayed by upload_atlases.
@@ -502,17 +502,12 @@ class tileset
         const texture *get_silhouette_tile( const size_t index ) const {
             return get_if_available( index, silhouette_tile_values );
         }
-        /**
-         * Returns an HSV-tinted variant of sprite \p index recolored toward
-         * \p color, baking and caching it on first use. \p source is the already
-         * looked-up base/lit texture to recolor (so the tint stacks on the right
-         * light variant); falls back to the plain base tile when null.
-         * Returns nullptr if the sprite can't be tinted.
-         */
+        /** Recolors and caches a source sprite before lighting is applied. */
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
         const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
-                                              const color_grading_mask &mask, const texture *source ) const;
+                                              const color_grading_mask &mask, const texture *source,
+                                              const std::string &filter = "" ) const;
         void trim_tinted_tiles() const {
             if( tinted_tile_values.size() > 4096 ) {
                 tinted_tile_values.clear();

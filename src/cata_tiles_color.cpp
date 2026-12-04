@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "color_grading_mask.h"
@@ -33,7 +34,7 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
 }
 
 const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer, const size_t index,
-        const color_grading_mask &mask, const texture *source ) const
+        const color_grading_mask &mask, const texture *source, const std::string &filter ) const
 {
     if( source == nullptr ) {
         source = get_tile( index );
@@ -47,7 +48,7 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
                                      ( static_cast<uint32_t>( mask.color->g ) << 16 ) |
                                      ( static_cast<uint32_t>( mask.color->b ) << 8 ) | mask.color->a ) :
             std::nullopt;
-    const tint_key key{ reinterpret_cast<uintptr_t>( source ), color_key, mask.intensity, mask.opacity };
+    const tint_key key{ reinterpret_cast<uintptr_t>( source ), color_key, mask.intensity, mask.opacity, filter };
     const auto cached = tinted_tile_values.find( key );
     if( cached != tinted_tile_values.end() ) {
         return &cached->second;
@@ -64,8 +65,7 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
         return nullptr;
     }
 
-    // Render the (already light-adjusted) source sprite to an offscreen target
-    // and read it back so its pixels can be recolored in HSV space.
+    // Copy the source without a sprite shader before applying pixel transforms.
     SDL_Texture_Ptr target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA8888,
                                             SDL_TEXTUREACCESS_TARGET, w, h );
     if( !target ) {
@@ -109,6 +109,8 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
         }
     }
 
+    const color_pixel_function_pointer pixel_filter = filter.empty() ? nullptr :
+            get_color_pixel_function( filter );
     // Recolor non-transparent pixels. create_surface_32 is tightly packed
     // (pitch == w*4), matching the linear walk used by apply_color_filter.
     SDL_Color *pix = static_cast<SDL_Color *>( surf->pixels );
@@ -118,6 +120,9 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
                 continue;
             }
             *pix = static_cast<SDL_Color>( mask.apply( RGBColor( *pix ) ) );
+            if( pixel_filter ) {
+                *pix = pixel_filter( *pix );
+            }
         }
     }
 

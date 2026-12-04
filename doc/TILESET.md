@@ -951,6 +951,8 @@ It shouldn't be necessary to run decompose.py very often.  Legacy tilesets shoul
 Item and monster definitions accept an optional `color_grading_mask` object.
 It recolors the corresponding sprite in the 2D and experimental 3D renderers;
 it does not change console colors, lighting, visibility, or gameplay properties.
+Grading runs before the normal light, night-vision, and memory transforms;
+opacity preserves these transforms as well.
 Definitions without this field retain their existing appearance.
 
 ```json
