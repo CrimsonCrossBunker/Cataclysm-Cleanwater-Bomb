@@ -1129,6 +1129,11 @@ const oter_id &overmapbuffer::ter( const tripoint_abs_omt &p )
 const oter_id &overmapbuffer::ter_existing( const tripoint_abs_omt &p )
 {
     const oter_id *outside = atlas_outlying_terrain( p.z() );
+    if( outside && p.z() < 0 ) {
+        if( const auto water = north_america::underwater_terrain( p ) ) {
+            return stable_tower_terrain( *water );
+        }
+    }
     if( outside && ( p.z() < 2 || p.z() > 66 ) ) {
         return *outside;
     }

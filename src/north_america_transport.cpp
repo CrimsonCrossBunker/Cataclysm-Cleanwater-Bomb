@@ -1271,7 +1271,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             span.high = std::max( span.high, along + extent );
             span.across_low = std::min( span.across_low, across - extent );
             span.across_high = std::max( span.across_high, across + extent );
-            const std::optional<water_level> water = water_surface_elevation( center );
+            const std::optional<water_level> water = generated_water_surface( center );
             const double water_height = water ? water->metres : surface_elevation( center );
             span.deck_height = std::max( span.deck_height, water_height + 5.0 );
         }
@@ -4514,7 +4514,7 @@ static std::optional<double> mapped_crossing_height( point_abs_omt tile )
             return std::nullopt;
         }
         const point_abs_ms center = project_to<coords::ms>( origin + p ) + point( SEEX, SEEY );
-        const std::optional<water_level> level = water_surface_elevation( center );
+        const std::optional<water_level> level = generated_water_surface( center );
         deck = std::max( deck, ( level ? level->metres : surface_elevation( center ) ) + 5.0 );
         for( const om_direction::type dir : om_direction::all ) {
             if( !om_lines::has_segment( links( key ), dir ) ) {

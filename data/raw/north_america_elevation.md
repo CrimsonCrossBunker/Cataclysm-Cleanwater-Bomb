@@ -19,12 +19,88 @@ profile fitted to their centreline, with the bank and water positions still
 set by the existing atlas. This is a profile for each mapped reach, without
 a hydraulic network simulation of flow or confluence heights.
 
-Shoreline vertices now use one shared height for neighboring land and water
-cells. Land away from water retains bilinear DEM interpolation. River
+The legacy surface interpolation uses shared shoreline vertices for neighboring
+land and water cells. Land away from water retains bilinear DEM interpolation. River
 samples are capped below the DEM on both sides of the mapped channel;
 the 0.25 m freeboard is a model allowance, not a measured flood level.
 Lakes use the lowest available shoreline sample as their outlet constraint
 rather than a shoreline median that could put water above a low bank.
+
+Newly generated water stores the waterline directly as a centimetre grade,
+separately from the terrain interpolation and the bed. A lake therefore has
+one physical surface height, a river is level across each centreline cross
+section and descends along its fitted profile, and the sea surface is zero
+metres. Water remains on its existing structural `z=0`: the local waterline
+is the datum for its underwater layers, not a replacement for every land
+tile's local surface datum. No surface overmap, building or bridge is moved
+to a different structural level. Existing chunks are not rewritten, and
+their ungraded terrain retains the legacy surface-height lookup.
+
+Natural shoreline squares are processed inside special sites as well as
+wilderness; structures, roads, furniture, vehicles and existing grades are
+protected. A five-square binomial filter rounds small polygon corners, and
+an eight-metre natural bank strip blends into the waterline with smoothstep
+weights. Trees and shrubs take the same bank grade as the surrounding soil.
+Both calculations include an absolute-coordinate halo to avoid chunk-edge
+discontinuities. Source coastlines, lake outlines and river alignments are
+retained; the filter cannot restore detail missing from the source vectors.
+
+## Hydrology supplement and underwater strata
+
+`north_america.hydrology` supplements the unchanged terrain atlas with USGS
+data retrieved December 4, 2026. It contains 2,402 WBD HUC8 drainage units
+for the contiguous US and Alaska, simplified to 0.01 degrees, and 26
+unambiguous matches between existing atlas lakes and nonzero NHDPlusV2
+NHDWaterbody reference elevations. Twenty matches also provide usable
+mean/maximum depth attributes. Geometry overlap must exceed 35% of the
+larger feature; ambiguous matches and unknown HUCs are rejected. Lake index
+and an anchor vertex are checked again when loading the supplement.
+
+The [USGS WBD](https://www.usgs.gov/national-hydrography/about-national-hydrography-products)
+defines drainage areas, not water outlines or water levels. Its HUC8 codes
+validate and identify the source reference records; a basin is never filled
+with water or flattened. The bundled boundaries are attribution/index data.
+[NHD waterbody elevations](https://www.usgs.gov/ngp-standards-and-specifications/national-hydrography-dataset-nhd-data-dictionary-feature-classes)
+are static reference stages in metres using legacy source-map vertical
+datums, not synchronized contemporary gauge readings. Zero is ambiguous
+with missing source values and is excluded; valid negative elevations are
+retained. The supplement does not claim a harmonized modern vertical datum.
+Outside these matches, the existing DEM-derived waterline remains the
+fallback. No gauge-stage values are treated as absolute altitudes. River
+cross sections still use the existing DEM-derived reach profiles, without
+a surveyed flow or confluence model.
+
+Ocean beds use the negative terrain-grid samples where available. For the
+twenty lakes with depth attributes, a smooth basin estimate grows with
+distance from the shoreline and is bounded by the recorded maximum depth;
+it is not a lake bathymetric survey. River beds use a smooth cross-channel
+estimate between 0.5 and 4 metres deep where surveyed depths are unavailable.
+Unmatched lakes retain the regional depth fallback. All bed elevations are
+limited to the supported physical altitude range.
+
+Four-metre structural layers remain storage/navigation containers. The bed
+layer is `floor((bed altitude - local waterline) / 4)`, at most -1, and its
+centimetre grade removes that structural offset to retain the actual bed
+altitude. This avoids rounding the physical bed to a four-metre staircase;
+it does not replace the engine's discrete vertical movement rules. Water
+above the bed uses water cubes, with rock below. Only the original bounded
+overmap layers are materialized; deeper terrain is resolved on demand and
+only nearby map chunks are generated. Thousands of deep-water layers are
+not allocated during world creation or loading. Existing underwater chunks
+and their saved structures remain authoritative.
+
+To reproduce the supplement with Python 3.10+ and Shapely 2.1.2:
+
+```sh
+python tools/generate_north_america_hydrology.py /path/to/source-cache data/raw/north_america.atlas data/raw/north_america.hydrology --source-date 2026-12-04 --download
+```
+
+The raw GeoJSON pages stay in the source cache. The output records their
+SHA-256 digests and the source atlas digest. Use `--check` without
+`--download` to compare a regeneration without changing files. Downloads
+are a fixed source snapshot; changed service pagination is rejected rather
+than silently publishing a partial reference table. No network request is
+made by the game.
 
 Mapped wide road crossings reserve their full carriageway on the water
 and both banks. Decks and bridgeheads use the mapped road alignment and

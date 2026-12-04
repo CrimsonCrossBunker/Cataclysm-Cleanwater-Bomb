@@ -1,10 +1,12 @@
 #include "north_america.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -16,6 +18,7 @@
 #include "city.h"
 #include "coordinates.h"
 #include "flexbuffer_json.h"
+#include "filesystem.h"
 #include "game.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -681,7 +684,69 @@ point_abs_ms position_at( regional_climate::coordinates geo )
                          static_cast<int>( std::lround( -north * factor ) ) );
 }
 
-std::optional<water_level> water_surface_elevation( point_abs_ms position )
+namespace
+{
+struct lake_reference {
+    double elevation;
+    double mean_depth;
+    double maximum_depth;
+};
+
+const std::unordered_map<const feature *, lake_reference> &lake_references()
+{
+    static const auto references = [] {
+        std::unordered_map<const feature *, lake_reference> result;
+        const cata_path path = PATH_INFO::datadir_path() / "raw" / "north_america.hydrology";
+        if( !file_exist( path ) )
+        {
+            return result;
+        }
+        read_from_file_json( path, [&]( const JsonValue & value )
+        {
+            const JsonObject root = value.get_object();
+            if( root.get_int( "version" ) != 1 ) {
+                root.throw_error( "Unknown North America hydrology version" );
+            }
+            const auto &lakes = get_atlas().lakes;
+            for( const JsonValue entry : root.get_array( "lakes" ) ) {
+                const JsonArray row = entry.get_array();
+                const int index = row.get_int( 0 );
+                const JsonArray anchor = row.get_array( 1 );
+                if( index >= 0 && static_cast<std::size_t>( index ) < lakes.size() &&
+                    lakes[index].paths.front().front() == point( anchor.get_int( 0 ), anchor.get_int( 1 ) ) ) {
+                    result.emplace( &lakes[index], lake_reference{ row.get_float( 2 ),
+                                    row.get_float( 3 ), row.get_float( 4 ) } );
+                }
+            }
+        } );
+        return result;
+    }();
+    return references;
+}
+
+double shore_distance( const feature &lake, point p )
+{
+    double nearest = std::numeric_limits<double>::max();
+    for( const auto &ring : lake.paths ) {
+        for( std::size_t i = 1; i < ring.size(); ++i ) {
+            const double dx = ring[i].x - ring[i - 1].x;
+            const double dy = ring[i].y - ring[i - 1].y;
+            const double length = dx * dx + dy * dy;
+            if( length == 0 ) {
+                continue;
+            }
+            const double px = p.x - ring[i - 1].x;
+            const double py = p.y - ring[i - 1].y;
+            const double t = std::clamp( ( px * dx + py * dy ) / length, 0.0, 1.0 );
+            nearest = std::min( nearest, std::hypot( px - t * dx, py - t * dy ) );
+        }
+    }
+    return nearest;
+}
+} // namespace
+
+static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms position,
+        bool use_reference )
 {
     struct river_segment {
         point from;
@@ -694,6 +759,19 @@ std::optional<water_level> water_surface_elevation( point_abs_ms position )
     const point p = position.raw();
     for( const feature &lake : data.lakes ) {
         if( contains( lake, p ) ) {
+            const auto &references = lake_references();
+            if( const auto known = references.find( &lake ); use_reference && known != references.end() ) {
+                const lake_reference &reference = known->second;
+                std::optional<double> bed;
+                if( reference.maximum_depth > 0 ) {
+                    const double radius = std::max( 1.0, std::min( lake.box.max.x - lake.box.min.x,
+                                                    lake.box.max.y - lake.box.min.y ) / 2.0 );
+                    const double depth = std::min( reference.maximum_depth,
+                                                   3.0 * reference.mean_depth * shore_distance( lake, p ) / radius );
+                    bed = reference.elevation - std::max( 0.5, depth );
+                }
+                return water_level{ reference.elevation, true, bed };
+            }
             static thread_local std::unordered_map<const feature *, double> heights;
             const auto [level, insert] = heights.try_emplace( &lake, 0.0 );
             if( insert ) {
@@ -763,7 +841,7 @@ std::optional<water_level> water_surface_elevation( point_abs_ms position )
         return result;
     }();
     if( const auto bucket = rivers.find( jurisdiction_cell( p ) ); bucket != rivers.end() ) {
-        double nearest = river_radius * river_radius;
+        double nearest = river_radius * river_radius + 0.01;
         std::optional<double> level;
         for( const river_segment &segment : bucket->second ) {
             const point offset = p - segment.from;
@@ -798,16 +876,149 @@ std::optional<water_level> water_surface_elevation( point_abs_ms position )
             }
         }
         if( level ) {
-            return water_level{ *level, false };
+            // No surveyed river depth is bundled. Keep a modest, smooth channel estimate.
+            const double depth = std::max( 0.5, 4.0 * ( 1.0 - nearest /
+                                           ( river_radius * river_radius ) ) );
+            return water_level{ *level, false, *level - depth };
         }
     }
     if( dem_elevation( position ).value_or( 0.0 ) < 0 &&
     std::none_of( data.land.begin(), data.land.end(), [p]( const feature & land ) {
     return contains( land, p );
     } ) ) {
-        return water_level{ 0.0, true };
+        return water_level{ 0.0, true, dem_elevation( position ) };
     }
     return std::nullopt;
+}
+
+template<bool Reference>
+static std::optional<water_level> cached_water_surface( point_abs_ms position )
+{
+    struct sample {
+        point_abs_ms position;
+        std::optional<water_level> level;
+        bool initialized = false;
+    };
+    static thread_local std::array<sample, 8192> cache;
+    sample &entry = cache[std::hash<point_abs_ms> {}( position ) % cache.size()];
+    if( !entry.initialized || entry.position != position ) {
+        entry = { position, uncached_water_surface_elevation( position, Reference ), true };
+    }
+    return entry.level;
+}
+
+std::optional<water_level> water_surface_elevation( point_abs_ms position )
+{
+    return cached_water_surface<false>( position );
+}
+
+std::optional<water_level> generated_water_surface( point_abs_ms position )
+{
+    return cached_water_surface<true>( position );
+}
+
+static terrain water_kind_at( point_abs_omt position )
+{
+    struct sample {
+        point_abs_omt position;
+        terrain kind = terrain::land;
+        bool initialized = false;
+    };
+    static thread_local std::array<sample, 8192> cache;
+    sample &entry = cache[std::hash<point_abs_omt> {}( position ) % cache.size()];
+    if( !entry.initialized || entry.position != position ) {
+        entry = { position, raster( position, 1, 1 ).front(), true };
+    }
+    return entry.kind;
+}
+
+std::optional<int> water_bed_layer( point_abs_omt position )
+{
+    struct sample {
+        point_abs_omt position;
+        std::optional<int> layer;
+        bool initialized = false;
+    };
+    static thread_local std::array<sample, 8192> cache;
+    sample &entry = cache[std::hash<point_abs_omt> {}( position ) % cache.size()];
+    if( !entry.initialized || entry.position != position ) {
+        const auto level = generated_water_surface( project_to<coords::ms>( position ) +
+                           point( SEEX, SEEY ) );
+        std::optional<int> layer;
+        if( level && level->bed_metres && water_kind_at( position ) != terrain::land ) {
+            // Water's existing z=0 is its local datum, not global sea level.
+            const double bed = std::max( -altitude_limit_m, *level->bed_metres );
+            layer = std::min( -1, static_cast<int>( std::floor( ( bed - level->metres ) /
+                                                    floor_height_m ) ) );
+        }
+        entry = { position, layer, true };
+    }
+    return entry.layer;
+}
+
+std::optional<oter_id> underwater_terrain( const tripoint_abs_omt &position )
+{
+    if( position.z() >= 0 || !elevation_active() ) {
+        return std::nullopt;
+    }
+    const auto bed = water_bed_layer( position.xy() );
+    if( !bed ) {
+        return std::nullopt;
+    }
+    const terrain kind = water_kind_at( position.xy() );
+    if( kind == terrain::land ) {
+        return std::nullopt;
+    }
+    if( position.z() < *bed ) {
+        return oter_str_id( "deep_rock" ).id();
+    }
+    const bool ocean = kind == terrain::ocean;
+    return oter_str_id( position.z() == *bed ? ( ocean ? "ocean_bed" : "lake_bed" ) :
+                        ( ocean ? "ocean_water_cube" : "lake_water_cube" ) ).id();
+}
+
+void grade_water_column( mapgendata &dat )
+{
+    if( dat.zlevel() >= 0 || !elevation_active() ) {
+        return;
+    }
+    const std::string &type = dat.terrain_type()->get_type_id().str();
+    if( type != "lake_water_cube" && type != "ocean_water_cube" && type != "lake_bed" &&
+        type != "ocean_bed" && type != "deep_rock" && type != "rock" ) {
+        return;
+    }
+    if( !water_bed_layer( dat.pos().xy() ) ) {
+        return;
+    }
+    const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    const bool salt = water_kind_at( dat.pos().xy() ) == terrain::ocean;
+    for( int y = 0; y < 2 * SEEY; ++y ) {
+        for( int x = 0; x < 2 * SEEX; ++x ) {
+            const tripoint_bub_ms p( x, y, dat.zlevel() );
+            const ter_id current = dat.m.ter( p );
+            if( dat.m.get_surface_grade( p ) || dat.m.veh_at( p ) ||
+                ( !current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+                  !current->has_flag( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND ) ) ) {
+                continue;
+            }
+            const auto level = generated_water_surface( origin + point( x, y ) );
+            if( !level || !level->bed_metres ) {
+                continue;
+            }
+            const double bed = std::max( -altitude_limit_m, *level->bed_metres );
+            const int bed_layer = std::min( -1, static_cast<int>( std::floor(
+                                                ( bed - level->metres ) / floor_height_m ) ) );
+            if( dat.zlevel() < bed_layer ) {
+                dat.m.ter_set( p, ter_str_id( "t_rock" ) );
+                continue;
+            }
+            const bool bottom = dat.zlevel() == bed_layer;
+            dat.m.ter_set( p, ter_str_id( bottom ? ( salt ? "t_ocean_bed" : "t_lake_bed" ) :
+                                          ( salt ? "t_saltwater_cube" : "t_water_cube" ) ) );
+            const double grade = bottom ? bed - dat.zlevel() * floor_height_m : level->metres;
+            dat.m.set_surface_grade( p, { static_cast<int>( std::lround( grade * 100 ) ), 0 } );
+        }
+    }
 }
 
 std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride, bool chart )
@@ -832,19 +1043,15 @@ void shape_shoreline( mapgendata &dat )
         dat.terrain_type()->is_highway_special() ) {
         return;
     }
-    const oter_travel_cost_type cost = dat.terrain_type()->get_travel_cost_type();
-    if( cost != oter_travel_cost_type::field && cost != oter_travel_cost_type::forest &&
-        cost != oter_travel_cost_type::shore && cost != oter_travel_cost_type::swamp &&
-        cost != oter_travel_cost_type::water ) {
-        return;
-    }
     const auto coarse = raster( dat.pos().xy() - point::south_east, 3, 3 );
     if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) {
     return t == terrain::land;
 } ) ) {
         return;
     }
-    constexpr int shore = 3;
+    constexpr int shore = 10;
+    constexpr int bank_width = 8;
+    constexpr int shallow_width = 3;
     constexpr int width = SEEX * 2 + shore * 2;
     constexpr int height = SEEY * 2 + shore * 2;
     const point origin = project_to<coords::ms>( dat.pos().xy() ).raw();
@@ -858,6 +1065,30 @@ void shape_shoreline( mapgendata &dat )
     }
     for( const feature &river : data.rivers ) {
         grid.paint_river( river, false );
+    }
+    // A small symmetric filter rounds polygon corners in absolute map coordinates.
+    // The halo gives neighboring chunks the same answer regardless of generation order.
+    const std::vector<terrain> mask = grid.tiles;
+    constexpr std::array<int, 5> weights{{ 1, 4, 6, 4, 1 }};
+    for( int y = 2; y < height - 2; ++y ) {
+        for( int x = 2; x < width - 2; ++x ) {
+            int wet = 0;
+            int nearest = 9;
+            terrain kind = mask[y * width + x];
+            for( int dy = -2; dy <= 2; ++dy ) {
+                for( int dx = -2; dx <= 2; ++dx ) {
+                    const terrain neighbor = mask[( y + dy ) * width + x + dx];
+                    if( neighbor != terrain::land ) {
+                        wet += weights[dy + 2] * weights[dx + 2];
+                        if( dx * dx + dy * dy < nearest ) {
+                            nearest = dx * dx + dy * dy;
+                            kind = neighbor;
+                        }
+                    }
+                }
+            }
+            grid.tiles[y * width + x] = wet > 128 ? kind : terrain::land;
+        }
     }
     static const ter_str_id grass( "t_grass" );
     static const ter_str_id water_shallow( "t_water_sh" );
@@ -878,7 +1109,7 @@ void shape_shoreline( mapgendata &dat )
                 current->has_flag( ter_furn_flag::TFLAG_RAIL ) ||
                 current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
                 current->has_flag( ter_furn_flag::TFLAG_WALL ) || dat.m.get_surface_grade( p ) ||
-                dat.m.veh_at( p ) ) {
+                dat.m.veh_at( p ) || dat.m.has_furn( p ) ) {
                 continue;
             }
             const terrain target = grid.tiles[y * width + x];
@@ -887,12 +1118,40 @@ void shape_shoreline( mapgendata &dat )
                     dat.m.ter_set( p, grass );
                     dat.m.furn_set( p, furn_str_id::NULL_ID() );
                 }
+                if( elevation_active() ) {
+                    double nearest = bank_width + 1;
+                    std::optional<double> bank_level;
+                    for( int dy = -bank_width; dy <= bank_width; ++dy ) {
+                        for( int dx = -bank_width; dx <= bank_width; ++dx ) {
+                            const double distance = std::hypot( dx, dy );
+                            if( distance >= nearest || distance > bank_width ||
+                                grid.tiles[( y + dy ) * width + x + dx] == terrain::land ) {
+                                continue;
+                            }
+                            const point_abs_ms sample( origin + point( x - shore + dx, y - shore + dy ) );
+                            if( const auto level = generated_water_surface( sample ) ) {
+                                nearest = distance;
+                                bank_level = level->metres;
+                            }
+                        }
+                    }
+                    if( bank_level ) {
+                        const point_abs_ms absolute( origin + point( x - shore, y - shore ) );
+                        const double natural_height = surface_elevation( absolute );
+                        double blend = std::clamp( ( nearest - 1.0 ) / ( bank_width - 1.0 ), 0.0, 1.0 );
+                        blend = blend * blend * ( 3.0 - 2.0 * blend );
+                        const double height = *bank_level + 0.25 +
+                                              blend * ( std::max( natural_height, *bank_level + 0.25 ) -
+                                                        *bank_level - 0.25 );
+                        dat.m.set_surface_grade( p, { static_cast<int>( std::lround( height * 100 ) ), 0 } );
+                    }
+                }
                 continue;
             }
             bool shallow = false;
-            for( int dy = -shore; dy <= shore && !shallow; ++dy ) {
-                for( int dx = -shore; dx <= shore; ++dx ) {
-                    if( dx * dx + dy * dy <= shore * shore &&
+            for( int dy = -shallow_width; dy <= shallow_width && !shallow; ++dy ) {
+                for( int dx = -shallow_width; dx <= shallow_width; ++dx ) {
+                    if( dx * dx + dy * dy <= shallow_width * shallow_width &&
                         grid.tiles[( y + dy ) * width + x + dx] == terrain::land ) {
                         shallow = true;
                         break;
@@ -905,6 +1164,25 @@ void shape_shoreline( mapgendata &dat )
                                    ( shallow ? water_shallow : water_deep );
             dat.m.ter_set( p, id );
             dat.m.furn_set( p, furn_str_id::NULL_ID() );
+            if( elevation_active() ) {
+                const point_abs_ms absolute( origin + point( x - shore, y - shore ) );
+                auto level = target == terrain::ocean ?
+                             std::optional<water_level>( water_level{ 0.0, true } ) :
+                             generated_water_surface( absolute );
+                if( !level ) {
+                    for( int dy = -2; dy <= 2 && !level; ++dy ) {
+                        for( int dx = -2; dx <= 2 && !level; ++dx ) {
+                            if( mask[( y + dy ) * width + x + dx] == target ) {
+                                level = generated_water_surface( absolute + point( dx, dy ) );
+                            }
+                        }
+                    }
+                }
+                if( level ) {
+                    // Store the waterline itself, never the interpolated bank or riverbed.
+                    dat.m.set_surface_grade( p, { static_cast<int>( std::lround( level->metres * 100 ) ), 0 } );
+                }
+            }
         }
     }
 }
