@@ -37,7 +37,7 @@
     "copy-from": "fcl_abstract_zombie_bio_op",
     "looks_like": "mon_zombie_bio_op",
     "name": { "str": "elite zombie bio-operator" },
-    "description": "Once a highly trained soldier, various bionics cover this zombie's broken body.  Strangely, it maintains a vague martial arts stance.",
+    "description": "Once a highly trained soldier, various bionics cover this zombie's broken body.  Strangely, it maintains a vague martial arts stance.  Perhaps the residual malfunction of the bionics happened to hijack the twisted nerves of the corpse.",
     "diff": 10,
     "hp": 180,
     "melee_skill": 8,
