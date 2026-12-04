@@ -195,6 +195,48 @@
     }
   },
   {
+    "id": "dissect_CBM_OP2",
+    "type": "harvest",
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "bionics_op2_off",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_op2_def",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        },
+        {
+          "drop": "bionics_op2_utl",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "CBM_OP2",
+    "type": "harvest",
+    "copy-from": "fcl_zombie_humanoid_non_message",
+    "extend": {
+      "entries": [
+        {
+          "drop": "burnt_out_bionic",
+          "type": "bionic",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ]
+        }
+      ]
+    }
+  },
+  {
     "id": "dissect_CBM_DOG",
     "type": "harvest",
     "entries": [
