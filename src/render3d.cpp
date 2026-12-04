@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -4106,9 +4107,9 @@ void mark_sun_transparent( std::vector<float> &out, const bool transmits_sun,
 void push_lod_instance( instance_sink out, const float dx, const float dy,
                         const float z, const float sx, const float sy, const float sz,
                         const sprite_info &spr, const float r, const float g, const float b,
-                        const bool no_discard = false )
+                        const bool no_discard = false, const int rota4 = 0 )
 {
-    push_instance( out, dx, dy, z, sx, sy, sz, spr, r, g, b, no_discard );
+    push_instance( out, dx, dy, z, sx, sy, sz, spr, r, g, b, no_discard, rota4 );
     out.data[14] += 512.0f;
 }
 
@@ -4809,6 +4810,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         sprite_info object_sprite;
         std::array<float, 3> ground_color{};
         std::array<float, 3> object_color{};
+        int ground_rot4 = 0;
         bool no_floor = false;
         bool draw_floor = false;
         bool floor_overlay = false;
@@ -4821,41 +4823,73 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         bool sun_transparent = false;
         bool sun_portal = false;
     };
-    std::vector<std::optional<structure_traits>> structure_traits_cache;
-    const auto structure_traits_for = [&]( const ter_t & t,
-    const tripoint_bub_ms & p ) -> const structure_traits & {
+    std::unordered_map<uint64_t, structure_traits> structure_traits_cache;
+    const auto structure_traits_for = [&]( const ter_t & t, const tripoint_bub_ms & p,
+    const std::array<ter_id, 4> &neighborhood ) -> const structure_traits & {
         const ter_id id( t.id );
-        const size_t index = static_cast<size_t>( id.to_i() );
-        if( index >= structure_traits_cache.size() )
-        {
-            structure_traits_cache.resize( index + 1 );
-        }
-        std::optional<structure_traits> &cached = structure_traits_cache[index];
-        if( cached )
-        {
-            return *cached;
-        }
-        structure_traits traits;
-        traits.no_floor = t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
-        traits.draw_floor = !traits.no_floor && !skip_untextured_terrain_surface( t );
-        traits.is_tree = t.has_flag( "TREE" );
-        traits.is_shrub = t.has_flag( "SHRUB" );
-        traits.water_depth = terrain_water_depth( t );
-        traits.is_water = traits.water_depth > 0.0f;
+        const bool no_floor = t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+        const bool draw_floor = !no_floor && !skip_untextured_terrain_surface( t );
+        const bool is_tree = t.has_flag( "TREE" );
+        const bool is_shrub = t.has_flag( "SHRUB" );
         const bool is_panel = door_or_window( t ) || wall_opening( t );
         const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
         const bool is_upright = upright_equipment_terrain( t );
-        traits.is_wall = !traits.is_tree && !traits.is_shrub && !is_panel && !is_fence &&
-        !is_upright && t.movecost == 0;
+        const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
+                             !is_upright && t.movecost == 0;
+        const bool plain_floor = draw_floor && !is_tree && !is_shrub && !is_panel && !is_fence &&
+                                 !is_upright && !is_wall;
+        int subtile = is_wall ? SUBTILE_EDGE : -1;
+        int rota = is_wall ? 1 : 0;
+        if( plain_floor ) {
+            char connections = 0;
+            char rotation_targets = CHAR_MAX;
+            if( t.rotate_to_groups.any() ) {
+                rotation_targets = 0;
+            }
+            for( int i = 0; i < 4; ++i ) {
+                const ter_id neighbor = neighborhood[i];
+                if( !neighbor ) {
+                    continue;
+                }
+                if( t.connect_to_groups.any() ) {
+                    if( neighbor->in_connect_groups( t.connect_to_groups ) ) {
+                        connections += 1 << i;
+                    }
+                } else if( neighbor == id ) {
+                    connections += 1 << i;
+                }
+                if( t.rotate_to_groups.any() &&
+                    neighbor->in_connect_groups( t.rotate_to_groups ) ) {
+                    rotation_targets += 1 << i;
+                }
+            }
+            map::get_rotation_and_subtile( connections, rotation_targets, rota, subtile );
+        }
+        // One cached variant per terrain shape. The low bytes cover the no-subtile
+        // sentinel, all MULTITILE_TYPE values and map's extended unconnected rotations.
+        const uint64_t cache_key = ( static_cast<uint64_t>( static_cast<uint32_t>( id.to_i() ) ) << 16 ) |
+                                   ( static_cast<uint64_t>( subtile + 1 ) << 8 ) |
+                                   static_cast<uint64_t>( rota & 0xFF );
+        const auto cached = structure_traits_cache.find( cache_key );
+        if( cached != structure_traits_cache.end() ) {
+            return cached->second;
+        }
+        structure_traits traits;
+        traits.no_floor = no_floor;
+        traits.draw_floor = draw_floor;
+        traits.is_tree = is_tree;
+        traits.is_shrub = is_shrub;
+        traits.water_depth = terrain_water_depth( t );
+        traits.is_water = traits.water_depth > 0.0f;
+        traits.is_wall = is_wall;
         traits.sun_transparent = sun_transparent_structure( t, is_panel, traits.is_wall );
         traits.sun_portal = traits.sun_transparent && is_panel;
-        const int subtile = traits.is_wall ? SUBTILE_EDGE : -1;
-        const int rota = traits.is_wall ? 1 : 0;
         sprite_lookup_3d layers;
         lookup_sprite_layers_3d( tiles, id.id().str(), TILE_CATEGORY::TERRAIN, p,
                                  subtile, rota, traits.is_wall, layers );
         traits.ground_sprite = layers.bg_tex ? layers.bg : layers.fg;
         traits.ground_background = layers.bg_tex;
+        traits.ground_rot4 = layers.bg_tex ? 0 : layers.fg_rot4;
         traits.ground_sprite.u0 = traits.ground_sprite.gu0;
         traits.ground_sprite.v0 = traits.ground_sprite.gv0;
         traits.ground_sprite.u1 = traits.ground_sprite.gu1;
@@ -4868,20 +4902,18 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         };
         traits.ground_color = color_for( traits.ground_sprite );
         traits.object_color = color_for( traits.object_sprite );
-        const bool plain_floor = traits.draw_floor && !traits.is_tree && !traits.is_shrub &&
-                                 !is_panel && !is_fence && !is_upright && !traits.is_wall;
         traits.floor_overlay = plain_floor && layers.bg_tex && layers.fg_tex;
-        cached.emplace( std::move( traits ) );
-        return *cached;
+        return structure_traits_cache.emplace( cache_key, std::move( traits ) ).first->second;
     };
-    // Structural LOD uses the near renderer's bg/fg layering, but keeps one
-    // sprite variant per terrain and avoids distant neighbor/orientation work.
+    // Structural LOD uses the near renderer's bg/fg layering and connection
+    // shapes, but keeps one sprite variant per terrain shape.
     const auto gather_structure_tile = [&]( const ter_t & t, const tripoint_bub_ms & p,
-    const point d, float wz, const graded_surface *grade ) -> bool {
+    const point d, float wz, const graded_surface *grade,
+    const std::array<ter_id, 4> &neighborhood ) -> bool {
         g_emit_logical_z = wz;
         wz += terrain_height_offset( here.get_abs( p ), grade );
         const bool deform_floor = terrain_height_enabled() && p.z() == 0;
-        const structure_traits &traits = structure_traits_for( t, p );
+        const structure_traits &traits = structure_traits_for( t, p, neighborhood );
         if( traits.no_floor && !traits.is_tree && !traits.is_shrub )
         {
             return false;
@@ -4907,13 +4939,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // plane would occlude every wave trough just 0.005 units down.
             } else if( deform_floor && !traits.is_water ) {
                 push_grid_ground( d.x, d.y, traits.ground_sprite, color[0], color[1], color[2],
-                                  0, false, 1.0f, false, true, {}, false, grade,
+                                  traits.ground_rot4, false, 1.0f, false, true, {}, false, grade,
                                   grade != nullptr && terrain_transport_surface( t ) );
             } else if( deform_floor ) {
                 std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.ground_sprite.atlas );
                 push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
                                    wz - 0.001f, 1.0f, 1.0f, 1.0f, traits.ground_sprite,
-                                   color[0], color[1], color[2], true );
+                                   color[0], color[1], color[2], true, traits.ground_rot4 );
                 if( traits.is_water ) {
                     mark_water_surface( v );
                 }
@@ -4922,7 +4954,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 std::vector<float> &v = bucket_for( MODE_BOX, traits.ground_sprite.atlas );
                 push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
                                    wz - FLOOR_THICK - 0.001f, 1.0f, 1.0f, FLOOR_THICK,
-                                   traits.ground_sprite, color[0], color[1], color[2], true );
+                                   traits.ground_sprite, color[0], color[1], color[2], true,
+                                   traits.ground_rot4 );
             }
             if( !separate_water_surface ) {
                 ++count;
@@ -7836,6 +7869,33 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     if( ( !snapshot || uniform_open_air ) && !has_memory ) {
                         continue;
                     }
+                    // Interior neighbors are direct snapshot reads. Only a submap edge
+                    // needs the adjacent snapshot, looked up at most once per direction.
+                    std::array<const distant_terrain_snapshot *, 4> neighbor_snapshots{};
+                    std::array<bool, 4> neighbor_searched{};
+                    const auto neighbor_terrain = [&]( const int direction, const int lx,
+                    const int ly ) -> ter_id {
+                        const point offset = offsets[direction];
+                        const int nx = lx + offset.x;
+                        const int ny = ly + offset.y;
+                        if( nx >= 0 && nx < SEEX && ny >= 0 && ny < SEEY ) {
+                            return snapshot->terrain_at( point_sm_ms( nx, ny ) );
+                        }
+                        if( !neighbor_searched[direction] ) {
+                            neighbor_searched[direction] = true;
+                            const tripoint_abs_sm neighbor_pos = sm_pos + point_rel_sm( offset.x, offset.y );
+                            neighbor_snapshots[direction] = snapshot_for( neighbor_pos );
+                            if( !neighbor_snapshots[direction] ) {
+                                queue_source( neighbor_pos );
+                            }
+                        }
+                        const distant_terrain_snapshot *neighbor = neighbor_snapshots[direction];
+                        if( !neighbor ) {
+                            return t_null;
+                        }
+                        const point_sm_ms local( ( nx + SEEX ) % SEEX, ( ny + SEEY ) % SEEY );
+                        return neighbor->terrain_at( local );
+                    };
                     for( int ly = 0; ly < SEEY; ++ly ) {
                         for( int lx = 0; lx < SEEX; ++lx ) {
                             const point d = smd + point( lx, ly );
@@ -7864,7 +7924,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             if( gray_visible && snapshot && !uniform_open_air ) {
                                 const ter_id t = snapshot->terrain_at( point_sm_ms( lx, ly ) );
                                 if( t ) {
-                                    gather_structure_tile( t.obj(), here.get_bub( abs_p ), d, wz, grade );
+                                    std::array<ter_id, 4> neighborhood;
+                                    for( int direction = 0; direction < 4; ++direction ) {
+                                        neighborhood[direction] = neighbor_terrain( direction, lx, ly );
+                                    }
+                                    gather_structure_tile( t.obj(), here.get_bub( abs_p ), d, wz, grade,
+                                                           neighborhood );
                                 }
                             }
                         }
