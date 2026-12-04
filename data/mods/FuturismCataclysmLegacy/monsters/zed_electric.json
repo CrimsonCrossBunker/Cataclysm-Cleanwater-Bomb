@@ -2,33 +2,29 @@
   {
     "id": "mon_zombie_electric",
     "type": "MONSTER",
-    "name": { "str": "shocker zombie" },
     "copy-from": "mon_zombie_electric",
-    "harvest": "CBM_CIV",
-    "dissect": "dissect_CBM_CIV"
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_CIV"
   },
   {
     "id": "mon_skeleton_electric",
     "type": "MONSTER",
-    "name": { "str": "skeletal shocker" },
     "copy-from": "mon_skeleton_electric",
-    "harvest": "CBM_CIV",
-    "dissect": "dissect_CBM_CIV"
+    "harvest": "fcl_mr_bones_burnt_CBM",
+    "dissect": "CBM_CIV_mr_bones"
   },
   {
     "id": "mon_zombie_brute_shocker",
     "type": "MONSTER",
-    "name": { "str": "shocker brute" },
     "copy-from": "mon_zombie_brute_shocker",
-    "harvest": "CBM_SUBS",
-    "dissect": "dissect_CBM_SUBS"
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SUBS"
   },
   {
     "id": "mon_zombie_nullfield",
     "type": "MONSTER",
-    "name": { "str": "incandescent husk" },
     "copy-from": "mon_zombie_nullfield",
-    "harvest": "CBM_SUBS",
-    "dissect": "dissect_CBM_SUBS"
+    "harvest": "fcl_zombie_humanoid_burnt_CBM",
+    "dissect": "CBM_SUBS"
   }
 ]

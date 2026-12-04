@@ -29,6 +29,11 @@
   },
   {
     "type": "monstergroup",
+    "id": "FCL_GROUP_ZOMBIE_BIO_OP",
+    "monsters": [ { "monster": "mon_zombie_bio_op", "weight": 100 }, { "monster": "mon_zombie_bio_op2", "weight": 50 } ]
+  },
+  {
+    "type": "monstergroup",
     "id": "GROUP_MI-GO_BASE_COMMON",
     "monsters": [ { "monster": "fcl_mon_migoturret", "weight": 120 } ]
   },
@@ -36,5 +41,13 @@
     "type": "monstergroup",
     "id": "GROUP_MI-GO_BASE_BOSS",
     "monsters": [ { "monster": "fcl_mon_migoturret", "weight": 150, "pack_size": [ 2, 3 ] } ]
+  },
+  {
+    "type": "monstergroup",
+    "id": "GROUP_BUNKER",
+    "monsters": [
+      { "monster": "mon_zombie_bio_op", "weight": 150, "cost_multiplier": 10 },
+      { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 10, "starts": "60 days" }
+    ]
   }
 ]
