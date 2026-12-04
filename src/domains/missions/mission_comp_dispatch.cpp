@@ -108,14 +108,26 @@ npc_ptr talk_function::individual_mission( npc &p, const std::string &desc,
             equipment, required_skills, silent_failure );
 }
 
+npc_ptr talk_function::individual_mission( ccb::sim::WorldRuntime *const world,
+        const tripoint_abs_omt &omt_pos,
+        const std::string &role_id, const std::string &desc,
+        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
+        const std::map<skill_id, int> &required_skills, bool silent_failure,
+        const npc_ptr &preselected_choice )
+{
+    return ccb::internal::mission_split::individual_mission(
+               world, omt_pos, role_id, desc, miss_id, group,
+               equipment, required_skills, silent_failure, preselected_choice );
+}
+
+// STEP3-LEGACY-WRAPPER
 npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         const std::string &role_id, const std::string &desc,
         const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
         const std::map<skill_id, int> &required_skills, bool silent_failure,
         const npc_ptr &preselected_choice )
 {
-    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
-    return ccb::internal::mission_split::individual_mission(
+    return talk_function::individual_mission(
                g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, desc, miss_id, group,
                equipment, required_skills, silent_failure, preselected_choice );
 }
@@ -159,10 +171,16 @@ int ccb::internal::mission_split::caravan_dist( const ccb::sim::WorldRuntime *co
     return distance;
 }
 
+int talk_function::caravan_dist( const ccb::sim::WorldRuntime *const world,
+                                 const std::string &dest )
+{
+    return ccb::internal::mission_split::caravan_dist( world, dest );
+}
+
+// STEP3-LEGACY-WRAPPER
 int talk_function::caravan_dist( const std::string &dest )
 {
-    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
-    return ccb::internal::mission_split::caravan_dist(
+    return talk_function::caravan_dist(
                g != nullptr ? &g->runtime() : nullptr, dest );
 }
 
@@ -490,6 +508,20 @@ npc_ptr talk_function::companion_choose_return( const npc &p, const mission_id &
                p.world(), omt_pos, role_id, miss_id, deadline, true, ignore_parameters );
 }
 
+npc_ptr talk_function::companion_choose_return( const ccb::sim::WorldRuntime *const world,
+        const tripoint_abs_omt &omt_pos,
+        const std::string &role_id,
+        const mission_id &miss_id,
+        const time_point &deadline,
+        const bool by_mission,
+        const bool ignore_parameters )
+{
+    return ccb::internal::mission_split::companion_choose_return(
+               world, omt_pos, role_id, miss_id, deadline,
+               by_mission, ignore_parameters );
+}
+
+// STEP3-LEGACY-WRAPPER
 npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
         const std::string &role_id,
         const mission_id &miss_id,
@@ -497,8 +529,7 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
         const bool by_mission,
         const bool ignore_parameters )
 {
-    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
-    return ccb::internal::mission_split::companion_choose_return(
+    return talk_function::companion_choose_return(
                g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, miss_id, deadline,
                by_mission, ignore_parameters );
 }

@@ -1,17 +1,13 @@
 #include "vehicle_uid.h"
 
-#include <memory>
 #include <ostream>
 
-#include "game.h"
 #include "json.h"
+#include "sim/world/world_runtime.h"
 
-int64_t generate_next_vehicle_uid()
+int64_t generate_next_vehicle_uid( const ccb::sim::WorldRuntime *world )
 {
-    if( !g ) {
-        return 0;
-    }
-    return g->assign_vehicle_uid();
+    return world != nullptr ? world->assign_vehicle_uid() : 0;
 }
 
 void vehicle_uid::serialize( JsonOut &jsout ) const

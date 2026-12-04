@@ -10,9 +10,15 @@
 
 #include "calendar.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "mapgendata.h"
 #include "memory_fast.h"
 #include "type_id.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class JsonOut;
 class JsonValue;
@@ -142,6 +148,13 @@ class mission_data
         mission_entry cur_key;
 
         mission_data();
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
         /**
         * Adds the id's to the correct vectors (i.e. tabs) in the UI.
         * @param id is the mission reference
@@ -152,6 +165,13 @@ class mission_data
         void add( const ui_mission_id &id, const std::string &name_display = "",
                   const std::string &text = "",
                   bool priority = false, bool possible = true );
+        void add( const ccb::sim::WorldRuntime *world,
+                  const ui_mission_id &id, const std::string &name_display = "",
+                  const std::string &text = "",
+                  bool priority = false, bool possible = true );
+    private:
+        ccb::sim::WorldBinding world_;
+    public:
         void add_return( const mission_id &id, const std::string &name_display,
                          const std::string &text, bool possible = true );
         void add_start( const mission_id &id, const std::string &name_display,
@@ -192,11 +212,18 @@ npc_ptr individual_mission( const tripoint_abs_omt &omt_pos, const std::string &
                             bool group = false, const std::vector<item *> &equipment = {},
                             const std::map<skill_id, int> &required_skills = {}, bool silent_failure = false,
                             const npc_ptr &preselected_choice = nullptr );
+npc_ptr individual_mission( ccb::sim::WorldRuntime *world,
+                            const tripoint_abs_omt &omt_pos, const std::string &role_id,
+                            const std::string &desc, const mission_id &miss_id,
+                            bool group = false, const std::vector<item *> &equipment = {},
+                            const std::map<skill_id, int> &required_skills = {}, bool silent_failure = false,
+                            const npc_ptr &preselected_choice = nullptr );
 
 ///All of these missions are associated with the ranch camp and need to be updated/merged into the new ones
 void caravan_return( npc &p, const std::string &dest, const mission_id &miss_id );
 void caravan_depart( npc &p, const std::string &dest, const mission_id &miss_id );
 int caravan_dist( const std::string &dest );
+int caravan_dist( const ccb::sim::WorldRuntime *world, const std::string &dest );
 
 void field_plant( npc &p, const std::string &place );
 void field_harvest( npc &p, const std::string &place );
@@ -215,9 +242,16 @@ void companion_skill_trainer( npc &comp, const skill_id &skill_tested,
 //Combat functions
 bool companion_om_combat_check( const comp_list &group, const tripoint_abs_omt &om_tgt,
                                 bool try_engage = false );
+bool companion_om_combat_check( ccb::sim::WorldRuntime *world,
+                                const comp_list &group, const tripoint_abs_omt &om_tgt,
+                                bool try_engage = false );
 void force_on_force( const comp_list &defender, const std::string &def_desc,
                      const comp_list &attacker, const std::string &att_desc, int advantage );
 bool force_on_force( const comp_list &defender, const std::string &def_desc,
+                     const std::vector< monster * > &monsters_fighting,
+                     const std::string &att_desc, int advantage );
+bool force_on_force( ccb::sim::WorldRuntime *world,
+                     const comp_list &defender, const std::string &def_desc,
                      const std::vector< monster * > &monsters_fighting,
                      const std::string &att_desc, int advantage );
 int combat_score( const comp_list &group );    //Used to determine retreat
@@ -244,12 +278,18 @@ npc_ptr companion_choose_return( const npc &p, const mission_id &miss_id,
 npc_ptr companion_choose_return( const tripoint_abs_omt &omt_pos, const std::string &role_id,
                                  const mission_id &miss_id, const time_point &deadline,
                                  bool by_mission = true, bool ignore_parameters = false );
+npc_ptr companion_choose_return( const ccb::sim::WorldRuntime *world,
+                                 const tripoint_abs_omt &omt_pos, const std::string &role_id,
+                                 const mission_id &miss_id, const time_point &deadline,
+                                 bool by_mission = true, bool ignore_parameters = false );
 npc_ptr companion_choose_return( comp_list &npc_list );
 
 //Return NPC to your party
 void companion_return( npc &comp );
 //Smash stuff, steal valuables, and change map marker
 std::set<item> loot_building( const tripoint_abs_omt &site, const oter_str_id &looted_replacement );
+std::set<item> loot_building( ccb::sim::WorldRuntime *world,
+                              const tripoint_abs_omt &site, const oter_str_id &looted_replacement );
 
 } // namespace talk_function
 #endif // CATA_SRC_MISSION_COMPANION_H

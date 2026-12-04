@@ -87,7 +87,7 @@ TEST_CASE( "lua_platform_upgrade_legacy_record_is_quarantined_with_escrow",
     const character_id worker_id( 99804 );
     const basecamp_platform_recipe_holder holder = make_platform_recipe_holder(
                 worker_id, 1 );
-    const item escrow_value( itype_id( "stick" ), calendar::turn_zero );
+    const item escrow_value( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
     const std::string serialized_item = serialize_platform_recipe_test_item( escrow_value );
 
     std::ostringstream saved;
@@ -363,7 +363,7 @@ TEST_CASE( "lua_platform_upgrade_post_commit_is_not_replayed",
                               time_duration::from_moves( requirement->second.time ) );
     work.source_holders = { holder };
     work.destination_holder = holder;
-    const item escrow_value( itype_id( "stick" ), calendar::turn_zero );
+    const item escrow_value( itype_id( "stick" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
     const basecamp_platform_recipe_escrow_item escrow_entry =
         make_platform_recipe_escrow_test_item( escrow_value, holder );
 

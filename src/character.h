@@ -529,6 +529,7 @@ class Character : public Creature, public visitable
         ret_val < void > can_unwield( const item &it ) const;
         ret_val < void > can_drop( const item &it ) const;
         void invalidate_inventory_validity_cache();
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept override;
         void invalidate_weight_carried_cache();
         void drop( item_location loc, const tripoint_bub_ms &where );
         virtual void drop( const drop_locations &what, const tripoint_bub_ms &target, bool stash = false );

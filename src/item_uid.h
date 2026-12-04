@@ -7,9 +7,14 @@
 
 class JsonOut;
 
-// Generate a fresh UID from the global counter.
-// Returns 0 if the game state is not yet initialized.
-int64_t generate_next_item_uid();
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+// Generate a fresh UID from the given world runtime counter.
+// Returns 0 if world is null.
+int64_t generate_next_item_uid( const ccb::sim::WorldRuntime *world );
 
 class item_uid
 {
@@ -18,17 +23,17 @@ class item_uid
 
         explicit item_uid( int64_t i ) : value( i ) {}
 
-        // Copy: generate fresh UID (like safe_reference_anchor)
-        item_uid( const item_uid & ) : value( generate_next_item_uid() ) {}
+        // Copy: leave 0; enclosing ItemRuntimeState assigns a fresh UID when bound.
+        item_uid( const item_uid & ) : value( 0 ) {}
 
         // Move: transfer value, zero source
         item_uid( item_uid &&other ) noexcept : value( other.value ) {
             other.value = 0;
         }
 
-        // Copy assignment: generate fresh UID
+        // Copy assignment: leave 0; enclosing ItemRuntimeState assigns a fresh UID when bound.
         item_uid &operator=( const item_uid & ) {
-            value = generate_next_item_uid();
+            value = 0;
             return *this;
         }
 

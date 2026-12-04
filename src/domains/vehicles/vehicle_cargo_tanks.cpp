@@ -213,6 +213,7 @@ int vehicle::add_charges( map &here, vehicle_part &vp, const item &itm )
     }
 
     item itm_copy = itm;
+    ccb::domains::items::bind_item_world( itm_copy, here.world() != nullptr ? here.world() : world() );
     itm_copy.charges = ret;
     return add_item( here, vp, itm_copy ) ? ret : 0;
 }
@@ -253,6 +254,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
     }
 
     item itm_copy = itm;
+    ccb::domains::items::bind_item_world( itm_copy, here.world() != nullptr ? here.world() : world() );
 
     if( ccb::domains::items::is_bucket_nonempty( itm_copy ) ) {
         // this is a vehicle, so there is only one pocket.
@@ -281,6 +283,7 @@ void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> co
     part.items.clear();
     for( item &it : contents ) {
         light_changed = light_changed || it.is_emissive();
+        ccb::domains::items::bind_item_world( it, here.world() != nullptr ? here.world() : world() );
         ccb::domains::items::preserve_location( it,  pos_abs() );
         const auto restored = part.items.insert( std::move( it ) );
         active_items.add( *restored, part.mount );

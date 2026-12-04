@@ -29,6 +29,7 @@
 #include "item_source.h"
 #include "item_move.h"
 #include "craft_reservation.h"
+#include "domains/items/item_crafting_ops.h"
 #include "crafting.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -599,4 +600,31 @@ units::volume Character::volume_carried() const
         volume += it.volume();
     }
     return volume;
+}
+
+std::optional<std::list<item>::iterator> Character::wear_item( const item &to_wear,
+        bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet )
+{
+    invalidate_inventory_validity_cache();
+    ccb::domains::character::invalidate_leak_level_cache( *this );
+    const auto ret = can_wear( to_wear );
+    if( !ret.success() ) {
+        if( interactive ) {
+            add_msg_if_player( m_info, "%s", ret.c_str() );
+        }
+        return std::nullopt;
+    }
+
+    if( world() != nullptr && ( to_wear.runtime_state().world != world() || !to_wear.uid().is_valid() ) ) {
+        item bound_to_wear( to_wear );
+        ccb::domains::items::bind_item_world( bound_to_wear, world() );
+        return inventory_.worn.wear_item( *this, bound_to_wear, interactive, do_calc_encumbrance,
+                                          do_sort_items, quiet );
+    }
+    return inventory_.worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items, quiet );
+}
+
+int Character::amount_worn( const itype_id &id ) const
+{
+    return inventory_.worn.amount_worn( id );
 }

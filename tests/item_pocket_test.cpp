@@ -1300,7 +1300,7 @@ TEST_CASE( "pocket_exact_escrow_restores_identity_and_order", "[pocket][transact
     const int index = GENERATE( 0, 1, 2 );
     pocket_data data( pocket_type::CONTAINER );
     item_pocket pocket( &data );
-    const item specimen( itype_test_screwdriver );
+    const item specimen( itype_test_screwdriver, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE_FALSE( specimen.count_by_charges() );
     for( int i = 0; i < 3; ++i ) {
         pocket.add( specimen );
@@ -1330,7 +1330,7 @@ TEST_CASE( "pocket_exact_escrow_rejects_changed_gap_and_wrong_pocket",
     pocket_data data( pocket_type::CONTAINER );
     item_pocket pocket( &data );
     item_pocket other( &data );
-    const item specimen( itype_test_screwdriver );
+    const item specimen( itype_test_screwdriver, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE_FALSE( specimen.count_by_charges() );
     for( int i = 0; i < 3; ++i ) {
         pocket.add( specimen );
@@ -1361,7 +1361,7 @@ TEST_CASE( "pocket_exact_escrow_unwinds_multiple_extractions_in_reverse",
 {
     pocket_data data( pocket_type::CONTAINER );
     item_pocket pocket( &data );
-    const item specimen( itype_test_screwdriver );
+    const item specimen( itype_test_screwdriver, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE_FALSE( specimen.count_by_charges() );
     for( int i = 0; i < 3; ++i ) {
         pocket.add( specimen );
@@ -1389,7 +1389,7 @@ TEST_CASE( "pocket_exact_escrow_rejects_copy_and_bulk_fill_interleaving",
 {
     pocket_data data( pocket_type::CONTAINER );
     item_pocket pocket( &data );
-    pocket.add( item( itype_test_rock ) );
+    pocket.add( item( itype_test_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ) );
     const auto original = pocket.all_items_top();
     REQUIRE( original.size() == 1 );
     std::list<item> escrow;
@@ -1444,7 +1444,7 @@ TEST_CASE( "pocket_exact_escrow_preserves_seal_and_charge_stack", "[pocket][tran
     const auto pockets = ccb::domains::items::get_container_pockets( can );
     REQUIRE_FALSE( pockets.empty() );
     item_pocket &pocket = *pockets.front();
-    REQUIRE( pocket.insert_item( item( itype_water ) ).success() );
+    REQUIRE( pocket.insert_item( item( itype_water, calendar::turn, item::default_charges_tag{}, &g->runtime() ) ).success() );
     REQUIRE( pocket.seal() );
     const auto original = pocket.all_items_top();
     REQUIRE( original.size() == 1 );

@@ -536,7 +536,7 @@ TEST_CASE( "lua_platform_item_transform_retires_old_handle_and_reissues_identity
     const cata::lua_platform::game_handle_runtime_owner_ptr owner =
         cata::lua_platform::make_game_handle_runtime_owner();
     const cata::lua_platform::game_handle_runtime runtime( owner, 13 );
-    item value( itype_rock );
+    item value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const cata::lua_platform::game_handle old_handle =
         cata::lua_platform::game_handle::from_item(
             value, { "character_carried", value.uid().get_value(), 0, 0, 0, {} },
@@ -566,7 +566,7 @@ TEST_CASE( "lua_platform_item_holder_resolution_rejects_wrong_character",
     avatar character;
     character.normalize();
     ccb::domains::character::setID( character,  character_id( 6400 ), true );
-    item value( itype_rock );
+    item value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const cata::lua_platform::game_handle character_handle =
         cata::lua_platform::game_handle::from_creature(
             character, { "character_inventory", 0, 0, 0, 0, {} },
@@ -634,12 +634,13 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     avatar native_character;
     native_character.normalize();
+    native_character.bind_world( &g->runtime() );
     ccb::domains::character::setID( native_character,  character_id( 6401 ), true );
     item &native_inventory_match = native_character.inventory_state().inv->add_item(
-                                       item( itype_backpack ), false, false, false );
-    item native_nested_container( itype_debug_backpack );
+                                       item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item native_nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( native_nested_container.put_in(
-                 item( itype_backpack ), pocket_type::CONTAINER ).success() );
+                 item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
     item &native_inventory_container = native_character.inventory_state().inv->add_item(
                                            std::move( native_nested_container ),
                                            false, false, false );
@@ -690,13 +691,14 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     avatar character;
     character.normalize();
+    character.bind_world( &g->runtime() );
     ccb::domains::character::setID( character,  character_id( 6402 ), true );
 
     item &inventory_match = character.inventory_state().inv->add_item(
-                                item( itype_backpack ), false, false, false );
-    item nested_container( itype_debug_backpack );
+                                item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( nested_container.put_in(
-                 item( itype_backpack ), pocket_type::CONTAINER ).success() );
+                 item( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
     item &nested_inventory_container = character.inventory_state().inv->add_item(
                                            std::move( nested_container ), false, false, false );
     item *nested_inventory_match = nullptr;
@@ -814,9 +816,10 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
     REQUIRE( avatar_decoy.has_item( avatar_decoy_apple ) );
     npc native_npc;
     native_npc.normalize();
+    native_npc.bind_world( &g->runtime() );
     ccb::domains::character::setID( native_npc,  character_id( 6410 ), true );
     item &native_npc_apple = native_npc.inventory_state().inv->add_item(
-                                 item( itype_apple ), false, false, false );
+                                 item( itype_apple, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
     REQUIRE( native_npc.has_item( native_npc_apple ) );
     const auto native_npc_removed = native_npc.remove_items_with(
     []( const item & entry ) {
@@ -826,9 +829,10 @@ TEST_CASE( "lua_platform_inventory_remove_type_matches_character_removal_scope",
 
     npc platform_npc;
     platform_npc.normalize();
+    platform_npc.bind_world( &g->runtime() );
     ccb::domains::character::setID( platform_npc,  character_id( 6411 ), true );
     item &platform_npc_apple = platform_npc.inventory_state().inv->add_item(
-                                   item( itype_apple ), false, false, false );
+                                   item( itype_apple, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
     REQUIRE( platform_npc.has_item( platform_npc_apple ) );
     cata::lua_platform::register_npc_handle_identity( platform_npc );
     const cata::lua_platform::game_handle npc_handle =
@@ -857,6 +861,7 @@ TEST_CASE( "lua_platform_inventory_consume_by_type_matches_native_talker_search"
     constexpr std::size_t world_generation = 1;
     avatar character;
     character.normalize();
+    character.bind_world( &g->runtime() );
     ccb::domains::character::setID( character,  character_id( 6403 ), true );
     item initial_apple( itype_apple );
     character.set_wielded_item( initial_apple );
@@ -1023,14 +1028,15 @@ TEST_CASE( "lua_platform_item_page_binds_cursor_to_root_and_generations",
 
     avatar character;
     character.normalize();
+    character.bind_world( &g->runtime() );
     ccb::domains::character::setID( character,  character_id( 6401 ), true );
     character.inventory_state().inv->add_item(
-        item( itype_rock ), false, false, false );
+        item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
     character.inventory_state().inv->add_item(
-        item( itype_2x4 ), false, false, false );
-    item nested_container( itype_debug_backpack );
+        item( itype_2x4, calendar::turn, item::default_charges_tag{}, &g->runtime() ), false, false, false );
+    item nested_container( itype_debug_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( nested_container.put_in(
-                 item( itype_rock ), pocket_type::CONTAINER ).success() );
+                 item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER ).success() );
     character.inventory_state().inv->add_item(
         std::move( nested_container ), false, false, false );
 

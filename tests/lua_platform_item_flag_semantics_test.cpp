@@ -15,6 +15,7 @@
 #include "cata_catch.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
+#include "game.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_location.h"
@@ -36,7 +37,9 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     avatar alpha_holder;
     avatar beta_holder;
     alpha_holder.normalize();
+    alpha_holder.bind_world( &g->runtime() );
     beta_holder.normalize();
+    beta_holder.bind_world( &g->runtime() );
 
     item &native_alpha_item = alpha_holder.inventory_state().inv->add_item(
                                   item( itype_rock ), false, false, false );

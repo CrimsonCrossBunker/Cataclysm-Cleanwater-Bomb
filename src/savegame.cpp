@@ -1838,13 +1838,21 @@ void game::unserialize_master( const JsonValue &jv )
         } else if( name == "next_npc_id" ) {
             sim_world().next_npc_id.deserialize( jsin );
         } else if( name == "next_item_uid" ) {
-            jsin.read( sim_world().next_item_uid );
+            int64_t uid = 1;
+            jsin.read( uid );
+            runtime().set_next_item_uid( uid );
         } else if( name == "next_monster_uid" ) {
-            jsin.read( sim_world().next_monster_uid );
+            int64_t uid = 1;
+            jsin.read( uid );
+            runtime().set_next_monster_uid( uid );
         } else if( name == "next_vehicle_uid" ) {
-            jsin.read( sim_world().next_vehicle_uid );
+            int64_t uid = 1;
+            jsin.read( uid );
+            runtime().set_next_vehicle_uid( uid );
         } else if( name == "next_construction_uid" ) {
-            jsin.read( sim_world().next_construction_uid );
+            int64_t uid = 1;
+            jsin.read( uid );
+            runtime().set_next_construction_uid( uid );
         } else if( name == "active_missions" ) {
             runtime().missions()->unserialize_all( jsin );
         } else if( name == "factions" ) {
@@ -2090,10 +2098,10 @@ void game::serialize_master( std::ostream &fout )
 
         json.member( "next_mission_id", sim_world().next_mission_id );
         json.member( "next_npc_id", sim_world().next_npc_id );
-        json.member( "next_item_uid", sim_world().next_item_uid );
-        json.member( "next_monster_uid", sim_world().next_monster_uid );
-        json.member( "next_vehicle_uid", sim_world().next_vehicle_uid );
-        json.member( "next_construction_uid", sim_world().next_construction_uid );
+        json.member( "next_item_uid", runtime().next_item_uid() );
+        json.member( "next_monster_uid", runtime().next_monster_uid() );
+        json.member( "next_vehicle_uid", runtime().next_vehicle_uid() );
+        json.member( "next_construction_uid", runtime().next_construction_uid() );
 
         json.member( "active_missions" );
         runtime().missions()->serialize_all( json );

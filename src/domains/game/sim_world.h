@@ -135,10 +135,6 @@ struct SimWorld {
     std::shared_ptr<void> zone_route_cache_ptr; // NOLINT(cata-serialize)
     character_id next_npc_id; // NOLINT(cata-serialize)
     int next_mission_id = 0; // NOLINT(cata-serialize)
-    int64_t next_item_uid = 1; // NOLINT(cata-serialize)
-    int64_t next_monster_uid = 1; // NOLINT(cata-serialize)
-    int64_t next_vehicle_uid = 1; // NOLINT(cata-serialize)
-    int64_t next_construction_uid = 1; // NOLINT(cata-serialize)
 
     std::chrono::seconds time_played_at_last_load; // NOLINT(cata-serialize)
     std::chrono::time_point<std::chrono::steady_clock> time_of_last_load; // NOLINT(cata-serialize)

@@ -14,6 +14,11 @@ struct dialogue;
 class mission;
 class npc;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace mission_dialogue
 {
 
@@ -42,6 +47,8 @@ struct mission_selection_identity {
 mission_selection_identity identify_mission( const mission *miss );
 
 mission *resolve_live_mission( const mission_selection_identity &identity );
+mission *resolve_live_mission( const ccb::sim::WorldRuntime *world,
+                               const mission_selection_identity &identity );
 bool is_live_mission( const mission *miss );
 
 bool is_available_chatbin_mission( const npc &p, const mission *miss );

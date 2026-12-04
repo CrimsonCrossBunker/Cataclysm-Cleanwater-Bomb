@@ -13,6 +13,11 @@
 #include "translation.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 template <typename E> struct enum_traits;
 
 class npc;
@@ -44,9 +49,15 @@ void start_camp( npc & );
 
 std::string name_mission_tabs( const tripoint_abs_omt &omt_pos, const std::string &role_id,
                                const std::string &cur_title, base_camps::tab_mode cur_tab );
+std::string name_mission_tabs( const ccb::sim::WorldRuntime *world,
+                               const tripoint_abs_omt &omt_pos, const std::string &role_id,
+                               const std::string &cur_title, base_camps::tab_mode cur_tab );
 
 /// Returns the OM tiles surrounding the camp, @ref purge removes all tiles that aren't expansions
 std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
+    const tripoint_abs_omt &omt_pos, int range, bool purge = false );
+std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &omt_pos, int range, bool purge = false );
 /// Returns the x and y coordinates of ( omt_tar - omt_pos ), clamped to [-1, 1]
 point_rel_omt om_simple_dir( const tripoint_abs_omt &omt_pos, const tripoint_abs_omt &omt_tar );

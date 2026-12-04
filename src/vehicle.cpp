@@ -131,10 +131,13 @@ static const itype_id itype_plut_cell( "plut_cell" );
 
 // Vehicle class methods.
 
-vehicle::vehicle( const vproto_id &proto_id )
+vehicle::vehicle( const vproto_id &proto_id, const ccb::sim::WorldRuntime *const world )
 {
     face.init( 0_degrees );
     move.init( 0_degrees );
+    if( world != nullptr ) {
+        world_.bind( const_cast<ccb::sim::WorldRuntime *>( world ) );
+    }
 
     if( proto_id.is_empty() ) {
         refresh( ); // we're not using any blueprint, just return an empty initialized vehicle
@@ -155,13 +158,29 @@ vehicle::vehicle( const vproto_id &proto_id )
         apply_color_palette( proto );
         refresh( );
     }
-    ensure_uid();
+    if( world_.get() != nullptr ) {
+        bind_world( world_.get() );
+    }
+}
+
+void vehicle::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
+{
+    world_.bind( w );
+    if( w != nullptr ) {
+        ensure_uid();
+        for( vehicle_part &vp : parts ) {
+            ccb::domains::items::bind_item_world( vp.base, w );
+            for( item &carg : vp.items ) {
+                ccb::domains::items::bind_item_world( carg, w );
+            }
+        }
+    }
 }
 
 void vehicle::ensure_uid()
 {
     if( !uid_.is_valid() ) {
-        uid_.deserialize( generate_next_vehicle_uid() );
+        uid_.deserialize( generate_next_vehicle_uid( world() ) );
     }
 }
 

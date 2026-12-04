@@ -129,7 +129,7 @@ class item : public visitable
         item( const recipe *rec, int qty, item &component, time_point turn = calendar::turn_zero );
         ~item() override;
         safe_reference<item> get_safe_reference();
-        const item_uid &uid() const { return uid_; }
+        const item_uid &uid() const { return runtime_state_.uid_; }
         item &convert( const itype_id &new_type, Character *carrier = nullptr );
         item &deactivate( Character *ch = nullptr, bool alert = true );
         item &activate();
@@ -281,7 +281,6 @@ class item : public visitable
     private:
         item_contents contents;
         lazy<safe_reference_anchor> anchor;
-        item_uid uid_;
         ccb::domains::items::ItemTagsState tags_state_;
         ccb::domains::items::ItemRuntimeState runtime_state_;
 };

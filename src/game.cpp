@@ -66,6 +66,7 @@
 #include "power_network.h"
 #include "render_backend.h"
 #include "scent_map.h"
+#include "session/live_sim_session.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/content_database.h"
@@ -189,9 +190,6 @@ true ),
      u_shared_ptr( &u, null_deleter{} ),
      next_npc_id( 1 ),
      next_mission_id( 1 ),
-     next_item_uid( 1 ),
-     next_monster_uid( 1 ),
-     next_vehicle_uid( 1 ),
      dimension_prefix( dimension_world_default )
 {
     current_map.set( &m );
@@ -308,10 +306,12 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     sw.player_controls_ptr->bind_world( rt );
     sw.faction_manager_ptr->bind_world( rt );
     sw.multiplayer_session_ptr->bind_world( rt );
+    sw.spell_events_ptr->bind_world( rt );
     get_craft_reservations().bind_world( rt );
     ccb::sim::messages::bind_world( rt );
 
     ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
+    ccb::session::shared_live_sim_session().bind_runtime( rt );
 
     first_redraw_since_waiting_started = true;
     reset_light_level();
@@ -327,6 +327,7 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
 game::~game()
 {
     ccb::sim::session::release_game_windows( this );
+    ccb::session::shared_live_sim_session().bind_runtime( nullptr );
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
         android_hud::clear_snapshot();

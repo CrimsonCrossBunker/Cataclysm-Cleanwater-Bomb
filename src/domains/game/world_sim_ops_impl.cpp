@@ -294,6 +294,22 @@ class DomainWorldSimOps final : public ccb::sim::IWorldSimOps
             return gm_.step_headless_turn( process_activities );
         }
 
+        int safe_mode_value() const override {
+            return static_cast<int>( gm_.sim_world().safe_mode );
+        }
+
+        bool phasing_move_enchant(
+            Character &who, const protocol::world_coord &dest_loc,
+            const int phase_distance ) override {
+            return gm_.phasing_move_enchant(
+                       who, tripoint_bub_ms( dest_loc.x, dest_loc.y, dest_loc.z ),
+                       phase_distance );
+        }
+
+        std::vector<lua_turn_task> *avatar_turn_tasks() override {
+            return &gm_.sim_world().lua_avatar_turn_tasks;
+        }
+
     private:
         ::game &gm_;
 };

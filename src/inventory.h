@@ -20,6 +20,7 @@
 #include "cata_utility.h"
 #include "coords_fwd.h"
 #include "core/item_fwd.h"
+#include "core/world_services_fwd.h"
 #include "proficiency.h"
 #include "type_id.h"
 #include "units_fwd.h"
@@ -290,8 +291,15 @@ class inventory : public visitable
             const itype_id &id,
             const std::function<bool( const item & )> &filter, Character &player_character ) const;
 
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
 
     private:
+        ccb::sim::WorldBinding world_;
         invlet_favorites invlet_cache;
         char find_usable_cached_invlet( const itype_id &item_type );
 

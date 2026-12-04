@@ -1185,7 +1185,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 
         ccb::legacy_frontends::menus::scoped_main_ui_bridge ui;
-        dev_bridge::scoped_in_world bridge_world_guard;
+        dev_bridge::scoped_in_world bridge_world_guard( g != nullptr ? &g->runtime() : nullptr );
         get_event_bus().send<event_type::game_begin>( getVersionString() );
         if( input_replay::is_replaying() ) {
             run_replay_turns( replay_result );

@@ -499,6 +499,7 @@ void load_submap_items( const JsonValue &jv, submap &sm, maptile_soa &m )
             }
         }
         for( item &it : m.itm[p.x()][p.y()] ) {
+            ccb::domains::items::bind_item_world( it, jv.world() );
             if( it.is_emissive() ) {
                 sm.update_lum_add( p, it );
             }

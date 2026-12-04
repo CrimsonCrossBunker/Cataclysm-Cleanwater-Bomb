@@ -1,6 +1,7 @@
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace ccb::sim
@@ -121,6 +122,109 @@ void WorldRuntime::set_script_hooks( IScriptHookRegistry *const hooks ) noexcept
 void WorldRuntime::set_random( RandomSource *const rng ) noexcept
 {
     rng_ = rng != nullptr ? rng : &default_rng_;
+}
+
+namespace
+{
+
+std::int64_t next_atomic_uid( std::atomic<std::int64_t> &counter ) noexcept
+{
+    constexpr std::int64_t max_uid = std::numeric_limits<std::int64_t>::max();
+    std::int64_t cur = counter.load( std::memory_order_relaxed );
+    while( true ) {
+        if( cur <= 0 ) {
+            if( counter.compare_exchange_weak( cur, 2, std::memory_order_relaxed ) ) {
+                return 1;
+            }
+            continue;
+        }
+        if( cur == max_uid ) {
+            return 0;
+        }
+        if( counter.compare_exchange_weak( cur, cur + 1, std::memory_order_relaxed ) ) {
+            return cur;
+        }
+    }
+}
+
+void observe_atomic_uid( std::atomic<std::int64_t> &counter, const std::int64_t uid ) noexcept
+{
+    if( uid <= 0 ) {
+        return;
+    }
+    constexpr std::int64_t max_uid = std::numeric_limits<std::int64_t>::max();
+    const std::int64_t desired = uid == max_uid ? max_uid : uid + 1;
+    std::int64_t cur = counter.load( std::memory_order_relaxed );
+    while( cur < desired ) {
+        if( counter.compare_exchange_weak( cur, desired, std::memory_order_relaxed ) ) {
+            break;
+        }
+    }
+}
+
+} // namespace
+
+std::int64_t WorldRuntime::assign_item_uid() const noexcept
+{
+    return next_atomic_uid( next_item_uid_ );
+}
+
+std::int64_t WorldRuntime::assign_monster_uid() const noexcept
+{
+    return next_atomic_uid( next_monster_uid_ );
+}
+
+void WorldRuntime::observe_monster_uid( const std::int64_t uid ) noexcept
+{
+    observe_atomic_uid( next_monster_uid_, uid );
+}
+
+std::int64_t WorldRuntime::assign_vehicle_uid() const noexcept
+{
+    return next_atomic_uid( next_vehicle_uid_ );
+}
+
+void WorldRuntime::observe_vehicle_uid( const std::int64_t uid ) noexcept
+{
+    observe_atomic_uid( next_vehicle_uid_, uid );
+}
+
+std::int64_t WorldRuntime::assign_construction_uid() const noexcept
+{
+    return next_atomic_uid( next_construction_uid_ );
+}
+
+void WorldRuntime::observe_construction_uid( const std::int64_t uid ) noexcept
+{
+    observe_atomic_uid( next_construction_uid_, uid );
+}
+
+void WorldRuntime::set_next_item_uid( const std::int64_t uid ) noexcept
+{
+    next_item_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+void WorldRuntime::set_next_monster_uid( const std::int64_t uid ) noexcept
+{
+    next_monster_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+void WorldRuntime::set_next_vehicle_uid( const std::int64_t uid ) noexcept
+{
+    next_vehicle_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+void WorldRuntime::set_next_construction_uid( const std::int64_t uid ) noexcept
+{
+    next_construction_uid_.store( uid > 0 ? uid : 1, std::memory_order_relaxed );
+}
+
+void WorldRuntime::reset_uids() noexcept
+{
+    next_item_uid_.store( 1, std::memory_order_relaxed );
+    next_monster_uid_.store( 1, std::memory_order_relaxed );
+    next_vehicle_uid_.store( 1, std::memory_order_relaxed );
+    next_construction_uid_.store( 1, std::memory_order_relaxed );
 }
 
 } // namespace ccb::sim

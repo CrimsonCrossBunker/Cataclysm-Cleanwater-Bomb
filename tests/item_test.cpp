@@ -1673,7 +1673,7 @@ namespace merged_item_rng_test
 
 TEST_CASE( "item_reconstruction_does_not_advance_gameplay_rng", "[item_rng][regression]" )
 {
-    const item source( itype_id( "rock" ) );
+    const item source( itype_id( "rock" ), calendar::turn, item::default_charges_tag{}, &g->runtime() );
     std::ostringstream text;
     JsonOut out( text );
     source.serialize( out );

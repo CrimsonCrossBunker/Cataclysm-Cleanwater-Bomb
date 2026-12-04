@@ -35,6 +35,7 @@
 
 #include "bionics.h"
 #include "cata_catch.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "npc.h"
@@ -61,6 +62,7 @@ struct platform_equipment_fixture {
         active_runtime( runtime ),
         active_world_generation( world_number ) {
         actor.normalize();
+    actor.bind_world( &g->runtime() );
         ccb::domains::character::setID( actor,  character_id( actor_number ), true );
         actor_handle = cata::lua_platform::game_handle::from_creature(
                            actor,

@@ -243,10 +243,7 @@ void game::reset_game_state()
 
     sim_world().next_npc_id = character_id( 1 );
     sim_world().next_mission_id = 1;
-    sim_world().next_item_uid = 1;
-    sim_world().next_monster_uid = 1;
-    sim_world().next_vehicle_uid = 1;
-    sim_world().next_construction_uid = 1;
+    runtime().reset_uids();
     sim_world().uquit = QUIT_NO;   // We haven't quit the game
     bVMonsterLookFire = true;
 

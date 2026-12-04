@@ -177,6 +177,7 @@ std::pair<item_location, item_pocket *> ccb::domains::character::best_pocket( Ch
 item_location Character::try_add( item it, const item *avoid, const item *original_inventory_item,
                                   const bool allow_wield, bool ignore_pkt_settings )
 {
+    ccb::domains::items::bind_item_world( it, world() );
     return ccb::domains::character::try_add_impl( *this,  std::move( it ), avoid, original_inventory_item, allow_wield,
                          ignore_pkt_settings, nullptr );
 }
@@ -282,6 +283,7 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
                                   const item *original_inventory_item,
                                   const bool allow_wield, bool ignore_pkt_settings )
 {
+    ccb::domains::items::bind_item_world( it, world() );
     invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( *this );
     itype_id item_type_id = it.typeId();
@@ -384,6 +386,7 @@ item_location Character::i_add( item it, bool /* should_stack */, const item *av
                                 const item *original_inventory_item, const bool allow_drop,
                                 const bool allow_wield, bool ignore_pkt_settings )
 {
+    ccb::domains::items::bind_item_world( it, world() );
     invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, avoid, original_inventory_item, allow_wield,
@@ -416,6 +419,7 @@ item_location Character::i_add( item it, int &copies_remaining,
         return i_add( it, true, avoid, original_inventory_item,
                       allow_drop, allow_wield, ignore_pkt_settings );
     }
+    ccb::domains::items::bind_item_world( it, world() );
     invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( *this );
     item_location added = try_add( it, copies_remaining, avoid, original_inventory_item, allow_wield,

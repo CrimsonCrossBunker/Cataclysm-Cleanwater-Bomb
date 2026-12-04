@@ -1,18 +1,13 @@
 #include "item_uid.h"
 
-#include <memory>
 #include <ostream>
 
-#include "game.h"
 #include "json.h"
+#include "sim/world/world_runtime.h"
 
-int64_t generate_next_item_uid()
+int64_t generate_next_item_uid( const ccb::sim::WorldRuntime *world )
 {
-    // WAVE2-CROSS-SHARD
-    if( !g ) {
-        return 0;
-    }
-    return g->assign_item_uid();
+    return world != nullptr ? world->assign_item_uid() : 0;
 }
 
 void item_uid::serialize( JsonOut &jsout ) const

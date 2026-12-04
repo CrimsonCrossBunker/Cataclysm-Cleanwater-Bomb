@@ -2503,14 +2503,18 @@ input_event wait_for_headless_input( const int timeout_ms )
     return rval;
 }
 
-void set_in_world( const bool active )
+void set_in_world( const bool active, ccb::sim::WorldRuntime *const world )
 {
     const bool prev = state().in_world.exchange( active, std::memory_order_acq_rel );
-    // STEP3-LEGACY-WRAPPER
-    state().world_.store( active && g != nullptr ? &g->runtime() : nullptr,
-                          std::memory_order_release );
+    state().world_.store( active ? world : nullptr, std::memory_order_release );
+    if( active && world != nullptr ) {
+        ccb::session::shared_live_sim_session().bind_runtime( world );
+    }
     if( !active || !prev ) {
         ccb::session::shared_live_sim_session().reset();
+        if( !active ) {
+            ccb::session::shared_live_sim_session().bind_runtime( nullptr );
+        }
     }
 }
 

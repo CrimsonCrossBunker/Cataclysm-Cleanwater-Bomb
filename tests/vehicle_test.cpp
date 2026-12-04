@@ -161,8 +161,8 @@ TEST_CASE( "manual_turn_and_stop_cancel_assisted_steering", "[vehicle][turning_a
 
 TEST_CASE( "vehicle_uid_construction_and_move_assignment", "[vehicle]" )
 {
-    vehicle source( vehicle_prototype_bicycle );
-    vehicle target( vehicle_prototype_bicycle );
+    vehicle source( vehicle_prototype_bicycle, &g->runtime() );
+    vehicle target( vehicle_prototype_bicycle, &g->runtime() );
     REQUIRE( source.uid().is_valid() );
     const vehicle_uid &moved_from_uid = source.uid();
     const int64_t source_uid = moved_from_uid.get_value();

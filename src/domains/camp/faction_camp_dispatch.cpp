@@ -505,14 +505,14 @@ bool basecamp::handle_mission( const ui_mission_id &miss_id )
 // camp faction companion mission start functions
 
 std::string talk_function::name_mission_tabs(
+    const ccb::sim::WorldRuntime *const world,
     const tripoint_abs_omt &omt_pos, const std::string &role_id,
     const std::string &cur_title, base_camps::tab_mode cur_tab )
 {
-    if( role_id != base_camps::id ) {
+    if( role_id != base_camps::id || world == nullptr || world->overmaps() == nullptr ) {
         return cur_title;
     }
-    // WAVE2-ROOT-HDR: faction_camp.h entry signature needs explicit WorldRuntime*
-    std::optional<basecamp *> temp_camp = g->runtime().overmaps()->find_camp( omt_pos.xy() );
+    std::optional<basecamp *> temp_camp = world->overmaps()->find_camp( omt_pos.xy() );
     if( !temp_camp ) {
         return cur_title;
     }
@@ -523,6 +523,15 @@ std::string talk_function::name_mission_tabs(
         }
     }
     return bcp->expansion_tab( base_camps::base_dir );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::string talk_function::name_mission_tabs(
+    const tripoint_abs_omt &omt_pos, const std::string &role_id,
+    const std::string &cur_title, base_camps::tab_mode cur_tab )
+{
+    return talk_function::name_mission_tabs(
+               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, cur_title, cur_tab );
 }
 
 

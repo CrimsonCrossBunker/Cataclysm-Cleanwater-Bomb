@@ -22,6 +22,7 @@
 #include "options.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "type_id.h"
 #include "units.h"
 #include "weather.h"
@@ -303,8 +304,7 @@ std::string safe_mode_name( const int mode )
 sol::table safety_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *world )
 {
     sol::state_view state( lua );
-    const ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
-    if( world == nullptr || world->primary_avatar() == nullptr || host == nullptr ) {
+    if( world == nullptr || world->primary_avatar() == nullptr || world->sim_ops() == nullptr ) {
         throw std::runtime_error(
             "services.safety.snapshot requires an active game" );
     }
@@ -331,7 +331,7 @@ sol::table safety_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *w
         directions[index + 1] = std::move( direction );
     }
     sol::table result = state.create_table();
-    const int safe_mode = cata::lua_platform::game_safe_mode_value( *host ); // WAVE2-SIM-OPS
+    const int safe_mode = world->sim_ops()->safe_mode_value();
     result["mode"] = safe_mode_name( safe_mode );
     result["triggered"] = safe_mode == safe_mode_stop;
     result["dangerous_in_proximity"] =

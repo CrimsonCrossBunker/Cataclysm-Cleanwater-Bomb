@@ -62,11 +62,16 @@ mission_selection_identity identify_mission( const mission *miss )
            mission_selection_identity{};
 }
 
-// WAVE2-ROOT-HDR: mission_dialogue.h signature needs explicit WorldRuntime*
+// STEP3-LEGACY-WRAPPER
 mission *resolve_live_mission( const mission_selection_identity &identity )
 {
-    return ccb::internal::dialogue_split::resolve_live_mission(
-               g != nullptr ? &g->runtime() : nullptr, identity );
+    return resolve_live_mission( g != nullptr ? &g->runtime() : nullptr, identity );
+}
+
+mission *resolve_live_mission( const ccb::sim::WorldRuntime *const world,
+                               const mission_selection_identity &identity )
+{
+    return ccb::internal::dialogue_split::resolve_live_mission( world, identity );
 }
 } // namespace mission_dialogue
 

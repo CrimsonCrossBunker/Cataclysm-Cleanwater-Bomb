@@ -20,8 +20,9 @@ TEST_CASE( "mp_entity_ids_share_a_session_sequence_without_changing_native_ident
 {
     cata_mp::entity_registry ids;
     monster first( mon_test_zombie );
+    first.bind_world( &g->runtime() );
     monster copied( first );
-    vehicle bike( vehicle_prototype_bicycle );
+    vehicle bike( vehicle_prototype_bicycle, &g->runtime() );
     REQUIRE( first.uid().is_valid() );
     REQUIRE( copied.uid().get_value() != first.uid().get_value() );
     const auto uid = first.uid().get_value();
@@ -49,18 +50,18 @@ TEST_CASE( "mp_entity_ids_reject_reused_addresses_and_moved_native_objects",
            "[multiplayer][entity_identity]" )
 {
     cata_mp::entity_registry ids;
-    std::optional<vehicle> bike( std::in_place, vehicle_prototype_bicycle );
+    std::optional<vehicle> bike( std::in_place, vehicle_prototype_bicycle, &g->runtime() );
     const auto *address = &*bike;
     const auto first_id = ids.assign( *bike );
     const auto first_uid = bike->uid().get_value();
     bike.reset();
-    bike.emplace( vehicle_prototype_bicycle );
+    bike.emplace( vehicle_prototype_bicycle, &g->runtime() );
     REQUIRE( &*bike == address );
     REQUIRE( bike->uid().get_value() != first_uid );
     CHECK( ids.assign( *bike ) > first_id );
 
     const auto second_id = ids.assign( *bike );
-    vehicle replacement( vehicle_prototype_bicycle );
+    vehicle replacement( vehicle_prototype_bicycle, &g->runtime() );
     const auto replacement_uid = replacement.uid().get_value();
     const auto replacement_id = ids.assign( replacement );
     *bike = std::move( replacement );
@@ -70,10 +71,12 @@ TEST_CASE( "mp_entity_ids_reject_reused_addresses_and_moved_native_objects",
     CHECK_THROWS_AS( ids.assign( replacement ), std::invalid_argument );
 
     std::optional<monster> mon( std::in_place, mon_test_zombie );
+    mon->bind_world( &g->runtime() );
     const auto old_id = ids.assign( *mon );
     const auto *mon_address = &*mon;
     mon.reset();
     mon.emplace( mon_test_zombie );
+    mon->bind_world( &g->runtime() );
     REQUIRE( &*mon == mon_address );
     CHECK( ids.known_id( *mon ) == 0 );
     CHECK( ids.assign( *mon ) > old_id );
@@ -88,7 +91,9 @@ TEST_CASE( "mp_entity_lookup_requires_loaded_live_native_membership",
 {
     creature_tracker tracker;
     cata_mp::entity_registry ids;
-    auto original = make_shared_fast<monster>( mon_test_zombie, tripoint_bub_ms( 0, 0, 0 ) );
+    auto original = make_shared_fast<monster>( mon_test_zombie );
+    original->bind_world( &g->runtime() );
+    original->setpos( get_map(), tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( original ) );
     const auto id = ids.assign( *original );
     REQUIRE( ids.find_monster( id, tracker ) == original.get() );
@@ -96,7 +101,9 @@ TEST_CASE( "mp_entity_lookup_requires_loaded_live_native_membership",
     tracker.remove( *original );
     CHECK_FALSE( ids.find_monster( id, tracker ) );
 
-    auto replacement = make_shared_fast<monster>( mon_test_zombie, tripoint_bub_ms( 0, 0, 0 ) );
+    auto replacement = make_shared_fast<monster>( mon_test_zombie );
+    replacement->bind_world( &g->runtime() );
+    replacement->setpos( get_map(), tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( replacement ) );
     CHECK_FALSE( ids.find_monster( id, tracker ) );
     const auto replacement_id = ids.assign( *replacement );
@@ -117,7 +124,9 @@ TEST_CASE( "mp_entity_ids_never_wrap_or_recycle_after_exhaustion",
                      std::invalid_argument );
     cata_mp::entity_registry ids( 2 );
     monster mon( mon_test_zombie );
+    mon.bind_world( &g->runtime() );
     vehicle bike( vehicle_prototype_bicycle );
+    bike.bind_world( &g->runtime() );
     CHECK( ids.assign( mon ) == 1 );
     CHECK( ids.assign( bike ) == 2 );
     CHECK( ids.assign( mon ) == 1 );
@@ -179,7 +188,9 @@ TEST_CASE( "mp_monster_mirrors_retire_unloaded_incarnations_but_preserve_pending
 {
     creature_tracker tracker;
     cata_mp::monster_mirrors mirrors;
-    auto original = make_shared_fast<monster>( mon_test_zombie, tripoint_bub_ms( 0, 0, 0 ) );
+    auto original = make_shared_fast<monster>( mon_test_zombie );
+    original->bind_world( &g->runtime() );
+    original->setpos( get_map(), tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( original ) );
     REQUIRE( mirrors.bind( 11, *original ) );
     mirrors.begin_sync( tracker );
@@ -193,7 +204,9 @@ TEST_CASE( "mp_monster_mirrors_retire_unloaded_incarnations_but_preserve_pending
     mirrors.begin_sync( tracker );
     CHECK_FALSE( mirrors.find( 11 ) );
     CHECK( mirrors.known_id( *original ) == 0 );
-    auto replacement = make_shared_fast<monster>( mon_test_zombie, tripoint_bub_ms( 0, 0, 0 ) );
+    auto replacement = make_shared_fast<monster>( mon_test_zombie );
+    replacement->bind_world( &g->runtime() );
+    replacement->setpos( get_map(), tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( replacement ) );
     REQUIRE( mirrors.bind( 11, *replacement ) );
     CHECK( mirrors.find( 11 ) == replacement.get() );

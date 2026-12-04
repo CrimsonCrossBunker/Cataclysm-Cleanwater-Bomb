@@ -46,6 +46,7 @@ bool is_valid_in_w_terrain( const point_rel_ms &p );
 namespace turn_handler
 {
 bool cleanup_at_end();
+bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr );
 } // namespace turn_handler
 namespace ccb::domains::game
 {
@@ -64,6 +65,7 @@ class game
         friend struct starting_vehicle_test_access;
         friend struct grabbed_vehicle_test_access;
         friend bool turn_handler::cleanup_at_end();
+        friend bool turn_handler::cleanup_at_end_for_runtime( ccb::sim::WorldRuntime & );
         friend struct ccb::domains::game::host_access;
     public:
         using draw_callback_t = game_draw_callback_t;
@@ -565,8 +567,13 @@ class game
 };
 
 units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location );
+units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location );
 int get_best_fire( const tripoint_bub_ms &location );
+int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location );
 units::temperature_delta get_convection_temperature( const tripoint_bub_ms &location );
+units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location );
 
 namespace cata_event_dispatch
 {

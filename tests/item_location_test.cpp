@@ -145,9 +145,9 @@ static item_location deserialize_item_location( const std::string &json_str )
 
 TEST_CASE( "items_get_unique_uids", "[item][item_uid]" )
 {
-    item a( itype_jeans );
-    item b( itype_jeans );
-    item c( itype_tshirt );
+    item a( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item b( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    item c( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() );
 
     CHECK( a.uid().is_valid() );
     CHECK( b.uid().is_valid() );
@@ -164,7 +164,7 @@ TEST_CASE( "items_get_unique_uids", "[item][item_uid]" )
 
 TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
 {
-    item a( itype_jeans );
+    item a( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     int64_t a_uid = a.uid().get_value();
     REQUIRE( a.uid().is_valid() );
 
@@ -176,7 +176,7 @@ TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
     CHECK( a.uid().get_value() == a_uid );
 
     // Copy assignment
-    item c( itype_tshirt );
+    item c( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     int64_t c_old_uid = c.uid().get_value();
     c = a;
     CHECK( c.uid().is_valid() );
@@ -186,7 +186,7 @@ TEST_CASE( "item_copies_get_new_uids", "[item][item_uid]" )
 
 TEST_CASE( "item_uid_survives_serialization", "[item][item_uid]" )
 {
-    item original( itype_jeans );
+    item original( itype_jeans, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     REQUIRE( original.uid().is_valid() );
     int64_t original_uid = original.uid().get_value();
 
@@ -208,8 +208,9 @@ TEST_CASE( "item_uid_survives_serialization", "[item][item_uid]" )
 
 TEST_CASE( "nested_item_uid_survives_parent_serialization", "[item][item_uid][save]" )
 {
-    item original( itype_backpack );
-    original.put_in( item( itype_tshirt ), pocket_type::CONTAINER );
+    item original( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    original.put_in( item( itype_tshirt, calendar::turn, item::default_charges_tag{}, &g->runtime() ),
+                     pocket_type::CONTAINER );
     const item *original_child = ccb::domains::items::all_items_container_top( original ).front();
     REQUIRE( original_child != nullptr );
     const int64_t original_child_uid = original_child->uid().get_value();

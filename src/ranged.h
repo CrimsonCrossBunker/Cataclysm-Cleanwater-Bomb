@@ -23,6 +23,10 @@ class map;
 class spell;
 class turret_data;
 class vehicle;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 enum class creature_size : int;
 struct vehicle_part;
 
@@ -155,6 +159,8 @@ struct Target_attributes {
     bool visible = true;
     explicit Target_attributes() = default;
     explicit Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target );
+    explicit Target_attributes( const ccb::sim::WorldRuntime *world, tripoint_bub_ms src,
+                                tripoint_bub_ms target );
     explicit Target_attributes( int rng, double size, float l, bool can_see );
 };
 

@@ -333,7 +333,10 @@ ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
         ccb::domains::items::update_modified_pockets( *this );
     }
     if( carrier ) {
+        ccb::domains::items::bind_item_world( *( result.value() ), carrier->world() );
         ccb::domains::items::on_pickup( *(result.value()),  *carrier );
+    } else if( runtime_state_.world != nullptr ) {
+        ccb::domains::items::bind_item_world( *( result.value() ), runtime_state_.world );
     }
     on_contents_changed();
     return ret_val<void>::make_success( result.str() );
@@ -342,6 +345,9 @@ ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
 void ccb::domains::items::force_insert_item( item &item_self,  const item &it, pocket_type pk_type )
 {
     item_self.get_contents().force_insert_item( it, pk_type );
+    if( item_self.runtime_state().world != nullptr ) {
+        bind_item_world( item_self, item_self.runtime_state().world );
+    }
     item_self.on_contents_changed();
 }
 

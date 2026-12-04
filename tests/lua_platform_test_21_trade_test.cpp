@@ -126,7 +126,7 @@ TEST_CASE( "lua_platform_allowance_commit_transfers_whole_item_and_debits_even_a
     platform_trade_quote_fixture fixture( 951, 952, 953001, 953002 );
     REQUIRE( fixture.ready() );
     fixture.buyer->op_of_u.owed = 100000;
-    item stock( itype_2x4, calendar::turn );
+    item stock( itype_2x4, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     stock.set_owner( *fixture.buyer );
     item *offered = &fixture.buyer->inventory_state().inv->add_item( std::move( stock ), false, false, false );
     std::vector<item_pricing> native_offers = npc_trading::init_selling( *fixture.buyer );
@@ -238,8 +238,8 @@ TEST_CASE( "lua_platform_allowance_item_rollback_restores_mixed_content_owners",
 {
     platform_trade_quote_fixture fixture( 971, 972, 973001, 973002 );
     REQUIRE( fixture.ready() );
-    item bag( itype_backpack, calendar::turn );
-    ccb::domains::items::force_insert_item( bag,  item( itype_rock, calendar::turn ), pocket_type::CONTAINER );
+    item bag( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
+    ccb::domains::items::force_insert_item( bag,  item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() ), pocket_type::CONTAINER );
     bag.set_owner( *fixture.buyer );
     const auto contents = bag.get_contents().all_items_top();
     REQUIRE( contents.size() == 1 );
@@ -292,7 +292,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
     REQUIRE( fixture.ready() );
     item bag( itype_backpack, calendar::turn );
     for( int i = 0; i < 3; ++i ) {
-        item child( itype_bandages, calendar::turn );
+        item child( itype_bandages, calendar::turn, item::default_charges_tag{}, &g->runtime() );
         child.set_var( "trade_fixture_position", std::to_string( i ) );
         ccb::domains::items::force_insert_item( bag,  child, pocket_type::CONTAINER );
     }
@@ -378,7 +378,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
             quoted_holder["container"].get<cata::lua_platform::game_handle>();
         CHECK( quoted_container.locator().stable_id == container.uid().get_value() );
         if( mode == 5 ) {
-            item other_bag( itype_backpack, calendar::turn );
+            item other_bag( itype_backpack, calendar::turn, item::default_charges_tag{}, &g->runtime() );
             item &other = fixture.buyer->inventory_state().inv->add_item( std::move( other_bag ), false, false, false );
             const auto other_pockets = ccb::domains::items::get_container_pockets( other );
             REQUIRE_FALSE( other_pockets.empty() );

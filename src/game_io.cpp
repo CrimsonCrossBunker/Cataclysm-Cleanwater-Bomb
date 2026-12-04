@@ -85,6 +85,7 @@
 #include "safemode_ui.h"
 #include "save_snapshot.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "stats_tracker.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -132,16 +133,17 @@ cata_path dimensions_save_path( const ccb::sim::WorldRuntime &wr )
     return world_base_save_path( &wr ) / "dimensions";
 }
 
-cata_path current_dimension_save_path( ccb::sim::WorldRuntime &wr )
+cata_path current_dimension_save_path( const ccb::sim::WorldRuntime &wr )
 {
-    const dimension_id dimension_prefix = ccb::domains::game::get_dimension_prefix( wr );
+    const dimension_id dimension_prefix = wr.sim_ops() != nullptr ?
+                                          dimension_id( wr.sim_ops()->dimension_prefix_str() ) : dimension_world_default;
     if( dimension_prefix != dimension_world_default ) {
         return dimensions_save_path( wr ) / dimension_prefix.str();
     }
     return world_base_save_path( &wr );
 }
 
-cata_path current_dimension_player_save_path( ccb::sim::WorldRuntime &wr )
+cata_path current_dimension_player_save_path( const ccb::sim::WorldRuntime &wr )
 {
     return current_dimension_save_path( wr ) / base64_encode( wr.u().get_save_id() );
 }
@@ -772,7 +774,7 @@ void game::load_world_modfiles()
         throw std::runtime_error( "Error finalizing Lua-first native content: " +
                                   platform_error );
     }
-    cata::lua_platform::commit_prepared_mods();
+    cata::lua_platform::commit_prepared_mods( &runtime() );
     restore_options.cancel();
 }
 
@@ -1566,16 +1568,32 @@ void game::autosave()
     quicksave( true );    //Driving checks are handled by quicksave()
 }
 
+cata_path PATH_INFO::player_base_save_path( const ccb::sim::WorldRuntime *const world )
+{
+    return world != nullptr ? ::player_base_save_path( *world ) : PATH_INFO::savedir_path();
+}
+
 // WAVE2-CROSS-SHARD
 cata_path PATH_INFO::player_base_save_path()
 {
     return g != nullptr ? ::player_base_save_path( g->runtime() ) : PATH_INFO::savedir_path();
 }
 
+cata_path PATH_INFO::world_base_save_path( const ccb::sim::WorldRuntime *const world )
+{
+    return ::world_base_save_path( world );
+}
+
 // WAVE2-CROSS-SHARD
 cata_path PATH_INFO::world_base_save_path()
 {
     return ::world_base_save_path( g != nullptr ? &g->runtime() : nullptr );
+}
+
+cata_path PATH_INFO::dimensions_save_path( const ccb::sim::WorldRuntime *const world )
+{
+    return world != nullptr ? ::dimensions_save_path( *world ) :
+           ( PATH_INFO::savedir_path() / "dimensions" );
 }
 
 // WAVE2-CROSS-SHARD
@@ -1585,10 +1603,21 @@ cata_path PATH_INFO::dimensions_save_path()
            ( PATH_INFO::savedir_path() / "dimensions" );
 }
 
+cata_path PATH_INFO::current_dimension_save_path( const ccb::sim::WorldRuntime *const world )
+{
+    return world != nullptr ? ::current_dimension_save_path( *world ) : PATH_INFO::savedir_path();
+}
+
 // WAVE2-CROSS-SHARD
 cata_path PATH_INFO::current_dimension_save_path()
 {
     return g != nullptr ? ::current_dimension_save_path( g->runtime() ) : PATH_INFO::savedir_path();
+}
+
+cata_path PATH_INFO::current_dimension_player_save_path( const ccb::sim::WorldRuntime *const world )
+{
+    return world != nullptr ? ::current_dimension_player_save_path( *world ) :
+           PATH_INFO::savedir_path();
 }
 
 // WAVE2-CROSS-SHARD

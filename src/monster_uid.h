@@ -7,9 +7,14 @@
 
 class JsonOut;
 
-// Generate a fresh UID from the global counter.
-// Returns 0 if the game state is not yet initialized or the UID space is exhausted.
-int64_t generate_next_monster_uid();
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+// Generate a fresh UID from the given world runtime counter.
+// Returns 0 if world is null or the UID space is exhausted.
+int64_t generate_next_monster_uid( const ccb::sim::WorldRuntime *world );
 
 class monster_uid
 {
@@ -18,17 +23,17 @@ class monster_uid
 
         explicit monster_uid( int64_t i ) : value( i ) {}
 
-        // Copy: generate fresh UID (like safe_reference_anchor)
-        monster_uid( const monster_uid & ) : value( generate_next_monster_uid() ) {}
+        // Copy: leave 0; enclosing monster assigns a fresh UID when bound.
+        monster_uid( const monster_uid & ) : value( 0 ) {}
 
         // Move: transfer value, zero source
         monster_uid( monster_uid &&other ) noexcept : value( other.value ) {
             other.value = 0;
         }
 
-        // Copy assignment: generate fresh UID
+        // Copy assignment: leave 0; enclosing monster assigns a fresh UID when bound.
         monster_uid &operator=( const monster_uid & ) {
-            value = generate_next_monster_uid();
+            value = 0;
             return *this;
         }
 

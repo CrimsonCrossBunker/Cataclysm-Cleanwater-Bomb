@@ -476,15 +476,25 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
                         const std::string &text,
                         bool priority, bool possible )
 {
-    // WAVE2-ROOT-HDR: mission_companion.h mission_data::add signature needs explicit WorldRuntime*
-    Character &player_character = g->runtime().player();
-    overmapbuffer &omb = ( player_character.world() != nullptr &&
-                           player_character.world()->overmaps() != nullptr ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
-    std::optional<basecamp *> bcp = omb.find_camp(
-                                        player_character.pos_abs_omt().xy() );
-    if( bcp.has_value() && bcp.value()->is_hidden( id ) ) {
-        return;
+    const ccb::sim::WorldRuntime *const wr =
+        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr );
+    add( wr, id, name_display, text, priority, possible );
+}
+
+void mission_data::add( const ccb::sim::WorldRuntime *const world_arg,
+                        const ui_mission_id &id, const std::string &name_display,
+                        const std::string &text,
+                        bool priority, bool possible )
+{
+    if( world_arg != nullptr && world_arg->primary_character() != nullptr &&
+        world_arg->overmaps() != nullptr ) {
+        Character &player_character = world_arg->player();
+        overmapbuffer &omb = *world_arg->overmaps();
+        std::optional<basecamp *> bcp = omb.find_camp(
+                                            player_character.pos_abs_omt().xy() );
+        if( bcp.has_value() && bcp.value()->is_hidden( id ) ) {
+            return;
+        }
     }
 
     mission_entry miss;

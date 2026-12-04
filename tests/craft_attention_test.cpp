@@ -3115,7 +3115,7 @@ TEST_CASE( "craft_data_persists_reservation_fields", "[craft][attention][reserva
     clear_map();
     map &here = get_map();
 
-    item ingredient( itype_water, calendar::turn );
+    item ingredient( itype_water, calendar::turn, 1, &g->runtime() );
     item built( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     REQUIRE( built.is_craft() );
 
@@ -3184,7 +3184,7 @@ TEST_CASE( "craft_data_persists_reservation_fields", "[craft][attention][reserva
 
 TEST_CASE( "craft_data_omits_unset_reservation_fields", "[craft][attention][reservation][persist]" )
 {
-    item ingredient( itype_water, calendar::turn );
+    item ingredient( itype_water, calendar::turn, 1, &g->runtime() );
     item built( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     REQUIRE( built.is_craft() );
 
@@ -3202,7 +3202,7 @@ TEST_CASE( "craft_data_omits_unset_reservation_fields", "[craft][attention][rese
 TEST_CASE( "craft_data_reservation_owner_token_is_stable_and_unique",
            "[craft][attention][reservation][persist]" )
 {
-    item ingredient( itype_water, calendar::turn );
+    item ingredient( itype_water, calendar::turn, 1, &g->runtime() );
     item first( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item second( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     REQUIRE( first.is_craft() );
@@ -7200,7 +7200,7 @@ TEST_CASE( "reservation_keeps_farm_actors_off_a_bound_consumable",
 
         WHEN( "the fertilize actor finishes" ) {
             player_activity act;
-            fertilize_plant_activity_actor actor( 1_seconds, plant_pos, itype_fertilizer );
+            fertilize_plant_activity_actor actor( 1_seconds, here, plant_pos, itype_fertilizer );
             actor.finish( act, u );
 
             THEN( "it consumes nothing rather than taking the claimed one" ) {
@@ -7217,7 +7217,7 @@ TEST_CASE( "reservation_keeps_farm_actors_off_a_bound_consumable",
 
         WHEN( "the fertilize actor finishes" ) {
             player_activity act;
-            fertilize_plant_activity_actor actor( 1_seconds, plant_pos, itype_fertilizer );
+            fertilize_plant_activity_actor actor( 1_seconds, here, plant_pos, itype_fertilizer );
             actor.finish( act, u );
 
             THEN( "it's consumed, so filter didn't over-block" ) {

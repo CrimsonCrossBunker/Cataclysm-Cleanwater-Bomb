@@ -40,6 +40,7 @@ TEST_CASE( "restored_monsters_use_legal_unoccupied_positions", "[monster][hordes
     const tripoint_bub_ms target( 65, 65, 0 );
     const tripoint_abs_ms absolute_target = here.get_abs( target );
     monster stored( mon_zombie );
+    stored.bind_world( &g->runtime() );
     stored.spawn( absolute_target );
     stored.ensure_uid();
     stored.set_hp( 17 );
@@ -91,6 +92,7 @@ TEST_CASE( "restored_mounts_share_only_their_riders_position",
     npc &rider = spawn_npc( target.xy(), "test_talker" );
     rider.add_effect( effect_riding, 1_turns, true );
     monster stored( mon_horse );
+    stored.bind_world( &g->runtime() );
     stored.spawn( absolute_target );
     stored.ensure_uid();
     stored.add_effect( effect_ridden, 1_turns, true );

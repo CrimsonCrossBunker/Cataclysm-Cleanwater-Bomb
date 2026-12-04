@@ -336,6 +336,11 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
     // refresh will add them back if needed
     ccb::domains::vehicles::topology::remove_fake_parts( veh_self,  here, true );
     vehicle_part &vp_installed = veh_self.parts.emplace_back( std::move( vp ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    ccb::domains::items::bind_item_world( vp_installed.base, wr );
+    for( item &carg : vp_installed.items ) {
+        ccb::domains::items::bind_item_world( carg, wr );
+    }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
     vp_installed.mount_level = dp.z();

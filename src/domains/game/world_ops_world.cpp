@@ -83,37 +83,37 @@ int assign_mission_id( ccb::sim::WorldRuntime &wr )
 
 std::int64_t assign_item_uid( ccb::sim::WorldRuntime &wr )
 {
-    return require_host( wr ).assign_item_uid();
+    return wr.assign_item_uid();
 }
 
 std::int64_t assign_monster_uid( ccb::sim::WorldRuntime &wr )
 {
-    return require_host( wr ).assign_monster_uid();
+    return wr.assign_monster_uid();
 }
 
 void observe_monster_uid( ccb::sim::WorldRuntime &wr, const std::int64_t uid )
 {
-    require_host( wr ).observe_monster_uid( uid );
+    wr.observe_monster_uid( uid );
 }
 
 std::int64_t assign_vehicle_uid( ccb::sim::WorldRuntime &wr )
 {
-    return require_host( wr ).assign_vehicle_uid();
+    return wr.assign_vehicle_uid();
 }
 
 void observe_vehicle_uid( ccb::sim::WorldRuntime &wr, const std::int64_t uid )
 {
-    require_host( wr ).observe_vehicle_uid( uid );
+    wr.observe_vehicle_uid( uid );
 }
 
 std::int64_t assign_construction_uid( ccb::sim::WorldRuntime &wr )
 {
-    return require_host( wr ).assign_construction_uid();
+    return wr.assign_construction_uid();
 }
 
 void observe_construction_uid( ccb::sim::WorldRuntime &wr, const std::int64_t uid )
 {
-    require_host( wr ).observe_construction_uid( uid );
+    wr.observe_construction_uid( uid );
 }
 
 void bind_local_player_control( ccb::sim::WorldRuntime &wr )

@@ -135,6 +135,7 @@ class monster : public Creature
 
         const monster_uid &uid() const { return uid_; }
         void ensure_uid();
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept override;
         // Transfer between active and overmap storage without creating a new entity.
         monster copy_for_persistence() const;
 

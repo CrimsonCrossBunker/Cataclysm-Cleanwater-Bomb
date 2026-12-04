@@ -23,6 +23,7 @@
 #include "global_vars.h"
 #include "item_location.h"
 #include "item_tname.h"
+#include "item_uid.h"
 #include "safe_reference.h"
 #include "type_id.h"
 #include "units.h"
@@ -37,6 +38,11 @@ class vehicle;
 struct itype_variant_data;
 struct mtype;
 template <typename T> struct enum_traits;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 struct light_emission {
     unsigned short luminance;
@@ -332,6 +338,87 @@ struct ItemRuntimeState {
     mutable ItemCatCache cached_category;
     bool browsed = false;
     units::volume additional_encumbrance = 0_ml;
+    item_uid uid_;
+    const ccb::sim::WorldRuntime *world = nullptr;
+
+    ItemRuntimeState() = default;
+    ItemRuntimeState( const ItemRuntimeState &other )
+        : _itype_variant( other._itype_variant ),
+          craft_data_( other.craft_data_ ),
+          corpse_data_( other.corpse_data_ ),
+          link_( other.link_ ),
+          rot( other.rot ),
+          last_temp_check( other.last_temp_check ),
+          bday( other.bday ),
+          current_phase( other.current_phase ),
+          owner( other.owner ),
+          old_owner( other.old_owner ),
+          damage_( other.damage_ ),
+          degradation_( other.degradation_ ),
+          light( other.light ),
+          cached_relative_encumbrance( other.cached_relative_encumbrance ),
+          cached_category( other.cached_category ),
+          browsed( other.browsed ),
+          additional_encumbrance( other.additional_encumbrance ),
+          uid_( generate_next_item_uid( other.world ) ),
+          world( other.world ) {}
+
+    ItemRuntimeState &operator=( const ItemRuntimeState &other ) {
+        if( this == &other ) {
+            return *this;
+        }
+        _itype_variant = other._itype_variant;
+        craft_data_ = other.craft_data_;
+        corpse_data_ = other.corpse_data_;
+        link_ = other.link_;
+        rot = other.rot;
+        last_temp_check = other.last_temp_check;
+        bday = other.bday;
+        current_phase = other.current_phase;
+        owner = other.owner;
+        old_owner = other.old_owner;
+        damage_ = other.damage_;
+        degradation_ = other.degradation_;
+        light = other.light;
+        cached_relative_encumbrance = other.cached_relative_encumbrance;
+        cached_category = other.cached_category;
+        browsed = other.browsed;
+        additional_encumbrance = other.additional_encumbrance;
+        if( other.world != nullptr ) {
+            world = other.world;
+        }
+        uid_.deserialize( generate_next_item_uid( world ) );
+        return *this;
+    }
+
+    ItemRuntimeState( ItemRuntimeState &&other ) noexcept = default;
+    ItemRuntimeState &operator=( ItemRuntimeState &&other ) noexcept {
+        if( this == &other ) {
+            return *this;
+        }
+        _itype_variant = other._itype_variant;
+        craft_data_ = std::move( other.craft_data_ );
+        corpse_data_ = std::move( other.corpse_data_ );
+        link_ = std::move( other.link_ );
+        rot = other.rot;
+        last_temp_check = other.last_temp_check;
+        bday = other.bday;
+        current_phase = other.current_phase;
+        owner = other.owner;
+        old_owner = other.old_owner;
+        damage_ = other.damage_;
+        degradation_ = other.degradation_;
+        light = other.light;
+        cached_relative_encumbrance = std::move( other.cached_relative_encumbrance );
+        cached_category = std::move( other.cached_category );
+        browsed = other.browsed;
+        additional_encumbrance = other.additional_encumbrance;
+        uid_ = std::move( other.uid_ );
+        if( other.world != nullptr ) {
+            world = other.world;
+        }
+        return *this;
+    }
 
     const mtype *corpse_ptr() const noexcept {
         return corpse_data_ ? corpse_data_->corpse : nullptr;

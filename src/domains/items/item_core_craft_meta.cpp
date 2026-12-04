@@ -435,14 +435,42 @@ void ccb::domains::items::set_reserved_tile( item &item_self,  std::optional<tri
     item_self.runtime_state().craft_data_->reserved_tile = tile;
 }
 
-int64_t ccb::domains::items::reservation_owner_token( item &item_self )
+int64_t ccb::domains::items::reservation_owner_token( item &item_self,
+        const ccb::sim::WorldRuntime *const world )
 {
     cata_assert( item_self.runtime_state().craft_data_ );
+    const ccb::sim::WorldRuntime *const effective_world =
+        world != nullptr ? world : item_self.runtime_state().world;
     if( item_self.runtime_state().craft_data_->reservation_owner == 0 ) {
         // From the persisted uid counter, so this cannot collide with a restored token.
-        item_self.runtime_state().craft_data_->reservation_owner = generate_next_item_uid();
+        item_self.runtime_state().craft_data_->reservation_owner =
+            generate_next_item_uid( effective_world );
     }
     return item_self.runtime_state().craft_data_->reservation_owner;
+}
+
+void ccb::domains::items::bind_item_world( item &item_self,
+        const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return;
+    }
+    ItemRuntimeState &rs = item_self.runtime_state();
+    rs.world = world;
+    if( !rs.uid_.is_valid() ) {
+        rs.uid_.deserialize( generate_next_item_uid( world ) );
+    }
+    for( item *const child : item_self.get_contents().all_items_top(
+             []( const item_pocket & ) { return true; } ) ) {
+        if( child != nullptr ) {
+            bind_item_world( *child, world );
+        }
+    }
+    for( item_components::type_vector_pair &tvp : item_self.components ) {
+        for( item &comp : tvp.second ) {
+            bind_item_world( comp, world );
+        }
+    }
 }
 
 int64_t ccb::domains::items::peek_reservation_owner_token( const item &item_self )

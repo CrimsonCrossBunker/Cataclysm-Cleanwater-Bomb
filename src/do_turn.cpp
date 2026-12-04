@@ -230,6 +230,8 @@ void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const avatar &u )
     }
 }
 
+} // namespace
+
 bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
 {
     // The game instance survives returning to the main menu.
@@ -320,8 +322,6 @@ bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
 #endif
     return true;
 }
-
-} // namespace
 
 } // namespace turn_handler
 

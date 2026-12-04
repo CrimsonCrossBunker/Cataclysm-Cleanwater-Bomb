@@ -147,74 +147,37 @@ void game::observe_npc_id( character_id id )
 
 int64_t game::assign_item_uid()
 {
-    return sim_world().next_item_uid++;
+    return runtime().assign_item_uid();
 }
 
 int64_t game::assign_monster_uid()
 {
-    if( sim_world().next_monster_uid <= 0 ) {
-        sim_world().next_monster_uid = 1;
-    }
-    if( sim_world().next_monster_uid == std::numeric_limits<int64_t>::max() ) {
-        return 0;
-    }
-    return sim_world().next_monster_uid++;
+    return runtime().assign_monster_uid();
 }
 
 void game::observe_monster_uid( const int64_t uid )
 {
-    if( uid <= 0 ) {
-        return;
-    }
-
-    constexpr int64_t max_uid = std::numeric_limits<int64_t>::max();
-    if( uid == max_uid ) {
-        sim_world().next_monster_uid = max_uid;
-    } else {
-        sim_world().next_monster_uid = std::max( sim_world().next_monster_uid, uid + 1 );
-    }
+    runtime().observe_monster_uid( uid );
 }
 
 int64_t game::assign_vehicle_uid()
 {
-    if( sim_world().next_vehicle_uid <= 0 ) {
-        sim_world().next_vehicle_uid = 1;
-    }
-    if( sim_world().next_vehicle_uid == std::numeric_limits<int64_t>::max() ) {
-        return 0;
-    }
-    return sim_world().next_vehicle_uid++;
+    return runtime().assign_vehicle_uid();
 }
 
 void game::observe_vehicle_uid( const int64_t uid )
 {
-    if( uid <= 0 ) {
-        return;
-    }
-
-    constexpr int64_t max_uid = std::numeric_limits<int64_t>::max();
-    if( uid == max_uid ) {
-        sim_world().next_vehicle_uid = max_uid;
-    } else {
-        sim_world().next_vehicle_uid = std::max( sim_world().next_vehicle_uid, uid + 1 );
-    }
+    runtime().observe_vehicle_uid( uid );
 }
 
 int64_t game::assign_construction_uid()
 {
-    sim_world().next_construction_uid = std::max<int64_t>( sim_world().next_construction_uid, 1 );
-    if( sim_world().next_construction_uid == std::numeric_limits<int64_t>::max() ) {
-        return 0;
-    }
-    return sim_world().next_construction_uid++;
+    return runtime().assign_construction_uid();
 }
 
 void game::observe_construction_uid( int64_t uid )
 {
-    if( uid > 0 ) {
-        sim_world().next_construction_uid = std::max( sim_world().next_construction_uid,
-                                          uid == std::numeric_limits<int64_t>::max() ? uid : uid + 1 );
-    }
+    runtime().observe_construction_uid( uid );
 }
 namespace ccb::internal::game_split
 {

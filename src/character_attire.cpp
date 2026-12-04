@@ -597,27 +597,6 @@ void outfit::recalc_ablative_blocking( const Character *guy )
     }
 }
 
-std::optional<std::list<item>::iterator> Character::wear_item( const item &to_wear,
-        bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet )
-{
-    invalidate_inventory_validity_cache();
-    ccb::domains::character::invalidate_leak_level_cache( *this );
-    const auto ret = can_wear( to_wear );
-    if( !ret.success() ) {
-        if( interactive ) {
-            add_msg_if_player( m_info, "%s", ret.c_str() );
-        }
-        return std::nullopt;
-    }
-
-    return inventory_.worn.wear_item( *this, to_wear, interactive, do_calc_encumbrance, do_sort_items, quiet );
-}
-
-int Character::amount_worn( const itype_id &id ) const
-{
-    return inventory_.worn.amount_worn( id );
-}
-
 bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
     cata_assert( donor.world() != nullptr && donor.world()->active_map_context() != nullptr );

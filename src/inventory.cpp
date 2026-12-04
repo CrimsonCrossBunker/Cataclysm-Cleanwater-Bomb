@@ -316,9 +316,10 @@ char inventory::find_usable_cached_invlet( const itype_id &item_type )
 item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, bool should_stack )
 {
     binned = false;
+    ccb::domains::items::bind_item_world( newit, world_.get() );
 
-    // WAVE2-CROSS-SHARD
-    Character &player_character = g->runtime().player();
+    Character *const player_character =
+        world_.get() != nullptr ? world_.get()->primary_character() : nullptr;
     if( should_stack ) {
         // See if we can't stack this item.
         for( auto &elem : items ) {
@@ -338,9 +339,10 @@ item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, boo
                 }
                 elem.emplace_back( std::move( newit ) );
                 return elem.back();
-            } else if( keep_invlet && assign_invlet && it_ref->invlet == newit.invlet ) {
+            } else if( keep_invlet && assign_invlet && it_ref->invlet == newit.invlet &&
+                       player_character != nullptr ) {
                 // If keep_invlet is true, we'll be forcing other items out of their current invlet.
-                assign_empty_invlet( *it_ref, player_character );
+                assign_empty_invlet( *it_ref, *player_character );
             }
         }
     }
@@ -372,6 +374,7 @@ void inventory::add_items_bulk( std::vector<item> items_in, bool keep_invlet,
 
     if( !should_stack ) {
         for( item &it : items_in ) {
+            ccb::domains::items::bind_item_world( it, world_.get() );
             if( !keep_invlet ) {
                 update_invlet( it, assign_invlet );
             }
@@ -392,6 +395,7 @@ void inventory::add_items_bulk( std::vector<item> items_in, bool keep_invlet,
     }
 
     for( item &newit : items_in ) {
+        ccb::domains::items::bind_item_world( newit, world_.get() );
         bool merged = false;
         auto bucket_it = by_type.find( newit.typeId() );
         if( bucket_it != by_type.end() ) {

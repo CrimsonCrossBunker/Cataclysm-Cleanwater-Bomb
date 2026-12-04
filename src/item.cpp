@@ -145,9 +145,10 @@ item::item()
 }
 
 item::item( const itype *type, time_point turn, int qty,
-            const ccb::sim::WorldRuntime *const world ) : type( type ),
-    uid_( generate_next_item_uid() )
+            const ccb::sim::WorldRuntime *const world ) : type( type )
 {
+    runtime_state_.world = world;
+    runtime_state_.uid_.deserialize( generate_next_item_uid( world ) );
     runtime_state_.bday = turn;
     contents = item_contents( type->pockets );
     if( type->countdown_interval > 0_seconds ) {
@@ -315,8 +316,12 @@ item::item( const recipe *rec, int qty, item_components items, std::vector<item_
         set_flag( flag_FAULT_ON_COMPLETION );
     }
 
+    const ccb::sim::WorldRuntime *inferred_world = nullptr;
     for( item_components::type_vector_pair &tvp : components ) {
         for( item &component : tvp.second ) {
+            if( inferred_world == nullptr && component.runtime_state().world != nullptr ) {
+                inferred_world = component.runtime_state().world;
+            }
             for( const flag_id &f : component.get_flags() ) {
                 if( f->craft_inherit() ) {
                     set_flag( f );
@@ -328,6 +333,9 @@ item::item( const recipe *rec, int qty, item_components items, std::vector<item_
                 }
             }
         }
+    }
+    if( inferred_world != nullptr ) {
+        ccb::domains::items::bind_item_world( *this, inferred_world );
     }
 }
 
@@ -341,6 +349,10 @@ item::item( const recipe *rec, int qty, item &component, time_point turn )
     item_components items;
     items.add( component );
     components = items;
+
+    if( component.runtime_state().world != nullptr ) {
+        ccb::domains::items::bind_item_world( *this, component.runtime_state().world );
+    }
 
     if( ccb::domains::items::has_temperature( *this ) ) {
         active = true;

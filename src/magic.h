@@ -17,6 +17,7 @@
 #include "bodypart.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "damage.h"
 #include "dialogue_helpers.h"
 #include "enum_bitset.h"
@@ -194,6 +195,14 @@ class spell_events : public event_subscriber
     public:
         using event_subscriber::notify;
         void notify( const cata::event & ) override;
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+    private:
+        ccb::sim::WorldBinding world_;
 };
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)

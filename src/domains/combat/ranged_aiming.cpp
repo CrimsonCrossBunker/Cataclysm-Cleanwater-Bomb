@@ -253,20 +253,40 @@ static double target_size_in_moa( int range, double size )
     return atan2( size, range ) * 60 * 180 / M_PI;
 }
 
-Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-ROOT-HDR
+Target_attributes::Target_attributes( const ccb::sim::WorldRuntime *const world,
+                                      tripoint_bub_ms src, tripoint_bub_ms target )
 {
-    Creature *target_critter = ( *g->runtime().creatures() ).creature_at( target );
-    Creature *shooter = ( *g->runtime().creatures() ).creature_at( src );
+    Creature *target_critter =
+        world != nullptr && world->creatures() != nullptr ?
+        world->creatures()->creature_at( target ) : nullptr;
+    Creature *shooter =
+        world != nullptr && world->creatures() != nullptr ?
+        world->creatures()->creature_at( src ) : nullptr;
     const Creature *owner = shooter != nullptr ? shooter : target_critter;
-    const map &here = owner != nullptr ? owner->active_map() : g->runtime().current_map();
+    const map *const here_ptr =
+        owner != nullptr && owner->world() != nullptr && owner->world()->active_map_context() != nullptr ?
+        &owner->active_map() :
+        ( world != nullptr && world->active_map_context() != nullptr ? &world->current_map() : nullptr );
     range = rl_dist( src, target );
+    if( here_ptr == nullptr ) {
+        size = target_critter != nullptr ? target_critter->ranged_target_size() : 0.5;
+        size_in_moa = target_size_in_moa( range, size );
+        light = 0.0f;
+        visible = true;
+        return;
+    }
+    const map &here = *here_ptr;
     size = target_critter != nullptr ?
            target_critter->ranged_target_size() :
            here.ranged_target_size( target );
     size_in_moa = target_size_in_moa( range, size ) ;
     light = here.ambient_light_at( target );
-    visible = shooter->sees( here, target );
+    visible = shooter != nullptr ? shooter->sees( here, target ) : false;
+}
 
+Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-ROOT-HDR
+    : Target_attributes( g != nullptr ? &g->runtime() : nullptr, src, target )
+{
 }
 Target_attributes::Target_attributes( int rng, double target_size, float light_target,
                                       bool can_see )

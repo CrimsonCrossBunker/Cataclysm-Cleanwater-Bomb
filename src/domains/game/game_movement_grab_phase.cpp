@@ -42,6 +42,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "inventory.h"
 #include "item_activation.h"
 #include "item_category.h"
@@ -740,9 +741,9 @@ bool phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
                            const int phase_distance )
 {
     if( ccb::sim::WorldRuntime *const world = who.world() ) {
-        if( game *const host = world->legacy_host_game() ) {
-            // WAVE2-WORLD-OPS
-            return host->phasing_move_enchant( who, dest_loc, phase_distance );
+        if( world->sim_ops() != nullptr ) {
+            const ccb::protocol::world_coord coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() };
+            return world->sim_ops()->phasing_move_enchant( who, coord, phase_distance );
         }
     }
     return false;

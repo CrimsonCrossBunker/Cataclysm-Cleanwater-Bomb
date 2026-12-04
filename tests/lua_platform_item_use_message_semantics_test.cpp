@@ -165,6 +165,7 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
 
     npc user;
     user.normalize();
+    user.bind_world( &g->runtime() );
     ccb::domains::character::setID( user,  character_id( 941721 ), true );
     register_npc_handle_identity( user );
     const on_out_of_scope retire_user( [&user]() {
@@ -174,6 +175,7 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
                           item( itype_efile_map ), false, false, false );
     avatar avatar_user;
     avatar_user.normalize();
+    avatar_user.bind_world( &g->runtime() );
     item &avatar_item = avatar_user.inventory_state().inv->add_item(
                             item( itype_efile_map ), false, false, false );
     map &here = get_map();
@@ -385,7 +387,7 @@ TEST_CASE( "lua_platform_item_use_context_keeps_the_native_npc_and_item_beta",
     CHECK( lua["callback_count"].get<int>() == 7 );
 
     // Ranged-hit use can pass a local item while retaining a map-cursor hint.
-    item local_item( itype_rock );
+    item local_item( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     lua["fail_callback"] = false;
     lua["null_character_nil"] = false;
     lua["null_character_no_return"] = true;

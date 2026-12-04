@@ -153,7 +153,7 @@ bool apply_prepared_content( std::string &error );
 bool validate_finalized_prepared_content( std::string &error );
 
 /** Replace the active Platform states with the last completely prepared candidate. */
-void commit_prepared_mods();
+void commit_prepared_mods( ccb::sim::WorldRuntime *world = nullptr );
 
 /** Drop the last candidate without changing the active Platform states. */
 void discard_prepared_mods();

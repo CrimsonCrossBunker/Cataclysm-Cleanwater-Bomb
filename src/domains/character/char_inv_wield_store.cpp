@@ -118,6 +118,7 @@ item_location Character::get_wielded_item()
 void Character::set_wielded_item( const item &to_wield )
 {
     inventory_.weapon = to_wield;
+    ccb::domains::items::bind_item_world( inventory_.weapon, world() );
     ccb::domains::character::clear_inventory_search_cache( *this );
     invalidate_crafting_inventory();
     invalidate_weight_carried_cache();
@@ -378,6 +379,7 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
                             item_location *source, item_location *result, int source_charges )
 {
     const character_action_guard lifetime( char_self );
+    ccb::domains::items::bind_item_world( it, char_self.world() );
     char_self.invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
 

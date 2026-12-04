@@ -534,19 +534,22 @@ bool has_character_turn_task( const Character &actor, std::string_view mod,
 bool has_avatar_turn_task( ccb::sim::WorldRuntime *world, std::string_view mod,
                            std::string_view handler )
 {
-    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
-    return host != nullptr && has_turn_task_entry(
-               cata::lua_platform::game_avatar_turn_tasks( *host ), mod, handler );
+    const auto *const tasks =
+        world != nullptr && world->sim_ops() != nullptr ?
+        world->sim_ops()->avatar_turn_tasks() : nullptr;
+    return tasks != nullptr && has_turn_task_entry( *tasks, mod, handler );
 }
 
 void queue_avatar_turn_task( ccb::sim::WorldRuntime *world, time_point due,
                              std::string_view mod, std::string_view handler )
 {
-    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
-    if( host == nullptr ) {
+    auto *const tasks =
+        world != nullptr && world->sim_ops() != nullptr ?
+        world->sim_ops()->avatar_turn_tasks() : nullptr;
+    if( tasks == nullptr ) {
         return;
     }
-    cata::lua_platform::game_avatar_turn_tasks( *host ).push_back( lua_turn_task{
+    tasks->push_back( lua_turn_task{
         due, std::string( mod ), std::string( handler ), {}
     } );
 }
@@ -564,9 +567,11 @@ void process_character_turn_tasks( Character &actor )
     const time_point now = calendar::now( actor.world() );
     const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
     ccb::sim::WorldRuntime *const world = actor.world();
-    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
-    if( actor_alive && actor.script_actor_kind() == "avatar" && host != nullptr ) {
-        process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *host ), actor, now );
+    auto *const tasks =
+        world != nullptr && world->sim_ops() != nullptr ?
+        world->sim_ops()->avatar_turn_tasks() : nullptr;
+    if( actor_alive && actor.script_actor_kind() == "avatar" && tasks != nullptr ) {
+        process_turn_task_queue( *tasks, actor, now );
     }
 }
 
@@ -574,9 +579,11 @@ void clear_character_turn_tasks( Character &actor )
 {
     actor.identity().lua_turn_tasks.clear();
     ccb::sim::WorldRuntime *const world = actor.world();
-    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
-    if( host != nullptr ) {
-        cata::lua_platform::game_avatar_turn_tasks( *host ).clear();
+    auto *const tasks =
+        world != nullptr && world->sim_ops() != nullptr ?
+        world->sim_ops()->avatar_turn_tasks() : nullptr;
+    if( tasks != nullptr ) {
+        tasks->clear();
     }
 }
 

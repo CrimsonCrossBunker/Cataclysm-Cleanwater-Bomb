@@ -7,9 +7,14 @@
 
 class JsonOut;
 
-// Generate a fresh UID from the global counter.
-// Returns 0 if the game state is not yet initialized or the UID space is exhausted.
-int64_t generate_next_vehicle_uid();
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
+// Generate a fresh UID from the given world runtime counter.
+// Returns 0 if world is null or the UID space is exhausted.
+int64_t generate_next_vehicle_uid( const ccb::sim::WorldRuntime *world );
 
 class vehicle_uid
 {
@@ -18,17 +23,17 @@ class vehicle_uid
 
         explicit vehicle_uid( int64_t i ) : value( i ) {}
 
-        // Copy: generate fresh UID (like safe_reference_anchor)
-        vehicle_uid( const vehicle_uid & ) : value( generate_next_vehicle_uid() ) {}
+        // Copy: leave 0; enclosing vehicle assigns a fresh UID when bound.
+        vehicle_uid( const vehicle_uid & ) : value( 0 ) {}
 
         // Move: transfer value, zero source
         vehicle_uid( vehicle_uid &&other ) noexcept : value( other.value ) {
             other.value = 0;
         }
 
-        // Copy assignment: generate fresh UID
+        // Copy assignment: leave 0; enclosing vehicle assigns a fresh UID when bound.
         vehicle_uid &operator=( const vehicle_uid & ) {
-            value = generate_next_vehicle_uid();
+            value = 0;
             return *this;
         }
 

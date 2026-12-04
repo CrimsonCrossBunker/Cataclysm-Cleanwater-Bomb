@@ -62,7 +62,7 @@ static time_duration reproduction_interval( const mtype &type, const ccb::sim::W
     return std::max( 1_turns, base_interval / speed );
 }
 
-monster::monster() : uid_( generate_next_monster_uid() ), type( nullptr )
+monster::monster() : uid_( 0 ), type( nullptr )
 {
     unset_dest();
     moves = 0;
@@ -147,25 +147,7 @@ monster::monster( const mtype_id &id, const tripoint_bub_ms &p ) : monster( id )
     unset_dest();
 }
 
-monster::monster( const monster & ) = default;
-monster::monster( monster && ) noexcept( map_is_noexcept ) = default;
 monster::~monster() = default;
-monster &monster::operator=( const monster & ) = default;
-monster &monster::operator=( monster && ) noexcept( string_is_noexcept ) = default;
-
-monster monster::copy_for_persistence() const
-{
-    monster result( *this );
-    result.uid_.deserialize( uid_.get_value() );
-    return result;
-}
-
-void monster::ensure_uid()
-{
-    if( !uid_.is_valid() ) {
-        uid_.deserialize( generate_next_monster_uid() );
-    }
-}
 
 void monster::on_move( const tripoint_abs_ms &old_pos )
 {

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SIM_WORLD_WORLD_RUNTIME_H
 #define CATA_SRC_SIM_WORLD_WORLD_RUNTIME_H
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <random>
@@ -360,6 +361,32 @@ class WorldRuntime
         void set_legacy_host_game( ::game *gm ) noexcept {
             services_.legacy_host_game = gm;
         }
+
+        std::int64_t assign_item_uid() const noexcept;
+        std::int64_t assign_monster_uid() const noexcept;
+        void observe_monster_uid( std::int64_t uid ) noexcept;
+        std::int64_t assign_vehicle_uid() const noexcept;
+        void observe_vehicle_uid( std::int64_t uid ) noexcept;
+        std::int64_t assign_construction_uid() const noexcept;
+        void observe_construction_uid( std::int64_t uid ) noexcept;
+
+        std::int64_t next_item_uid() const noexcept {
+            return next_item_uid_.load( std::memory_order_relaxed );
+        }
+        void set_next_item_uid( std::int64_t uid ) noexcept;
+        std::int64_t next_monster_uid() const noexcept {
+            return next_monster_uid_.load( std::memory_order_relaxed );
+        }
+        void set_next_monster_uid( std::int64_t uid ) noexcept;
+        std::int64_t next_vehicle_uid() const noexcept {
+            return next_vehicle_uid_.load( std::memory_order_relaxed );
+        }
+        void set_next_vehicle_uid( std::int64_t uid ) noexcept;
+        std::int64_t next_construction_uid() const noexcept {
+            return next_construction_uid_.load( std::memory_order_relaxed );
+        }
+        void set_next_construction_uid( std::int64_t uid ) noexcept;
+        void reset_uids() noexcept;
         int user_action_counter() const noexcept {
             return user_action_counter_;
         }
@@ -405,6 +432,10 @@ class WorldRuntime
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;
         mutable SimRandomEngine sim_rng_engine_;
+        mutable std::atomic<std::int64_t> next_item_uid_{ 1 };
+        mutable std::atomic<std::int64_t> next_monster_uid_{ 1 };
+        mutable std::atomic<std::int64_t> next_vehicle_uid_{ 1 };
+        mutable std::atomic<std::int64_t> next_construction_uid_{ 1 };
         ChoiceSession *choice_session_ = nullptr;
         std::uint64_t owner_thread_token_ = 0;
         int user_action_counter_ = 0;

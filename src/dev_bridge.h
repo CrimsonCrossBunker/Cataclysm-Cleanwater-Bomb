@@ -8,6 +8,11 @@
 
 struct input_event;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace dev_bridge
 {
 
@@ -51,16 +56,16 @@ input_event wait_for_headless_input( int timeout_ms );
 void on_wait_poll_boundary();
 
 /** Track whether g->u and the live world map are fully initialized. */
-void set_in_world( bool active );
+void set_in_world( bool active, ccb::sim::WorldRuntime *world = nullptr );
 
 class scoped_in_world
 {
     public:
-        scoped_in_world() {
-            set_in_world( true );
+        explicit scoped_in_world( ccb::sim::WorldRuntime *world = nullptr ) {
+            set_in_world( true, world );
         }
         ~scoped_in_world() {
-            set_in_world( false );
+            set_in_world( false, nullptr );
         }
         scoped_in_world( const scoped_in_world & ) = delete;
         scoped_in_world &operator=( const scoped_in_world & ) = delete;

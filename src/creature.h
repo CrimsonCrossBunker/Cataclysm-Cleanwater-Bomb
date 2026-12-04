@@ -1491,7 +1491,7 @@ class Creature : public viewer
          */
         tripoint_abs_omt pos_abs_omt() const;
 
-        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+        virtual void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );
         }
         ccb::sim::WorldRuntime *world() const noexcept {

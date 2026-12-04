@@ -8,6 +8,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -72,7 +73,7 @@ static std::string saved_item_with_legacy_pocket( const itype_id &type,
 TEST_CASE( "removed_ammo_pockets_migrate_saved_items_without_debug_errors",
            "[item][pocket][savegame]" )
 {
-    item contained( itype_gasfilter_med );
+    item contained( itype_gasfilter_med, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     contained.ammo_set( contained.ammo_default(), 37 );
     const pocket_type removed_type = pocket_type::MAGAZINE_WELL;
     contained.set_owner( faction_your_followers );
@@ -122,7 +123,7 @@ TEST_CASE( "removed_ammo_pockets_migrate_saved_items_without_debug_errors",
 
 TEST_CASE( "removed_integral_battery_loads_into_replacement_magazine", "[item][pocket][savegame]" )
 {
-    item charge( itype_battery );
+    item charge( itype_battery, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     const int saved_charges = GENERATE( 731, 5000 );
     charge.charges = saved_charges;
     charge.set_owner( faction_your_followers );
@@ -167,7 +168,7 @@ TEST_CASE( "removed_integral_battery_loads_into_replacement_magazine", "[item][p
 
 TEST_CASE( "existing_filter_pocket_keeps_saved_filter_installed", "[item][pocket][savegame]" )
 {
-    item filter( itype_gasfilter_med );
+    item filter( itype_gasfilter_med, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     filter.ammo_set( filter.ammo_default(), 37 );
     item loaded( itype_mask_hsurvivor );
     const std::string saved = saved_item_with_legacy_pocket( itype_mask_hsurvivor,

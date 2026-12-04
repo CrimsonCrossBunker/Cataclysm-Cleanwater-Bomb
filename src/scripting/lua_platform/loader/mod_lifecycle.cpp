@@ -394,7 +394,7 @@ void stash_baseline_states_if_active( loader_detail::loader_session_state &s )
 }
 } // namespace
 
-void commit_prepared_mods()
+void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
     if( !s.candidate_is_prepared ) {
@@ -427,7 +427,7 @@ void commit_prepared_mods()
             active.push_back( state.platform );
         }
     }
-    set_active_runtimes( active );
+    set_active_runtimes( active, world );
     ++s.generation_counter;
     s.prepared_states.clear();
     s.candidate_is_prepared = false;

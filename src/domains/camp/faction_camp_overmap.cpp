@@ -555,10 +555,17 @@ std::vector<std::pair<std::string, tripoint_abs_omt>> ccb::internal::camp_split:
 }
 
 std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
+    const ccb::sim::WorldRuntime *const world,
     const tripoint_abs_omt &omt_pos, int range, bool purge )
 {
-    // WAVE2-ROOT-HDR: faction_camp.h entry signature needs explicit WorldRuntime*
-    return ccb::internal::camp_split::om_building_region( g != nullptr ? &g->runtime() : nullptr,
+    return ccb::internal::camp_split::om_building_region( world, omt_pos, range, purge );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
+    const tripoint_abs_omt &omt_pos, int range, bool purge )
+{
+    return talk_function::om_building_region( g != nullptr ? &g->runtime() : nullptr,
             omt_pos, range, purge );
 }
 

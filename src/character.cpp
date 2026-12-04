@@ -292,6 +292,29 @@ Character::~Character() = default;
 Character::Character( Character && ) noexcept( map_is_noexcept ) = default;
 Character &Character::operator=( Character && ) noexcept( list_is_noexcept ) = default;
 
+void Character::bind_world( ccb::sim::WorldRuntime *const w ) noexcept
+{
+    Creature::bind_world( w );
+    inventory_.inv->bind_world( w );
+    if( w != nullptr ) {
+        inventory_.inv->visit_items( [w]( item * const it, item * ) {
+            if( it != nullptr ) {
+                ccb::domains::items::bind_item_world( *it, w );
+            }
+            return VisitResponse::NEXT;
+        } );
+    }
+    if( w == nullptr ) {
+        return;
+    }
+    if( !inventory_.weapon.is_null() ) {
+        ccb::domains::items::bind_item_world( inventory_.weapon, w );
+    }
+    for( item &worn_it : inventory_.worn.worn_items() ) {
+        ccb::domains::items::bind_item_world( worn_it, w );
+    }
+}
+
 void ccb::domains::character::setID( Character &char_self,  character_id i, bool force )
 {
     if( char_self.identity().id.is_valid() && !force ) {

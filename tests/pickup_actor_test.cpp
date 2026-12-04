@@ -97,8 +97,7 @@ TEST_CASE( "map_insertion_preserves_transferred_item_identity_and_clones_extra_c
     clear_map_without_vision();
     map &here = get_map();
     const tripoint_bub_ms pos = get_avatar().pos_bub( here );
-    item source( itype_id( "nail" ) );
-    source.charges = 20;
+    item source( itype_id( "nail" ), calendar::turn, 20, &g->runtime() );
     const auto original_uid = source.uid().get_value();
     REQUIRE( original_uid > 0 );
 

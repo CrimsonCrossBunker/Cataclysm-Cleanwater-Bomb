@@ -166,7 +166,7 @@ TEST_CASE( "lua_platform_native_variable_keys_keep_native_string_range",
     avatar player;
     player.normalize();
     ccb::domains::character::setID( player,  character_id( 4911 ), true );
-    item item_value( itype_rock );
+    item item_value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     vehicle vehicle_value{ vproto_id() };
     item_identity_cleanup retire_item{ item_value };
     vehicle_identity_cleanup retire_vehicle{ vehicle_value };
@@ -325,7 +325,7 @@ TEST_CASE( "lua_platform_variable_string_reads_preserve_handle_errors",
     require_error( get_string( stale, "key" ), "stale_runtime" );
     require_error( get_tripoint( stale, "key" ), "stale_runtime" );
 
-    item item_value( itype_rock );
+    item item_value( itype_rock, calendar::turn, item::default_charges_tag{}, &g->runtime() );
     item_identity_cleanup retire_item{ item_value };
     const game_handle item_handle = cata::lua_platform::game_handle::from_item(
                                         item_value, { "character_inventory", item_value.uid().get_value(), 0, 0, 0, {} },

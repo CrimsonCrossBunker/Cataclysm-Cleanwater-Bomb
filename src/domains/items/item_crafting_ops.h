@@ -189,8 +189,9 @@ const std::vector < craft_reservation::binding > &get_reservations( const item &
 void set_reservations( item &item_self, std::vector < craft_reservation::binding > b );
 std::optional < tripoint_abs_ms > get_reserved_tile( const item &item_self );
 void set_reserved_tile( item &item_self, std::optional < tripoint_abs_ms > tile );
-int64_t reservation_owner_token( item &item_self );
+int64_t reservation_owner_token( item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 int64_t peek_reservation_owner_token( const item &item_self );
+void bind_item_world( item &item_self, const ccb::sim::WorldRuntime *world );
 time_point get_reservation_expiry( const item &item_self );
 void set_reservation_expiry( item &item_self, time_point t );
 uint8_t get_reservation_search_attempts( const item &item_self );

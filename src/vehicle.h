@@ -241,7 +241,8 @@ class vehicle
         static vehicle *find_vehicle( const map &here, const tripoint_abs_ms &where );
         static vehicle *find_vehicle_by_uid( map &here, int64_t uid );
         static vehicle *find_vehicle_using_parts( const map &here,  const tripoint_abs_ms &where );
-        explicit vehicle( const vproto_id &proto_id );
+        explicit vehicle( const vproto_id &proto_id,
+                          const ccb::sim::WorldRuntime *world = nullptr );
         vehicle( const vehicle & ) = delete;
         ~vehicle();
         vehicle &operator=( vehicle && ) = default;
@@ -454,9 +455,7 @@ class vehicle
                                              const time_point &now );
         static bool advance_auto_cooker_item_once( item &it, int energy_per_turn_kj,
                 const time_point &now );
-        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
-            world_.bind( w );
-        }
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept;
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }

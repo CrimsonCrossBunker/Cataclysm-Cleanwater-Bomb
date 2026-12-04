@@ -16,6 +16,8 @@
 #include "protocol/world_view.h"
 
 class item_location;
+class Character;
+struct lua_turn_task;
 
 namespace ccb::sim
 {
@@ -100,6 +102,11 @@ class IWorldSimOps
         virtual vehicle *remoteveh() = 0;
         virtual void setremoteveh( vehicle *veh ) = 0;
         virtual bool step_headless_turn( bool process_activities ) = 0;
+
+        virtual int safe_mode_value() const = 0;
+        virtual bool phasing_move_enchant(
+            Character &who, const protocol::world_coord &dest_loc, int phase_distance ) = 0;
+        virtual std::vector<lua_turn_task> *avatar_turn_tasks() = 0;
 };
 
 } // namespace ccb::sim

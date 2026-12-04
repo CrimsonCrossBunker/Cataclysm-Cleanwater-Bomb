@@ -386,6 +386,8 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
         ccb::domains::maps::set_lightmap_cache_dirty( *this,  p.z() );
     }
 
+    ccb::domains::items::bind_item_world( new_item, world() );
+
     // Transfer the original identity into the map; only additional copies are new items.
     const map_stack::iterator new_pos = current_submap->get_items( l ).insert( std::move( new_item ) );
     while( --copies > 0 ) {

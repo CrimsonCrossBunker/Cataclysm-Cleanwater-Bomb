@@ -124,7 +124,7 @@ static int maptile_field_intensity( maptile &mt, field_type_id fld )
     return field_ptr == nullptr ? 0 : field_ptr->get_field_intensity();
 }
 
-static units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
+units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
         const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
@@ -171,7 +171,7 @@ static units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime
     return temp_mod;
 }
 
-static int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location )
+int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location )
 {
     int best_fire = 0;
     if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
@@ -211,7 +211,7 @@ static int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_m
     return best_fire;
 }
 
-static units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
+units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
         const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );

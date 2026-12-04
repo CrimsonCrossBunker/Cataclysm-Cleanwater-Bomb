@@ -626,11 +626,13 @@ struct platform_trade_quote_fixture {
                    character_id( buyer_number ), faction_id( "your_followers" ),
                    tripoint_abs_omt{ 220, 220, 0 } ) ) {
         seller.normalize();
+        seller.bind_world( &g->runtime() );
+        buyer->bind_world( &g->runtime() );
         ccb::domains::character::setID( seller,  character_id( seller_number ), true );
         buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
-        item charge_stack( itype_id( "9mm" ), calendar::turn_zero );
+        item charge_stack( itype_id( "9mm" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
         charge_stack.charges = 8;
         live_item = &seller.inventory_state().inv->add_item(
                          std::move( charge_stack ), false, false, false );
@@ -786,16 +788,18 @@ struct platform_trade_commit_fixture {
                    character_id( buyer_number ), faction_id( "no_faction" ),
                    tripoint_abs_omt{ 230, 230, 0 } ) ) {
         seller.normalize();
+        seller.bind_world( &g->runtime() );
+        buyer->bind_world( &g->runtime() );
         ccb::domains::character::setID( seller,  character_id( seller_number ), true );
         buyer->identity().cash = std::numeric_limits<int>::max();
         cata::lua_platform::register_npc_handle_identity( *buyer );
 
-        item seller_stack( itype_id( "9mm" ), calendar::turn_zero );
+        item seller_stack( itype_id( "9mm" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
         seller_stack.charges = 8;
         live_item = &seller.inventory_state().inv->add_item(
                          std::move( seller_stack ), false, false, false );
 
-        item buyer_value( itype_id( "2x4" ), calendar::turn_zero );
+        item buyer_value( itype_id( "2x4" ), calendar::turn_zero, item::default_charges_tag{}, &g->runtime() );
         buyer_item = &buyer->inventory_state().inv->add_item(
                           std::move( buyer_value ), false, false, false );
 

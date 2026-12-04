@@ -133,6 +133,7 @@ static const ter_str_id ter_t_water_dp( "t_water_dp" );
 TEST_CASE( "monster_uid_copy_and_move", "[monster]" )
 {
     monster original( mon_test_zombie );
+    original.bind_world( &g->runtime() );
     original.ensure_uid();
     REQUIRE( original.uid().is_valid() );
     const int64_t original_uid = original.uid().get_value();
@@ -152,8 +153,9 @@ TEST_CASE( "monster_uid_copy_and_move", "[monster]" )
 TEST_CASE( "creature_tracker_find_monster_by_uid", "[monster][creature_tracker]" )
 {
     creature_tracker tracker;
-    const auto live_monster = make_shared_fast<monster>( mon_test_zombie,
-        tripoint_bub_ms( 0, 0, 0 ) );
+    const auto live_monster = make_shared_fast<monster>( mon_test_zombie );
+    live_monster->bind_world( &g->runtime() );
+    live_monster->setpos( get_map(), tripoint_bub_ms( 0, 0, 0 ) );
     REQUIRE( tracker.add( live_monster ) );
     REQUIRE( live_monster->uid().is_valid() );
     const int64_t live_uid = live_monster->uid().get_value();

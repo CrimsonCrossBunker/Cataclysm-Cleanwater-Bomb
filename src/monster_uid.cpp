@@ -1,18 +1,13 @@
 #include "monster_uid.h"
 
-#include <memory>
 #include <ostream>
 
-#include "game.h"
 #include "json.h"
+#include "sim/world/world_runtime.h"
 
-int64_t generate_next_monster_uid()
+int64_t generate_next_monster_uid( const ccb::sim::WorldRuntime *world )
 {
-    // WAVE2-CROSS-SHARD
-    if( !g ) {
-        return 0;
-    }
-    return g->assign_monster_uid();
+    return world != nullptr ? world->assign_monster_uid() : 0;
 }
 
 void monster_uid::serialize( JsonOut &jsout ) const

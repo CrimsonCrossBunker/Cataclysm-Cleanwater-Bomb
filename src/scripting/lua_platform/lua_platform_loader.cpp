@@ -373,7 +373,7 @@ bool validate_finalized_prepared_content( std::string &error )
     return true;
 }
 
-void commit_prepared_mods()
+void commit_prepared_mods( ccb::sim::WorldRuntime * )
 {
 }
 

@@ -422,10 +422,11 @@ void item::io( Archive &archive, item_load_context context )
         return i.get_id().str();
     }, io::required_tag() );
 
-    archive.io( "uid", uid_, item_uid() );
+    archive.io( "uid", runtime_state_.uid_, item_uid() );
     if constexpr( Archive::is_input::value ) {
-        if( context == item_load_context::saved_game && !uid_.is_valid() ) {
-            uid_ = item_uid( generate_next_item_uid() );
+        if( context == item_load_context::saved_game && !runtime_state_.uid_.is_valid() &&
+            runtime_state_.world != nullptr ) {
+            runtime_state_.uid_ = item_uid( generate_next_item_uid( runtime_state_.world ) );
         }
     }
 

@@ -397,6 +397,9 @@ void vehicle::deserialize( const JsonObject &data )
     // make it instantly fire all its turrets upon load.
     of_turn = 0;
     recalculate_enchantment_cache();
+    if( world() != nullptr ) {
+        bind_world( world() );
+    }
     ensure_uid();
 }
 
