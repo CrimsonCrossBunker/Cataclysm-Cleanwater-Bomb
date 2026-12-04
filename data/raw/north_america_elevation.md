@@ -146,6 +146,9 @@ original section. The source transport atlas is shared across query visitors;
 it is not parsed into separate copies for each visitor type. Flat sections
 skip the water raster and route search. Failed narrow-bridge searches are
 cached as well as successful ones.
+Wide-road-only visitors filter out narrow source roads before planning, and
+their arterial grid queries exclude those unused mapped narrow roads. Chart
+queries never run terrain detour searches.
 The generated city grid also omits land links steeper than 12%, so terrain can
 leave hillside streets ending at a cliff rather than running straight over it.
 Mapped narrow bridge decks use a cached, bounded crossing search to share one

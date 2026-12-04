@@ -694,10 +694,12 @@ std::shared_ptr<const std::vector<road_segment>> contour_road( std::size_t id, i
 }
 
 template<typename Visitor>
-void visit_roads( point from, point to, const Visitor &visit )
+void visit_roads( point from, point to, const Visitor &visit, unsigned minimum_lanes = 0,
+                  bool refine = true )
 {
     const transport_atlas &atlas = get_transport_atlas();
-    const bool contours = elevation_active() && to.x - from.x <= 512 && to.y - from.y <= 512;
+    const bool contours = refine && elevation_active() &&
+                          to.x - from.x <= 512 && to.y - from.y <= 512;
     const point margin( terrain_route_margin, terrain_route_margin );
     const point search_from = contours ? from - margin : from;
     const point search_to = contours ? to + margin : to;
@@ -709,6 +711,9 @@ void visit_roads( point from, point to, const Visitor &visit )
 
     const auto visit_segment = [&]( std::size_t id ) {
         const road_segment &segment = atlas.segments[id];
+        if( segment.lanes < minimum_lanes ) {
+            return;
+        }
         if( contours && segment.lanes < 4 ) {
             if( segment.min().x > search_to.x || segment.min().y > search_to.y ||
                 segment.max().x < search_from.x || segment.max().y < search_from.y ) {
@@ -794,6 +799,9 @@ void visit_all_roads( const Visitor &visit )
 
 } // namespace
 
+static std::vector<road_cell> road_network_impl( point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes );
+
 static std::vector<wide_route> highway_connection_routes( point_abs_omt origin, int width,
         int height,
         bool city_streets );
@@ -828,12 +836,12 @@ static void visit_wide_routes( point_abs_omt origin, int width, int height, bool
                 visit( wide_route{ route.begin * road_span + offset, route.end * road_span + offset,
                                    route.lanes, true } );
             }
-        } );
+        }, 4, false );
     }
     if( !arterials ) {
         return;
     }
-    const std::vector<road_cell> streets = road_network( origin, width, height );
+    const std::vector<road_cell> streets = road_network_impl( origin, width, height, true, 4 );
     for( int row = 0; row < height; ++row ) {
         for( int column = 0; column < width; ++column ) {
             const road_cell &cell = streets[row * width + column];
@@ -3823,8 +3831,8 @@ void place_wide_highway_surface( mapgendata &dat )
     }
 }
 
-std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
-                                     bool include_local_streets )
+static std::vector<road_cell> road_network_impl( point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes )
 {
     std::vector<road_cell> roads( width * height );
     const auto set_link = [&roads, width, height]( point p, point q, unsigned lanes,
@@ -3875,7 +3883,7 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
             set_link( previous, next, s.lanes );
             set_link( next, previous, s.lanes );
         } );
-    } );
+    }, minimum_mapped_lanes );
     if( !include_local_streets ) {
         return roads;
     }
@@ -3966,6 +3974,12 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
     return roads;
 }
 
+std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
+                                     bool include_local_streets )
+{
+    return road_network_impl( origin, width, height, include_local_streets, 0 );
+}
+
 std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, int stride )
 {
     std::vector<unsigned> screen( width * height );
@@ -3987,7 +4001,7 @@ std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, 
         for( const point &p : line_to( a, b ) ) {
             stamp( p, s.lanes );
         }
-    } );
+    }, stride >= 256 ? 4 : 0, false );
     return screen;
 }
 
