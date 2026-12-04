@@ -465,7 +465,7 @@ void melee_base_stats_info( const item &item_self, Character &player_character,
     }
 
     if( base_dps || base_dpstam ) {
-        dps_data = ccb::domains::items::dps( item_self, true, false );
+        dps_data = ccb::domains::items::dps( item_self, true, false, player_character );
     }
 
     if( base_tohit ) {

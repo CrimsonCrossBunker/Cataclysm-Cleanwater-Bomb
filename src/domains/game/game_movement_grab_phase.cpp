@@ -621,7 +621,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         return true;
     }
 
-    sounds::sound( fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
+    sounds::sound( &runtime(), fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
                    _( "a scraping noise." ), true, "misc", "scraping" );
 
     if( here.veh_at( fdest ) ) {
@@ -767,12 +767,6 @@ void update_map( Character &who, const bool z_level_changed )
     if( ccb::sim::WorldRuntime *const world = who.world() ) {
         ccb::domains::game::update_map( *world, who, z_level_changed );
     }
-}
-
-// WAVE2-CROSS-SHARD
-bool vertical_shift( const int dest_z )
-{
-    return g != nullptr ? vertical_shift( g->runtime(), dest_z ) : false;
 }
 
 } // namespace ccb::internal::game_split

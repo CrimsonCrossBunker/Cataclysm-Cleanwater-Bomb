@@ -9,7 +9,6 @@
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
@@ -22,11 +21,6 @@ namespace
 {
 
 constexpr int submap_edge_tiles = 12;
-
-ccb::sim::WorldRuntime *live_runtime( ccb::sim::WorldRuntime *bound ) noexcept
-{
-    return bound != nullptr ? bound : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
-}
 
 protocol::world_coord to_world_coord( const tripoint_abs_ms &pos ) noexcept
 {
@@ -59,14 +53,14 @@ bool to_character_id( const protocol::actor_handle handle, character_id &out ) n
 
 std::int64_t live_world_adapter::current_turn() const
 {
-    ccb::sim::WorldRuntime *const world = live_runtime( runtime_ );
+    ccb::sim::WorldRuntime *const world = runtime_;
     return world != nullptr ? to_turn<std::int64_t>( calendar::now( *world ) ) : 0;
 }
 
 bool live_world_adapter::actor_exists( const protocol::actor_handle handle ) const
 {
     character_id cid;
-    ccb::sim::WorldRuntime *const world = live_runtime( runtime_ );
+    ccb::sim::WorldRuntime *const world = runtime_;
     if( world == nullptr || !to_character_id( handle, cid ) ) {
         return false;
     }
@@ -82,7 +76,7 @@ std::optional<protocol::world_coord> live_world_adapter::actor_position(
     const protocol::actor_handle handle ) const
 {
     character_id cid;
-    ccb::sim::WorldRuntime *const world = live_runtime( runtime_ );
+    ccb::sim::WorldRuntime *const world = runtime_;
     if( world == nullptr || !to_character_id( handle, cid ) ) {
         return std::nullopt;
     }
@@ -104,7 +98,7 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     const protocol::world_coord origin, const int radius ) const
 {
     std::vector<sim::actor_summary> out;
-    ccb::sim::WorldRuntime *const world = live_runtime( runtime_ );
+    ccb::sim::WorldRuntime *const world = runtime_;
     if( world == nullptr ) {
         return out;
     }
@@ -187,12 +181,6 @@ void sync_active_controller_with_world( sim::WorldRuntime *const world_runtime,
         env.payload = protocol::possess_actor_cmd{ avatar_handle };
         ctrl.apply( env, world );
     }
-}
-
-// STEP3-LEGACY-WRAPPER
-void sync_active_controller_with_world( const live_world_adapter &world )
-{
-    sync_active_controller_with_world( live_runtime( world.bound_runtime() ), world );
 }
 
 } // namespace ccb::session

@@ -99,7 +99,7 @@ void reset_markers();
 // Methods for processing sound events, these
 // process_sounds() applies the sounds since the last turn to monster AI,
 void process_sounds( const ccb::sim::WorldRuntime &world );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void process_sounds();
 // process_sound_markers applies sound events to the player and records them for display.
 void process_sound_markers( Character *you );
@@ -109,7 +109,7 @@ std::vector<tripoint_bub_ms> get_footstep_markers();
 // Return list of all sounds and the list of sound cluster centroids.
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> get_monster_sounds(
     const ccb::sim::WorldRuntime &world );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> get_monster_sounds();
 // retrieve the sound event(s?) at a location.
 std::string sound_at( const tripoint_bub_ms &location );
@@ -239,9 +239,6 @@ void play_activity_sound( const ccb::sim::WorldRuntime *world, std::string_view 
                           std::string_view variant, std::string_view season, int volume );
 // WAVE2-CROSS-SHARD
 void play_activity_sound( std::string_view id, std::string_view variant, int volume );
-// WAVE2-CROSS-SHARD
-void play_activity_sound( std::string_view id, std::string_view variant,
-                          std::string_view season, int volume );
 void end_activity_sounds();
 void generate_gun_sound( const ccb::sim::WorldRuntime *world, const Character &source_arg,
                          const item &firing, int rpm,
@@ -256,23 +253,15 @@ void generate_melee_sound( const ccb::sim::WorldRuntime *world, const item &weap
 void generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
                            const tripoint_bub_ms &target, bool hit,
                            bool targ_mon = false, std::string_view material = "flesh" );
-// STEP3-LEGACY-WRAPPER
-void do_hearing_loss( int turns = -1 );
 void do_hearing_loss( int turns, const ccb::sim::WorldRuntime *world );
-// STEP3-LEGACY-WRAPPER
-void remove_hearing_loss();
 void remove_hearing_loss( const ccb::sim::WorldRuntime *world );
 void do_projectile_hit( const Creature &target );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 int get_heard_volume( const tripoint_bub_ms &source );
 int get_heard_volume( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &source );
-// STEP3-LEGACY-WRAPPER
-units::angle get_heard_angle( const tripoint_bub_ms &source );
 units::angle get_heard_angle( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &source );
 void do_footstep( const Character &ch );
 void do_danger_music( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-void do_danger_music();
 void do_ambient( const ccb::sim::WorldRuntime *world );
 // WAVE2-CROSS-SHARD
 void do_ambient();
@@ -280,8 +269,6 @@ void do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *world );
 // WAVE2-CROSS-SHARD
 void do_vehicle_engine_sfx();
 void do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-void do_vehicle_exterior_engine_sfx();
 void fade_audio_group( group group, int duration );
 void fade_audio_channel( channel channel, int duration );
 bool is_channel_playing( channel channel );
@@ -294,8 +281,6 @@ bool has_variant_sound( std::string_view id, std::string_view variant,
                         const std::optional<bool> &is_night );
 bool has_exact_variant_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                               std::string_view variant );
-// STEP3-LEGACY-WRAPPER
-bool has_exact_variant_sound( std::string_view id, std::string_view variant );
 bool has_exact_variant_sound( std::string_view id, std::string_view variant,
                               std::string_view season, const std::optional<bool> &is_indoors,
                               const std::optional<bool> &is_night );
@@ -304,8 +289,6 @@ void stop_sound_effect_timed( channel channel, int time );
 int set_channel_volume( channel channel, int volume );
 void do_player_death_hurt( const Character &target, bool death );
 void do_low_stamina_sfx( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-void do_low_stamina_sfx();
 // @param obst should be string id of obstacle terrain or vehicle part
 void do_obstacle( const ccb::sim::WorldRuntime *world, std::string_view obst = "" );
 // WAVE2-CROSS-SHARD

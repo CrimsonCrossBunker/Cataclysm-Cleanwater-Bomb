@@ -328,8 +328,7 @@ faction_id item::get_old_owner() const
 
 void ccb::domains::items::validate_ownership( const item &item_self )
 {
-    ccb::domains::items::validate_ownership( item_self,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    ccb::domains::items::validate_ownership( item_self, item_self.runtime_state().world );
 }
 
 void ccb::domains::items::validate_ownership( const item &item_self,

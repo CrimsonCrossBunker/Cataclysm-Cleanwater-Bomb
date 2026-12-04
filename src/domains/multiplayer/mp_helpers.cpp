@@ -157,7 +157,7 @@ mp_apply_step::~mp_apply_step()
     cata_mp::mp_log( "[cdda-mp] STATE-APPLY: " + label_ + " done dur=" + std::to_string( ms ) + "ms" );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 cata_mp::world_session &mp_session()
 {
     return g->multiplayer_session();
@@ -224,7 +224,7 @@ const cata_mp::peer_observation &mp_partner_observation( const ccb::sim::WorldRu
     return empty;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 const cata_mp::peer_observation &mp_partner_observation( character_id target )
 {
     if( g == nullptr ) {
@@ -239,7 +239,7 @@ npc *mp_host_view_actor( const ccb::sim::WorldRuntime &rt )
     return mp_loaded_actor( rt, rt.multiplayer_session()->client_host_actor );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 npc *mp_host_view_actor()
 {
     return g != nullptr ? mp_host_view_actor( g->runtime() ) : nullptr;
@@ -408,7 +408,7 @@ void mp_chat_display( ccb::sim::WorldRuntime &rt, const std::string &from, const
     cata_mp::mp_log( "[cdda-mp] chat: " + formatted );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_chat_display( const std::string &from, const std::string &text, bool from_host )
 {
     if( g != nullptr ) {
@@ -467,7 +467,7 @@ const client_connection *current_client_connection( const world_session &session
     return &session.client;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 client_connection *current_client_connection()
 {
     return g ? &ccb::internal::mp_split::mp_session().client : nullptr;
@@ -513,7 +513,7 @@ std::shared_ptr<server> get_active_server( const world_session &session )
     return session.hosting.active_server();
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 std::shared_ptr<server> get_active_server()
 {
     return g ? ccb::internal::mp_split::mp_session().hosting.active_server() : nullptr;
@@ -524,7 +524,7 @@ event_queue &get_mp_queue( world_session &session )
     return session.hosting.events();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 event_queue &get_mp_queue()
 {
     return ccb::internal::mp_split::mp_session().hosting.events();
@@ -541,7 +541,7 @@ bool is_server_mode( const world_session &session )
     return session.server_mode;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool is_server_mode()
 {
     return g && ccb::internal::mp_split::mp_session().server_mode;
@@ -552,7 +552,7 @@ void set_server_mode( world_session &session, bool enabled )
     session.server_mode = enabled;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_server_mode( bool enabled )
 {
     ccb::internal::mp_split::mp_session().server_mode = enabled;
@@ -563,7 +563,7 @@ bool is_host_mode( const world_session &session )
     return session.host_mode;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool is_host_mode()
 {
     return g && ccb::internal::mp_split::mp_session().host_mode;
@@ -574,7 +574,7 @@ void set_host_mode( world_session &session, bool enabled )
     session.host_mode = enabled;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_host_mode( bool enabled )
 {
     ccb::internal::mp_split::mp_session().host_mode = enabled;
@@ -585,10 +585,10 @@ bool is_mp_mode( const world_session &session )
     return is_server_mode( session ) || is_host_mode( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool is_mp_mode()
 {
-    return is_server_mode() || is_host_mode();
+    return g != nullptr && is_mp_mode( ccb::internal::mp_split::mp_session() );
 }
 
 bool is_session_active( const world_session &session )
@@ -596,10 +596,10 @@ bool is_session_active( const world_session &session )
     return is_client_mode( session ) || is_mp_mode( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool is_session_active()
 {
-    return is_client_mode() || is_mp_mode();
+    return g != nullptr && is_session_active( ccb::internal::mp_split::mp_session() );
 }
 
 bool is_hosting( const world_session &session )
@@ -607,10 +607,10 @@ bool is_hosting( const world_session &session )
     return cata_mp::get_active_server( session ) != nullptr;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool is_hosting()
 {
-    return cata_mp::get_active_server() != nullptr;
+    return g != nullptr && is_hosting( ccb::internal::mp_split::mp_session() );
 }
 
 void host_queue_sfx( ccb::sim::WorldRuntime &rt, const std::string &id,
@@ -629,7 +629,7 @@ void host_queue_sfx( ccb::sim::WorldRuntime &rt, const std::string &id,
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void host_queue_sfx( const std::string &id, const std::string &variant, int vol )
 {
     if( g != nullptr ) {

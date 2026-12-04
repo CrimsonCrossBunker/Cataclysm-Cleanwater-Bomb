@@ -19,7 +19,6 @@
 #include "creature_tracker.h"
 #include "faction.h"
 #include "field.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "itype.h"
 #include "map.h"
 #include "mapdata.h"
@@ -237,7 +236,7 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
                                         std::string &out_error ) const
 {
     out_snapshot = protocol::inspect_snapshot{};
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     if( world == nullptr ) { return fail_b( out_error, "Game instance unavailable" ); }
     if( const auto *coord = std::get_if<world_coord>( &target ) ) {
         map *here = nullptr;
@@ -301,7 +300,7 @@ bool live_zeus_adapter::apply_patch( const world_target &target,
                                      property_value &out_previous_value,
                                      std::string &out_error )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     if( !world ) {
         return fail_b( out_error, "Game instance unavailable" );
     }
@@ -373,7 +372,7 @@ bool live_zeus_adapter::apply_patch( const world_target &target,
 sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_entity_cmd &cmd )
 {
     sim::zeus_spawn_result res;
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     map *here = nullptr;
     tripoint_bub_ms center;
     if( !resolve_tile( world, cmd.position, here, center, res.error ) ) {
@@ -415,7 +414,9 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
     if( cmd.kind == entity_kind::character ) {
         const npc_template_id tid( cmd.type_id );
         if( !tid.is_valid() ||
-            ( !cmd.faction_id.empty() && !faction_id( cmd.faction_id ).is_valid() ) ) {
+            ( !cmd.faction_id.empty() &&
+              ( world->factions() == nullptr ||
+                world->factions()->get( faction_id( cmd.faction_id ), false ) == nullptr ) ) ) {
             res.error = tid.is_valid() ? "Invalid NPC faction_id: " + cmd.faction_id
                         : "Invalid npc template type_id: " + cmd.type_id;
             return res;
@@ -477,7 +478,7 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
 
 core::status live_zeus_adapter::delete_entity( const world_target &target, const int radius )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     if( !world ) {
         return fail_st( core::status_code::precondition_failed, "Game instance unavailable" );
     }
@@ -556,7 +557,7 @@ core::status live_zeus_adapter::teleport_entity( const world_target &target,
         const world_coord &destination,
         world_coord &out_previous_pos )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     map *here = nullptr;
     tripoint_bub_ms dest_bub;
     std::string err;
@@ -581,7 +582,7 @@ bool live_zeus_adapter::read_tile( const world_coord &pos,
                                    std::string &out_terrain_id,
                                    std::string &out_furniture_id ) const
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     map *here = nullptr;
     tripoint_bub_ms bub;
     std::string ignored;
@@ -597,7 +598,7 @@ core::status live_zeus_adapter::write_tile( const world_coord &pos,
         const std::string &terrain_id,
         const std::string &furniture_id )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     map *here = nullptr;
     tripoint_bub_ms bub;
     std::string err;
@@ -625,7 +626,7 @@ core::status live_zeus_adapter::write_tile( const world_coord &pos,
 
 core::status live_zeus_adapter::set_ai_order( const protocol::set_ai_order_cmd &cmd )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     resolved_creature rc;
     std::string err;
     if( !resolve_target_creature( world, cmd.target, rc, err ) ) {
@@ -680,7 +681,7 @@ core::status live_zeus_adapter::set_ai_order( const protocol::set_ai_order_cmd &
 
 core::status live_zeus_adapter::set_environment( const protocol::set_environment_cmd &cmd )
 {
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    sim::WorldRuntime *const world = runtime_;
     if( !world ) {
         return fail_st( core::status_code::precondition_failed, "Game instance unavailable" );
     }
@@ -768,14 +769,6 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         } );
     }
     return snap;
-}
-
-// STEP3-LEGACY-WRAPPER
-protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
-    const sim::player_control_modes &ctrl, const int radius ) const
-{
-    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr );
-    return capture_world_view( world, ctrl, radius );
 }
 
 sim::zeus_executor &shared_live_zeus_executor()

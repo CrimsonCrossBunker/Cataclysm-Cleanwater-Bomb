@@ -431,8 +431,8 @@ bool veh_menu::query()
         return false;
     }
     chosen._on_submit();
-    // WAVE2-CROSS-SHARD
-    if( !g->sim_world().swapping_dimensions ) {
+    if( wr != nullptr && wr->sim_world() != nullptr && !wr->sim_world()->swapping_dimensions &&
+        wr->active_map_context() != nullptr ) {
         map &here = wr->current_map();
         veh.refresh();
         here.invalidate_visibility_cache();

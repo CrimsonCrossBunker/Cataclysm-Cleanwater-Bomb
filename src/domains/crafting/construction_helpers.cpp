@@ -82,11 +82,6 @@ static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 namespace ccb::internal::crafting_split
 {
 
-bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p )
-{
-    return has_pre_terrain( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER
-}
-
 bool has_pre_terrain( const map &here, const construction &con, const tripoint_bub_ms &p )
 {
     if( con.pre_terrain.empty() ) {
@@ -113,11 +108,6 @@ bool has_pre_terrain( const map &here, const construction &con, const tripoint_b
     return false;
 }
 
-bool has_pre_terrain( const construction &con )
-{
-    return has_pre_terrain( g->runtime().current_map(), g->runtime().player(), con ); // STEP3-LEGACY-WRAPPER
-}
-
 bool has_pre_terrain( const map &here, const Character &you, const construction &con )
 {
     if( con.pre_terrain.empty() ) {
@@ -137,7 +127,7 @@ void load_available_constructions( std::vector<construction_group_str_id> &avail
                                    std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
                                    int filter_mode )
 {
-    load_available_constructions( g->runtime().u(), available, cat_available, filter_mode ); // STEP3-LEGACY-WRAPPER
+    load_available_constructions( g->runtime().u(), available, cat_available, filter_mode ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 void load_available_constructions( avatar &player_character,
@@ -228,11 +218,6 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
         }
     }
     return false;
-}
-
-bool can_construct( const construction &con )
-{
-    return can_construct( g->runtime().current_map(), g->runtime().player(), con ); // STEP3-LEGACY-WRAPPER
 }
 
 bool can_construct( const map &here, const Character &you, const construction &con )

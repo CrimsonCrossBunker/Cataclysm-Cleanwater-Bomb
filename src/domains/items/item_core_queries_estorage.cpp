@@ -108,7 +108,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "character.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -561,7 +560,7 @@ bool ccb::domains::items::possible_itype_variant( const item &item_self,  const 
 bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_option )
 {
     return ccb::domains::items::has_itype_variant( item_self, check_option,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            item_self.runtime_state().world );
 }
 
 bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_option,

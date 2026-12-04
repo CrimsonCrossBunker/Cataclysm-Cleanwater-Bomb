@@ -1,4 +1,5 @@
 #include "mp_inventory_activity.h"
+#include "domains/dialogue/dialogue_internal.h"
 #include "domains/multiplayer/mp_internal.h"
 
 #include <algorithm>
@@ -183,8 +184,9 @@ void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
             for( const auto &candidate : seminar->candidates ) {
                 names.push_back( candidate.second );
             }
-            const auto selected = npcs_select_menu( names,
-                                                    seminar->status.empty() ? _( "Who should participate?" ) : seminar->status );
+            const auto selected = ccb::internal::dialogue_split::npcs_select_menu(
+                                      &rt, names,
+                                      seminar->status.empty() ? _( "Who should participate?" ) : seminar->status );
             std::vector<character_id> participants;
             participants.reserve( selected.size() );
             for( const int index : selected ) {
@@ -284,7 +286,7 @@ void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_update_inventory_activity_view()
 {
     if( g != nullptr ) {

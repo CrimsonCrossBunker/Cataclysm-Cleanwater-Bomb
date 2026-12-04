@@ -11,7 +11,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "coordinates.h"
-#include "game.h"
 #include "map.h"
 #include "npc.h"
 #include "overmapbuffer.h"
@@ -120,18 +119,6 @@ npc_ptr talk_function::individual_mission( ccb::sim::WorldRuntime *const world,
                equipment, required_skills, silent_failure, preselected_choice );
 }
 
-// STEP3-LEGACY-WRAPPER
-npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
-        const std::string &role_id, const std::string &desc,
-        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
-        const std::map<skill_id, int> &required_skills, bool silent_failure,
-        const npc_ptr &preselected_choice )
-{
-    return talk_function::individual_mission(
-               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, desc, miss_id, group,
-               equipment, required_skills, silent_failure, preselected_choice );
-}
-
 void talk_function::caravan_depart( npc &p, const std::string &dest, const mission_id &id )
 {
     mission_id miss_id = id;
@@ -175,13 +162,6 @@ int talk_function::caravan_dist( const ccb::sim::WorldRuntime *const world,
                                  const std::string &dest )
 {
     return ccb::internal::mission_split::caravan_dist( world, dest );
-}
-
-// STEP3-LEGACY-WRAPPER
-int talk_function::caravan_dist( const std::string &dest )
-{
-    return talk_function::caravan_dist(
-               g != nullptr ? &g->runtime() : nullptr, dest );
 }
 
 void talk_function::caravan_return( npc &p, const std::string &dest, const mission_id &id )
@@ -518,19 +498,6 @@ npc_ptr talk_function::companion_choose_return( const ccb::sim::WorldRuntime *co
 {
     return ccb::internal::mission_split::companion_choose_return(
                world, omt_pos, role_id, miss_id, deadline,
-               by_mission, ignore_parameters );
-}
-
-// STEP3-LEGACY-WRAPPER
-npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
-        const std::string &role_id,
-        const mission_id &miss_id,
-        const time_point &deadline,
-        const bool by_mission,
-        const bool ignore_parameters )
-{
-    return talk_function::companion_choose_return(
-               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, miss_id, deadline,
                by_mission, ignore_parameters );
 }
 

@@ -938,9 +938,7 @@ void overmap::unserialize( const JsonObject &jsobj )
             JsonArray camps_json = om_member;
             for( JsonObject camp_json : camps_json ) {
                 basecamp new_camp;
-                new_camp.bind_world( world() ? world() :
-                                     // WAVE2-CROSS-SHARD
-                                     ( g ? &g->runtime() : nullptr ) );
+                new_camp.bind_world( world() );
                 new_camp.deserialize( camp_json );
                 add_camp( new_camp.camp_omt_pos().xy(), new_camp );
             }
@@ -1950,11 +1948,6 @@ static void serialize_weather( const weather_manager &weather, JsonOut &json )
     json.end_object();
 }
 
-void weather_manager::serialize_all( JsonOut &json )
-{
-    // STEP3-LEGACY-WRAPPER
-    serialize_weather( *g->runtime().weather(), json );
-}
 
 static void unserialize_weather( weather_manager &weather, const JsonObject &w )
 {
@@ -1998,11 +1991,6 @@ static void unserialize_weather( weather_manager &weather, const JsonObject &w )
     }
 }
 
-void weather_manager::unserialize_all( const JsonObject &w )
-{
-    // STEP3-LEGACY-WRAPPER
-    unserialize_weather( *g->runtime().weather(), w );
-}
 
 void global_variables::unserialize( const JsonObject &jo )
 {
@@ -2085,7 +2073,7 @@ static void unserialize_timed_events( timed_event_manager &events_mgr, const Jso
 
 void timed_event_manager::unserialize_all( const JsonArray &ja )
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     unserialize_timed_events( *g->runtime().timed_events(), ja );
 }
 
@@ -2263,7 +2251,7 @@ static void serialize_timed_events( const timed_event_manager &events_mgr, JsonO
 
 void timed_event_manager::serialize_all( JsonOut &jsout )
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     serialize_timed_events( *g->runtime().timed_events(), jsout );
 }
 
@@ -2412,7 +2400,7 @@ void npc::import_and_clean( const JsonObject &data )
 {
     ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
                                        ( data.world() != nullptr ? const_cast<ccb::sim::WorldRuntime *>( data.world() ) :
-                                         // WAVE2-CROSS-SHARD
+                                         // STEP3-LEGACY-WRAPPER (LF-ONLY)
                                          ( g != nullptr ? &g->runtime() : nullptr ) );
     if( world() == nullptr && wr != nullptr ) {
         bind_world( wr );

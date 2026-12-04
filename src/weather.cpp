@@ -174,11 +174,6 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
-void glare( const weather_type_id &w )
-{
-    apply_glare( w, g->runtime().player() );
-}
 
 ////// food vs weather
 
@@ -526,33 +521,6 @@ void wet_character( Character &target, int amount )
     ccb::domains::character::drench( target,  amount, drenched_parts, false );
 }
 
-// STEP3-LEGACY-WRAPPER
-void weather_sound( const translation &sound_message, std::string_view sound_effect )
-{
-    Character &player_character = g->runtime().player();
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
-    if( !player_character.has_effect( effect_sleep ) && !player_character.is_deaf() ) {
-        if( here.get_abs_sub().z() >= 0 ) {
-            ccb::sim::messages::push( player_character.world(),  sound_message );
-            if( !sound_effect.empty() ) {
-                sfx::play_variant_sound( player_character.world(), "environment", sound_effect, 80,
-                                         random_direction( player_character.world() ) );
-            }
-        } else if( ccb::sim::random::chance( player_character.world(),
-                                             std::max( roll_remainder( player_character.world(),  2.0f * here.get_abs_sub().z() /
-                                                     player_character.hearing_ability() ), 1 ) ) ) {
-            ccb::sim::messages::push( player_character.world(),  sound_message );
-            if( !sound_effect.empty() ) {
-                sfx::play_variant_sound(
-                    player_character.world(), "environment", sound_effect,
-                    ( 80 * player_character.hearing_ability() ),
-                    random_direction( player_character.world() ) );
-            }
-        }
-    }
-}
 
 double precip_mm_per_hour( precip_class const p )
 // Precipitation rate expressed as the rainfall equivalent if all
@@ -975,11 +943,6 @@ int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs
                                    winddirection, sheltered );
 }
 
-// WAVE2-CROSS-SHARD
-bool is_wind_blocker( const tripoint_bub_ms &location )
-{
-    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_BLOCK_WIND, location );
-}
 
 // Description of Wind Speed - https://en.wikipedia.org/wiki/Beaufort_scale
 std::string get_wind_desc( double windpower )
@@ -1589,8 +1552,8 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         }
 
         units::temperature_delta temp_mod;
-        temp_mod = get_heat_radiation( location );
-        temp_mod += get_convection_temperature( location );
+        temp_mod = get_heat_radiation( *wr, location );
+        temp_mod += get_convection_temperature( *wr, location );
         temp_mod += ccb::domains::maps::get_temperature_mod( here,  location );
         if( location.z() >= 0 || !north_america::active() ) {
             temp_mod += weather_id->temperature_modifier;

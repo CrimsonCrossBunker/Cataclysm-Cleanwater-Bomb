@@ -74,13 +74,9 @@ bool fungal_player( const Creature &who )
     const ccb::sim::WorldRuntime *const rt = who.world();
     return rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( who );
 }
-} // namespace
 
-void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, double spore_chance )
+ccb::sim::WorldRuntime *resolve_fungal_world( const Creature *origin )
 {
-    if( cata_mp::is_client_mode() ) {
-        return;
-    }
     ccb::sim::WorldRuntime *const wr =
         ( origin != nullptr && origin->world() != nullptr &&
           origin->world()->active_map_context() != nullptr ) ?
@@ -88,127 +84,13 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
         // WAVE2-CROSS-SHARD
         ( g != nullptr ? &g->runtime() : nullptr );
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
-        return;
+        return nullptr;
     }
-    map &here = wr->current_map();
-    const auto context = here.get_context_reference();
-    const safe_reference<Creature> origin_reference = origin ? origin->get_safe_reference() :
-            safe_reference<Creature>();
-    creature_tracker *const ct = wr->creatures();
-    Character *player = ct != nullptr ? ct->creature_at<Character>( p ) : nullptr;
-    if( player && !fungal_player( *player ) ) {
-        player = nullptr; // Preserve ordinary NPC handling until their fungal AI exists.
-    }
-    if( monster *mon = ( ct != nullptr ? ct->creature_at<monster>( p ) : nullptr ) ) {
-        const auto monster_reference = mon->get_safe_reference();
-        if( !mon->type->in_species( species_FUNGUS ) ) {
-            add_msg_if_player_sees( wr, p, _( "The %s is covered in tiny spores!" ), mon->name() );
-        }
-        if( !mon->make_fungus() && context && monster_reference.get() == mon ) {
-            // Don't insta-kill non-fungables. Jabberwocks, for example.
-            mon->add_effect( effect_stunned, ccb::sim::random::range( here.world(),  1_turns, 3_turns ) );
-            if( context && monster_reference.get() == mon && ( !origin || origin_reference ) ) {
-                mon->apply_damage( origin_reference.get(), bodypart_id( "torso" ),
-                                   ccb::sim::random::range( here.world(),  25, 50 ) );
-            }
-        }
-    } else if( player ) {
-        const character_action_guard lifetime( *player );
-        ///\EFFECT_DEX increases chance of knocking fungal spores away with your TAIL_CATTLE
-        ///\EFFECT_MELEE increases chance of knocking fungal spores away with your TAIL_CATTLE
-        if( player->has_trait( trait_TAIL_CATTLE ) &&
-            ccb::sim::random::chance( here.world(),
-                                      20 - player->get_dex() - player->get_skill_level( skill_melee ) ) ) {
-            player->add_msg_if_player(
-                _( "The spores land on you, but you quickly swat them off with your tail!" ) );
-            return;
-        }
-        bool hit = false;
-        // Keep the native body-part order and random draws for each player.
-        for( const auto &part : {
-        std::pair<const char *, int> { "head", 4 },
-    { "torso", 2 }, { "arm_l", 4 }, { "arm_r", 4 }, { "leg_l", 4 }, { "leg_r", 4 }
-         } ) {
-            if( !lifetime || !context ) {
-                return;
-            }
-            if( ccb::sim::random::chance( here.world(),  part.second ) ) {
-                const bodypart_id bp( part.first );
-                hit |= player->add_env_effect( effect_spores, bp, 3, 9_minutes, bp );
-            }
-        }
-        if( hit && lifetime && context ) {
-            player->add_msg_if_player( m_warning, _( "You're covered in tiny spores!" ) );
-        }
-    } else if( ct != nullptr && ct->num_creatures() < 250 &&
-               ccb::sim::random::ratio( here.world(),  spore_chance, 1.0 ) ) {
-        if( monster *spore = ccb::domains::game::place_critter_at( *wr, mon_spore, p ) ) {
-            Creature *live_origin = origin_reference.get();
-            if( !context || ( origin && !live_origin ) ) {
-                return;
-            }
-            if( live_origin != nullptr ) {
-                if( live_origin->monster_type_id().has_value() ) {
-                    live_origin->bind_monster_as_ally( *spore );
-                } else if( fungal_player( *live_origin ) && live_origin->has_trait( trait_THRESH_MYCUS ) ) {
-                    spore->friendly = 1000;
-                }
-            }
-        }
-    } else {
-        spread_fungus( p );
-    }
+    return wr;
 }
 
-void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
+void spread_fungus_one_tile_on_map( map &here, const tripoint_bub_ms &p, const int growth )
 {
-    if( cata_mp::is_client_mode() ) {
-        return;
-    }
-    map &here = ( origin != nullptr && origin->world() != nullptr &&
-                  origin->world()->active_map_context() != nullptr ) ?
-                origin->world()->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
-    const auto context = here.get_context_reference();
-    const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
-                                            safe_reference<Creature>();
-    std::optional<character_action_guard> character_source;
-    if( Character *origin_ch = origin != nullptr ? origin->as_character() : nullptr ) {
-        character_source.emplace( *origin_ch, true );
-    }
-    for( const tripoint_bub_ms &tile : here.points_in_radius( p, 1 ) ) {
-        if( !context || ( origin && !source ) || ( character_source && !*character_source ) ) {
-            return;
-        }
-        fungalize( tile, source.get(), 0.25 );
-    }
-}
-
-void fungal_effects::marlossify( const tripoint_bub_ms &p )
-{
-    // WAVE2-CROSS-SHARD
-    map &here = g->runtime().current_map();
-    const ter_t &terrain = here.ter( p ).obj();
-    if( ccb::sim::random::chance( here.world(),  25 ) && terrain.movecost != 0 && !here.has_furn( p )
-        && !terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER )
-        && !terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-        here.ter_set( p, ter_t_marloss );
-        return;
-    }
-    for( int i = 0; i < 25; i++ ) {
-        bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p );
-        spread_fungus( p );
-        if( is_fungi ) {
-            return;
-        }
-    }
-}
-
-void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int growth )
-{
-    // WAVE2-CROSS-SHARD
-    map &here = g->runtime().current_map();
     bool converted = false;
     // Terrain conversion
     if( here.has_flag_ter( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
@@ -316,11 +198,9 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
     }
 }
 
-void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
+void spread_fungus_on_map( map &here, const tripoint_bub_ms &p )
 {
     int growth = 1;
-    // WAVE2-CROSS-SHARD
-    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 1 ) ) {
         if( tmp == p ) {
             continue;
@@ -331,7 +211,7 @@ void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
     }
 
     if( !here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p ) ) {
-        spread_fungus_one_tile( p, growth );
+        spread_fungus_one_tile_on_map( here, p, growth );
     } else {
         // Everything is already fungus
         if( growth == 9 ) {
@@ -342,8 +222,150 @@ void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
             if( !here.has_flag( ter_furn_flag::TFLAG_FUNGUS, dest ) &&
                 ccb::sim::random::chance( here.world(),  9 - growth ) ) {
                 //growth chance is 100 in X simplified
-                spread_fungus_one_tile( dest, 10 );
+                spread_fungus_one_tile_on_map( here, dest, 10 );
             }
         }
     }
+}
+
+void fungalize_on_map( map &here, ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                       Creature *origin, double spore_chance )
+{
+    const auto context = here.get_context_reference();
+    const safe_reference<Creature> origin_reference = origin ? origin->get_safe_reference() :
+            safe_reference<Creature>();
+    creature_tracker *const ct = wr.creatures();
+    Character *player = ct != nullptr ? ct->creature_at<Character>( p ) : nullptr;
+    if( player && !fungal_player( *player ) ) {
+        player = nullptr; // Preserve ordinary NPC handling until their fungal AI exists.
+    }
+    if( monster *mon = ( ct != nullptr ? ct->creature_at<monster>( p ) : nullptr ) ) {
+        const auto monster_reference = mon->get_safe_reference();
+        if( !mon->type->in_species( species_FUNGUS ) ) {
+            add_msg_if_player_sees( &wr, p, _( "The %s is covered in tiny spores!" ), mon->name() );
+        }
+        if( !mon->make_fungus() && context && monster_reference.get() == mon ) {
+            // Don't insta-kill non-fungables. Jabberwocks, for example.
+            mon->add_effect( effect_stunned, ccb::sim::random::range( here.world(),  1_turns, 3_turns ) );
+            if( context && monster_reference.get() == mon && ( !origin || origin_reference ) ) {
+                mon->apply_damage( origin_reference.get(), bodypart_id( "torso" ),
+                                   ccb::sim::random::range( here.world(),  25, 50 ) );
+            }
+        }
+    } else if( player ) {
+        const character_action_guard lifetime( *player );
+        ///\EFFECT_DEX increases chance of knocking fungal spores away with your TAIL_CATTLE
+        ///\EFFECT_MELEE increases chance of knocking fungal spores away with your TAIL_CATTLE
+        if( player->has_trait( trait_TAIL_CATTLE ) &&
+            ccb::sim::random::chance( here.world(),
+                                      20 - player->get_dex() - player->get_skill_level( skill_melee ) ) ) {
+            player->add_msg_if_player(
+                _( "The spores land on you, but you quickly swat them off with your tail!" ) );
+            return;
+        }
+        bool hit = false;
+        // Keep the native body-part order and random draws for each player.
+        for( const auto &part : {
+        std::pair<const char *, int> { "head", 4 },
+    { "torso", 2 }, { "arm_l", 4 }, { "arm_r", 4 }, { "leg_l", 4 }, { "leg_r", 4 }
+         } ) {
+            if( !lifetime || !context ) {
+                return;
+            }
+            if( ccb::sim::random::chance( here.world(),  part.second ) ) {
+                const bodypart_id bp( part.first );
+                hit |= player->add_env_effect( effect_spores, bp, 3, 9_minutes, bp );
+            }
+        }
+        if( hit && lifetime && context ) {
+            player->add_msg_if_player( m_warning, _( "You're covered in tiny spores!" ) );
+        }
+    } else if( ct != nullptr && ct->num_creatures() < 250 &&
+               ccb::sim::random::ratio( here.world(),  spore_chance, 1.0 ) ) {
+        if( monster *spore = ccb::domains::game::place_critter_at( wr, mon_spore, p ) ) {
+            Creature *live_origin = origin_reference.get();
+            if( !context || ( origin && !live_origin ) ) {
+                return;
+            }
+            if( live_origin != nullptr ) {
+                if( live_origin->monster_type_id().has_value() ) {
+                    live_origin->bind_monster_as_ally( *spore );
+                } else if( fungal_player( *live_origin ) && live_origin->has_trait( trait_THRESH_MYCUS ) ) {
+                    spore->friendly = 1000;
+                }
+            }
+        }
+    } else {
+        spread_fungus_on_map( here, p );
+    }
+}
+} // namespace
+
+void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, double spore_chance )
+{
+    if( cata_mp::is_client_mode() ) {
+        return;
+    }
+    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
+    if( wr == nullptr ) {
+        return;
+    }
+    fungalize_on_map( wr->current_map(), *wr, p, origin, spore_chance );
+}
+
+void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
+{
+    if( cata_mp::is_client_mode() ) {
+        return;
+    }
+    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
+    if( wr == nullptr ) {
+        return;
+    }
+    map &here = wr->current_map();
+    const auto context = here.get_context_reference();
+    const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
+                                            safe_reference<Creature>();
+    std::optional<character_action_guard> character_source;
+    if( Character *origin_ch = origin != nullptr ? origin->as_character() : nullptr ) {
+        character_source.emplace( *origin_ch, true );
+    }
+    for( const tripoint_bub_ms &tile : here.points_in_radius( p, 1 ) ) {
+        if( !context || ( origin && !source ) || ( character_source && !*character_source ) ) {
+            return;
+        }
+        fungalize_on_map( here, *wr, tile, source.get(), 0.25 );
+    }
+}
+
+void fungal_effects::marlossify( const tripoint_bub_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = g->runtime().current_map();
+    const ter_t &terrain = here.ter( p ).obj();
+    if( ccb::sim::random::chance( here.world(),  25 ) && terrain.movecost != 0 && !here.has_furn( p )
+        && !terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER )
+        && !terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+        here.ter_set( p, ter_t_marloss );
+        return;
+    }
+    for( int i = 0; i < 25; i++ ) {
+        bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p );
+        spread_fungus_on_map( here, p );
+        if( is_fungi ) {
+            return;
+        }
+    }
+}
+
+void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
+        return;
+    }
+    spread_fungus_on_map( g->runtime().current_map(), p );
 }

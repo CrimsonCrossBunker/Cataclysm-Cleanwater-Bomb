@@ -72,7 +72,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         if( ccb::sim::WorldRuntime *const rt = world(); rt != nullptr ) {
             ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );
         } else if( g != nullptr ) {
-            // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime
+            // STEP3-LEGACY-WRAPPER (LF-ONLY): detached test npc without WorldRuntime
             ccb::domains::character::setID( *this, g->assign_npc_id() );
         }
     }
@@ -257,7 +257,7 @@ void npc::set_fac( const faction_id &id )
     if( const ccb::sim::WorldRuntime *const rt = world(); rt != nullptr && rt->factions() != nullptr ) {
         identity_.my_fac = rt->factions()->get( id );
     } else if( g != nullptr ) {
-        // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): detached test npc without WorldRuntime
         identity_.my_fac = g->runtime().factions()->get( id );
     } else {
         identity_.my_fac = nullptr;
@@ -292,7 +292,7 @@ faction *npc::get_faction() const
             rt != nullptr && rt->factions() != nullptr ) {
             return rt->factions()->get( faction_no_faction );
         } else if( g != nullptr ) {
-            // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime (e.g. standard_npc)
+            // STEP3-LEGACY-WRAPPER (LF-ONLY): detached test npc without WorldRuntime (e.g. standard_npc)
             return g->runtime().factions()->get( faction_no_faction );
         }
         return nullptr;

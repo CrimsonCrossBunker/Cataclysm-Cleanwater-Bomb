@@ -45,8 +45,6 @@ sim::player_control_modes &active_controller();
 void reset_active_controller();
 void sync_active_controller_with_world( sim::WorldRuntime *world_runtime,
         const live_world_adapter &world );
-// STEP3-LEGACY-WRAPPER
-void sync_active_controller_with_world( const live_world_adapter &world );
 
 } // namespace ccb::session
 

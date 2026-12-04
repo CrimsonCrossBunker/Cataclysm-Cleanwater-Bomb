@@ -351,7 +351,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
 
 bool widget_clause::meets_condition( const std::string &opt_var ) const
 {
-    // STEP3-LEGACY-WRAPPER: widget.h meets_condition lacks WorldRuntime*
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget.h meets_condition lacks WorldRuntime*
     dialogue d( talker::create( g->runtime().u() ), nullptr );
     d.bind_world( g != nullptr ? &g->runtime() : nullptr );
     d.reason = opt_var;

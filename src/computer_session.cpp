@@ -171,7 +171,7 @@ void computer_session::use()
 
 void computer_session::use_loop()
 {
-    // STEP3-LEGACY-WRAPPER
+    // WAVE2-CROSS-SHARD: computer_session.h lacks WorldRuntime*
     map &here = g->runtime().current_map();
     avatar &player_character = here.world()->u();
     print_line( _( "Logging into %s…" ), comp.name );

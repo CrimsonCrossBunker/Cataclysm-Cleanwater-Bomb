@@ -464,7 +464,7 @@ bool client_start_radio_dialogue( ccb::sim::WorldRuntime &rt, const character_id
     } );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_start_radio_dialogue( const character_id target )
 {
     return g != nullptr && client_start_radio_dialogue( g->runtime(), target );
@@ -538,7 +538,7 @@ bool client_choose_dialogue_response( ccb::sim::WorldRuntime &rt, uint64_t sessi
     return view.pending_request != 0;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_revision,
                                       std::size_t index )
 {
@@ -566,7 +566,7 @@ bool client_dialogue_special_action( ccb::sim::WorldRuntime &rt, uint64_t sessio
     return view.pending_request != 0;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revision,
                                      const std::string &action )
 {

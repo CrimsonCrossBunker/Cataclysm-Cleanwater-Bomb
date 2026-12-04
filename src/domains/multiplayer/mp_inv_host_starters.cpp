@@ -286,8 +286,8 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
         patient = ( here.inbounds( position ) && world != nullptr && world->creatures() != nullptr ) ?
                   world->creatures()->creature_at<Character>( here.get_bub( position ) ) : nullptr;
         const std::string player = request.get_string( "target_player", "" );
-        if( !patient || ( !player.empty() ? partner_identity( patient->getID() ).str() != player :
-                          partner_identity( patient->getID() ).valid() ||
+        if( !patient || ( !player.empty() ? partner_identity( *world, patient->getID() ).str() != player :
+                          partner_identity( *world, patient->getID() ).valid() ||
                           ( patient->world() != nullptr && patient->world()->primary_avatar() != nullptr &&
                             patient == &patient->world()->u() ) ||
                           patient->getID().get_value() != request.get_int( "target_npc", -1 ) ) ) {
@@ -448,7 +448,7 @@ void apply_craft_notifications( ccb::sim::WorldRuntime &rt, const JsonObject &st
     pending.insert( pending.end(), notices.begin(), notices.end() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void apply_craft_notifications( const JsonObject &state )
 {
     ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :

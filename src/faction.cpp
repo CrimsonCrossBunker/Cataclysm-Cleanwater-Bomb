@@ -499,7 +499,7 @@ std::string fac_combat_ability_text( int val )
     return pgettext( "Faction combat lvl", "Worthless" );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void npc_factions::finalize()
 {
     g->sim_world().faction_manager_ptr->create_if_needed();
@@ -600,7 +600,7 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
     return nullptr;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 template<>
 bool string_id<faction>::is_valid() const
 {

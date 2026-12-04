@@ -682,7 +682,7 @@ bool landmine( map &here, const tripoint_bub_ms &p, Creature *c, item * )
         c->add_msg_player_or_npc( m_bad, _( "You trigger a land mine!" ),
                                   _( "<npcname> triggers a land mine!" ) );
     }
-    explosion_handler::explosion( c, p, 18, 0.5, false, 8 );
+    explosion_handler::explosion( c, &here, p, 18, 0.5, false, 8 );
     here.remove_trap( p );
     return true;
 }
@@ -1980,7 +1980,9 @@ void Character::on_glow_trap_effect( const tripoint_bub_ms &p )
         ccb::domains::character::irradiate( *this, ccb::sim::random::range( world(),  10, 30 ) );
     } else if( ccb::sim::random::chance( world(),  4 ) ) {
         add_msg_if_player( m_bad, _( "A blinding flash strikes you!" ) );
-        explosion_handler::flashbang( p );
+        if( ccb::sim::WorldRuntime *const wr = world() ) {
+            explosion_handler::flashbang( *wr, p );
+        }
     } else {
         add_msg_if_player( _( "Small flashes surround you." ) );
     }
@@ -2002,7 +2004,9 @@ void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
             }
         } else if( ccb::sim::random::chance( world(),  4 ) ) {
             ccb::sim::messages::push( world(),  m_bad, _( "A blinding flash strikes you!" ) );
-            explosion_handler::flashbang( p );
+            if( ccb::sim::WorldRuntime *const wr = world() ) {
+                explosion_handler::flashbang( *wr, p );
+            }
         } else {
             ccb::sim::messages::push( world(),  _( "Small flashes surround you." ) );
         }

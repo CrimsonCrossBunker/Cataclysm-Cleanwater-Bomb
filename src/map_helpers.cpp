@@ -202,11 +202,11 @@ void clear_vehicles( map *target )
         clear_vehicles_impl( *target );
         return;
     }
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     clear_vehicles_impl( g->runtime().current_map() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_radiation()
 {
     clear_radiation_impl( g->runtime().current_map() );
@@ -223,27 +223,21 @@ void wipe_map_terrain_with_vision( map *target, bool with_vision )
         wipe_map_terrain_with_vision_impl( *target, with_vision );
         return;
     }
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     wipe_map_terrain_with_vision_impl( g->runtime().current_map(), with_vision );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_creatures()
 {
     // Remove any interfering monsters.
     clear_creatures_impl( g->runtime() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_npcs()
 {
     clear_npcs_impl( g->runtime() );
-}
-
-// STEP3-LEGACY-WRAPPER
-void clear_fields( const int zlevel )
-{
-    clear_fields_impl( g->runtime().current_map(), zlevel );
 }
 
 void clear_reservations()
@@ -253,22 +247,16 @@ void clear_reservations()
     get_craft_reservations().clear();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_items( const int zlevel )
 {
     clear_items_impl( g->runtime().current_map(), zlevel );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_zones()
 {
     clear_zones_impl( g->runtime() );
-}
-
-// STEP3-LEGACY-WRAPPER
-void clear_basecamps()
-{
-    clear_basecamps_impl( g->runtime() );
 }
 
 void clear_map( int zmin, int zmax )
@@ -281,19 +269,19 @@ void clear_map_without_vision( int zmin, int zmax )
     clear_map_with_vision( zmin, zmax, false );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_map_with_vision( int zmin, int zmax, bool with_vision )
 {
     clear_map_with_vision_impl( g->runtime(), zmin, zmax, with_vision );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_map_and_put_player_underground()
 {
     clear_map_and_put_player_underground_impl( g->runtime() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void clear_overmaps()
 {
     clear_overmaps_impl( g->runtime() );

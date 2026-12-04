@@ -267,7 +267,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
         if( open ) {
             ccb::sim::messages::push( you.world(),  _( "You press your face on the reader." ) );
             ccb::sim::messages::push( you.world(),  m_good, _( "The nearby doors are unlocked." ) );
-            sounds::sound( examp, 6, sounds::sound_t::electronic_speech,
+            sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
                            _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
         } else {
             ccb::sim::messages::push( you.world(),  _( "The nearby doors are already unlocked." ) );
@@ -288,11 +288,11 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
         }
     } else if( you.has_amount( itype_foodperson_mask, 1 ) ||
                you.has_amount( itype_foodperson_mask_on, 1 ) ) {
-        sounds::sound( examp, 6, sounds::sound_t::electronic_speech,
+        sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
                        _( "\"FOODPERSON DETECTED.  Please make yourself presentable.\"" ), true,
                        "speech", "welcome" );
     } else {
-        sounds::sound( examp, 6, sounds::sound_t::electronic_speech,
+        sounds::sound( you.world(), examp, 6, sounds::sound_t::electronic_speech,
                        _( "\"Your face is inadequate.  Please go away.\"" ), true,
                        "speech", "welcome" );
         const std::string hack_prompt = _( "Attempt to hack this card-reader?" );
@@ -351,8 +351,9 @@ npc *find_intercom_operator( const ccb::sim::WorldRuntime *rt, const trait_id &m
 npc *find_intercom_operator( const trait_id &marker_trait,
                              const faction_id &fac_id )
 {
-    return find_intercom_operator( g != nullptr ? &g->runtime() : nullptr, marker_trait, // STEP3-LEGACY-WRAPPER
-                                   fac_id ); // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    return find_intercom_operator( g != nullptr ? &g->runtime() : nullptr, marker_trait,
+                                   fac_id );
 }
 
 void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )
@@ -490,7 +491,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     }
     const tripoint_bub_ms listener_pos = you.world() != nullptr ?
                                          you.world()->player().pos_bub() : you.pos_bub();
-    sfx::play_variant_sound( "plmove", "clear_obstacle",
+    sfx::play_variant_sound( you.world(), "plmove", "clear_obstacle",
                              sfx::get_heard_volume( you.world(), listener_pos ) );
     add_msg_debug( debugmode::DF_IEXAMINE,
                    "Move cost to vault: %d, limb score modifier %.1f", move_cost,

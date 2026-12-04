@@ -69,7 +69,7 @@
 #include <unordered_map>
 #include "lua_platform_sol.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
+#include "game.h" // WAVE2-CROSS-SHARD
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 
@@ -587,11 +587,11 @@ void clear_character_turn_tasks( Character &actor )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load )
 {
     runtime_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr,
-                         finish_native_load ); // STEP3-LEGACY-WRAPPER
+                         finish_native_load ); // WAVE2-CROSS-SHARD
 }
 
 } // namespace cata::lua_platform

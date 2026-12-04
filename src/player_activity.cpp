@@ -757,7 +757,7 @@ std::map<distraction_type, std::string> player_activity::get_distractions(
     return res;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::map<distraction_type, std::string> player_activity::get_distractions() const
 {
     return get_distractions( g->runtime().u() );

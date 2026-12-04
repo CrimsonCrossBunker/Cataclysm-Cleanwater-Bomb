@@ -477,7 +477,9 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
                         bool priority, bool possible )
 {
     const ccb::sim::WorldRuntime *const wr =
-        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr );
+        world() != nullptr ? world() :
+        // WAVE2-CROSS-SHARD: callers construct/add missions before bind_world() (e.g. mission_comp_outpost.cpp).
+        ( g != nullptr ? &g->runtime() : nullptr );
     add( wr, id, name_display, text, priority, possible );
 }
 

@@ -15,7 +15,6 @@
 #include "clzones.h"
 #include "debug.h"
 #include "enums.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "inventory.h"
@@ -559,14 +558,6 @@ std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building
     const tripoint_abs_omt &omt_pos, int range, bool purge )
 {
     return ccb::internal::camp_split::om_building_region( world, omt_pos, range, purge );
-}
-
-// STEP3-LEGACY-WRAPPER
-std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
-    const tripoint_abs_omt &omt_pos, int range, bool purge )
-{
-    return talk_function::om_building_region( g != nullptr ? &g->runtime() : nullptr,
-            omt_pos, range, purge );
 }
 
 point_rel_omt talk_function::om_simple_dir( const tripoint_abs_omt &omt_pos,

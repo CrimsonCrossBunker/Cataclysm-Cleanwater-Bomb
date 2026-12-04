@@ -59,9 +59,6 @@ class live_zeus_adapter final : public sim::inspect_target_iface,
 
         protocol::world_view_snapshot capture_world_view( sim::WorldRuntime *world,
                 const sim::player_control_modes &ctrl, int radius = 8 ) const;
-        // STEP3-LEGACY-WRAPPER
-        protocol::world_view_snapshot capture_world_view( const sim::player_control_modes &ctrl,
-                int radius = 8 ) const;
 
     private:
         sim::creatures::ai_order_registry orders_;

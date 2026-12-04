@@ -284,7 +284,7 @@ Target_attributes::Target_attributes( const ccb::sim::WorldRuntime *const world,
     visible = shooter != nullptr ? shooter->sees( here, target ) : false;
 }
 
-Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-ROOT-HDR
+Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-CROSS-SHARD
     : Target_attributes( g != nullptr ? &g->runtime() : nullptr, src, target )
 {
 }
@@ -360,7 +360,7 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
                                   bool require_aim_move )
 {
     const double sight_dispersion = ccb::domains::character::most_accurate_aiming_method_limit( you,  weapon );
-    const Target_attributes target( you.pos_bub(), dst );
+    const Target_attributes target( you.world(), you.pos_bub(), dst );
     const double min_recoil = calculate_aim_cap( you, dst );
     const auto aimed = [&]() {
         // Aim to the requested threshold or the best the sights and target allow.

@@ -795,6 +795,7 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
     cata_assert( !finalized &&
                  "Can't load additional data after finalization.  Must be unloaded first." );
 
+    // WAVE2-CROSS-SHARD: tests/lua_platform_test_02_loader.cpp passes active_mod_order via g->runtime().
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
     static const std::vector<mod_id> empty_mods;
     const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
@@ -865,6 +866,7 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
                         record_loaded_content_token( "mod_opt_val", oss.str() );
                     }, opt_val );
                 }
+                // WAVE2-CROSS-SHARD: tests/lua_platform_test_02_loader.cpp constructs loader without bind_options.
                 options_manager *const opts = options_ != nullptr ? options_ :
                                               ( g != nullptr ? g->runtime().options() : nullptr );
                 if( opts != nullptr ) {
@@ -1266,13 +1268,13 @@ void DynamicDataLoader::finalize_loaded_data()
         e.second();
     }
 
-    options_manager *const opts = options_ != nullptr ? options_ :
-                                  ( g != nullptr ? g->runtime().options() : nullptr );
+    options_manager *const opts = options_;
     const bool skip_verification = opts != nullptr && opts->has_option( "SKIP_VERIFICATION" ) &&
                                    opts->get_option( "SKIP_VERIFICATION" ).value_as<bool>();
     if( !skip_verification ) {
         std::uint64_t sig_h1 = fingerprint_h1;
         std::uint64_t sig_h2 = fingerprint_h2;
+        // WAVE2-CROSS-SHARD: init.h/options.h do not yet expose WORLD_OPTIONS without current_world().
         if( WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr ) {
             std::vector<std::string> opt_keys;
             const auto &world_opts = cur->WORLD_OPTIONS;

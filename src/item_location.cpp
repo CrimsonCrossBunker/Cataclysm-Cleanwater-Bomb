@@ -1685,7 +1685,8 @@ int item_location::get_quality( const std::string &quality, bool strict_boiling 
 {
     const item_location tool = *this;
     quality_id qualityid( quality );
-    return ccb::domains::items::get_quality_nonrecursive( *(tool),  qualityid, strict_boiling );
+    return ccb::domains::items::get_quality_nonrecursive( *(tool),  qualityid, strict_boiling,
+            tool.world() != nullptr ? tool.world() : tool->runtime_state().world );
 }
 
 void item_location::favorite_settings_menu()
@@ -1786,7 +1787,7 @@ item_location scan_map_view_for_uid( map &here, map &terrain,
 // Returns invalid for items in monster stomachs, portals, or off-bubble.
 item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     return find_item_by_uid( g != nullptr ? &g->runtime() : nullptr, uid, hint );
 }
 

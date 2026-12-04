@@ -1173,7 +1173,7 @@ bool game::do_avatar_action_loop()
                 mon_info_update();
                 // Process any new sounds the player caused during their turn.
                 process_npc_sounds( *this, sim_world().u );
-                explosion_handler::process_explosions();
+                explosion_handler::process_explosions( runtime() );
                 sounds::process_sound_markers( &sim_world().u );
                 if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
                     && ( !ccb::domains::character::has_distant_destination( sim_world().u ) ||
@@ -1282,7 +1282,8 @@ bool game::do_avatar_action_loop()
             // and monster can reach to the player or it has some sort of a ranged attack,
             // warn them regardless of previous safemode warnings
             if( sim_world().u.mind().activity ) {
-                for( std::pair<const distraction_type, std::string> &dist : sim_world().u.mind().activity.get_distractions() ) {
+                for( std::pair<const distraction_type, std::string> &dist :
+                     sim_world().u.mind().activity.get_distractions( sim_world().u ) ) {
                     if( cancel_activity_or_ignore_query( dist.first, dist.second ) ) {
                         break;
                     }
@@ -1358,11 +1359,11 @@ void game::simulate_turn_suffix()
         ccb::domains::maps::process_fields( m );
         ccb::domains::maps::process_items( m );
     }
-    explosion_handler::process_explosions();
+    explosion_handler::process_explosions( runtime() );
     ccb::domains::maps::creature_in_field( m,  sim_world().u );
 
     // Apply sounds from previous turn to monster and NPC AI.
-    sounds::process_sounds();
+    sounds::process_sounds( runtime() );
     const int levz = m.get_abs_sub().z();
     // Update vision caches for monsters. If this turns out to be expensive,
     // consider a stripped down cache just for monsters.
@@ -1438,10 +1439,10 @@ void game::present_turn()
     if( !sim_world().u.is_deaf() ) {
         sfx::remove_hearing_loss( &runtime() );
     }
-    sfx::do_danger_music();
-    sfx::do_vehicle_engine_sfx();
-    sfx::do_vehicle_exterior_engine_sfx();
-    sfx::do_low_stamina_sfx();
+    sfx::do_danger_music( &runtime() );
+    sfx::do_vehicle_engine_sfx( &runtime() );
+    sfx::do_vehicle_exterior_engine_sfx( &runtime() );
+    sfx::do_low_stamina_sfx( &runtime() );
 
 #if defined(EMSCRIPTEN)
     // This will cause a prompt to be shown if the window is closed, until the
@@ -1502,7 +1503,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
 
 namespace turn_handler
 {
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool cleanup_at_end()
 {
     return g != nullptr ? cleanup_at_end_for_runtime( g->runtime() ) : true;

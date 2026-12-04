@@ -150,7 +150,7 @@ void apply_player_feedback( ccb::sim::WorldRuntime &rt, const JsonObject &state 
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void apply_player_feedback( const JsonObject &state )
 {
     ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
@@ -395,7 +395,7 @@ void apply_observer_messages( ccb::sim::WorldRuntime &rt, const JsonObject &stat
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void apply_observer_messages( const JsonObject &state )
 {
     ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :

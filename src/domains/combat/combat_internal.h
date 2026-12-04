@@ -88,7 +88,7 @@ class user_turn
         std::chrono::time_point<std::chrono::steady_clock> user_turn_start;
         const ccb::sim::WorldRuntime *world_ = nullptr;
     public:
-        user_turn(); // STEP3-LEGACY-WRAPPER
+        user_turn(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
         explicit user_turn( const ccb::sim::WorldRuntime *world )
             : user_turn_start( std::chrono::steady_clock::now() ), world_( world ) {
         }

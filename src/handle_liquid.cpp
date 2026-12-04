@@ -332,7 +332,7 @@ static void append_nearby_liquid_vehicle_and_keg_options(
     }
 
     for( const tripoint_bub_ms &target_pos : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
-        if( !iexamine::has_keg( target_pos ) ) {
+        if( !iexamine::has_keg( here, target_pos ) ) {
             continue;
         }
         if( source_pos != nullptr && *source_pos == target_pos ) {
@@ -523,7 +523,8 @@ static bool get_liquid_target( item_location &liquid, const item *const source, 
                               liquid.world() );
 }
 
-static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_opt &target,
+static bool prepare_liquid_transfer( const ccb::sim::WorldRuntime &wr, Character &who,
+                                     item &liquid, liquid_dest_opt &target,
                                      const std::function<std::optional<fill_liquid_activity_actor>()> &create_actor,
                                      bool silent )
 {
@@ -561,7 +562,10 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
         } else if( target.dest_opt == LD_ITEM ) {
             actor->set_target( target.item_loc );
         } else {
-            actor->set_target( target.pos );
+            if( wr.active_map_context() == nullptr ) {
+                return false;
+            }
+            actor->set_target( wr.current_map(), target.pos );
         }
         who.assign_activity( *actor );
         return true;
@@ -600,7 +604,7 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item_
             return actor;
         } else if( liquid.where() == item_location::type::map )
         {
-            actor.set_source( liquid.pos_bub( here ), *liquid );
+            actor.set_source( here, liquid.pos_bub( here ), *liquid );
             return actor;
         } else
         {
@@ -616,7 +620,7 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item_
         case LD_VEH:
         case LD_KEG:
         case LD_GROUND:
-            return prepare_liquid_transfer( player_character, *liquid, target, create_actor, false );
+            return prepare_liquid_transfer( wr, player_character, *liquid, target, create_actor, false );
         case LD_NULL:
         default:
             return false;
@@ -653,9 +657,9 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item 
         {
             actor.set_source( *source_veh, part_num, liquid );
             return actor;
-        } else if( source_pos != nullptr )
+        } else if( source_pos != nullptr && wr.active_map_context() != nullptr )
         {
-            actor.set_source( *source_pos, liquid );
+            actor.set_source( wr.current_map(), *source_pos, liquid );
             return actor;
         } else
         {
@@ -679,7 +683,7 @@ static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item 
         case LD_VEH:
         case LD_KEG:
         case LD_GROUND:
-            return prepare_liquid_transfer( player_character, liquid, target, create_actor, silent );
+            return prepare_liquid_transfer( wr, player_character, liquid, target, create_actor, silent );
         case LD_NULL:
         default:
             return false;
@@ -819,7 +823,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
     } );
 
     for( const tripoint_bub_ms &target_pos : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
-        if( !iexamine::has_keg( target_pos ) ) {
+        if( !iexamine::has_keg( here, target_pos ) ) {
             continue;
         }
         const std::string dir = direction_name( direction_from( player_character.pos_bub(), target_pos ) );

@@ -213,14 +213,6 @@ std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( map &here,
     return tank_loc;
 }
 
-std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bub_ms &center,
-        int &fuel_units,
-        fuel_station_fuel_type &fuel_type )
-{
-    return getNearFilledGasTank( g->runtime().current_map(), center, fuel_units, // STEP3-LEGACY-WRAPPER
-                                 fuel_type ); // STEP3-LEGACY-WRAPPER
-}
-
 static int getGasDiscountCardQuality( const item &it )
 {
     for( const flag_id &tag : it.type->get_flags() ) {
@@ -305,11 +297,6 @@ std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const map &here,
     return std::nullopt;
 }
 
-std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_ms &p, int number )
-{
-    return getGasPumpByNumber( g->runtime().current_map(), p, number ); // STEP3-LEGACY-WRAPPER
-}
-
 bool iexamine::toPumpFuel( map &here, const tripoint_bub_ms &src, const tripoint_bub_ms &dst,
                            int units )
 {
@@ -335,11 +322,6 @@ bool iexamine::toPumpFuel( map &here, const tripoint_bub_ms &src, const tripoint
     }
 
     return false;
-}
-
-bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units )
-{
-    return toPumpFuel( g->runtime().current_map(), src, dst, units ); // STEP3-LEGACY-WRAPPER
 }
 
 static int fromPumpFuel( map &here, const tripoint_bub_ms &dst, const tripoint_bub_ms &src )
@@ -458,8 +440,8 @@ void pay_gas_buy_fuel( Character &you, map &here, const tripoint_bub_ms &examp,
     if( !pGasPump || !iexamine::toPumpFuel( here, pTank, *pGasPump, liters * 1000 ) ) {
         return;
     }
-    sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
-                   "gaspump" );
+    sounds::sound( you.world(), you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ),
+                   true, "tool", "gaspump" );
     const int cost = liters * pricePerUnit;
     money -= cost;
     you.use_charges( itype_cash_card, cost );
@@ -486,8 +468,8 @@ void pay_gas_refund_fuel( Character &you, const map &here, const tripoint_bub_ms
             "iexamine::pay_gas_no_fuel_refund", _( "Unable to refund, no fuel in pump." ) );
         return;
     }
-    sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
-                   "gaspump" );
+    sounds::sound( you.world(), you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ),
+                   true, "tool", "gaspump" );
     int amount_money = amount_fuel * getGasPricePerLiter( 3 ) / 1000.0f;
     std::sort( cash_cards.begin(), cash_cards.end(), []( item_location & l, const item_location & r ) {
         return l->ammo_remaining() > r->ammo_remaining();

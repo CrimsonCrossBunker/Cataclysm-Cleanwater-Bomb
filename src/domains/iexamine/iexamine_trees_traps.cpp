@@ -455,20 +455,26 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
 
 void trap::examine( const tripoint_bub_ms &examp ) const
 {
-    avatar &player_character = g->runtime().u(); // WAVE2-CROSS-SHARD
-    map &here = target_map( player_character );
+    if( g != nullptr ) { // WAVE2-CROSS-SHARD
+        examine( g->runtime().u(), examp );
+    }
+}
+
+void trap::examine( Character &you, const tripoint_bub_ms &examp ) const
+{
+    map &here = target_map( you );
 
     // If the player can't see the trap, they can't interact with it.
-    if( !can_see( examp, player_character ) ) {
+    if( !can_see( examp, you ) ) {
         return;
     }
 
-    if( ccb::domains::character::cant_do_mounted( player_character ) ) {
+    if( ccb::domains::character::cant_do_mounted( you ) ) {
         return;
     }
 
     if( can_not_be_disarmed() ) {
-        ccb::sim::messages::push( player_character.world(),  m_info,
+        ccb::sim::messages::push( you.world(),  m_info,
                                   _( "That %s looks too dangerous to mess with.  Best leave it alone." ), name() );
         return;
     }
@@ -476,7 +482,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     // Some traps are not actual traps. Those should get a different query, no skill checks, and the option to grab it right away.
     // If there is a telepad and we are anchored, there is no risk involved in disarming it also.
     if( easy_take_down() || ( id == tr_telepad &&
-                              player_character.worn_with_flag(
+                              you.worn_with_flag(
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
         const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
             name() );
@@ -484,7 +490,7 @@ void trap::examine( const tripoint_bub_ms &examp ) const
                 "iexamine::trap_takedown", takedown_prompt ) ) {
             return;
         }
-        ccb::sim::messages::push( player_character.world(),  _( "The %s is taken down." ), name() );
+        ccb::sim::messages::push( you.world(),  _( "The %s is taken down." ), name() );
         on_disarmed( here, examp );
         return;
     }
@@ -492,61 +498,61 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     const std::string disarm_prompt = string_format( _( "There is a %s there.  Disarm?" ), name() );
     if( ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::trap_disarm", disarm_prompt ) ) {
-        const float traps_skill_level = player_character.get_skill_level( skill_traps );
-        const float traps_knowledge_level = player_character.get_knowledge_level( skill_traps );
-        const float weighted_stat_average = ( 2.0f * player_character.get_per() + 3.0f *
-                                              player_character.get_dex() +
-                                              player_character.get_int() ) / 6.0f;
+        const float traps_skill_level = you.get_skill_level( skill_traps );
+        const float traps_knowledge_level = you.get_knowledge_level( skill_traps );
+        const float weighted_stat_average = ( 2.0f * you.get_per() + 3.0f *
+                                              you.get_dex() +
+                                              you.get_int() ) / 6.0f;
         int proficiency_effect = -2;
         // Without at least a basic traps proficiency, your skill level is effectively 2 levels lower.
-        if( player_character.has_proficiency( proficiency_prof_traps ) ) {
+        if( you.has_proficiency( proficiency_prof_traps ) ) {
             proficiency_effect = 0;
             // If you have the basic traps prof, negate the above penalty
         }
-        if( player_character.has_proficiency( proficiency_prof_disarming ) ) {
+        if( you.has_proficiency( proficiency_prof_disarming ) ) {
             proficiency_effect = 4;
             // If you have the disarming proficiency, your skill level is effectively 4 levels higher.
         }
-        if( player_character.has_proficiency( proficiency_prof_trapsetting ) ) {
+        if( you.has_proficiency( proficiency_prof_trapsetting ) ) {
             proficiency_effect += 1;
             // Knowing how to set traps does give you a small bonus to disarming them as well, regardless of your other bonuses.
         }
         const float mean_roll = ( ( traps_skill_level + traps_knowledge_level ) / 2 ) +
                                 ( weighted_stat_average / 4.0f ) + proficiency_effect;
 
-        int roll = std::round( normal_roll( player_character.world(),  mean_roll, 3 ) );
+        int roll = std::round( normal_roll( you.world(),  mean_roll, 3 ) );
 
         add_msg_debug( debugmode::DF_IEXAMINE, "Rolled %i, mean_roll %g. difficulty %i.", roll,
                        mean_roll, difficulty );
 
         //Difficulty 0 traps should succeed regardless of proficiencies. (i.e caltrops and nailboards)
         if( roll >= difficulty || difficulty == 0 ) {
-            ccb::sim::messages::push( player_character.world(),  _( "You disarm the trap!" ) );
+            ccb::sim::messages::push( you.world(),  _( "You disarm the trap!" ) );
             on_disarmed( here, examp );
             if( difficulty > 1.25 * traps_skill_level ) { // failure might have set off trap
-                player_character.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
+                you.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
             }
         } else if( roll >= ( difficulty * .8 ) ) {
-            ccb::sim::messages::push( player_character.world(),  _( "You fail to disarm the trap." ) );
+            ccb::sim::messages::push( you.world(),  _( "You fail to disarm the trap." ) );
             if( difficulty > 1.25 * traps_skill_level ) {
-                player_character.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
+                you.practice( skill_traps, 1.5 * ( difficulty - traps_skill_level ) );
             }
         } else {
-            ccb::sim::messages::push( player_character.world(),  m_bad,
+            ccb::sim::messages::push( you.world(),  m_bad,
                                       _( "You fail to disarm the trap, and you set it off!" ) );
-            trigger( examp, player_character );
+            trigger( here, examp, you );
             if( difficulty - roll <= 6 ) {
                 // Give xp for failing, but not if we failed terribly (in which
                 // case the trap may not be disarmable).
-                player_character.practice( skill_traps, 2 * difficulty );
+                you.practice( skill_traps, 2 * difficulty );
             }
         }
         //Picking up bubble wrap continuously could powerlevel trap proficiencies, with no risk involved.
         if( difficulty != 0 ) {
-            player_character.practice_proficiency( proficiency_prof_traps, 5_minutes );
+            you.practice_proficiency( proficiency_prof_traps, 5_minutes );
             // Disarming a trap gives you a token bonus to learning to set them properly.
-            player_character.practice_proficiency( proficiency_prof_trapsetting, 30_seconds );
-            player_character.practice_proficiency( proficiency_prof_disarming, 5_minutes );
+            you.practice_proficiency( proficiency_prof_trapsetting, 30_seconds );
+            you.practice_proficiency( proficiency_prof_disarming, 5_minutes );
         }
 
         return;

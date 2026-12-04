@@ -71,7 +71,7 @@ class jmapgen_patch_stamp final : public jmapgen_piece
 
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y,
                     const jmapgen_int &z, const std::string &context ) const override {
-            const bool *selected = selection_.pick( ccb::sim::random::bits( dat.m.world() ) );
+            const bool *selected = selection_.pick( ccb::sim::random::bits( dat.m.world() ), dat.m.world() );
             if( !selected || !*selected ) {
                 return;
             }

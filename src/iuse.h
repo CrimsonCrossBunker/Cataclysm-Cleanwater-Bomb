@@ -279,7 +279,7 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                                       bool liquid_items, bool solid_items );
 heater find_heater( Character *, item *, bool force_use_it );
 heater find_vehicle_heater( map &here, const tripoint_bub_ms &position, const item &tool );
-heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ); // STEP3-LEGACY-WRAPPER
+heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 heating_requirements heating_requirements_for_weight( const units::mass &,
         const units::mass &, const units::volume & );
 

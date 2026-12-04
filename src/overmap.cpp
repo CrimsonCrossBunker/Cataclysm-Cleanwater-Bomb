@@ -2,6 +2,7 @@
 #include "omdata.h" // IWYU pragma: associated
 #include "overmap.h" // IWYU pragma: associated
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/worldgen/overmap_internal.h"
 #include "game.h"
 #include "localized_comparator.h"
@@ -633,11 +634,13 @@ weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
     }
     auto iter = weather_cache.find( pos );
     if( iter == weather_cache.end() ) {
+        if( rt == nullptr || rt->overmaps() == nullptr ) {
+            return WEATHER_NULL;
+        }
         const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
         const weather_generator_id &wgen = rt->overmaps()->get_settings( pos ).weather;
-        // STEP3-LEGACY-WRAPPER
         const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, now,
-            g->get_seed() );
+            ccb::domains::game::get_seed( *rt ) );
         iter = weather_cache.insert( std::make_pair( pos, weather ) ).first;
     }
     return iter->second;
@@ -758,8 +761,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     oter_id cur_ter = oter_str_id::NULL_ID();
     avatar &player_character = const_cast<ccb::sim::WorldRuntime &>( rt ).u();
     std::vector<point_abs_omt> plist;
-    // STEP3-LEGACY-WRAPPER
-    const bool blink = opts.blink || g->overmap_data.overmap_only_auto_travel;
+    const bool blink = opts.blink || ccb::domains::game::overmap_only_auto_travel( rt );
 
     if( blink && !opts.mission_inbounds && opts.mission_target ) {
         plist = line_to( opts.center.xy(), opts.mission_target->xy() );
@@ -788,8 +790,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
     } else if( opts.debug_scent && get_scent_glyph( rt, omp, ret.second, ret.first ) ) {
         // get_scent_glyph has changed ret.second and ret.first if omp has a scent
     } else if( blink &&
-               // STEP3-LEGACY-WRAPPER
-               omb.distance_limit_line( g->overmap_data.distance, g->overmap_data.origin_pos, omp ) ) {
+               ccb::domains::game::overmap_distance_limit_line( rt, omp ) ) {
         ret.second = c_light_red;
         ret.first = "X";
     } else if( blink && omb.is_marked_dangerous( omp ) ) {

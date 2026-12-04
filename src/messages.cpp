@@ -58,11 +58,11 @@ struct game_message {
 
     game_message() = default;
     game_message( std::string &&msg, game_message_type const t,
-                  const time_point &when = calendar::turn_zero ) :
+                  const time_point &when = calendar::turn_zero,
+                  const int user_actions = 0 ) :
         message( std::move( msg ) ),
         timestamp_in_turns( when ),
-        // WAVE2-CROSS-SHARD
-        timestamp_in_user_actions( g != nullptr ? g->get_user_action_counter() : 0 ),
+        timestamp_in_user_actions( user_actions ),
         type( t ) {
     }
 
@@ -203,8 +203,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             // coalesce messages
             last_msg.count++;
             last_msg.timestamp_in_turns = now;
-            // WAVE2-CROSS-SHARD
-            last_msg.timestamp_in_user_actions = g != nullptr ? g->get_user_action_counter() : 0;
+            last_msg.timestamp_in_user_actions = world != nullptr ? world->user_action_counter() : 0;
             last_msg.type = m.type;
 
             return true;
@@ -231,7 +230,8 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
 
             modify_msg_with_exclamations( msg, type );
 
-            game_message m = game_message( std::move( msg ), type, calendar::now( world ) );
+            game_message m = game_message( std::move( msg ), type, calendar::now( world ),
+                                           world != nullptr ? world->user_action_counter() : 0 );
             m.exclude_forward_to = exclude;
 
             refresh_cooldown( m, flags );
@@ -505,11 +505,10 @@ const messages_impl *peek_impl( const ccb::sim::WorldRuntime *const world )
     return static_cast<const messages_impl *>( world->messages().backend().get() );
 }
 
-bool message_exceeds_ttl( const game_message &message )
+bool message_exceeds_ttl( const ccb::sim::WorldRuntime *const world, const game_message &message )
 {
-    // WAVE2-CROSS-SHARD
-    return g != nullptr && message_ttl > 0 &&
-           message.timestamp_in_user_actions + message_ttl <= g->get_user_action_counter();
+    return world != nullptr && message_ttl > 0 &&
+           message.timestamp_in_user_actions + message_ttl <= world->user_action_counter();
 }
 
 // Returns pairs of message log type id and untranslated name
@@ -684,7 +683,7 @@ std::vector<display_message_snapshot> snapshot(
     entries.reserve( impl->messages.size() );
     for( int i = static_cast<int>( impl->messages.size() ) - 1; i >= 0; --i ) {
         const game_message &m = impl->messages[i];
-        if( message_exceeds_ttl( m ) ) {
+        if( message_exceeds_ttl( impl->world, m ) ) {
             break;
         }
         display_message_snapshot entry;

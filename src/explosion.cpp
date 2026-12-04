@@ -614,15 +614,14 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
         noise = ( noise > ex.max_noise ) ? ex.max_noise : noise;
 
         if( noise >= 30 ) {
-            sounds::sound( bubble_pos, noise, sounds::sound_t::combat, _( "a huge explosion!" ), false,
-                           "explosion",
-                           "huge" );
+            sounds::sound( m->world(), bubble_pos, noise, sounds::sound_t::combat,
+                           _( "a huge explosion!" ), false, "explosion", "huge" );
         } else if( noise >= 4 ) {
-            sounds::sound( bubble_pos, noise, sounds::sound_t::combat, _( "an explosion!" ), false, "explosion",
-                           "default" );
+            sounds::sound( m->world(), bubble_pos, noise, sounds::sound_t::combat,
+                           _( "an explosion!" ), false, "explosion", "default" );
         } else if( noise > 0 ) {
-            sounds::sound( bubble_pos, 3, sounds::sound_t::combat, _( "a loud pop!" ), false, "explosion",
-                           "small" );
+            sounds::sound( m->world(), bubble_pos, 3, sounds::sound_t::combat,
+                           _( "a loud pop!" ), false, "explosion", "small" );
         }
 
         // Sound-driven screen shake: feed the loudness as heard at the player (raw
@@ -764,7 +763,8 @@ void flashbang( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, const Crea
             }
         }
     }
-    sounds::sound( p, 120, sounds::sound_t::combat, _( "a huge boom!" ), false, "misc", "flashbang" );
+    sounds::sound( &rt, p, 120, sounds::sound_t::combat, _( "a huge boom!" ), false,
+                   "misc", "flashbang" );
 }
 
 void shockwave( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, int radius, int force,
@@ -772,8 +772,8 @@ void shockwave( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, int radius
 {
     draw_explosion( p, radius, c_blue );
 
-    sounds::sound( p, force * force * dam_mult / 2, sounds::sound_t::combat, _( "Crack!" ), false,
-                   "misc", "shockwave" );
+    sounds::sound( &rt, p, force * force * dam_mult / 2, sounds::sound_t::combat,
+                   _( "Crack!" ), false, "misc", "shockwave" );
 
     if( rt.creatures() != nullptr ) {
         for( monster &critter : rt.creatures()->all_monsters() ) {

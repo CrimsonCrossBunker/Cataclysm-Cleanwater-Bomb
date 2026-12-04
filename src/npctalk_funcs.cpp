@@ -50,7 +50,8 @@ std::optional<int> query_option_index( ccb::sim::WorldRuntime *const wr,
 
 } // namespace
 
-static std::optional<std::string> choose_vehicle_part_variant( const vpart_info &part )
+static std::optional<std::string> choose_vehicle_part_variant( ccb::sim::WorldRuntime *const world,
+        const vpart_info &part )
 {
     if( part.variants.size() <= 1 ) {
         return part.variant_default;
@@ -62,7 +63,7 @@ static std::optional<std::string> choose_vehicle_part_variant( const vpart_info 
         options.push_back( { entry.first, entry.second.get_label(), true } );
     }
     const std::optional<int> idx = query_option_index(
-                                       nullptr, "npctalk_funcs::choose_vehicle_part_variant",
+                                       world, "npctalk_funcs::choose_vehicle_part_variant",
                                        "vehicle_part_variant", _( "Choose cosmetic variant:" ),
                                        std::move( options ) );
     if( !idx || static_cast<std::size_t>( *idx ) >= variants.size() ) {
@@ -110,6 +111,7 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
 }
 
 static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
+    ccb::sim::WorldRuntime *const world,
     const std::vector<vehicle_part_install_candidate> &candidates,
     const time_duration &install_time )
 {
@@ -140,7 +142,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         } );
     }
     const std::optional<int> idx = query_option_index(
-                                       nullptr, "npctalk_funcs::choose_vehicle_part_source",
+                                       world, "npctalk_funcs::choose_vehicle_part_source",
                                        "vehicle_part_source",
                                        _( "Choose the exact part and supplier:" ),
                                        std::move( options ) );
@@ -242,6 +244,8 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
     return orders[*idx];
 }
 
+static npc *pick_follower_in_world( ccb::sim::WorldRuntime *const wr );
+
 namespace ccb::internal::dialogue_split
 {
 
@@ -251,14 +255,27 @@ void notify_or_popup_funcs( const ccb::sim::WorldRuntime *const world, const std
     notify_or_popup( world, source, msg );
 }
 
+npc *pick_follower_npc( ccb::sim::WorldRuntime *const world )
+{
+    return pick_follower_in_world( world );
+}
+
+// WAVE2-CROSS-SHARD
 npc *pick_follower_npc()
 {
     return pick_follower();
 }
 
+std::optional<std::string> choose_vehicle_part_variant_prompt( ccb::sim::WorldRuntime *const world,
+        const vpart_info &part )
+{
+    return choose_vehicle_part_variant( world, part );
+}
+
+// WAVE2-CROSS-SHARD
 std::optional<std::string> choose_vehicle_part_variant_prompt( const vpart_info &part )
 {
-    return choose_vehicle_part_variant( part );
+    return choose_vehicle_part_variant( nullptr, part );
 }
 
 std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh,
@@ -268,10 +285,19 @@ std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh
 }
 
 std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
+    ccb::sim::WorldRuntime *const world,
     const std::vector<vehicle_part_install_candidate> &candidates,
     const time_duration &install_time )
 {
-    return choose_vehicle_part_source( candidates, install_time );
+    return choose_vehicle_part_source( world, candidates, install_time );
+}
+
+// WAVE2-CROSS-SHARD
+std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
+    const std::vector<vehicle_part_install_candidate> &candidates,
+    const time_duration &install_time )
+{
+    return choose_vehicle_part_source( nullptr, candidates, install_time );
 }
 
 std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_prompt(
@@ -288,12 +314,10 @@ void talk_function::select_vehicle_part_service( npc &p )
     ccb::sim::WorldRuntime *const wr = p.world() != nullptr ? p.world() :
                                        // WAVE2-CROSS-SHARD
                                        ( g != nullptr ? &g->runtime() : nullptr );
-    if( wr == nullptr ) {
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
-    map &here = wr->active_map_context() != nullptr ? wr->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
+    map &here = wr->current_map();
     avatar &player_character = wr->u();
     p.set_value( vehicle_part_service_status, "cancelled" );
     vehicle *veh = marked_vehicle_part_repair_target( here );
@@ -374,15 +398,11 @@ void talk_function::goto_location( npc &p )
     ccb::sim::WorldRuntime *const wr = p.world() != nullptr ? p.world() :
                                        // WAVE2-CROSS-SHARD
                                        ( g != nullptr ? &g->runtime() : nullptr );
-    if( wr == nullptr ) {
+    if( wr == nullptr || wr->overmaps() == nullptr ) {
         return;
     }
     Character &player_character = wr->player();
-    overmapbuffer &omb = wr->overmaps() != nullptr ? *wr->overmaps() :
-                         ( ( player_character.world() != nullptr && player_character.world()->overmaps() != nullptr )
-                           ? *player_character.world()->overmaps()
-                           // WAVE2-CROSS-SHARD
-                           : *g->runtime().overmaps() );
+    overmapbuffer &omb = *wr->overmaps();
     for( auto elem : player_character.identity().camps ) {
         if( elem == p.pos_abs_omt() ) {
             continue;
@@ -537,7 +557,7 @@ void talk_function::bionic_remove( npc &p, Character &patient )
 
 void talk_function::bionic_remove_allies( npc &p )
 {
-    npc *patient = pick_follower_npc();
+    npc *patient = pick_follower_npc( p.world() );
     if( !patient ) {
         return;
     }
@@ -593,21 +613,20 @@ void talk_function::barber_hair( npc &p )
     generic_barber( p.world(), "hair_style" );
 }
 
-npc *pick_follower()
+static npc *pick_follower_in_world( ccb::sim::WorldRuntime *const wr )
 {
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
-    if( wr == nullptr ) {
+    if( wr == nullptr || wr->creatures() == nullptr || wr->active_map_context() == nullptr ) {
         return nullptr;
     }
     const map &here = wr->current_map();
 
     std::vector<npc *> followers;
-    // WAVE2-CROSS-SHARD
-    for( npc &guy : g->all_npcs() ) {
-        const viewer &player_view = ( guy.world() != nullptr &&
-                                      guy.world()->player_view() != nullptr ) ? *guy.world()->player_view() : *wr->player_view();
-        if( guy.is_player_ally() && player_view.sees( here, guy ) ) {
+    for( npc &guy : wr->creatures()->all_npcs() ) {
+        const viewer *const player_view = ( guy.world() != nullptr &&
+                                            guy.world()->player_view() != nullptr )
+                                          ? guy.world()->player_view()
+                                          : wr->player_view();
+        if( guy.is_player_ally() && player_view != nullptr && player_view->sees( here, guy ) ) {
             followers.push_back( &guy );
         }
     }
@@ -629,4 +648,10 @@ npc *pick_follower()
     }
 
     return followers[*idx];
+}
+
+// WAVE2-CROSS-SHARD
+npc *pick_follower()
+{
+    return pick_follower_in_world( g != nullptr ? &g->runtime() : nullptr );
 }

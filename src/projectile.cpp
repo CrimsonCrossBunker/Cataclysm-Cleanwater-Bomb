@@ -168,12 +168,10 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
         ( source != nullptr && source->world() != nullptr ) ? source->world() :
         // WAVE2-CROSS-SHARD
         ( g != nullptr ? &g->runtime() : nullptr );
-    if( source_wr == nullptr ) {
+    if( source_wr == nullptr || source_wr->active_map_context() == nullptr ) {
         return;
     }
-    map &here = source_wr->active_map_context() != nullptr ? source_wr->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
+    map &here = source_wr->current_map();
     ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : source_wr;
     Character &player_character = wr->player();
 
@@ -226,10 +224,10 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
             }
 
             if( ae.aoe_explosion_data.power > 0 ) {
-                explosion_handler::explosion( source, p, ae.aoe_explosion_data );
+                explosion_handler::explosion( source, &here, p, ae.aoe_explosion_data );
             }
             if( ae.do_flashbang ) {
-                explosion_handler::flashbang( p );
+                explosion_handler::flashbang( *wr, p );
             }
             if( ae.do_emp_blast ) {
                 explosion_handler::emp_blast( *wr, p );
@@ -275,12 +273,10 @@ void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_
         ( critter != nullptr && critter->world() != nullptr ) ? critter->world() :
         // WAVE2-CROSS-SHARD
         ( g != nullptr ? &g->runtime() : nullptr );
-    if( wr == nullptr ) {
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
-    const map &here = wr->active_map_context() != nullptr ? wr->current_map() :
-                      // WAVE2-CROSS-SHARD
-                      g->runtime().current_map();
+    const map &here = wr->current_map();
 
     if( hit_count > 0 &&
         ( here.world() != nullptr ? here.world()->player() : wr->player() ).sees(

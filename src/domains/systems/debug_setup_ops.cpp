@@ -352,13 +352,13 @@ void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
 
 bool is_debug_character()
 {
-    // STEP3-LEGACY-WRAPPER: debug_menu.h is_debug_character lacks WorldRuntime*
+    // WAVE2-CROSS-SHARD: debug_menu.h is_debug_character lacks WorldRuntime*
     return ops::is_debug_character( g != nullptr ? &g->runtime() : nullptr );
 }
 
 void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )
 {
-    // STEP3-LEGACY-WRAPPER: debug_menu.h map_reveal lacks WorldRuntime*
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): debug_menu.h map_reveal lacks WorldRuntime*
     ops::map_reveal( g != nullptr ? &g->runtime() : nullptr, reveal_level_int, p );
 }
 
@@ -451,13 +451,13 @@ void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
 
 void export_save_archive_and_game_report()
 {
-    // STEP3-LEGACY-WRAPPER: debug_menu.h export_save_archive_and_game_report lacks WorldRuntime*
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): debug_menu.h export_save_archive_and_game_report lacks WorldRuntime*
     ops::export_save_archive_and_game_report( g != nullptr ? &g->runtime() : nullptr );
 }
 
 void do_debug_quick_setup()
 {
-    // STEP3-LEGACY-WRAPPER: debug_menu.h do_debug_quick_setup lacks WorldRuntime*
+    // WAVE2-CROSS-SHARD: debug_menu.h do_debug_quick_setup lacks WorldRuntime*
     ops::do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
 }
 

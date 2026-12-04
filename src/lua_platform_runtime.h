@@ -172,7 +172,7 @@ std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        sol::state &lua,
                                        const std::filesystem::path &mod_root,
                                        ccb::sim::WorldRuntime *world );
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        std::size_t generation,
                                        sol::state &lua,
@@ -213,12 +213,12 @@ bool runtime_has_dialogue_topic(
 
 void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
                           ccb::sim::WorldRuntime *world );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values );
 void hot_swap_active_runtimes(
     const std::vector<std::shared_ptr<runtime>> &values,
     ccb::sim::WorldRuntime *world );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void hot_swap_active_runtimes(
     const std::vector<std::shared_ptr<runtime>> &values );
 void clear_active_runtimes();
@@ -243,7 +243,7 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
 void runtime_world_load_started();
 void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                           const std::function<void()> &finish_native_load = {} );
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void runtime_before_save();
 bool runtime_save( std::string &error );

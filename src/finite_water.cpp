@@ -1046,17 +1046,6 @@ item finite_liquid_from_on_map( map &here, const tripoint_abs_ms &p,
     return result;
 }
 
-tripoint_abs_ms finite_liquid_body_anchor_on_map( map &here, const tripoint_abs_ms &p )
-{
-    const tile_water_kind kind = classify_uncached( here, p );
-    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
-    if( liquid_id.is_null() ) {
-        return p;
-    }
-    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( here, p, false, liquid_id );
-    return tiles.empty() ? p : tiles.front();
-}
-
 int withdraw_finite_liquid_on_map( map &here, const tripoint_abs_ms &p, int amount,
                                    bool *source_has_liquid,
                                    const std::vector<tripoint_abs_ms> *body_tiles )
@@ -1229,12 +1218,6 @@ item finite_liquid_from( const tripoint_abs_ms &p,
 {
     // WAVE2-CROSS-SHARD
     return finite_liquid_from_on_map( g->runtime().current_map(), p, body_tiles );
-}
-
-tripoint_abs_ms finite_liquid_body_anchor( const tripoint_abs_ms &p )
-{
-    // WAVE2-CROSS-SHARD
-    return finite_liquid_body_anchor_on_map( g->runtime().current_map(), p );
 }
 
 int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,

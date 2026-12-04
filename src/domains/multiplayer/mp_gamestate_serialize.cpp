@@ -729,7 +729,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
     ",\"map\":" + viewport + "}";
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string serialize_remote_player_state( remote_player_session &recipient,
         const std::vector<tripoint_abs_ms> &changed_tiles )
 {

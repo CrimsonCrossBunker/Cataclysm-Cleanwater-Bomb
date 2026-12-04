@@ -377,15 +377,10 @@ bool apply_temp_order_choice( int chosen_ret, const std::vector<npc *> &npc_list
 const std::vector<chat_activity_entry_data> &get_npc_activity_entries();
 bool build_game_chat_context( ccb::sim::WorldRuntime &world,
                               const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx );
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx );
 void start_seminar_for_selection( Character &player_character, const std::vector<npc *> &followers,
                                   const std::string &t );
 bool apply_game_chat_move_to_pos( ccb::sim::WorldRuntime &world,
                                   const std::vector<npc *> &followers, int npcselect,
-                                  const tripoint_bub_ms &pos, std::string &yell_msg );
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcselect,
                                   const tripoint_bub_ms &pos, std::string &yell_msg );
 void apply_game_chat_guard( const std::vector<npc *> &followers, int npcselect,
                             std::string &yell_msg );
@@ -394,29 +389,39 @@ void apply_game_chat_follow( const std::vector<npc *> &guards, int npcselect,
 void apply_game_chat_simple_team_order( int menu_ret, const std::vector<npc *> &followers,
                                         std::string &yell_msg );
 void apply_game_chat_vehicle_order( ccb::sim::WorldRuntime &world, int menu_ret );
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-void apply_game_chat_vehicle_order( int menu_ret );
 void apply_game_chat_activity( int activity, const std::vector<npc *> &available_for_activities,
                                const std::vector<int> &npcs_selected );
 void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &message,
                          const std::string &yell_msg, const std::string &emote_msg,
                          bool is_order, int volume );
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-void finalize_game_chat( const std::string &message, const std::string &yell_msg,
-                         const std::string &emote_msg, bool is_order, int volume );
 
 // UI prompt wrappers implemented in src/npctalk.cpp
 void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *world, const std::string &source,
                                const std::string &msg, PopupFlags flags = PF_NONE );
+std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *world,
+                                   const std::vector<std::string> &names,
+                                   const std::string &prompt,
+                                   const std::vector<bool> &enabled = {} );
+int prompt_pick_bodypart( ccb::sim::WorldRuntime *world, const std::string &title,
+                          const std::vector<bodypart_id> &final_bp, bool allow_cancel );
+// WAVE2-CROSS-SHARD
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
                           bool allow_cancel );
+std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *world, bool is_avatar,
+        const std::string &type, tripoint_bub_ms center, const std::string &message, int range,
+        bool z_level );
+// WAVE2-CROSS-SHARD
 std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
         tripoint_bub_ms center, const std::string &message, int range, bool z_level );
+std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *world, bool is_avatar,
+        const std::string &message, const tripoint_abs_omt &target_pos, int distance );
+// WAVE2-CROSS-SHARD
 std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
         const tripoint_abs_omt &target_pos, int distance );
+std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *world,
+        const string_var_input_params &params );
+// WAVE2-CROSS-SHARD
 std::optional<std::string> prompt_set_string_var( const string_var_input_params &params );
-int prompt_eoc_list( const std::string &list_text, const std::vector<eoc_menu_choice> &eoc_entries,
-                     bool allow_cancel, bool desc_enabled, bool hilight_disabled );
 item_location prompt_inv_pick_map_item( Character &guy, const std::string &title,
                                         const tripoint_bub_ms &center, int min_radius,
                                         int max_radius, bool accessible,
@@ -429,10 +434,20 @@ drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string
 // UI prompt and vehicle service helpers between src/npctalk_funcs.cpp and npctalk_funcs_*.cpp
 void notify_or_popup_funcs( const ccb::sim::WorldRuntime *world, const std::string &source,
                             const std::string &msg );
+npc *pick_follower_npc( ccb::sim::WorldRuntime *world );
+// WAVE2-CROSS-SHARD
 npc *pick_follower_npc();
+std::optional<std::string> choose_vehicle_part_variant_prompt( ccb::sim::WorldRuntime *world,
+        const vpart_info &part );
+// WAVE2-CROSS-SHARD
 std::optional<std::string> choose_vehicle_part_variant_prompt( const vpart_info &part );
 std::optional<int> choose_vehicle_part_direction_prompt( map &here, vehicle &veh,
         const tripoint_rel_ms &mount, const vpart_info &part );
+std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
+    ccb::sim::WorldRuntime *world,
+    const std::vector<vehicle_part_install_candidate> &candidates,
+    const time_duration &install_time );
+// WAVE2-CROSS-SHARD
 std::optional<vehicle_part_install_candidate> choose_vehicle_part_source_prompt(
     const std::vector<vehicle_part_install_candidate> &candidates,
     const time_duration &install_time );

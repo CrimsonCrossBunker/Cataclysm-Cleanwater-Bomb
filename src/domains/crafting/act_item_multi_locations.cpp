@@ -46,7 +46,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -207,17 +206,6 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
 
 }
 
-namespace multi_activity_actor
-{
-
-zone_type_id get_zone_for_act( const tripoint_bub_ms &src_loc, const zone_manager &mgr,
-                               const activity_id &act_id, const faction_id &fac_id, const zone_query_context *query )
-{
-    return ccb::internal::crafting_split::get_zone_for_act(
-               g->runtime().current_map(), src_loc, mgr, act_id, fac_id, query ); // STEP3-LEGACY-WRAPPER
-}
-} // namespace multi_activity_actor
-
 namespace ccb::internal::crafting_split
 {
 zone_type_id get_zone_for_act( const map &here, const tripoint_bub_ms &src_loc,
@@ -322,12 +310,6 @@ void prune_dark_locations( Character &you, std::unordered_set<tripoint_abs_ms> &
     if( !src_set_empty && src_set.empty() ) {
         you.add_msg_if_player( m_info, _( "It is too dark to do the %s activity." ), act_id.c_str() );
     }
-}
-
-void prune_dangerous_field_locations( std::unordered_set<tripoint_abs_ms> &src_set )
-{
-    ccb::internal::crafting_split::prune_dangerous_field_locations(
-        g->runtime().current_map(), src_set ); // STEP3-LEGACY-WRAPPER
 }
 } // namespace multi_activity_actor
 

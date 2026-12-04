@@ -639,7 +639,7 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
     recent_sounds.clear();
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void sounds::process_sounds()
 {
     if( g != nullptr ) {
@@ -1021,7 +1021,7 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
     return { sound_locations, cluster_centroids };
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds()
 {
     if( g == nullptr ) {
@@ -1374,11 +1374,6 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
     }
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::do_vehicle_exterior_engine_sfx()
-{
-    do_vehicle_exterior_engine_sfx( g != nullptr ? &g->runtime() : nullptr );
-}
 
 namespace
 {
@@ -1874,11 +1869,6 @@ void sfx::do_danger_music( const ccb::sim::WorldRuntime *const world )
     prev_hostiles = hostiles;
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::do_danger_music()
-{
-    do_danger_music( g != nullptr ? &g->runtime() : nullptr );
-}
 
 void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime *const world )
 {
@@ -1944,17 +1934,6 @@ void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime *const world )
     }
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::do_low_stamina_sfx()
-{
-    do_low_stamina_sfx( g != nullptr ? &g->runtime() : nullptr );
-}
-
-// STEP3-LEGACY-WRAPPER
-void sfx::do_hearing_loss( const int turns )
-{
-    do_hearing_loss( turns, g != nullptr ? &g->runtime() : nullptr );
-}
 
 void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world )
 {
@@ -1990,11 +1969,6 @@ void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world 
     }
 }
 
-// STEP3-LEGACY-WRAPPER
-void sfx::remove_hearing_loss()
-{
-    remove_hearing_loss( g != nullptr ? &g->runtime() : nullptr );
-}
 
 void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime *const world )
 {
@@ -2247,12 +2221,6 @@ void sfx::play_activity_sound( std::string_view id, std::string_view variant, in
     play_activity_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, "", volume );
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::play_activity_sound( std::string_view id, std::string_view variant,
-                               std::string_view season, int volume )
-{
-    play_activity_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, season, volume );
-}
 
 void sfx::end_activity_sounds()
 {
@@ -2370,11 +2338,6 @@ bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *const world, st
     return has_exact_variant_sound( id, variant, seas_str, indoors, night );
 }
 
-// STEP3-LEGACY-WRAPPER
-bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant )
-{
-    return has_exact_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant );
-}
 
 #else // if defined(SDL_SOUND)
 
@@ -2439,18 +2402,14 @@ void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *, const item &,
 void sfx::generate_melee_sound( const item &, const tripoint_bub_ms &, const tripoint_bub_ms &,
                                 bool, bool,
                                 std::string_view ) { }
-void sfx::do_hearing_loss( int ) { }
 void sfx::do_hearing_loss( int, const ccb::sim::WorldRuntime * ) { }
-void sfx::remove_hearing_loss() { }
 void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_projectile_hit( const Creature & ) { }
 void sfx::do_footstep( const Character & ) { }
 void sfx::do_danger_music( const ccb::sim::WorldRuntime * ) { }
-void sfx::do_danger_music() { }
 void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_vehicle_engine_sfx() { }
 void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime * ) { }
-void sfx::do_vehicle_exterior_engine_sfx() { }
 void sfx::do_ambient( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_ambient() { }
 void sfx::fade_audio_group( group, int ) { }
@@ -2476,15 +2435,10 @@ bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *, std::string_v
 {
     return false;
 }
-bool sfx::has_exact_variant_sound( std::string_view, std::string_view )
-{
-    return false;
-}
 void sfx::stop_sound_effect_fade( channel, int ) { }
 void sfx::stop_sound_effect_timed( channel, int ) { }
 void sfx::do_player_death_hurt( const Character &, bool ) { }
 void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime * ) { }
-void sfx::do_low_stamina_sfx() { }
 void sfx::do_obstacle( const ccb::sim::WorldRuntime *, std::string_view ) { }
 void sfx::do_obstacle( std::string_view ) { }
 void sfx::play_variant_sound( std::string_view, std::string_view, std::string_view,
@@ -2496,7 +2450,7 @@ void sfx::play_variant_sound( std::string_view, std::string_view, std::string_vi
 /** Functions from sfx that do not use the SDL_mixer API at all. They can be used in builds
   * without sound support. */
 /*@{*/
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 int sfx::get_heard_volume( const tripoint_bub_ms &source )
 {
     return get_heard_volume( g != nullptr ? &g->runtime() : nullptr, source );
@@ -2520,11 +2474,6 @@ int sfx::get_heard_volume( const ccb::sim::WorldRuntime *const world,
     return heard_volume;
 }
 
-// STEP3-LEGACY-WRAPPER
-units::angle sfx::get_heard_angle( const tripoint_bub_ms &source )
-{
-    return get_heard_angle( g != nullptr ? &g->runtime() : nullptr, source );
-}
 
 units::angle sfx::get_heard_angle( const ccb::sim::WorldRuntime *const world,
                                    const tripoint_bub_ms &source )

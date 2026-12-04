@@ -36,7 +36,7 @@
 
 int advanced_inv_area::get_item_count() const
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     Character &player_character = g->runtime().player();
     if( id == AIM_INVENTORY ) {
         return player_character.inventory_state().inv->size();
@@ -66,7 +66,7 @@ advanced_inv_area::advanced_inv_area( aim_location id, const point &h, tripoint 
 
 void advanced_inv_area::init()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     avatar &player_character = g->runtime().u();
     pos = player_character.pos_bub() + off;
     veh = nullptr;
@@ -228,7 +228,7 @@ static tripoint_rel_ms aim_vector( aim_location id )
 
 void advanced_inv_area::set_container_position()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     avatar &player_character = g->runtime().u();
     // update the offset of the container based on location
     if( uistate.adv_inv_container_location == AIM_DRAGGED ) {

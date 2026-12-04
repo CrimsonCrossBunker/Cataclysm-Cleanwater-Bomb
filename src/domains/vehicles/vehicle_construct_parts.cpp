@@ -297,7 +297,7 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
         if( veh_self.has_enabled_smart_controller && !veh_self.engine_on && vpi.fuel_type == fuel_type_battery &&
             !ccb::domains::vehicles::power_grid::has_available_electric_engine( veh_self ) ) {
             veh_self.engine_on = true;
-            sfx::do_vehicle_engine_sfx();
+            sfx::do_vehicle_engine_sfx( veh_self.world() != nullptr ? veh_self.world() : here.world() );
         }
     } else {
         // TODO: read toggle groups from JSON

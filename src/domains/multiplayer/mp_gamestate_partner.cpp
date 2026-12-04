@@ -144,12 +144,6 @@ int mp_compute_activity_pct( const ccb::sim::WorldRuntime &rt, const player_acti
     return 0;
 }
 
-// STEP3-LEGACY-WRAPPER
-int mp_compute_activity_pct( const player_activity &act )
-{
-    return g != nullptr ? mp_compute_activity_pct( g->runtime(), act ) : 0;
-}
-
 void mp_cancel_help_if_partner_done( ccb::sim::WorldRuntime &rt )
 {
     avatar &av = rt.u();
@@ -164,14 +158,6 @@ void mp_cancel_help_if_partner_done( ccb::sim::WorldRuntime &rt )
     ccb::sim::messages::push( &rt, m_info,
                               _( "Your partner finished — you stop helping." ) );
     av.cancel_activity();
-}
-
-// STEP3-LEGACY-WRAPPER
-void mp_cancel_help_if_partner_done()
-{
-    if( g != nullptr ) {
-        mp_cancel_help_if_partner_done( g->runtime() );
-    }
 }
 } // namespace ccb::internal::mp_split
 
@@ -220,18 +206,12 @@ std::string client_partner_action( ccb::sim::WorldRuntime &rt,
     return client_enrich_action( rt, encoded.str() );
 }
 
-// WAVE2-CROSS-SHARD
-std::string client_partner_action( const std::string &action, character_id target )
-{
-    return g != nullptr ? client_partner_action( g->runtime(), action, target ) : std::string();
-}
-
 bool is_host_waiting_for_client( const world_session &session )
 {
     return session.host_waiting_for_clients;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool is_host_waiting_for_client()
 {
     return is_host_waiting_for_client( mp_session() );
@@ -242,7 +222,7 @@ bool client_acted_this_turn( const world_session &session )
     return !remote_turns_pending( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_acted_this_turn()
 {
     return client_acted_this_turn( mp_session() );
@@ -254,7 +234,7 @@ bool partner_in_interactive_activity( const ccb::sim::WorldRuntime &rt )
     return !obs.partner_activity.empty() && !is_passive_activity( obs.partner_activity );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool partner_in_interactive_activity()
 {
     return g != nullptr && partner_in_interactive_activity( g->runtime() );
@@ -273,12 +253,6 @@ bool is_partner_in_wait_activity( const ccb::sim::WorldRuntime &rt, character_id
     auto *peer = rt.multiplayer_session()->find_remote( target );
     const npc *actor = peer ? mp_remote_actor( rt, *peer ) : nullptr;
     return actor && is_wait_activity( actor->mind().activity.id().str() );
-}
-
-// STEP3-LEGACY-WRAPPER
-bool is_partner_in_wait_activity( character_id target )
-{
-    return g != nullptr && is_partner_in_wait_activity( g->runtime(), target );
 }
 
 bool is_partner_helping( const ccb::sim::WorldRuntime &rt, character_id helper,
@@ -318,7 +292,7 @@ bool start_helping_partner( ccb::sim::WorldRuntime &rt, character_id target )
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool start_helping_partner( character_id target )
 {
     return g != nullptr && start_helping_partner( g->runtime(), target );
@@ -347,7 +321,7 @@ bool partner_activity_accepts_help( const ccb::sim::WorldRuntime &rt, character_
     return eligible.count( mp_partner_observation( rt, target ).partner_activity ) > 0;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool partner_activity_accepts_help( character_id target )
 {
     return g != nullptr && partner_activity_accepts_help( g->runtime(), target );
@@ -358,7 +332,7 @@ int partner_activity_moves_total( const ccb::sim::WorldRuntime &rt, character_id
     return mp_partner_observation( rt, target ).partner_activity_moves_total;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 int partner_activity_moves_total( character_id target )
 {
     return g != nullptr ? partner_activity_moves_total( g->runtime(), target ) : 0;
@@ -374,7 +348,7 @@ int partner_activity_pct( const ccb::sim::WorldRuntime &rt )
     return mp_partner_observation( rt ).partner_activity_pct;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 int partner_activity_pct()
 {
     return g != nullptr ? partner_activity_pct( g->runtime() ) : 0;
@@ -396,12 +370,6 @@ bool mp_in_burst_mode( const ccb::sim::WorldRuntime &rt )
         return false;
     }
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER
-bool mp_in_burst_mode()
-{
-    return g != nullptr && mp_in_burst_mode( g->runtime() );
 }
 
 bool tap_waiting_partner( const Character &who, Character &target )
@@ -441,14 +409,6 @@ void mark_partner_swap_pending( ccb::sim::WorldRuntime &rt, character_id target 
     }
 }
 
-// STEP3-LEGACY-WRAPPER
-void mark_partner_swap_pending( character_id target )
-{
-    if( g != nullptr ) {
-        mark_partner_swap_pending( g->runtime(), target );
-    }
-}
-
 void mark_partner_push_pending( ccb::sim::WorldRuntime &rt, character_id target )
 {
     if( auto *recipient = rt.multiplayer_session()->find_remote( target ) ) {
@@ -457,13 +417,6 @@ void mark_partner_push_pending( ccb::sim::WorldRuntime &rt, character_id target 
     }
 }
 
-// STEP3-LEGACY-WRAPPER
-void mark_partner_push_pending( character_id target )
-{
-    if( g != nullptr ) {
-        mark_partner_push_pending( g->runtime(), target );
-    }
-}
 npc *get_partner_npc( const ccb::sim::WorldRuntime &rt, character_id target )
 {
     const world_session &session = *rt.multiplayer_session();
@@ -503,7 +456,7 @@ npc *get_partner_npc( const ccb::sim::WorldRuntime &rt, character_id target )
     return nearest;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 npc *get_partner_npc( character_id target )
 {
     return g != nullptr ? get_partner_npc( g->runtime(), target ) : nullptr;
@@ -560,12 +513,6 @@ bool is_client_host_at( const ccb::sim::WorldRuntime &rt, const tripoint_abs_ms 
                         hnpc->world()->active_map_context() != nullptr ) ? hnpc->world()->current_map() :
                       rt.current_map();
     return here.get_abs( hnpc->pos_bub() ) == abs;
-}
-
-// WAVE2-CROSS-SHARD
-bool is_client_host_at( const tripoint_abs_ms &abs )
-{
-    return g != nullptr && is_client_host_at( g->runtime(), abs );
 }
 
 bool client_suppress_self_gravity( const Character &who )

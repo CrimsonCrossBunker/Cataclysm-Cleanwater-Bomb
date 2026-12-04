@@ -14,7 +14,7 @@ bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const trip
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 tripoint_bub_ms drawsq_params::center() const
 {
     if( view_center.raw() == tripoint::min ) {

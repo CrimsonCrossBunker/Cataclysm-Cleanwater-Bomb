@@ -131,31 +131,9 @@ static int creature_select_menu( ccb::sim::WorldRuntime *const wr,
 std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
                                    const std::string &prompt, const std::vector<bool> &enabled )
 {
-    std::vector<int> picked;
-    if( names.empty() ) {
-        return picked;
-    }
-    const int npc_count = names.size();
-    std::vector<ccb::protocol::ChoiceOption> options;
-    options.reserve( npc_count );
-    for( int i = 0; i < npc_count; ++i ) {
-        const bool is_enabled = enabled.empty() || enabled[i];
-        options.push_back( { std::to_string( i ), names[i], is_enabled } );
-    }
     // WAVE2-CROSS-SHARD
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
-            ccb::protocol::ChoiceSpec::select_many(
-                "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
-    if( !ans || ans->cancelled ) {
-        return picked;
-    }
-    for( const int idx : ans->selected_indices ) {
-        if( idx >= 0 && idx < npc_count && ( enabled.empty() || enabled[idx] ) ) {
-            picked.push_back( idx );
-        }
-    }
-    return picked;
+    return ccb::internal::dialogue_split::npcs_select_menu(
+               g != nullptr ? &g->runtime() : nullptr, names, prompt, enabled );
 }
 
 static std::string training_select_menu( const Character &c, const std::string &prompt )
@@ -218,7 +196,7 @@ static int npc_activities_menu( ccb::sim::WorldRuntime *const wr )
 void game::chat( const std::optional<tripoint_bub_ms> &p )
 {
     game_chat_context ctx;
-    if( !build_game_chat_context( p, ctx ) ) {
+    if( !build_game_chat_context( runtime(), p, ctx ) ) {
         return;
     }
     std::vector<ccb::protocol::ChoiceOption> chat_options;
@@ -307,7 +285,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             }
             const tripoint_bub_ms pos = runtime().current_map().get_bub( tripoint_abs_ms(
                 pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
-            if( !apply_game_chat_move_to_pos( ctx.followers, npcselect, pos, yell_msg ) ) {
+            if( !apply_game_chat_move_to_pos( runtime(), ctx.followers, npcselect, pos, yell_msg ) ) {
                 return;
             }
             break;
@@ -334,7 +312,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         case NPC_CHAT_ANIMAL_VEHICLE_STOP_FOLLOW:
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_FOLLOW:
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW:
-            apply_game_chat_vehicle_order( menu_ret );
+            apply_game_chat_vehicle_order( runtime(), menu_ret );
             break;
         case NPC_CHAT_ACTIVITIES: {
             const int activity = npc_activities_menu( &runtime() );
@@ -359,11 +337,41 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         default:
             return;
     }
-    finalize_game_chat( message, yell_msg, emote_msg, is_order, ctx.volume );
+    finalize_game_chat( runtime(), message, yell_msg, emote_msg, is_order, ctx.volume );
 }
 
 namespace ccb::internal::dialogue_split
 {
+
+std::vector<int> npcs_select_menu( ccb::sim::WorldRuntime *const world,
+                                   const std::vector<std::string> &names,
+                                   const std::string &prompt, const std::vector<bool> &enabled )
+{
+    std::vector<int> picked;
+    if( names.empty() ) {
+        return picked;
+    }
+    const int npc_count = names.size();
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( npc_count );
+    for( int i = 0; i < npc_count; ++i ) {
+        const bool is_enabled = enabled.empty() || enabled[i];
+        options.push_back( { std::to_string( i ), names[i], is_enabled } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world,
+            ccb::protocol::ChoiceSpec::select_many(
+                "npctalk::npcs_select_menu", prompt, std::move( options ) ) );
+    if( !ans || ans->cancelled ) {
+        return picked;
+    }
+    for( const int idx : ans->selected_indices ) {
+        if( idx >= 0 && idx < npc_count && ( enabled.empty() || enabled[idx] ) ) {
+            picked.push_back( idx );
+        }
+    }
+    return picked;
+}
 
 void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *const world, const std::string &source,
                                const std::string &msg, const PopupFlags flags )
@@ -371,8 +379,8 @@ void notify_or_popup_dialogue( const ccb::sim::WorldRuntime *const world, const 
     notify_or_popup( world, source, msg, flags );
 }
 
-int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
-                          bool allow_cancel )
+int prompt_pick_bodypart( ccb::sim::WorldRuntime *const world, const std::string &title,
+                          const std::vector<bodypart_id> &final_bp, bool allow_cancel )
 {
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( final_bp.size() );
@@ -380,7 +388,7 @@ int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_i
         options.push_back( { bp.id().str(), body_part_name( bp ), true } );
     }
     const std::optional<int> idx = query_indexed_option(
-                                       nullptr, "npctalk::pick_bodypart", "pick_bodypart", title,
+                                       world, "npctalk::pick_bodypart", "pick_bodypart", title,
                                        std::move( options ), allow_cancel );
     if( !idx || static_cast<std::size_t>( *idx ) >= final_bp.size() ) {
         return -1;
@@ -388,15 +396,18 @@ int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_i
     return *idx;
 }
 
-std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
-        tripoint_bub_ms center, const std::string &message, int range, bool /*z_level*/ )
+// WAVE2-CROSS-SHARD
+int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
+                          bool allow_cancel )
 {
-    if( !is_avatar ) {
-        return std::nullopt;
-    }
-    // WAVE2-CROSS-SHARD
-    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
-    if( wr == nullptr ) {
+    return prompt_pick_bodypart( g != nullptr ? &g->runtime() : nullptr, title, final_bp, allow_cancel );
+}
+
+std::optional<tripoint_bub_ms> prompt_query_tile( ccb::sim::WorldRuntime *const wr, bool is_avatar,
+        const std::string &type, tripoint_bub_ms center, const std::string &message, int range,
+        bool /*z_level*/ )
+{
+    if( !is_avatar || wr == nullptr ) {
         return std::nullopt;
     }
     const Character &avatar_char = wr->u();
@@ -435,8 +446,16 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
     return std::nullopt;
 }
 
-std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
-        const tripoint_abs_omt &target_pos, int /*distance*/ )
+// WAVE2-CROSS-SHARD
+std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
+        tripoint_bub_ms center, const std::string &message, int range, bool z_level )
+{
+    return prompt_query_tile( g != nullptr ? &g->runtime() : nullptr, is_avatar, type, center,
+                              message, range, z_level );
+}
+
+std::optional<tripoint_abs_omt> prompt_query_omt( ccb::sim::WorldRuntime *const wr, bool is_avatar,
+        const std::string &message, const tripoint_abs_omt &target_pos, int /*distance*/ )
 {
     if( !is_avatar ) {
         return std::nullopt;
@@ -446,44 +465,38 @@ std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::str
     spec.suggested_target = ccb::protocol::world_coord{
         target_pos.x(), target_pos.y(), target_pos.z()
     };
-    // WAVE2-CROSS-SHARD
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
-            std::move( spec ) );
+            wr, std::move( spec ) );
     if( ans && !ans->cancelled && ans->target_coord ) {
         return tripoint_abs_omt( ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
     }
     return std::nullopt;
 }
 
-std::optional<std::string> prompt_set_string_var( const string_var_input_params &params )
+// WAVE2-CROSS-SHARD
+std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
+        const tripoint_abs_omt &target_pos, int distance )
+{
+    return prompt_query_omt( g != nullptr ? &g->runtime() : nullptr, is_avatar, message, target_pos,
+                             distance );
+}
+
+std::optional<std::string> prompt_set_string_var( ccb::sim::WorldRuntime *const wr,
+        const string_var_input_params &params )
 {
     const std::string prompt = !params.label.empty() ? params.label : params.description;
-    // WAVE2-CROSS-SHARD
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
-            ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
+            wr, ccb::protocol::ChoiceSpec::text_input( "npctalk::set_string_var", prompt ) );
     if( !ans || ans->cancelled ) {
         return std::nullopt;
     }
     return ans->text_value;
 }
 
-int prompt_eoc_list( const std::string &list_text, const std::vector<eoc_menu_choice> &eoc_entries,
-                     bool allow_cancel, bool /*desc_enabled*/, bool /*hilight_disabled*/ )
+// WAVE2-CROSS-SHARD
+std::optional<std::string> prompt_set_string_var( const string_var_input_params &params )
 {
-    std::vector<ccb::protocol::ChoiceOption> options;
-    options.reserve( eoc_entries.size() );
-    for( const eoc_menu_choice &entry : eoc_entries ) {
-        options.push_back( { std::to_string( entry.retval ), entry.name, entry.enabled } );
-    }
-    const std::optional<int> idx = query_indexed_option(
-                                       nullptr, "npctalk::eoc_list", "eoc_list", list_text,
-                                       std::move( options ), allow_cancel );
-    if( !idx || static_cast<std::size_t>( *idx ) >= eoc_entries.size() ) {
-        return -1;
-    }
-    return eoc_entries[*idx].retval;
+    return prompt_set_string_var( g != nullptr ? &g->runtime() : nullptr, params );
 }
 
 item_location prompt_inv_pick_map_item( Character &guy, const std::string &title,

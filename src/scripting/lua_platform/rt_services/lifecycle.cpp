@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "cata_path.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "lua_platform_dialogue.h"
 #include "lua_platform_hordes.h"
 #include "lua_platform_overmap.h"
@@ -389,13 +389,13 @@ void clear_active_runtimes()
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
 {
     set_active_runtimes( values, g != nullptr ? &g->runtime() : nullptr );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void hot_swap_active_runtimes(
     const std::vector<std::shared_ptr<runtime>> &values )
 {

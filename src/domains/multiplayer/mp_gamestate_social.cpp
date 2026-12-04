@@ -423,7 +423,7 @@ void mp_handle_pass_item( ccb::sim::WorldRuntime &rt, character_id target )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_handle_pass_item( character_id target )
 {
     if( g != nullptr ) {
@@ -500,7 +500,7 @@ void mp_high_five( ccb::sim::WorldRuntime &rt, character_id target )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_high_five( character_id target )
 {
     if( g != nullptr ) {
@@ -524,12 +524,6 @@ void mp_relay_shout( world_session &session, int vol, bool order )
     client_send( session, payload );
     mp_log( "[cdda-mp] shout relay sent: vol=" + std::to_string( vol ) +
             " order=" + ( order ? "1" : "0" ) );
-}
-
-// WAVE2-CROSS-SHARD
-void mp_relay_shout( int vol, bool order )
-{
-    mp_relay_shout( mp_session(), vol, order );
 }
 
 void mp_sync_note_add( world_session &session, const tripoint_abs_omt &pos, std::string_view text )
@@ -560,7 +554,7 @@ void mp_sync_note_add( world_session &session, const tripoint_abs_omt &pos, std:
             + std::to_string( pos.y() ) );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_sync_note_add( const tripoint_abs_omt &pos, std::string_view text )
 {
     mp_sync_note_add( mp_session(), pos, text );
@@ -582,7 +576,7 @@ void mp_sync_note_delete( world_session &session, const tripoint_abs_omt &pos )
             + std::to_string( pos.y() ) );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_sync_note_delete( const tripoint_abs_omt &pos )
 {
     mp_sync_note_delete( mp_session(), pos );
@@ -607,7 +601,7 @@ void mp_sync_note_danger( world_session &session, const tripoint_abs_omt &pos, i
             + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_sync_note_danger( const tripoint_abs_omt &pos, int radius, bool dangerous )
 {
     mp_sync_note_danger( mp_session(), pos, radius, dangerous );

@@ -288,7 +288,6 @@ class disable_activity_actor : public activity_actor
         static bool can_disable_or_reprogram( const monster &monster );
 
         static int get_disable_turns( const Character &who );
-        static int get_disable_turns(); // WAVE2-CROSS-SHARD
 
     private:
         tripoint_bub_ms target;

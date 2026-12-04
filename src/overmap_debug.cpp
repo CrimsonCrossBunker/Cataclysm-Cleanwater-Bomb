@@ -23,7 +23,7 @@
 namespace om_debug
 {
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void print_noise_maps( const tripoint_abs_omt &curs )
 {
     constexpr int WIDTH = 900;

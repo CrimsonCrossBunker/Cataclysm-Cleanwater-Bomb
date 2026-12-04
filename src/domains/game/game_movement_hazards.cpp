@@ -309,7 +309,8 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     if( !mon_item_id.is_empty() &&
         ccb::sim::prompts::confirm_movement_yn( "game::disable_robot",
                 string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
-        const disable_activity_actor actor( p, disable_activity_actor::get_disable_turns(), false );
+        const disable_activity_actor actor( p,
+                                            disable_activity_actor::get_disable_turns( sim_world().u ), false );
         sim_world().u.assign_activity( actor );
         return true;
     }
@@ -320,8 +321,8 @@ bool game::disable_robot( const tripoint_bub_ms &p )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
         if( ccb::sim::prompts::query_reprogram_manhack_menu( title, opt_label ) ) {
-            sim_world().u.assign_activity( disable_activity_actor( p, disable_activity_actor::get_disable_turns(),
-                    true ) );
+            sim_world().u.assign_activity( disable_activity_actor(
+                                                 p, disable_activity_actor::get_disable_turns( sim_world().u ), true ) );
         }
     }
     return false;
@@ -573,7 +574,7 @@ void game::on_move_effects( Character &who )
     who.progression().martial_arts_data->ma_onmove_effects( who );
 
     if( lifetime && &who == &sim_world().u ) {
-        sfx::do_ambient();
+        sfx::do_ambient( who.world() );
     }
 }
 void game::water_affect_items( Character &ch ) const
@@ -718,12 +719,6 @@ bool has_no_seen_monsters()
 bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc )
 {
     return ccb::domains::game::disable_robot( wr, dest_loc );
-}
-
-// WAVE2-CROSS-SHARD
-bool disable_robot( const tripoint_bub_ms &dest_loc )
-{
-    return g != nullptr ? disable_robot( g->runtime(), dest_loc ) : false;
 }
 
 void on_move_effects( Character &who )

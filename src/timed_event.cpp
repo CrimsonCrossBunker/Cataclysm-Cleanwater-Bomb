@@ -154,9 +154,7 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character,
     }
     int mod_load_type = 0;
     ccb::sim::WorldRuntime *const rt = player_character.world() != nullptr ? player_character.world() :
-                                       ( wr != nullptr ? wr :
-                                         // WAVE2-CROSS-SHARD
-                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+                                       wr;
     if( rt == nullptr ) {
         return;
     }
@@ -192,9 +190,7 @@ void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_
     }
     ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
                                        ( player_character.world() != nullptr ? player_character.world() :
-                                         ( wr != nullptr ? wr :
-                                           // WAVE2-CROSS-SHARD
-                                           ( g != nullptr ? &g->runtime() : nullptr ) ) );
+                                         wr );
     if( rt == nullptr ) {
         return;
     }
@@ -226,10 +222,7 @@ void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_
 
 void actualize_amigara( map &here, const tripoint_bub_ms &pos, ccb::sim::WorldRuntime *const wr )
 {
-    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
-                                       ( wr != nullptr ? wr :
-                                         // WAVE2-CROSS-SHARD
-                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : wr;
     if( rt == nullptr ) {
         return;
     }
@@ -316,9 +309,7 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     }
     ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
                                        ( player_character.world() != nullptr ? player_character.world() :
-                                         ( wr != nullptr ? wr :
-                                           // WAVE2-CROSS-SHARD
-                                           ( g != nullptr ? &g->runtime() : nullptr ) ) );
+                                         wr );
     // Check if we should print a message
     if( flood_buf[pos.x()][pos.y()] != here.ter( pos ) ) {
         if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
@@ -367,9 +358,7 @@ void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character,
         const tripoint_abs_omt omt_point = project_to<coords::omt>( ev.map_point );
         ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
                                            ( player_character.world() != nullptr ? player_character.world() :
-                                             ( wr != nullptr ? wr :
-                                               // WAVE2-CROSS-SHARD
-                                               ( g != nullptr ? &g->runtime() : nullptr ) ) );
+                                             wr );
         tinymap mx_map( rt );
         mx_map.load( omt_point, false );
         MapExtras::apply_function( map_extra_mx_dsa_alrp, mx_map, omt_point );
@@ -446,8 +435,8 @@ void timed_event_actualize_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr
         break;
 
         case timed_event_type::EXPLOSION: {
-            explosion_handler::explosion( &player_character, here.get_bub( ev.map_square ),
-                                          ev.expl_data );
+            explosion_handler::explosion( &player_character, &here,
+                                          here.get_bub( ev.map_square ), ev.expl_data );
         }
         break;
 
@@ -548,26 +537,10 @@ void timed_event_per_turn_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr 
 
 } // namespace
 
-void timed_event::actualize()
-{
-    // STEP3-LEGACY-WRAPPER
-    if( g != nullptr ) {
-        timed_event_actualize_on_world( *this, g->runtime() );
-    }
-}
-
-void timed_event::per_turn()
-{
-    // STEP3-LEGACY-WRAPPER
-    if( g != nullptr ) {
-        timed_event_per_turn_on_world( *this, g->runtime() );
-    }
-}
-
 void timed_event_manager::process()
 {
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       // STEP3-LEGACY-WRAPPER
+                                       // STEP3-LEGACY-WRAPPER (LF-ONLY)
                                        ( g != nullptr ? &g->runtime() : nullptr );
     if( rt == nullptr ) {
         return;
@@ -586,9 +559,7 @@ void timed_event_manager::process()
 void timed_event_manager::add( timed_event_type type, const time_point &when,
                                const int faction_id, int strength, const std::string &key )
 {
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       // WAVE2-CROSS-SHARD
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world();
     if( rt == nullptr ) {
         return;
     }

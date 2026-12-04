@@ -1731,19 +1731,19 @@ std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
     return std::make_pair( wind_text, get_wind_color( windpower ) );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::pair<std::string, nc_color> display::safe_mode_text_color( const bool classic_mode )
 {
     return display::safe_mode_text_color( g->runtime(), classic_mode );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string display::colorized_compass_text( const cardinal_direction dir, const int width )
 {
     return display::colorized_compass_text( g->runtime(), dir, width );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string display::colorized_compass_legend_text( const int width, const int max_height,
         int &height )
 {

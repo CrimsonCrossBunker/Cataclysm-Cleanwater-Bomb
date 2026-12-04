@@ -387,6 +387,9 @@ class harvest_activity_actor : public activity_actor
                    operator_id == actor.operator_id && harvest == actor.harvest &&
                    exam_furn == actor.exam_furn && nectar == actor.nectar;
         }
+
+    private:
+        harvest_activity_actor() = default;
 };
 
 

@@ -111,7 +111,7 @@ character_id get_host_npc_character_id( const world_session &session )
     return session.client_host_actor.id();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 character_id get_host_npc_character_id()
 {
     return g != nullptr ? get_host_npc_character_id( g->multiplayer_session() ) : character_id();
@@ -266,7 +266,7 @@ void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_finish_ready_firearm_activity()
 {
     if( g != nullptr ) {
@@ -365,7 +365,7 @@ void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
                              const item_location &ammo, int burst_rounds )
 {
@@ -583,7 +583,7 @@ void client_mark_action_sent( world_session &session )
     session.client_turn.ack_set_time = std::chrono::steady_clock::now();
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_mark_action_sent()
 {
     if( g != nullptr ) {
@@ -620,7 +620,7 @@ void mp_client_post_action( ccb::sim::WorldRuntime &rt, int pre_moves )
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_client_post_action( int pre_moves )
 {
     if( g != nullptr ) {
@@ -647,7 +647,7 @@ bool client_ctrl_veh( const world_session &session )
     return session.client_turn.client_ctrl_veh;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_ctrl_veh()
 {
     return g != nullptr && client_ctrl_veh( g->multiplayer_session() );
@@ -692,7 +692,7 @@ void client_dispatch_wait_for_activity( ccb::sim::WorldRuntime &rt,
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_idle )
 {
     if( g != nullptr ) {
@@ -765,14 +765,6 @@ void client_send_activity_end( world_session &session, const std::string &activi
                 + " moves=" + std::to_string( u.get_moves() ) );
     }
     client_send( session, json );
-}
-
-// WAVE2-CROSS-SHARD
-void client_send_activity_end( const std::string &activity_id_str )
-{
-    if( g != nullptr ) {
-        client_send_activity_end( g->multiplayer_session(), activity_id_str );
-    }
 }
 } // namespace cata_mp
 

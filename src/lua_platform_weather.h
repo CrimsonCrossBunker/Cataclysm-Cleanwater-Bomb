@@ -22,7 +22,7 @@ void install_weather_api(
     const std::function<void()> &require_write,
     const std::function<ccb::sim::WorldRuntime *()> &world_runtime );
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void install_weather_api(
     sol::table &services,
     const std::function<void()> &require_read,

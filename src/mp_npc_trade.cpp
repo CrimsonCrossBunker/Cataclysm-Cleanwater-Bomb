@@ -20,7 +20,6 @@
 #include "domains/character/char_inventory_ops.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 namespace cata_mp
 {
 
@@ -520,12 +519,6 @@ std::optional<npc_trade_choice> choose_npc_trade( ccb::sim::WorldRuntime *world,
         quantity = *qty_ans->int_value;
     }
     return npc_trade_choice{ prompt.id, prompt.revision, "adjust", row.uid, quantity };
-}
-
-// STEP3-LEGACY-WRAPPER
-std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt )
-{
-    return choose_npc_trade( g != nullptr ? &g->runtime() : nullptr, prompt );
 }
 
 } // namespace cata_mp

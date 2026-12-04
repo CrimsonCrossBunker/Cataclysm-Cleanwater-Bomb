@@ -73,7 +73,7 @@ bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world )
     return wopts["CITY_SIZE"].getValue() != "0";
 }
 
-bool chargen_cities_enabled() // STEP3-LEGACY-WRAPPER
+bool chargen_cities_enabled() // STEP3-LEGACY-WRAPPER (LF-ONLY)
 {
     return chargen_cities_enabled( g != nullptr ? &g->runtime() : nullptr );
 }

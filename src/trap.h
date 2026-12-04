@@ -228,6 +228,8 @@ struct trap {
          * called on the null trap.
          */
         // Implemented for historical reasons in iexamine.cpp
+        void examine( Character &you, const tripoint_bub_ms &examp ) const;
+        // WAVE2-CROSS-SHARD
         void examine( const tripoint_bub_ms &examp ) const;
 
         update_mapgen_id map_regen_target() const;
@@ -326,9 +328,6 @@ struct trap {
         // WAVE2-CROSS-SHARD
         void trigger( const tripoint_bub_ms &pos, item &item ) const;
         /*@}*/
-
-        // WAVE2-CROSS-SHARD
-        void trigger( const tripoint_bub_ms &pos ) const;
 
         /**
          * If the given item is throw onto the trap, does it trigger the trap?

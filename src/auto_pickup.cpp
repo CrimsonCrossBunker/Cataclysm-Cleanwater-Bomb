@@ -279,7 +279,7 @@ static drop_locations select_items_on_map(
 drop_locations auto_pickup::select_items(
     const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
 {
-    // WAVE2-CROSS-SHARD
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     return select_items_on_map( g->runtime().current_map(), from, location );
 }
 

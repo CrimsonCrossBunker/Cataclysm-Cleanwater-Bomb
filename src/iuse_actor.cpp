@@ -287,12 +287,7 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_titled_menu_into( ( ( p != nullptr &&
-            p->world() != nullptr ) ? p->world()->u() : ( ( here != nullptr &&
-                    here->world() != nullptr ) ? here->world()->u() :
-                    // WAVE2-CROSS-SHARD
-                    g->runtime().u() ) ),
-            _( "Inscribe which item?" ), {}, loc );
+    ccb::sim::prompts::inv_titled_menu_into( *p, _( "Inscribe which item?" ), {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "Never mind." ) );
         return std::nullopt;

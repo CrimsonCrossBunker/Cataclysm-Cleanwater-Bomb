@@ -105,7 +105,7 @@ bool client_start_blueprint_construction( ccb::sim::WorldRuntime &rt, const cons
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool client_start_blueprint_construction( const construction_str_id &id,
         const tripoint_abs_ms &position )
 {
@@ -471,7 +471,7 @@ void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &posi
     }
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_start_smash( const tripoint_bub_ms &position )
 {
     if( g != nullptr ) {
@@ -513,7 +513,7 @@ bool client_drive_radio_car( ccb::sim::WorldRuntime &rt, const point_rel_ms &dir
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_drive_radio_car( const point_rel_ms &direction )
 {
     return g != nullptr && client_drive_radio_car( g->runtime(), direction );
@@ -532,7 +532,7 @@ void client_plug_appliance( ccb::sim::WorldRuntime &rt,
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_plug_appliance( const appliance_connection_selection &selection )
 {
     if( g != nullptr ) {
@@ -594,7 +594,7 @@ void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_query_vehicle_control()
 {
     if( g != nullptr ) {
@@ -620,7 +620,7 @@ bool client_select_martial_style( ccb::sim::WorldRuntime &rt, const martial_styl
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool client_select_martial_style( const martial_style_choice &choice )
 {
     return g != nullptr && client_select_martial_style( g->runtime(), choice );

@@ -44,7 +44,6 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "creature.h"
@@ -742,12 +741,5 @@ void ccb::domains::character::introduce_into_anesthesia( Character &char_self,  
         char_self.add_effect( effect_narcosis, duration );
         char_self.fall_asleep( duration );
     }
-}
-
-// STEP3-LEGACY-WRAPPER: bionics.h root interface lacks Character&
-int bionic_manip_cos( float adjusted_skill, int bionic_difficulty )
-{
-    return ccb::internal::bionics_split::bionic_manip_cos(
-               g->runtime().player(), adjusted_skill, bionic_difficulty );
 }
 

@@ -38,7 +38,7 @@ extern "C" {
 
 #include "scripting/lua_platform/weather/weather_internal.h"
 #include "character.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -618,7 +618,7 @@ void install_weather_api(
     services["weather"] = std::move( weather );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void install_weather_api(
     sol::table &services,
     const std::function<void()> &require_read,

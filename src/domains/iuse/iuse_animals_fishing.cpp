@@ -589,7 +589,7 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     }
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
-                                       colorize( it->tname(), ccb::domains::items::color_in_inventory( *( it ) ) ) );
+                                       colorize( it->tname(), ccb::domains::items::color_in_inventory( *( it ), p ) ) );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
         p->world(), ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
     if( ans && !ans->cancelled && ans->confirmed ) {

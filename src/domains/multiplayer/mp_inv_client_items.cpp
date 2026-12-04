@@ -384,17 +384,6 @@ void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selec
     } );
 }
 
-// STEP3-LEGACY-WRAPPER
-void client_start_reload( const item_location &selected, const item_location &target,
-                          const item_location &ammo, int quantity, int pocket,
-                          bool allow_theft, bool allow_hammer )
-{
-    if( g != nullptr ) {
-        client_start_reload( g->runtime(), selected, target, ammo, quantity, pocket,
-                             allow_theft, allow_hammer );
-    }
-}
-
 void client_start_unload( ccb::sim::WorldRuntime &rt, const unload_intent &intent )
 {
     if( intent.destination.path.empty() ) {
@@ -410,14 +399,6 @@ void client_start_unload( ccb::sim::WorldRuntime &rt, const unload_intent &inten
         out.member( "kind", "unload" );
         out.member( "unload", intent );
     } );
-}
-
-// STEP3-LEGACY-WRAPPER
-void client_start_unload( const unload_intent &intent )
-{
-    if( g != nullptr ) {
-        client_start_unload( g->runtime(), intent );
-    }
 }
 
 void client_start_insert( ccb::sim::WorldRuntime &rt, const insert_selection &selection )
@@ -502,7 +483,7 @@ bool client_query_spellbook( ccb::sim::WorldRuntime &rt, bool recast )
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_query_spellbook( bool recast )
 {
     return g != nullptr && client_query_spellbook( g->runtime(), recast );
@@ -542,7 +523,7 @@ std::optional<bool> client_activate_bionic( ccb::sim::WorldRuntime &rt, const bi
     return client_bionic_action( rt, bio, bionic_action::activate, choices );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 std::optional<bool> client_activate_bionic( const bionic &bio,
         const bionic_activation_choices *choices )
 {
@@ -557,7 +538,7 @@ std::optional<bool> client_deactivate_bionic( ccb::sim::WorldRuntime &rt, const 
     return client_bionic_action( rt, bio, bionic_action::deactivate, nullptr );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 std::optional<bool> client_deactivate_bionic( const bionic &bio )
 {
     if( g == nullptr ) {
@@ -622,7 +603,7 @@ bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 bool client_auto_mine( const tripoint_abs_ms &target )
 {
     return g != nullptr && client_auto_mine( g->runtime(), target );

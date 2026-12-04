@@ -25,7 +25,6 @@ extern "C" {
 #include "avatar.h"
 #include "cached_options.h"
 #include "coordinates.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
 #include "point.h"
@@ -701,7 +700,7 @@ void install_game_interaction_api(
     services["targeting"] = std::move( targeting );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void install_game_interaction_api(
     sol::table &services,
     const std::function<void()> &require_actions,
@@ -710,7 +709,7 @@ void install_game_interaction_api(
     install_game_interaction_api(
         services, require_actions, has_active_callback,
     []() -> ccb::sim::WorldRuntime * {
-        return g != nullptr ? &g->runtime() : nullptr;
+        return nullptr;
     } );
 }
 

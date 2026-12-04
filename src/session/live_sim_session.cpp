@@ -8,7 +8,7 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "memory_fast.h"
 #include "npc.h"
 #include "overmapbuffer.h"
@@ -241,77 +241,10 @@ std::vector<protocol::world_event> live_sim_session::drain_events()
     return core_.drain_events();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void live_sim_session::sync()
 {
     sync( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ) );
-}
-
-// STEP3-LEGACY-WRAPPER
-core::status live_sim_session::submit_control( const protocol::control_command_envelope &cmd )
-{
-    return submit_control( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                           cmd );
-}
-
-// STEP3-LEGACY-WRAPPER
-core::status live_sim_session::restore_primary( const std::uint64_t seq,
-        const protocol::command_authority auth )
-{
-    return restore_primary( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                            seq, auth );
-}
-
-// STEP3-LEGACY-WRAPPER
-dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd,
-        choice_resolver_fn choice_resolver )
-{
-    sim::WorldRuntime *const world =
-        runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr );
-    if( world == nullptr ) {
-        dispatch_result out;
-        out.status = core::status::failure( core::status_code::precondition_failed,
-                                            "Game instance unavailable" );
-        return out;
-    }
-    return submit_play( cmd, *world, world->commands(), std::move( choice_resolver ) );
-}
-
-// STEP3-LEGACY-WRAPPER
-dispatch_result live_sim_session::start_dialogue( const protocol::actor_handle actor,
-        const std::int64_t preferred_npc_id )
-{
-    return start_dialogue( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                           actor, preferred_npc_id );
-}
-
-// STEP3-LEGACY-WRAPPER
-sim::zeus_exec_result live_sim_session::submit_zeus( const protocol::zeus_command_envelope &cmd )
-{
-    return submit_zeus( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                        cmd );
-}
-
-// STEP3-LEGACY-WRAPPER
-core::status live_sim_session::inspect_target( const protocol::world_target &target,
-        protocol::inspect_snapshot &out_snapshot )
-{
-    return inspect_target( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                           target, out_snapshot );
-}
-
-// STEP3-LEGACY-WRAPPER
-protocol::world_view_snapshot live_sim_session::capture_world_view( const int radius )
-{
-    return capture_world_view(
-               runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ), radius );
-}
-
-// STEP3-LEGACY-WRAPPER
-step_turns_result live_sim_session::step_turns( const int turns, const bool process_activities )
-{
-    return step_turns( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ),
-                       turns, process_activities );
 }
 
 live_sim_session &shared_live_sim_session()

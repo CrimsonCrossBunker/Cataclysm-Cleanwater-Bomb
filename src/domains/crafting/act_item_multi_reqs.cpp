@@ -46,7 +46,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -303,12 +302,6 @@ bool activity_reason_picks_up_tools( do_activity_reason reason )
         reason == do_activity_reason::NEEDS_TREE_CHOPPING ||
         reason == do_activity_reason::NEEDS_MINING ||
         reason == do_activity_reason::NEEDS_MOP;
-}
-
-bool activity_must_be_in_zone( activity_id act_id, const tripoint_bub_ms &src_loc )
-{
-    return ccb::internal::crafting_split::activity_must_be_in_zone(
-               g->runtime().current_map(), act_id, src_loc ); // STEP3-LEGACY-WRAPPER
 }
 } // namespace multi_activity_actor
 

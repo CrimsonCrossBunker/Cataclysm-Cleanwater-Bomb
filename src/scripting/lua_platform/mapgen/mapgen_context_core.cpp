@@ -30,7 +30,7 @@ extern "C" {
 #include "computer.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER
+#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -188,12 +188,12 @@ bool script_mapgen_context::publish_deferred(
     return state.publication_succeeded;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool script_mapgen_context::publish_deferred(
     const platform_mapgen_transaction_report &report )
 {
     return publish_deferred(
-               report, g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+               report, g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 script_mapgen_context::context_state &script_mapgen_context::require_state() const

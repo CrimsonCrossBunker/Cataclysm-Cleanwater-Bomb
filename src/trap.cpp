@@ -361,12 +361,6 @@ void trap::trigger( map &here, const tripoint_bub_ms &pos, item &item ) const
 }
 
 // WAVE2-CROSS-SHARD
-void trap::trigger( const tripoint_bub_ms &pos ) const
-{
-    trigger( pos, nullptr, nullptr );
-}
-
-// WAVE2-CROSS-SHARD
 void trap::trigger( const tripoint_bub_ms &pos, Creature &creature ) const
 {
     trigger( pos, &creature, nullptr );

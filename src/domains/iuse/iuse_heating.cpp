@@ -261,9 +261,9 @@ heater find_vehicle_heater( map &here, const tripoint_bub_ms &position, const it
     return {{}, true, available, tool.type->charges_to_use(), here.get_abs( position ), true, fuel_type};
 }
 
-heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ) // STEP3-LEGACY-WRAPPER
+heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ) // STEP3-LEGACY-WRAPPER (LF-ONLY)
 {
-    return find_vehicle_heater( g->runtime().current_map(), position, tool ); // STEP3-LEGACY-WRAPPER
+    return find_vehicle_heater( g->runtime().current_map(), position, tool ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_selector( Character *p )

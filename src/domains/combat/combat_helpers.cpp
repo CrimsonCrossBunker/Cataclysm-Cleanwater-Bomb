@@ -580,7 +580,7 @@ const std::vector<action_id> &actions_move_mode()
     return modes;
 }
 
-user_turn::user_turn() // STEP3-LEGACY-WRAPPER
+user_turn::user_turn() // STEP3-LEGACY-WRAPPER (LF-ONLY)
     : user_turn( g != nullptr ? &g->runtime() : nullptr )
 {
 }

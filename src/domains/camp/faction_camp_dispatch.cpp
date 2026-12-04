@@ -525,7 +525,7 @@ std::string talk_function::name_mission_tabs(
     return bcp->expansion_tab( base_camps::base_dir );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string talk_function::name_mission_tabs(
     const tripoint_abs_omt &omt_pos, const std::string &role_id,
     const std::string &cur_title, base_camps::tab_mode cur_tab )

@@ -19,7 +19,6 @@
 #include "current_map.h"
 #include "enums.h"
 #include "faction.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "item_group.h"
@@ -271,16 +270,6 @@ bool talk_function::companion_om_combat_check( ccb::sim::WorldRuntime *const wor
                effective_world, group, om_tgt, try_engage );
 }
 
-// STEP3-LEGACY-WRAPPER
-bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group,
-        const tripoint_abs_omt &om_tgt, bool try_engage )
-{
-    ccb::sim::WorldRuntime *const world = ( !group.empty() && group.front() != nullptr &&
-                                            group.front()->world() != nullptr ) ?
-                                          group.front()->world() : ( g != nullptr ? &g->runtime() : nullptr );
-    return talk_function::companion_om_combat_check( world, group, om_tgt, try_engage );
-}
-
 bool ccb::internal::mission_split::force_on_force( ccb::sim::WorldRuntime *const world,
         const std::vector<npc_ptr> &defender,
         const std::string &def_desc,
@@ -374,19 +363,6 @@ bool talk_function::force_on_force( ccb::sim::WorldRuntime *const world,
         ( !defender.empty() && defender.front() != nullptr ? defender.front()->world() : nullptr );
     return ccb::internal::mission_split::force_on_force(
                effective_world, defender, def_desc, monsters_fighting, att_desc, advantage );
-}
-
-// STEP3-LEGACY-WRAPPER
-bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
-                                    const std::string &def_desc,
-                                    const std::vector< monster * > &monsters_fighting,
-                                    const std::string &att_desc, int advantage )
-{
-    ccb::sim::WorldRuntime *const world = ( !defender.empty() && defender.front() != nullptr &&
-                                            defender.front()->world() != nullptr ) ?
-                                          defender.front()->world() : ( g != nullptr ? &g->runtime() : nullptr );
-    return talk_function::force_on_force(
-               world, defender, def_desc, monsters_fighting, att_desc, advantage );
 }
 
 void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
@@ -570,12 +546,4 @@ std::set<item> talk_function::loot_building( ccb::sim::WorldRuntime *const world
 {
     return ccb::internal::mission_split::loot_building(
                world, site, looted_replacement );
-}
-
-// STEP3-LEGACY-WRAPPER
-std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
-        const oter_str_id &looted_replacement )
-{
-    return talk_function::loot_building(
-               g != nullptr ? &g->runtime() : nullptr, site, looted_replacement );
 }

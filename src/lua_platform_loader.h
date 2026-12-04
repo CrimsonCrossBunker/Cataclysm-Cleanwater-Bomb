@@ -200,7 +200,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
 void on_world_load_started();
 void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                      const std::function<void()> &finish_native_load = {} );
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void on_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void on_restored_avatar_event( const cata::event &event );
 

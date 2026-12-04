@@ -9,6 +9,7 @@
 #include "game.h"
 #include "npc.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 
 struct npc_lifetime_scope {};
 
@@ -155,14 +156,20 @@ npc_lifetime_registry *current_npc_lifetimes()
 
 void activate_npc_lifetime( npc &value )
 {
-    if( auto *owner = current_npc_lifetimes() ) {
+    npc_lifetime_registry *const owner =
+        ( value.world() != nullptr && value.world()->npc_lifetimes() != nullptr ) ?
+        value.world()->npc_lifetimes() : current_npc_lifetimes();
+    if( owner != nullptr ) {
         owner->activate( value );
     }
 }
 
 void retire_npc_lifetime( npc &value )
 {
-    if( auto *owner = current_npc_lifetimes() ) {
+    npc_lifetime_registry *const owner =
+        ( value.world() != nullptr && value.world()->npc_lifetimes() != nullptr ) ?
+        value.world()->npc_lifetimes() : current_npc_lifetimes();
+    if( owner != nullptr ) {
         owner->retire( value );
     }
 }

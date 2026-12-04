@@ -736,7 +736,7 @@ bool client_apply_message( ccb::sim::WorldRuntime &rt, const std::string &msg )
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_apply_message( const std::string &msg )
 {
     return g != nullptr && client_apply_message( g->runtime(), msg );

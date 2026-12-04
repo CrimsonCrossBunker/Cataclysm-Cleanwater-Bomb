@@ -169,8 +169,7 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
             explosion_handler::scrambler_blast( rt, target_pos );
         }
         if( flashbang ) {
-            // WAVE2-CROSS-SHARD: explosion_handler::flashbang(WorldRuntime&, ...) pending w-char-combat-veh merge
-            explosion_handler::flashbang( target_pos,
+            explosion_handler::flashbang( rt, target_pos,
                                           flashbang_avatar_is_immune && rt.primary_avatar() != nullptr
                                           ? &rt.player() : nullptr,
                                           flashbang_radius.evaluate( d ) );

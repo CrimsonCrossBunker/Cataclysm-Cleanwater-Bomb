@@ -167,16 +167,15 @@ static std::pair<std::string, nc_color> hp_description( int cur_hp, int max_hp )
     return std::make_pair( damage_info, col );
 }
 
-std::string monster::speed_description( float mon_speed_rating,
-                                        bool immobile,
-                                        const speed_description_id &speed_desc )
+namespace
+{
+std::string speed_description_for_character( const Character &ply, float mon_speed_rating,
+        bool immobile, const speed_description_id &speed_desc )
 {
     if( speed_desc.is_null() || !speed_desc.is_valid() ) {
         return std::string();
     }
 
-    // WAVE2-CROSS-SHARD
-    const avatar &ply = g->runtime().u();
     double player_runcost = ccb::domains::character::run_cost( ply,  100 );
     if( player_runcost <= 0.00 ) {
         player_runcost = 0.01f;
@@ -195,6 +194,16 @@ std::string monster::speed_description( float mon_speed_rating,
     }
 
     return std::string();
+}
+} // namespace
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+std::string monster::speed_description( float mon_speed_rating,
+                                        bool immobile,
+                                        const speed_description_id &speed_desc )
+{
+    return speed_description_for_character( g->runtime().u(), mon_speed_rating, immobile,
+                                            speed_desc );
 }
 
 namespace
@@ -271,8 +280,8 @@ void append_monster_status_description( const monster &mon, const map &here, Cha
     const std::pair<std::string, nc_color> hp_bar = hp_description( cur_hp, mon.type->hp );
     tmp.emplace_back( colorize( hp_bar.first, hp_bar.second ) );
 
-    const std::string speed_desc = monster::speed_description(
-                                       mon.speed_rating(),
+    const std::string speed_desc = speed_description_for_character(
+                                       pc, mon.speed_rating(),
                                        mon.has_flag( mon_flag_IMMOBILE ) || mon.has_flag( json_flag_CANNOT_MOVE ),
                                        mon.type->speed_desc );
     tmp.emplace_back( speed_desc );

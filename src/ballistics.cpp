@@ -112,7 +112,8 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
 
     if( effects.count( ammo_effect_SHATTER_SELF ) ) {
         // Drop the contents, not the thrown item
-        add_msg_if_player_sees( pt, _( "The %s shatters!" ), drop_item.tname() );
+        add_msg_if_player_sees( here != nullptr ? here->world() : nullptr, pt,
+                                _( "The %s shatters!" ), drop_item.tname() );
 
         // copies the drop item to spill the contents
         {
@@ -124,8 +125,8 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
         // TODO: Wine glass breaking vs. entire sheet of glass breaking
         // TODO: Refine logic to allow for overlapping maps.
         if( here->is_reality_bubble() ) {
-            sounds::sound( pt, 16, sounds::sound_t::combat, _( "glass breaking!" ), false, "bullet_hit",
-                           "hit_glass" );
+            sounds::sound( here->world(), pt, 16, sounds::sound_t::combat, _( "glass breaking!" ),
+                           false, "bullet_hit", "hit_glass" );
         }
 
         const units::mass shard_mass = itype_glass_shard->weight;
@@ -146,7 +147,9 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
     if( effects.count( ammo_effect_BURST ) ) {
         // Drop the contents, not the thrown item.
         const map &bubble_map = resolve_bubble_map( here );
-        add_msg_if_player_sees( bubble_map.get_bub( here->get_abs( pt ) ), _( "The %s bursts!" ),
+        add_msg_if_player_sees( bubble_map.world() != nullptr ? bubble_map.world() :
+                                ( here != nullptr ? here->world() : nullptr ),
+                                bubble_map.get_bub( here->get_abs( pt ) ), _( "The %s bursts!" ),
                                 drop_item.tname() );
 
         // copies the drop item to spill the contents
@@ -199,7 +202,9 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
             proj_arg.proj_effects.erase( ammo_effect_BOUNCE );
         }
         mon->add_item( dropped_item );
-        add_msg_if_player_sees( pt, _( "The %1$s embeds in %2$s!" ),
+        add_msg_if_player_sees( mon->world() != nullptr ? mon->world() :
+                                ( here != nullptr ? here->world() : nullptr ),
+                                pt, _( "The %1$s embeds in %2$s!" ),
                                 dropped_item.tname(), mon->disp_name() );
     } else {
         bool do_drop = recovered;
@@ -223,15 +228,17 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
 
             if( effects.count( ammo_effect_HEAVY_HIT ) ) {
                 if( here->has_flag( ter_furn_flag::TFLAG_LIQUID, pt ) ) {
-                    sounds::sound( pt, 10, sounds::sound_t::combat, _( "splash!" ), false, "bullet_hit", "hit_water" );
+                    sounds::sound( here->world(), pt, 10, sounds::sound_t::combat, _( "splash!" ),
+                                   false, "bullet_hit", "hit_water" );
                 } else {
-                    sounds::sound( pt, 8, sounds::sound_t::combat, _( "thud." ), false, "bullet_hit", "hit_wall" );
+                    sounds::sound( here->world(), pt, 8, sounds::sound_t::combat, _( "thud." ),
+                                   false, "bullet_hit", "hit_wall" );
                 }
             }
 
             const trap &tr = here->tr_at( pt );
             if( tr.triggered_by_item( dropped_item ) ) {
-                tr.trigger( pt, dropped_item );
+                tr.trigger( *here, pt, dropped_item );
             }
         }
     }
@@ -349,7 +356,13 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
-    projectile_attack( attack, proj_arg, &g->runtime().current_map(), source, target_arg, dispersion, // WAVE2-CROSS-SHARD
+    map *const here =
+        ( origin != nullptr && origin->world() != nullptr &&
+          origin->world()->active_map_context() != nullptr ) ?
+        &origin->world()->current_map() :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime().current_map() : nullptr );
+    projectile_attack( attack, proj_arg, here, source, target_arg, dispersion,
                        origin, in_veh, wp_attack );
 }
 
@@ -512,7 +525,7 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
         const map &bubble_map = resolve_bubble_map( here );
         if( bubble_map.inbounds( here->get_abs( ctx.target ) ) ) {
             const tripoint_bub_ms bub_target = bubble_map.get_bub( here->get_abs( ctx.target ) );
-            sfx::play_variant_sound( "bullet_hit", "hit_wall",
+            sfx::play_variant_sound( here->world(), "bullet_hit", "hit_wall",
                                      sfx::get_heard_volume( here->world(), bub_target ),
                                      sfx::get_heard_angle( here->world(), bub_target ) );
         }
@@ -946,7 +959,7 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
                                   _( "The attack bounced to %s!" ), z.get_name() );
         projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
         if( here->is_reality_bubble() ) {
-            sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",
+            sfx::play_variant_sound( here->world(), "fire_gun", "bio_lightning_tail",
                                      sfx::get_heard_volume( here->world(), z.pos_bub() ),
                                      sfx::get_heard_angle( here->world(), z.pos_bub() ) );
         }

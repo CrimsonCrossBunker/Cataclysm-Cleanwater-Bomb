@@ -35,15 +35,6 @@ map &ccb::sim::WorldRuntime::current_map() const
     return services_.active_map->get();
 }
 
-// STEP3-LEGACY-WRAPPER
-current_map &swap_map::active_context()
-{
-    if( !g ) {
-        throw std::logic_error( "No active game map context" );
-    }
-    return g->sim_world().current_map;
-}
-
 swap_map::swap_map( map &new_map ) : swap_map( *new_map.world()->active_map_context(), new_map )
 {
 }

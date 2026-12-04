@@ -440,7 +440,7 @@ void harvest_activity_actor::serialize( JsonOut &out ) const
 
 std::unique_ptr<activity_actor> harvest_activity_actor::deserialize( JsonValue &input )
 {
-    harvest_activity_actor actor( tripoint_bub_ms::zero );
+    harvest_activity_actor actor;
     JsonObject data = input.get_object();
     if( !data.read( "target_abs", actor.target ) ) {
         tripoint_bub_ms legacy;

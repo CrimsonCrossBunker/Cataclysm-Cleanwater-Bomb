@@ -304,10 +304,8 @@ static void board_up( tinymap &m, const tripoint_range<tripoint_omt_ms> &range )
         //  is workable here as NPCs by definition are not starting the game.  (Let's hope.)
         ///\EFFECT_STR determines what furniture might be used as a starting area barricade
         const furn_t &fo = m.furn( p ).obj();
-        if( fo.is_movable() &&
-            fo.move_str_req < ( m.world() != nullptr ? m.world()->player() :
-                                // STEP3-LEGACY-WRAPPER
-                                g->runtime().player() ).get_str() ) {
+        if( fo.is_movable() && m.world() != nullptr && m.world()->primary_character() != nullptr &&
+            fo.move_str_req < m.world()->player().get_str() ) {
             if( fo.movecost == 0 ) {
                 // Obstacles are better, prefer them
                 furnitures1.push_back( p );
@@ -564,14 +562,12 @@ static int rate_location( map &m, avatar &you, const tripoint_bub_ms &p,
 
 void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart ) const
 {
-    ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() :
-                                       // WAVE2-CROSS-SHARD
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const wr = you.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr || wr->zones() == nullptr ) {
+        return;
+    }
     // Need the "real" map with it's inside/outside cache and the like.
-    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
-                wr->current_map() :
-                // WAVE2-CROSS-SHARD
-                g->runtime().current_map();
+    map &here = wr->current_map();
     // Start us off somewhere in the center of the map
     you.set_pos_abs_only( midpoint( project_bounds<coords::ms>( omtstart ) ) );
     here.invalidate_map_cache( here.get_abs_sub().z() );
@@ -594,9 +590,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     bool found_good_spot = false;
 
     //Check if a start_point zone exists first
-    const zone_manager &mgr = ( wr != nullptr && wr->zones() != nullptr ) ? *wr->zones() :
-                              // WAVE2-CROSS-SHARD
-                              *g->runtime().zones();
+    const zone_manager &mgr = *wr->zones();
     for( const auto &i : mgr.get_zones() ) {
         const zone_data &zone = i.get();
         if( zone.get_type() == zone_type_ZONE_START_POINT ) {

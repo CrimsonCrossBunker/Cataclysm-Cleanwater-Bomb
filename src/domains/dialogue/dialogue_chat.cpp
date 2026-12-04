@@ -7,8 +7,9 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_gamestate.h"
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -328,12 +329,6 @@ static void append_game_chat_menu_entries( const Character &player_character,
     }
 }
 
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
-{
-    return build_game_chat_context( g->runtime(), p, ctx );
-}
-
 bool build_game_chat_context( ccb::sim::WorldRuntime &world,
                               const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
 {
@@ -467,13 +462,6 @@ void start_seminar_for_selection( Character &player_character, const std::vector
     talk_function::start_training_gen( player_character, to_train, d );
 }
 
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcselect,
-                                  const tripoint_bub_ms &pos, std::string &yell_msg )
-{
-    return apply_game_chat_move_to_pos( g->runtime(), followers, npcselect, pos, yell_msg );
-}
-
 bool apply_game_chat_move_to_pos( ccb::sim::WorldRuntime &world,
                                   const std::vector<npc *> &followers, int npcselect,
                                   const tripoint_bub_ms &pos, std::string &yell_msg )
@@ -594,12 +582,6 @@ void apply_game_chat_vehicle_order( ccb::sim::WorldRuntime &world, int menu_ret 
     }
 }
 
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-void apply_game_chat_vehicle_order( int menu_ret )
-{
-    apply_game_chat_vehicle_order( g->runtime(), menu_ret );
-}
-
 void apply_game_chat_activity( int activity, const std::vector<npc *> &available_for_activities,
                                const std::vector<int> &npcs_selected )
 {
@@ -678,8 +660,9 @@ void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &messa
         ccb::sim::messages::push( &world, _( "You yell %s" ), final_msg );
         ccb::domains::character::shout( u, string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ),
                                         is_order );
-        if( cata_mp::is_client_mode() ) {
-            cata_mp::mp_relay_shout( volume, is_order );
+        if( cata_mp::world_session *const mp = world.multiplayer_session();
+            mp != nullptr && cata_mp::is_client_mode( *mp ) ) {
+            cata_mp::mp_relay_shout( *mp, volume, is_order );
         }
     }
     if( !emote_msg.empty() ) {
@@ -688,26 +671,29 @@ void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &messa
     u.mod_moves( -u.get_speed() );
 }
 
-// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
-void finalize_game_chat( const std::string &message, const std::string &yell_msg,
-                         const std::string &emote_msg, bool is_order, int volume )
-{
-    finalize_game_chat( g->runtime(), message, yell_msg, emote_msg, is_order, volume );
-}
-
 } // namespace ccb::internal::dialogue_split
 
 std::vector < int > npcs_select_menu( const std::vector < Character * > &npc_list,
                                       const std::string &prompt,
                                       const std::function < bool( const Character * ) > &exclude_func )
 {
+    if( npc_list.empty() ) {
+        return {};
+    }
+    ccb::sim::WorldRuntime *wr = nullptr;
     std::vector<std::string> names;
     std::vector<bool> enabled;
     names.reserve( npc_list.size() );
     enabled.reserve( npc_list.size() );
     for( const Character *candidate : npc_list ) {
+        if( wr == nullptr ) {
+            wr = candidate->world();
+        }
         names.push_back( candidate->name_and_maybe_activity() );
         enabled.push_back( !exclude_func || !exclude_func( candidate ) );
+    }
+    if( wr != nullptr ) {
+        return ccb::internal::dialogue_split::npcs_select_menu( wr, names, prompt, enabled );
     }
     return npcs_select_menu( names, prompt, enabled );
 }

@@ -743,7 +743,8 @@ static void damage_targets( const spell &sp, Creature &caster,
         } else if( sp.damage( caster ) < 0 ) {
             if( !cr->has_flag( json_flag_BLOCK_SUPERNATURAL_HEALING ) ) {
                 sp.heal( target, caster );
-                add_msg_if_player_sees( cr->pos_bub(), m_good, _( "%s wounds are closing up!" ),
+                add_msg_if_player_sees( here.world() != nullptr ? here.world() : cr->world(),
+                                        cr->pos_bub(), m_good, _( "%s wounds are closing up!" ),
                                         cr->disp_name( true ) );
             } else {
                 caster.add_msg_if_player( m_bad, _( "Your healing spell has no effect!" ) );
@@ -952,13 +953,6 @@ int run_area_expander( area_expander &exp, const ::map &here, const tripoint_bub
     return expanded;
 }
 } // namespace
-
-// Run wave propagation
-int area_expander::run( const tripoint_bub_ms &center )
-{
-    // STEP3-LEGACY-WRAPPER
-    return run_area_expander( *this, g->runtime().current_map(), center );
-}
 
 // Sort nodes by its cost.
 void area_expander::sort_ascending()
@@ -1702,14 +1696,19 @@ void spell_effect::explosion( const spell &sp, Creature &caster, const tripoint_
     // Carry the spell's modern explosion-light recipe into the blast, if it named
     // one; empty leaves the built-in default_blast visual (unchanged behaviour).
     data.light_effect = sp.explosion_light_id();
-    explosion_handler::explosion( &caster, target, data );
+    explosion_handler::explosion( &caster, &target_map( &caster ), target, data );
 }
 
 void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    explosion_handler::flashbang( target, ( caster.world() != nullptr &&
-                                            caster.world()->controls() != nullptr && caster.world()->controls()->controlled( caster ) ) &&
-                                  !sp.is_valid_target( spell_target::self ) ? &caster : nullptr, sp.aoe( caster ) );
+    const Creature *const immune = ( caster.world() != nullptr &&
+                                     caster.world()->controls() != nullptr &&
+                                     caster.world()->controls()->controlled( caster ) ) &&
+                                   !sp.is_valid_target( spell_target::self ) ? &caster : nullptr;
+    if( ccb::sim::WorldRuntime *const wr =
+            caster.world() != nullptr ? caster.world() : target_map( &caster ).world() ) {
+        explosion_handler::flashbang( *wr, target, immune, sp.aoe( caster ) );
+    }
 }
 
 void spell_effect::mod_moves( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
@@ -1806,10 +1805,11 @@ void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripo
             success = true;
         }
         if( success ) {
-            add_msg_if_player_sees( potential_target, m_good, _( "You charm the %s!" ), mon->name() );
-        } else {
-            add_msg_if_player_sees( potential_target, m_bad, _( "The %s resists your charm attempt." ),
+            add_msg_if_player_sees( wr, potential_target, m_good, _( "You charm the %s!" ),
                                     mon->name() );
+        } else {
+            add_msg_if_player_sees( wr, potential_target, m_bad,
+                                    _( "The %s resists your charm attempt." ), mon->name() );
         }
     }
 }

@@ -58,7 +58,7 @@ namespace ccb::domains::character
 {
 bool &chargen_outfit_gender();
 bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world );
-bool chargen_cities_enabled(); // STEP3-LEGACY-WRAPPER
+bool chargen_cities_enabled(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_CHARGEN_OPS_H

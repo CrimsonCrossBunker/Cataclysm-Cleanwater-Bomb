@@ -627,11 +627,6 @@ units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms 
     return ccb::domains::character::floor_bedding_warmth( g->runtime().current_map(), pos );
 }
 
-units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
-{
-    return ccb::domains::character::floor_item_warmth( g->runtime().current_map(), pos );
-}
-
 units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,  const tripoint_bub_ms &pos )
 {
     map &here = char_self.active_map();

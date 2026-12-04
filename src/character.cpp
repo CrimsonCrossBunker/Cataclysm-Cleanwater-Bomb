@@ -85,8 +85,8 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
+#include "init.h"
 #include "inventory.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -276,9 +276,8 @@ Character::Character()
         metabolism_.vitamin_levels[v.id] = 0;
         metabolism_.daily_vitamins[v.id] = { 0,0 };
     }
-    // Only call these if game is initialized
-    // WAVE2-CROSS-SHARD
-    if( !!g && json_flag::is_ready() ) {
+    // Only call these if game data is finalized
+    if( DynamicDataLoader::get_instance().is_data_finalized() && json_flag::is_ready() ) {
         ccb::domains::character::recalc_sight_limits( *this );
         body_state_.trait_flag_cache.clear();
         body_state_.bio_flag_cache.clear();

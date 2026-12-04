@@ -305,14 +305,6 @@ static char find_usable_cached_invlet_for( const Character &player_character,
     return 0;
 }
 
-char inventory::find_usable_cached_invlet( const itype_id &item_type )
-{
-    // STEP3-LEGACY-WRAPPER
-    Character &player_character = g->runtime().player();
-    return find_usable_cached_invlet_for( player_character, invlet_cache, assigned_invlet,
-                                            item_type );
-}
-
 item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, bool should_stack )
 {
     binned = false;

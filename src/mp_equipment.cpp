@@ -398,7 +398,7 @@ void client_request_equipment( ccb::sim::WorldRuntime &rt, const equipment_inten
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_request_equipment( const equipment_intent &intent )
 {
     if( g != nullptr ) {

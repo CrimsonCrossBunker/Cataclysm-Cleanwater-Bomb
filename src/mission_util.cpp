@@ -21,7 +21,6 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
 #include "lua_platform_runtime_internal.h"
@@ -122,24 +121,6 @@ bool mission_util::reveal_road( const tripoint_abs_omt &source, const tripoint_a
 }
 
 /**
- * Reveal the cloest overmap terrain of a type and return the its location
- */
-tripoint_abs_omt mission_util::reveal_om_ter( tripoint_abs_omt origin, const std::string &omter,
-        int reveal_rad,
-        bool must_see, int target_z )
-{
-    // WAVE2-CROSS-SHARD
-    overmapbuffer &omb = *g->runtime().overmaps();
-    // Missions are normally on z-level 0, but allow an optional argument.
-    origin.z() = target_z;
-    const tripoint_abs_omt place = omb.find_closest( origin, omter, 0, must_see );
-    if( !place.is_invalid() && reveal_rad >= 0 ) {
-        omb.reveal( place, reveal_rad );
-    }
-    return place;
-}
-
-/**
  * Given a (valid!) city reference, select a random house within the city borders.
  * @return global overmap terrain coordinates of the house.
  */
@@ -155,12 +136,6 @@ static tripoint_abs_omt random_house_in_city( const city_reference &cref, overma
     }
     return random_entry( omb.world(),  valid,
                          city_center_omt ); // center of the city is a good fallback
-}
-
-tripoint_abs_omt mission_util::random_house_in_closest_city()
-{
-    // WAVE2-CROSS-SHARD
-    return random_house_in_closest_city( g->runtime().player() );
 }
 
 tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &player_character )

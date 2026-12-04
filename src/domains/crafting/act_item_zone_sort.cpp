@@ -227,23 +227,10 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
     return zone_sort_options;
 }
 
-std::vector<vpart_reference> cargo_parts_at( const tripoint_bub_ms &pos )
-{
-    return ccb::internal::crafting_split::zone_cargo_parts_at(
-               g->runtime().current_map(), pos ); // STEP3-LEGACY-WRAPPER
-}
-
-std::optional<vpart_reference> cargo_part_from_index( const tripoint_bub_ms &pos,
-        int part_index )
-{
-    return ccb::internal::crafting_split::zone_cargo_part_from_index(
-               g->runtime().current_map(), pos, part_index ); // STEP3-LEGACY-WRAPPER
-}
-
 zone_items populate_items( const tripoint_bub_ms &src_bub )
 {
     return ccb::internal::crafting_split::zone_populate_items(
-               g->runtime().current_map(), src_bub ); // STEP3-LEGACY-WRAPPER
+               g->runtime().current_map(), src_bub ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_query_context *query )
@@ -300,15 +287,6 @@ carry_gate_result carry_gate_check( Character &you, const item &it,
         return carry_gate_result::over_capacity;
     }
     return carry_gate_result::ok;
-}
-
-// vehicle::add_item and map::add_item_or_charges silently fail at the count
-// limits even when volume fits, so sort must pre-check to avoid bounce loops.
-bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
-                        const item &sample, const faction_id &fac, const zone_query_context *query )
-{
-    return ccb::internal::crafting_split::zone_dest_has_capacity(
-               g->runtime().current_map(), dest, ztype, sample, fac, query ); // STEP3-LEGACY-WRAPPER
 }
 
 static bool any_dest_has_capacity( map &here,
@@ -454,22 +432,6 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
 bool can_unload( item *it )
 {
     return it->made_of( phase_id::SOLID );
-}
-
-void add_item( const std::optional<vpart_reference> &vp,
-               const tripoint_bub_ms &src_bub,
-               const item &it )
-{
-    ccb::internal::crafting_split::zone_add_item(
-        g->runtime().current_map(), vp, src_bub, it ); // STEP3-LEGACY-WRAPPER
-}
-
-void remove_item( const std::optional<vpart_reference> &vp,
-                  const tripoint_bub_ms &src_bub,
-                  item *it )
-{
-    ccb::internal::crafting_split::zone_remove_item(
-        g->runtime().current_map(), vp, src_bub, it ); // STEP3-LEGACY-WRAPPER
 }
 
 namespace

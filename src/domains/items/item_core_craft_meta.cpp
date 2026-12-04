@@ -105,7 +105,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "character.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -556,11 +555,6 @@ int ccb::domains::items::get_recursive_disassemble_moves( const item &item_self,
 size_t ccb::domains::items::num_item_stacks( const item &item_self )
 {
     return item_self.get_contents().num_item_stacks();
-}
-
-bool is_preferred_component( const item &component )
-{
-    return is_preferred_component( component, g->runtime().player() ); // STEP3-LEGACY-WRAPPER
 }
 
 bool is_preferred_component( const item &component, const Character &crafter )

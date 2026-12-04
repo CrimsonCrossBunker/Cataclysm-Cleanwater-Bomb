@@ -156,7 +156,7 @@ void ccb::domains::items::med_info( const item &item_self,  const item *med_item
         info.emplace_back( "DESCRIPTION", _( "* Consuming this item is <bad>addicting</bad>." ) );
     }
 
-    ccb::domains::items::rot_info( item_self,  med_item, info, parts, batch, debug );
+    ccb::domains::items::rot_info( item_self,  med_item, info, parts, batch, debug, world );
 }
 
 namespace
@@ -337,7 +337,7 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
                            std::abs( static_cast<int>( food_item->count() ) * batch ) );
     }
     if( food_item->runtime_state().corpse_ptr() != nullptr && parts->test( iteminfo_parts::FOOD_SMELL ) &&
-        ( debug || ( g != nullptr && player_character.has_flag( json_flag_CARNIVORE_DIET ) ) ) ) {
+        ( debug || player_character.has_flag( json_flag_CARNIVORE_DIET ) ) ) {
         info.emplace_back( "FOOD", _( "Smells like: " ) + food_item->runtime_state().corpse_ptr()->nname() );
     }
 

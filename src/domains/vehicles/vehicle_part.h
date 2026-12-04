@@ -199,7 +199,7 @@ struct vehicle_part {
          *  @return nullptr if no valid crew member is currently assigned
          */
         npc *crew( const ccb::sim::WorldRuntime *world ) const;
-        npc *crew() const; // WAVE2-CROSS-SHARD
+        npc *crew() const; // STEP3-LEGACY-WRAPPER (LF-ONLY)
 
         /** Set crew member for this part (seat, turret etc) who must be a player ally)
          *  @return true if part can have crew members and passed npc was suitable

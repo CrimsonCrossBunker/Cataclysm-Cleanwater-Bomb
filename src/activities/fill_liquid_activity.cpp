@@ -14,7 +14,6 @@
 #include "debug.h"
 #include "finite_water.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "iexamine.h"
 #include "json.h"
 #include "liquid_transfer.h"
@@ -105,11 +104,6 @@ void fill_liquid_activity_actor::set_source( map &here, const tripoint_bub_ms &p
     liquid_serialized = ::serialize( liquid );
 }
 
-void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const item &liquid ) // WAVE2-CROSS-SHARD
-{
-    set_source( g->runtime().current_map(), pos, liquid ); // WAVE2-CROSS-SHARD
-}
-
 void fill_liquid_activity_actor::set_target( const vpart_reference &vp )
 {
     map &here = target_map( vp.vehicle() );
@@ -136,11 +130,6 @@ void fill_liquid_activity_actor::set_target( const map &here, const tripoint_bub
     target_part_index = -1;
     has_target_container = false;
     target_container = item_location();
-}
-
-void fill_liquid_activity_actor::set_target( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
-{
-    set_target( g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
 }
 
 namespace

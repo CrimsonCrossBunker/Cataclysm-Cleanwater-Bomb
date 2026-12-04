@@ -220,14 +220,6 @@ void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// WAVE2-CROSS-SHARD
-void host_broadcast_vehicle_step()
-{
-    if( g != nullptr ) {
-        host_broadcast_vehicle_step( g->runtime() );
-    }
-}
-
 void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
                                   const ccb::sim::WorldMutationLog &mutation_log )
 {
@@ -351,7 +343,7 @@ void process_mp_events( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void process_mp_events()
 {
     if( g != nullptr ) {

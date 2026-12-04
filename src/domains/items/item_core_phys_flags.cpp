@@ -107,7 +107,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "character.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -476,7 +475,7 @@ bool ccb::domains::items::has_quality_nonrecursive( const item &item_self,  cons
 int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const quality_id &id, const bool strict_boiling )
 {
     return ccb::domains::items::get_quality_nonrecursive( item_self, id, strict_boiling,
-            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            item_self.runtime_state().world );
 }
 
 int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const quality_id &id,

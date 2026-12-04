@@ -263,7 +263,7 @@ void refresh_resident_regions( ccb::sim::WorldRuntime &rt, bool before_primary_r
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void refresh_resident_regions( bool before_primary_relocation )
 {
     if( g != nullptr ) {
@@ -339,7 +339,7 @@ void grant_client_turn( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void grant_client_turn()
 {
     if( g != nullptr ) {
@@ -392,7 +392,7 @@ void wait_for_client_action( ccb::sim::WorldRuntime &rt )
     ccb::sim::session::invalidate_main_ui();
     ccb::sim::session::redraw_viewport();
 }
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void wait_for_client_action()
 {
     if( g != nullptr ) {
@@ -408,7 +408,7 @@ bool host_is_in_wait_activity( const ccb::sim::WorldRuntime &rt )
     return is_wait_activity( rt.u().mind().activity.id().str() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool host_is_in_wait_activity()
 {
     return g != nullptr && host_is_in_wait_activity( g->runtime() );
@@ -419,7 +419,7 @@ bool should_advance_calendar( const world_session &session )
     return !is_client_mode( session );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool should_advance_calendar()
 {
     return g == nullptr || should_advance_calendar( *g->runtime().multiplayer_session() );
@@ -435,7 +435,7 @@ bool client_begin_simulation_turn( world_session &session )
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_begin_simulation_turn()
 {
     return g != nullptr && client_begin_simulation_turn( *g->runtime().multiplayer_session() );
@@ -507,7 +507,7 @@ bool should_fast_forward( const ccb::sim::WorldRuntime &rt )
     return participants;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool should_fast_forward()
 {
     return g != nullptr && should_fast_forward( g->runtime() );
@@ -612,7 +612,7 @@ void mp_after_quicksave( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_after_quicksave()
 {
     if( g != nullptr ) {
@@ -650,7 +650,7 @@ void mp_notify_session_ending( world_session &session )
     mp_log( "[cdda-mp] SESSION-END: co-op HUD reset" );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_notify_session_ending()
 {
     mp_notify_session_ending( mp_session() );

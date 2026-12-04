@@ -41,7 +41,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "sim/world/world_runtime.h"
@@ -570,55 +569,6 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
         }
     } else {
         valid = is_valid_target( spell_target::ground );
-    }
-    return valid;
-}
-
-// STEP3-LEGACY-WRAPPER: magic.h target_by_monster_id(p) lacks WorldRuntime*
-bool spell::target_by_monster_id( const tripoint_bub_ms &p ) const
-{
-    if( type->targeted_monster_ids.empty() ) {
-        return true;
-    }
-    bool valid = false;
-    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
-        if( type->targeted_monster_ids.find( target->type->id ) != type->targeted_monster_ids.end() ) {
-            valid = true;
-        }
-    }
-    return valid;
-}
-
-// STEP3-LEGACY-WRAPPER: magic.h target_by_species_id(p) lacks WorldRuntime*
-bool spell::target_by_species_id( const tripoint_bub_ms &p ) const
-{
-    if( type->targeted_species_ids.empty() ) {
-        return true;
-    }
-    bool valid = false;
-    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
-        for( const species_id &spid : type->targeted_species_ids ) {
-            if( target->type->in_species( spid ) ) {
-                valid = true;
-            }
-        }
-    }
-    return valid;
-}
-
-// STEP3-LEGACY-WRAPPER: magic.h ignore_by_species_id(p) lacks WorldRuntime*
-bool spell::ignore_by_species_id( const tripoint_bub_ms &p ) const
-{
-    if( type->ignored_species_ids.empty() ) {
-        return true;
-    }
-    bool valid = true;
-    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
-        for( const species_id &spid : type->ignored_species_ids ) {
-            if( target->type->in_species( spid ) ) {
-                valid = false;
-            }
-        }
     }
     return valid;
 }

@@ -112,7 +112,7 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv, const
 
 bool can_construct( const construction &con, const tripoint_bub_ms &p )
 {
-    return can_construct( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER
+    return can_construct( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 bool can_construct( const map &here, const construction &con, const tripoint_bub_ms &p )

@@ -155,20 +155,6 @@ template <typename T> struct weighted_dbl_or_var_list {
             return nullptr;
         }
 
-        /**
-         * This will return a pointer to an object from the list randomly selected
-         * and biased by weight. If the weighted list is empty or all items in it
-         * have a weight of zero, it will return a NULL pointer. This is the
-         * non-const version so that the returned result may be modified.
-         */
-        // WAVE2-CROSS-SHARD
-        T *pick( unsigned int randi ) {
-            if( get_weight() > 0 ) {
-                return &( objects[pick_ent( randi )].first );
-            }
-            return nullptr;
-        }
-
         T *pick( unsigned int randi, ccb::sim::WorldRuntime *const world ) {
             if( get_weight( world ) > 0 ) {
                 return &( objects[pick_ent( randi, world )].first );
@@ -188,16 +174,6 @@ template <typename T> struct weighted_dbl_or_var_list {
          * This will return the weight of a specific object. If the object is not
          * in the weighted list it will return 0.
          */
-        // WAVE2-CROSS-SHARD
-        double get_specific_weight( const T &obj ) const {
-            for( const std::pair<T, dbl_or_var> &itr : objects ) {
-                if( itr.first == obj ) {
-                    return itr.second.evaluate( d() );
-                }
-            }
-            return 0;
-        }
-
         double get_specific_weight( const T &obj, ccb::sim::WorldRuntime *const world ) const {
             for( const std::pair<T, dbl_or_var> &itr : objects ) {
                 if( itr.first == obj ) {
@@ -261,17 +237,6 @@ template <typename T> struct weighted_dbl_or_var_list {
         }
         bool empty() const noexcept {
             return objects.empty();
-        }
-
-        // WAVE2-CROSS-SHARD
-        std::string to_debug_string() const {
-            std::ostringstream os;
-            os << "[ ";
-            for( const std::pair<T, dbl_or_var> &o : objects ) {
-                os << o.first << ":" << o.second.evaluate( d() ) << ", ";
-            }
-            os << "]";
-            return os.str();
         }
 
         std::string to_debug_string( ccb::sim::WorldRuntime *const world ) const {

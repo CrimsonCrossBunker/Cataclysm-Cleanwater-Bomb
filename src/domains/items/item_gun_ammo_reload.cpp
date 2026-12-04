@@ -84,7 +84,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const ammotype ammo_plutonium( "plutonium" );
@@ -570,7 +569,7 @@ item_location reload_item_at( item_location root, const std::vector<size_t> &pat
 bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, std::vector<item> &drops )
 {
     return ccb::domains::items::detonate( item_self, p, drops,
-                                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+                                          item_self.runtime_state().world );
 }
 
 bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,

@@ -51,7 +51,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -413,16 +412,6 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
 }
 
 } // namespace ccb::internal::crafting_split
-
-void fire_step_complete_distraction( const std::string &interrupt_msg,
-                                     const std::string &no_watch_msg,
-                                     const item_location &loc )
-{
-    ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-    ccb::internal::crafting_split::fire_step_complete_distraction( rt, interrupt_msg, no_watch_msg,
-            loc );
-}
 
 std::vector<desired_wakeup> craft_enumerate_scheduled_wakeups(
     const item &craft, const item_location & /*loc*/ )

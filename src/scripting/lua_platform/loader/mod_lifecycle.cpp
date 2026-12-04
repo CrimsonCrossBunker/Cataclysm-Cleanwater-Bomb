@@ -773,7 +773,7 @@ void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
 {
     runtime_world_ready( new_game, world, finish_native_load );
 }
-void on_world_ready( bool new_game, const std::function<void()> &finish_native_load ) // STEP3-LEGACY-WRAPPER
+void on_world_ready( bool new_game, const std::function<void()> &finish_native_load ) // WAVE2-CROSS-SHARD
 {
     runtime_world_ready( new_game, finish_native_load );
 }

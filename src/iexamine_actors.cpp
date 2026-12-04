@@ -75,8 +75,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    // WAVE2-CROSS-SHARD
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine actor requires Character bound to an active WorldRuntime map" );
 }
 } // namespace
 
@@ -298,45 +297,6 @@ std::vector<item_location> cardreader_examine_actor::get_cards( Character &you,
     return ret;
 }
 
-bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
-{
-    bool open = true;
-
-    // WAVE2-CROSS-SHARD
-    map &here = g->runtime().current_map();
-    if( map_regen ) {
-        tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
-        const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( mapgen_id, omt_pos, {}, nullptr,
-            false );
-        if( !has_colliding_vehicle.success() ) {
-            debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
-                      has_colliding_vehicle.str() );
-        }
-        if( here.world() != nullptr ) {
-            set_queued_points( *here.world() );
-        }
-        here.set_seen_cache_dirty( examp );
-        here.set_transparency_cache_dirty( examp.z() );
-    } else {
-        open = false;
-        const tripoint_range<tripoint_bub_ms> points = here.points_in_radius( examp, radius );
-        for( const tripoint_bub_ms &tmp : points ) {
-            const auto ter_iter = terrain_changes.find( here.ter( tmp ).id() );
-            const auto furn_iter = furn_changes.find( here.furn( tmp ).id() );
-            if( ter_iter != terrain_changes.end() ) {
-                here.ter_set( tmp, ter_iter->second );
-                open = true;
-            }
-            if( furn_iter != furn_changes.end() ) {
-                here.furn_set( tmp, furn_iter->second );
-                open = true;
-            }
-        }
-    }
-
-    return open;
-}
-
 /**
  * Use id/hack reader. Using an id despawns turrets.
  */
@@ -350,7 +310,35 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
     if( !cards.empty() && ccb::sim::prompts::confirm_gameplay_yn(
             "iexamine_actors::cardreader", _( query_msg ) ) ) {
         you.mod_moves( -to_moves<int>( 1_seconds ) );
-        open = apply( examp );
+        if( map_regen ) {
+            open = true;
+            tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
+            const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( mapgen_id, omt_pos, {}, nullptr,
+                false );
+            if( !has_colliding_vehicle.success() ) {
+                debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
+                          has_colliding_vehicle.str() );
+            }
+            if( here.world() != nullptr ) {
+                set_queued_points( *here.world() );
+            }
+            here.set_seen_cache_dirty( examp );
+            here.set_transparency_cache_dirty( examp.z() );
+        } else {
+            const tripoint_range<tripoint_bub_ms> points = here.points_in_radius( examp, radius );
+            for( const tripoint_bub_ms &tmp : points ) {
+                const auto ter_iter = terrain_changes.find( here.ter( tmp ).id() );
+                const auto furn_iter = furn_changes.find( here.furn( tmp ).id() );
+                if( ter_iter != terrain_changes.end() ) {
+                    here.ter_set( tmp, ter_iter->second );
+                    open = true;
+                }
+                if( furn_iter != furn_changes.end() ) {
+                    here.furn_set( tmp, furn_iter->second );
+                    open = true;
+                }
+            }
+        }
         ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
         if( despawn_monsters && wr != nullptr && wr->creatures() != nullptr ) {
             std::vector<monster *> to_remove;

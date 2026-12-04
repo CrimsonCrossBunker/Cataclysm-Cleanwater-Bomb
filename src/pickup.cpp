@@ -140,7 +140,7 @@ static bool query_thief_for_world( ccb::sim::WorldRuntime *const wr, const item 
 {
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
-                                            ccb::domains::items::get_owner_name( it ) );
+                                            ccb::domains::items::get_owner_name( it, wr ) );
     const std::vector<ccb::protocol::ChoiceOption> opts = {
         { "YES", _( "Yes" ), true },
         { "NO", _( "No" ), true },
@@ -483,7 +483,7 @@ bool Pickup::do_pickup( std::vector<item_location> &targets, std::vector<int> &q
                         bool autopickup,
                         bool &stash_successful, Pickup::pick_info &info )
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     return do_pickup( g->runtime().player(), targets, quantities, autopickup,
                       stash_successful, info, interaction::interactive );
 }

@@ -165,11 +165,6 @@ static std::string has_pre_flags_colorize( const map &here, const Character &pla
     return colorize( enumerate_as_string( flags_colorized ), color );
 }
 
-float construction::time_scale() const
-{
-    return time_scale( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
-}
-
 float construction::time_scale( const ccb::sim::WorldRuntime *const world ) const
 {
     //incorporate construction time scaling
@@ -180,11 +175,6 @@ float construction::time_scale( const ccb::sim::WorldRuntime *const world ) cons
         return options_manager::get_option<int>( ( world != nullptr ? world->options() : nullptr ),
                 "CONSTRUCTION_SCALING" ) / 100.0;
     }
-}
-
-int construction::adjusted_time() const
-{
-    return adjusted_time( g->runtime().u() ); // STEP3-LEGACY-WRAPPER
 }
 
 int construction::adjusted_time( const Character &builder ) const
@@ -211,20 +201,13 @@ int construction::adjusted_time( const Character &builder ) const
 
 std::string construction::get_time_string() const
 {
-    return get_time_string( g->runtime().u() ); // STEP3-LEGACY-WRAPPER
+    return get_time_string( g->runtime().u() ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 std::string construction::get_time_string( const Character &builder ) const
 {
     const time_duration turns = time_duration::from_moves( adjusted_time( builder ) );
     return _( "Time to complete: " ) + colorize( to_string( turns ), color_data );
-}
-
-std::vector < std::string > construction::get_folded_time_string( int width ) const
-{
-    std::string time_text = get_time_string();
-    std::vector < std::string > folded_time = foldstring( time_text, width );
-    return folded_time;
 }
 
 std::vector < std::string > construction::get_folded_time_string( int width,
@@ -542,7 +525,7 @@ void finish_place_construction(
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons )
 {
-    finish_place_construction( g->runtime().u(), pnt, valid, cons ); // STEP3-LEGACY-WRAPPER
+    finish_place_construction( g->runtime().u(), pnt, valid, cons ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 void finish_place_construction(

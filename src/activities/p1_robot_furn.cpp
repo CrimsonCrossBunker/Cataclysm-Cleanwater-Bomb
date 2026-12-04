@@ -24,7 +24,6 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "gates.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -188,11 +187,6 @@ int disable_activity_actor::get_disable_turns( const Character &who )
     const float mech_skill = who.get_skill_level( skill_mechanics );
     const float time_scale = std::max( elec_skill + mech_skill, 1.0f );
     return 2000 / time_scale;
-}
-
-int disable_activity_actor::get_disable_turns() // WAVE2-CROSS-SHARD
-{
-    return get_disable_turns( g->runtime().u() ); // WAVE2-CROSS-SHARD
 }
 
 void disable_activity_actor::serialize( JsonOut &jsout ) const

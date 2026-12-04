@@ -55,7 +55,7 @@ class mp_apply_step
 };
 
 // Core session, logging, and presentation helpers (defined in mp_helpers.cpp).
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 cata_mp::world_session &mp_session();
 npc *mp_loaded_actor( const ccb::sim::WorldRuntime &rt, cata_mp::actor_binding &binding );
 npc *mp_remote_actor( const ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient );
@@ -64,10 +64,10 @@ map &remote_actor_map( const ccb::sim::WorldRuntime &rt,
 map &recipient_map( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient );
 const cata_mp::peer_observation &mp_partner_observation( const ccb::sim::WorldRuntime &rt,
         character_id target = character_id() );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 const cata_mp::peer_observation &mp_partner_observation( character_id target = character_id() );
 npc *mp_host_view_actor( const ccb::sim::WorldRuntime &rt );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 npc *mp_host_view_actor();
 int64_t mp_mono_ms();
 std::pair<int, int> mp_worst_limb_hp( const Character &c );
@@ -80,7 +80,7 @@ std::string mp_activity_verb_phrase( const std::string &act_id );
 void mp_partner_activity_transition_check( ccb::sim::WorldRuntime &rt );
 void mp_chat_display( ccb::sim::WorldRuntime &rt, const std::string &from, const std::string &text,
                       bool from_host );
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_chat_display( const std::string &from, const std::string &text, bool from_host );
 void mp_handle_chat_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
 
@@ -90,115 +90,76 @@ void reset_mp_hud();
 
 // mp_gamestate session & lifecycle helpers.
 void mp_client_apply_host_seed( ccb::sim::WorldRuntime &rt );
-void mp_client_apply_host_seed();
 void parse_welcome_fields( ccb::sim::WorldRuntime *rt, const std::string &msg,
                            bool apply_seed_now );
 bool mp_world_has_history( const worldfactory *wf, const std::string &worldname );
 void mp_start_pending_host( ccb::sim::WorldRuntime &rt );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_start_pending_host();
 void mp_clear_pending_host_start( cata_mp::world_session &session );
-void mp_clear_pending_host_start();
 
 // mp_gamestate player admission & cleanup helpers.
 void mp_save_npc_ids( const ccb::sim::WorldRuntime &rt );
-void mp_save_npc_ids();
 void mp_cleanup_stale_npcs( ccb::sim::WorldRuntime &rt );
-void mp_cleanup_stale_npcs();
 void mp_cull_local_npcs( ccb::sim::WorldRuntime &rt );
-void mp_cull_local_npcs();
 void spawn_remote_player( ccb::sim::WorldRuntime &rt, const std::string &name,
                           const cata_mp::peer_admission &admission,
                           const cata_mp::player_credentials &player,
                           const JsonObject *initial = nullptr );
-void spawn_remote_player( const std::string &name, const cata_mp::peer_admission &admission,
-                          const cata_mp::player_credentials &player,
-                          const JsonObject *initial = nullptr );
 void release_remote_player( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient );
-void release_remote_player( cata_mp::remote_player_session &recipient );
 void remove_remote_player( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient );
-void remove_remote_player( cata_mp::remote_player_session &recipient );
 
 // mp_gamestate turn & partner helpers.
 std::string activity_help_target( const player_activity &activity );
 int mp_compute_activity_pct( const ccb::sim::WorldRuntime &rt, const player_activity &act );
-int mp_compute_activity_pct( const player_activity &act );
 void mp_cancel_help_if_partner_done( ccb::sim::WorldRuntime &rt );
-void mp_cancel_help_if_partner_done();
 void grant_remote_turn( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient );
-void grant_remote_turn( cata_mp::remote_player_session &recipient );
 bool remote_turns_pending( const cata_mp::world_session &session );
-bool remote_turns_pending();
 
 // mp_gamestate host messaging & action dispatch.
 void send_post_action_state( ccb::sim::WorldRuntime &rt, cata_mp::server &host,
                              cata_mp::remote_player_session &recipient );
-void send_post_action_state( cata_mp::server &host, cata_mp::remote_player_session &recipient );
 void send_inventory_activity_observers( const ccb::sim::WorldRuntime &rt,
                                         const cata_mp::remote_player_session &initiator );
-void send_inventory_activity_observers( const cata_mp::remote_player_session &initiator );
 void finish_remote_grant( cata_mp::remote_player_session &recipient, const char *action_name );
 void srv_emit_ack( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
                    const char *action_name );
-void srv_emit_ack( cata_mp::remote_player_session &recipient, const char *action_name );
 void publish_inventory_update( const ccb::sim::WorldRuntime &rt,
                                cata_mp::remote_player_session &recipient );
-void publish_inventory_update( cata_mp::remote_player_session &recipient );
 Character *resolve_partner_target( const ccb::sim::WorldRuntime &rt,
                                    cata_mp::remote_player_session &sender,
-                                   const JsonObject &message );
-Character *resolve_partner_target( cata_mp::remote_player_session &sender,
                                    const JsonObject &message );
 bool handle_remote_combat_action( ccb::sim::WorldRuntime &rt,
                                   cata_mp::remote_player_session &recipient, npc *&remote,
                                   const std::string &action, const JsonObject &jo );
-bool handle_remote_combat_action( cata_mp::remote_player_session &recipient, npc *&remote,
-                                  const std::string &action, const JsonObject &jo );
 void handle_remote_action( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient,
                            std::string_view name, const std::string &msg );
-void handle_remote_action( cata_mp::remote_player_session &recipient, std::string_view name,
-                           const std::string &msg );
 
 // mp_gamestate world, tile, vehicle, entity, and client state sync.
 void mp_drain_pending_omsync( ccb::sim::WorldRuntime &rt );
-void mp_drain_pending_omsync();
 std::string build_overmap_sync( const ccb::sim::WorldRuntime &rt,
                                 cata_mp::remote_player_session &recipient );
-std::string build_overmap_sync( cata_mp::remote_player_session &recipient );
 std::string build_map_sync_z( const ccb::sim::WorldRuntime &rt,
                               cata_mp::remote_player_session &recipient, int az,
                               bool complete = false );
-std::string build_map_sync_z( cata_mp::remote_player_session &recipient, int az,
-                              bool complete = false );
 std::string build_map_sync( const ccb::sim::WorldRuntime &rt,
                             cata_mp::remote_player_session &recipient, bool complete = false );
-std::string build_map_sync( cata_mp::remote_player_session &recipient, bool complete = false );
 void apply_pending_terrain( ccb::sim::WorldRuntime &rt );
-void apply_pending_terrain();
 void apply_overmap_sync_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
-void apply_overmap_sync_msg( const std::string &msg );
 void apply_map_sync_msg( ccb::sim::WorldRuntime &rt, const std::string &msg );
-void apply_map_sync_msg( const std::string &msg );
 std::string build_tile_changes( const ccb::sim::WorldRuntime &rt,
                                 cata_mp::remote_player_session &recipient,
-                                const tripoint_abs_ms &center, int radius );
-std::string build_tile_changes( cata_mp::remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius );
 std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
                                 cata_mp::remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius );
-std::string build_monster_list( cata_mp::remote_player_session &recipient,
-                                const tripoint_abs_ms &center, int radius );
 std::string build_viewport( const ccb::sim::WorldRuntime &rt,
                             cata_mp::remote_player_session &recipient,
                             const tripoint_bub_ms &center );
-std::string build_viewport( cata_mp::remote_player_session &recipient,
-                            const tripoint_bub_ms &center );
 std::string build_player_roster( const ccb::sim::WorldRuntime &rt,
                                  cata_mp::remote_player_session &recipient );
-std::string build_player_roster( cata_mp::remote_player_session &recipient );
 std::string build_npc_roster( const ccb::sim::WorldRuntime &rt,
                               cata_mp::remote_player_session &recipient, const Character &viewer );
-std::string build_npc_roster( cata_mp::remote_player_session &recipient, const Character &viewer );
 void apply_tile_changes( ccb::sim::WorldRuntime &rt, JsonObject &jo );
 void apply_vehicle_sync( ccb::sim::WorldRuntime &rt, JsonObject &jo );
 void apply_monster_sync( ccb::sim::WorldRuntime &rt, JsonObject &jo );

@@ -469,7 +469,7 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_process_incoming()
 {
     if( g != nullptr ) {
@@ -532,7 +532,7 @@ std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::s
     return enriched;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string client_enrich_action( const std::string &json )
 {
     return g != nullptr ? client_enrich_action( g->runtime(), json ) : json;

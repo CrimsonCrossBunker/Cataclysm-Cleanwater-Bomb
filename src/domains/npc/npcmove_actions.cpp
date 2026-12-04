@@ -224,20 +224,17 @@ static void execute_npc_follow_embarked( npc &who, const map &here,
         const auto failed = who.autonomy.failed_seats.find( absolute_seat );
         if( passenger != &who &&
             ( who.autonomous_position_reserved( absolute_seat, true ) ||
-              // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
-              ( pt.crew() && pt.crew()->getID() != who.getID() ) ||
+              ( pt.crew( who.world() ) && pt.crew( who.world() )->getID() != who.getID() ) ||
               ( failed != who.autonomy.failed_seats.end() && failed->second > calendar::now( who.world() ) ) ) ) {
             continue;
         }
         const bool avail_seat = pt.is_seat() && could_move_fn( target_bub ) &&
-                                // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
-                                ( !pt.crew() || pt.crew()->getID() == who.getID() );
+                                ( !pt.crew( who.world() ) || pt.crew( who.world() )->getID() == who.getID() );
         int priority = 0;
         if( part_ref.mount_pos3() == last_dest ) {
             priority = 4;
         } else if( avail_seat ) {
-            // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
-            priority = pt.crew() && pt.crew()->getID() == who.getID() ? 3 : 2;
+            priority = pt.crew( who.world() ) && pt.crew( who.world() )->getID() == who.getID() ? 3 : 2;
         } else if( part_ref.is_inside() ) {
             priority = 1;
         }
@@ -359,7 +356,7 @@ static void execute_npc_combat_action( npc &who, map &here, const npc_action act
             }
             break;
         case npc_aim:
-            who.aim( Target_attributes( who.pos_bub(), tar ) );
+            who.aim( Target_attributes( who.world(), who.pos_bub(), tar ) );
             break;
         case npc_shoot: {
             if( !who.get_wielded_item() ) {
@@ -370,7 +367,7 @@ static void execute_npc_combat_action( npc &who, map &here, const npc_action act
                 debugmsg( "NPC tried to shoot without valid mode" );
                 break;
             }
-            who.aim( Target_attributes( who.pos_bub(), tar ) );
+            who.aim( Target_attributes( who.world(), who.pos_bub(), tar ) );
             if( who.is_hallucination() ) {
                 who.pretend_fire( mode );
             } else {

@@ -48,7 +48,6 @@
 #include "debug.h"
 #include "effect.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "protocol/command.h"
 #include "sim/world/command_dispatcher.h"
@@ -192,11 +191,7 @@ std::string json_rpc_error( const std::string &id_json, const int code, const st
 
 bool is_world_ready( WORLD **world_out = nullptr, ccb::sim::WorldRuntime **rt_out = nullptr )
 {
-    ccb::sim::WorldRuntime *rt = state().world_.load( std::memory_order_acquire );
-    // STEP3-LEGACY-WRAPPER
-    if( rt == nullptr && g != nullptr ) {
-        rt = &g->runtime();
-    }
+    ccb::sim::WorldRuntime *const rt = state().world_.load( std::memory_order_acquire );
     WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
     if( world_out != nullptr ) {
         *world_out = cur;
@@ -998,7 +993,8 @@ ccb::protocol::world_coord resolve_target_coord( const JsonObject &params,
 
 std::string handle_controller( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "controller requires an active in-world game session" );
     }
     const std::string action = params.get_string( "action", "status" );
@@ -1007,7 +1003,7 @@ std::string handle_controller( const JsonObject &params )
     }
 
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
+    session.sync( rt );
     const ccb::session::live_world_adapter &world = session.world();
     const ccb::sim::player_control_modes &ctrl = session.controller();
 
@@ -1046,7 +1042,7 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::release_actor_cmd{ origin, view_radius };
-        const ccb::core::status res = session.submit_control( env );
+        const ccb::core::status res = session.submit_control( rt, env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -1060,7 +1056,7 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::move_observer_cmd{ dest, view_radius };
-        const ccb::core::status res = session.submit_control( env );
+        const ccb::core::status res = session.submit_control( rt, env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -1075,7 +1071,7 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::possess_actor_cmd{ ccb::protocol::actor_handle{ actor_id } };
-        const ccb::core::status res = session.submit_control( env );
+        const ccb::core::status res = session.submit_control( rt, env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -1083,6 +1079,7 @@ std::string handle_controller( const JsonObject &params )
         write_control_modes( js, ctrl, world );
     } else if( action == "restore_primary" ) {
         const ccb::core::status res = session.restore_primary(
+                                          rt,
                                           ctrl.last_sequence() + 1,
                                           ccb::protocol::command_authority::dev_mcp );
         if( !res.ok() ) {
@@ -1240,6 +1237,7 @@ std::optional<ccb::protocol::ChoiceAnswer> resolve_dev_bridge_choice(
 
 void populate_play_command_payload( const std::string &action, const JsonObject &params,
                                     const ccb::protocol::world_coord &base_pos,
+                                    ccb::sim::WorldRuntime *const rt,
                                     ccb::session::live_sim_session &session,
                                     ccb::protocol::play_command_envelope &env,
                                     ccb::session::dispatch_result &res,
@@ -1327,7 +1325,7 @@ void populate_play_command_payload( const std::string &action, const JsonObject 
             npc_id = params.get_int64( "npc_id" );
         }
         if( session_id == 0 ) {
-            res = session.start_dialogue( env.actor, npc_id );
+            res = session.start_dialogue( rt, env.actor, npc_id );
             if( !res.status.ok() ) {
                 throw std::runtime_error( res.status.message.empty()
                                           ? "Failed to start dialogue"
@@ -1402,7 +1400,7 @@ std::string handle_play_command( const JsonObject &params )
     }
 
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
+    session.sync( rt );
     const ccb::session::live_world_adapter &world = session.world();
     const ccb::sim::player_control_modes &ctrl = session.controller();
 
@@ -1425,7 +1423,8 @@ std::string handle_play_command( const JsonObject &params )
 
     ccb::session::dispatch_result res;
     bool handled_directly = false;
-    populate_play_command_payload( action, params, base_pos, session, env, res, handled_directly );
+    populate_play_command_payload( action, params, base_pos, rt, session, env, res,
+                                     handled_directly );
 
     if( !handled_directly ) {
         ccb::sim::WorldRuntime &runtime = *rt;
@@ -1475,13 +1474,14 @@ const char *prompt_policy_name( const ccb::sim::prompts::ScriptedFallbackPolicy 
 
 std::string handle_step_turn( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "step_turn requires an active in-world game session" );
     }
     const int turns = std::clamp( params.get_int( "turns", 1 ), 1, 100 );
     const bool process_activities = params.get_bool( "process_activities", true );
     const ccb::session::step_turns_result res =
-        ccb::session::shared_live_sim_session().step_turns( turns, process_activities );
+        ccb::session::shared_live_sim_session().step_turns( rt, turns, process_activities );
     if( !res.status.ok() && res.turns_stepped == 0 ) {
         throw std::runtime_error( res.status.message );
     }
@@ -1793,7 +1793,8 @@ void write_property_field( JsonOut &js, const ccb::protocol::property_field &f )
 
 std::string handle_zeus_inspect( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "zeus_inspect requires an active in-world game session" );
     }
     const std::string kind = params.get_string( "kind", "" );
@@ -1802,13 +1803,13 @@ std::string handle_zeus_inspect( const JsonObject &params )
     }
 
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
+    session.sync( rt );
     const ccb::protocol::world_coord base_pos =
         session.controller().effective_view_center( session.world() );
 
     const ccb::protocol::world_target target = parse_target_from_obj( params, base_pos );
     ccb::protocol::inspect_snapshot snap;
-    const ccb::core::status st = session.inspect_target( target, snap );
+    const ccb::core::status st = session.inspect_target( rt, target, snap );
     if( !st.ok() ) {
         throw std::runtime_error( st.message.empty() ? "zeus_inspect failed" : st.message );
     }
@@ -1831,7 +1832,8 @@ std::string handle_zeus_inspect( const JsonObject &params )
 
 std::string handle_zeus_command( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "zeus_command requires an active in-world game session" );
     }
     const std::string action = params.get_string( "action", "" );
@@ -1840,7 +1842,7 @@ std::string handle_zeus_command( const JsonObject &params )
     }
 
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
+    session.sync( rt );
     const ccb::protocol::world_coord base_pos =
         session.controller().effective_view_center( session.world() );
 
@@ -1939,7 +1941,7 @@ std::string handle_zeus_command( const JsonObject &params )
         throw std::runtime_error( "Unknown zeus_command action: " + action );
     }
 
-    const ccb::sim::zeus_exec_result res = session.submit_zeus( env );
+    const ccb::sim::zeus_exec_result res = session.submit_zeus( rt, env );
 
     std::ostringstream os;
     JsonOut js( os );
@@ -1965,14 +1967,15 @@ std::string handle_zeus_command( const JsonObject &params )
 
 std::string handle_world_view( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "world_view requires an active in-world game session" );
     }
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
+    session.sync( rt );
 
     const int radius = std::clamp( params.get_int( "radius", 6 ), 1, 20 );
-    const ccb::protocol::world_view_snapshot snap = session.capture_world_view( radius );
+    const ccb::protocol::world_view_snapshot snap = session.capture_world_view( rt, radius );
 
     std::ostringstream os;
     JsonOut js( os );

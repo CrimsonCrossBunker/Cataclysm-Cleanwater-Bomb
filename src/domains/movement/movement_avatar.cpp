@@ -23,7 +23,6 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "item_location.h"
 #include "sim/world/choice_session.h"
 #include "magic_enchantment.h"
@@ -99,7 +98,9 @@ bool prepare_avatar_step_dest( Character &you, map &m, creature_tracker &creatur
     out_handled_without_move = false;
     const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                           you.has_active_mutation( trait_SHELL3 );
-    if( ( local_input && !ccb::internal::game_split::check_safe_mode_allowed() ) || in_shell ) {
+    ccb::sim::WorldRuntime *const wr = m.world() != nullptr ? m.world() : you.world();
+    if( ( local_input && !( wr != nullptr && ccb::internal::game_split::check_safe_mode_allowed( *wr ) ) ) ||
+        in_shell ) {
         if( in_shell ) {
             you.add_msg_if_player( m_warning,
                                    _( "You can't move while in your shell.  Deactivate it to go mobile." ) );
@@ -591,7 +592,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     if( handled ) {
         return true;
     }
-    if( local_input && ccb::internal::game_split::has_no_seen_monsters() && // WAVE2-CROSS-SHARD
+    if( local_input && ccb::internal::game_split::has_no_seen_monsters( *m.world() ) &&
         options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),
                 "AUTO_FEATURES" ) &&
         options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),

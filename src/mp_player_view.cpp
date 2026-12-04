@@ -14,6 +14,7 @@
 #include "creature_tracker.h"
 #include "dialogue_chatbin.h"
 #include "enums.h"
+#include "faction.h"
 #include "game.h"
 #include "inventory.h"
 #include "item.h"
@@ -109,7 +110,7 @@ void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view )
     view.actor.reset();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void remove_player_view( player_view &view )
 {
     if( g != nullptr ) {
@@ -317,7 +318,7 @@ void remove_npc_view( ccb::sim::WorldRuntime &rt, npc_view &view )
     view.host_id = character_id();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void remove_npc_view( npc_view &view )
 {
     if( g != nullptr ) {
@@ -413,7 +414,8 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
         actor->myclass = cls_id;
     }
     const faction_id fac_id( message.get_string( "faction", "" ) );
-    if( !fac_id.is_empty() && fac_id.is_valid() ) {
+    if( !fac_id.is_empty() && rt.factions() != nullptr &&
+        rt.factions()->get( fac_id, false ) != nullptr ) {
         actor->set_fac( fac_id );
     }
     if( message.has_object( "op_of_u" ) ) {
@@ -467,7 +469,7 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
     applied = true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void apply_npc_view( const JsonObject &message, npc_view &view )
 {
     ccb::sim::WorldRuntime *const world = message.world() != nullptr ? message.world() :

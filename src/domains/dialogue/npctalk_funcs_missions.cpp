@@ -62,7 +62,7 @@ mission_selection_identity identify_mission( const mission *miss )
            mission_selection_identity{};
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 mission *resolve_live_mission( const mission_selection_identity &identity )
 {
     return resolve_live_mission( g != nullptr ? &g->runtime() : nullptr, identity );
@@ -142,7 +142,7 @@ bool is_authorized_dialogue_mission( const npc &p, const character_id &owner_id,
 mission *resolve_selected_mission( const npc &p, const character_id &owner_id,
                                    mission_selection_identity &selection )
 {
-    mission *live = resolve_live_mission( selection );
+    mission *live = resolve_live_mission( p.world(), selection );
     if( live == nullptr || !is_authorized_dialogue_mission( p, owner_id, live ) ) {
         selection.reset();
         return nullptr;
@@ -231,7 +231,7 @@ bool assign_mission_for_character( npc &p, Character &u, mission *miss, dialogue
     if( !u_guard || !p_guard ) {
         return false;
     }
-    mission *live = resolve_live_mission( identity );
+    mission *live = resolve_live_mission( p.world() != nullptr ? p.world() : u.world(), identity );
     if( !live || !live->is_assigned() || live->get_assigned_player_id() != u.getID() ||
         live->get_npc_id() != p.getID() ) {
         return false;

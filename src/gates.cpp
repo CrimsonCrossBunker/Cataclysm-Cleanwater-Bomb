@@ -285,11 +285,6 @@ void gate_data::check() const
     }
 }
 
-bool gate_data::is_suitable_wall( const tripoint_bub_ms &pos ) const
-{
-    // STEP3-LEGACY-WRAPPER
-    return is_suitable_wall_on_map( *this, g->runtime().current_map(), pos );
-}
 
 void gates::load( const JsonObject &jo, const std::string &src )
 {
@@ -576,22 +571,16 @@ void avatar::on_gate_hit_message( const std::string &door_name ) const
 
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
 {
-    const Creature *const mon = ( who.world() != nullptr ? who.world() :
-                                  // WAVE2-CROSS-SHARD
-                                  &g->runtime() )->creatures()->creature_at( p );
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return false;
+    }
+    const Creature *const mon = wr->creatures()->creature_at( p );
     if( mon ) {
         who.add_msg_if_player( m_info, mon->blocking_gate_message() );
         return true;
     }
     return false;
-}
-
-bool doors::forced_door_closing( const tripoint_bub_ms &p,
-                                 std::vector<tripoint_bub_ms> affected_tiles, const ter_id &door_type, int bash_dmg )
-{
-    // STEP3-LEGACY-WRAPPER
-    return forced_door_closing_on_map( g->runtime().current_map(), p, affected_tiles, door_type,
-                                       bash_dmg );
 }
 
 // If you update this, look at doors::can_lock_door too.

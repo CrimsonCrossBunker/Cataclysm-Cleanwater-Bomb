@@ -518,7 +518,7 @@ unload_options::query_unload_result unload_options::query_unload()
 
 plot_options::query_seed_result plot_options::query_seed()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     Character &player_character = g->runtime().player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with(
             player_character,  "is_seed",
@@ -579,7 +579,7 @@ plot_options::query_seed_result plot_options::query_seed()
 
 bool plot_options::query_fertilizer()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     std::optional<itype_id> selected_fertilizer =
         multi_farm_activity_actor::query_fertilizer( g->runtime().player() );
     itype_id previous_fertilizer = fertilizer;
@@ -975,7 +975,7 @@ zone_data zone_data::make_edit_draft() const
 
 bool zone_data::set_name()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr ) {
         return false;
@@ -1007,7 +1007,7 @@ bool zone_data::set_name( const std::string &new_name )
 
 bool zone_data::set_type()
 {
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr ) {
         return false;

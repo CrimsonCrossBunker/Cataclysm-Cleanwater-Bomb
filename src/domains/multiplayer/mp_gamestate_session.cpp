@@ -122,7 +122,7 @@ void mp_client_apply_host_seed( ccb::sim::WorldRuntime &rt )
 void parse_welcome_fields( ccb::sim::WorldRuntime *rt, const std::string &msg,
                            bool apply_seed_now )
 {
-    // STEP3-LEGACY-WRAPPER
+    // WAVE2-CROSS-SHARD
     world_session &session = rt != nullptr ? *rt->multiplayer_session() : mp_session();
     try {
         JsonValue jv = json_loader::from_string( msg );
@@ -208,7 +208,7 @@ void mp_start_pending_host( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_start_pending_host()
 {
     if( g != nullptr ) {
@@ -231,19 +231,19 @@ void mp_capture_host_omt( world_session &session, const tripoint_abs_omt &p )
     session.host_info.host_omt = std::array<int, 3> { p.x(), p.y(), p.z() };
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_capture_host_omt( const tripoint_abs_omt &p )
 {
     mp_capture_host_omt( mp_session(), p );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_host_omt_valid()
 {
     return mp_session().host_info.host_omt.has_value();
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 tripoint_abs_omt mp_host_omt()
 {
     const auto position = mp_session().host_info.host_omt.value_or( std::array<int, 3> {} );
@@ -255,7 +255,7 @@ tripoint_abs_omt mp_client_spawn_omt( const world_session &session )
     return session.admission.client_host_spawn_omt;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 unsigned int mp_host_world_seed()
 {
     return mp_session().host_info.seed;
@@ -266,25 +266,25 @@ void mp_set_host_world_name( world_session &session, const std::string &name )
     session.host_info.world_name = name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_set_host_world_name( const std::string &name )
 {
     mp_set_host_world_name( mp_session(), name );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_get_host_world_name()
 {
     return mp_session().host_info.world_name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_client_host_world_name()
 {
     return mp_session().admission.client_host_world_name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void mp_set_client_host_world_name( const std::string &name )
 {
     mp_session().admission.client_host_world_name = name;
@@ -295,31 +295,31 @@ void mp_set_host_player_name( world_session &session, const std::string &name )
     session.host_info.player_name = name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_set_host_player_name( const std::string &name )
 {
     mp_set_host_player_name( mp_session(), name );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_get_host_player_name()
 {
     return mp_session().host_info.player_name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_client_host_player_name()
 {
     return mp_session().admission.client_host_player_name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void mp_set_client_host_player_name( const std::string &name )
 {
     mp_session().admission.client_host_player_name = name;
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 void mp_store_pending_welcome( const std::string &msg )
 {
     // Validate before replacing a previous admission or replication state.
@@ -352,40 +352,42 @@ void mp_client_prepare_spawn( ccb::sim::WorldRuntime &rt )
     rt.sim_world()->north_america_world = session.admission.client_host_north_america_world;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_request_host_session( uint16_t port, const std::string &password,
                               const std::string &version )
 {
     return mp_request_host_session( port, password, version, default_room_players );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_request_host_session( uint16_t port, const std::string &password,
                               const std::string &version, int room_players )
 {
-    if( is_client_mode() || !valid_room_size( room_players ) ) {
+    world_session &session = mp_session();
+    if( is_client_mode( session ) || !valid_room_size( room_players ) ) {
         return false;
     }
-    if( mp_session().hosting.running() ) {
+    if( session.hosting.running() ) {
         return true;
     }
-    set_host_mode( true );
-    mp_session().pending_host_start = cata_mp::world_session::host_start_request{ port, password, version, room_players };
+    set_host_mode( session, true );
+    session.pending_host_start = cata_mp::world_session::host_start_request{ port, password, version, room_players };
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_menu_start_host_session()
 {
     return mp_request_host_session( 8080, "", getVersionString() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_menu_cancel_host()
 {
-    mp_session().pending_host_start.reset();
-    mp_session().hosting.stop();
-    set_host_mode( false );
+    world_session &session = mp_session();
+    session.pending_host_start.reset();
+    session.hosting.stop();
+    set_host_mode( session, false );
 }
 
 bool mp_close_host_session( ccb::sim::WorldRuntime &rt )
@@ -410,27 +412,28 @@ bool mp_close_host_session( ccb::sim::WorldRuntime &rt )
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_close_host_session()
 {
     return g != nullptr && mp_close_host_session( g->runtime() );
 }
 
-// STEP3-LEGACY-WRAPPER
+// WAVE2-CROSS-SHARD
 std::string mp_game_report_section()
 {
     std::string s;
     s += "- Co-op Fork: Cataclysm-DDA Multiplayer (busterbogheart/Cataclysm-DDA-multi)\n";
-    const char *role = is_client_mode() ? "Client (joined a host)"
-                       : ( is_host_mode() ? "Host (running a session)"
+    const world_session &session = mp_session();
+    const char *role = is_client_mode( session ) ? "Client (joined a host)"
+                       : ( is_host_mode( session ) ? "Host (running a session)"
                            : "Single-player (not in a co-op session)" );
     s += std::string( "- Co-op Role: " ) + role + "\n";
-    if( is_client_mode() ) {
-        const std::string hp = mp_client_host_player_name();
-        const std::string hw = mp_client_host_world_name();
+    if( is_client_mode( session ) ) {
+        const std::string hp = session.admission.client_host_player_name;
+        const std::string hw = session.admission.client_host_world_name;
         s += "- Co-op Partner (host): " + ( hp.empty() ? std::string( "<unknown>" ) : hp )
              + ( hw.empty() ? std::string() : "  (world: " + hw + ")" ) + "\n";
-    } else if( is_host_mode() ) {
+    } else if( is_host_mode( session ) ) {
         s += "- Co-op Partner (client): "
              + ( mp_partner_observation().partner_name_cached.empty() ? std::string( "<none connected>" )
                  : mp_partner_observation().partner_name_cached ) + "\n";
@@ -447,7 +450,7 @@ std::string mp_game_report_section()
     return s;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 WORLD *mp_ensure_client_scratch_world()
 {
     // Leading underscore is rejected by worldfactory's lexical validity
@@ -456,7 +459,7 @@ WORLD *mp_ensure_client_scratch_world()
     // the host.  Named to make it obvious in the world menu that it's internal
     // and must not be hand-selected.  (ASCII only — this becomes a directory.)
     static const std::string SCRATCH_NAME = "Co-op (auto) - DO NOT SELECT";
-    // STEP3-LEGACY-WRAPPER
+    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
     if( wf == nullptr ) {
         return nullptr;
@@ -474,7 +477,7 @@ WORLD *mp_ensure_client_scratch_world()
     return neww;
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_world_coop_block( const std::string &worldname,
                           std::vector<std::string> &block_reasons,
                           std::vector<std::string> &warn_reasons )
@@ -571,14 +574,14 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool mp_world_has_history( const std::string &worldname )
 {
     const worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
     return ccb::internal::mp_split::mp_world_has_history( wf, worldname );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_world_marker_badge( const std::string &worldname )
 {
     const worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
@@ -632,7 +635,7 @@ void mp_world_marker_update( ccb::sim::WorldRuntime &rt )
     mp_log( "[cdda-mp] world-marker: wrote " + worldname + " as " + m.last_role );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_world_marker_update()
 {
     if( g != nullptr ) {
@@ -703,16 +706,17 @@ void mp_recent_hosts_remember( const std::string &host, uint16_t port,
     mp_recent_hosts_save( list );
 }
 
-// STEP3-LEGACY-WRAPPER
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string mp_menu_coop_status_text()
 {
-    if( is_host_mode() ) {
-        if( mp_session().pending_host_start ) {
+    const world_session &session = mp_session();
+    if( is_host_mode( session ) ) {
+        if( session.pending_host_start ) {
             return std::string( _( "Co-op: armed — re-enter Host to pick world / character" ) );
         }
         return std::string( _( "Co-op: hosting on port 8080 — waiting for partner" ) );
     }
-    if( is_client_mode() ) {
+    if( is_client_mode( session ) ) {
         return std::string( _( "Co-op: connected to host — re-enter Join to pick character" ) );
     }
     return std::string();
